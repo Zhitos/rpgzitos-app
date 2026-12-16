@@ -220,7 +220,3 @@ Isso sobe a versão (1.0.0 → 1.0.1), cria a tag e envia para o GitHub. O workf
 - Supressão de ruído: [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) (MIT/Apache-2.0) via
   [@workadventure/noise-suppression](https://github.com/workadventure/noise-suppression) (MIT);
   RNNoise via [@sapphi-red/web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor) (MIT).
-
-Ícone: recorte da foto oficial do Presidente Luiz Inácio Lula da Silva, por Ricardo Stuckert/PR,
-via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Foto_oficial_do_Presidente_da_Rep%C3%BAblica_Luiz_In%C3%A1cio_Lula_da_Silva.jpg),
-licença [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). A imagem foi recortada e reduzida.
