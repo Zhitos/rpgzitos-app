@@ -1,0 +1,107 @@
+// Testes das contas da mesa de RPG (névoa, gerador, backup). Rode com: npm run test:rpg
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const P = ROOT + 'renderer/rpg/';
+const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken } = await import(P + 'fog.js');
+const G = await import(P + 'gen.js');
+const B = await import(P + 'backup.js');
+const R = await import(P + 'rules.js');
+const { SYSTEMS, systemOf } = await import(P + 'systems.js');
+const D = JSON.parse(fs.readFileSync(ROOT + 'renderer/rpg-data.json', 'utf8'));
+let fails = 0;
+const ok = (c, msg) => { if (!c) { fails++; console.log('FALHOU:', msg); } else console.log('ok  ', msg); };
+
+// --- fog
+const cols = 10, rows = 6;
+const b = new Uint8Array(cols * rows); b[0] = 1; b[13] = 1; b[59] = 1;
+const enc = fogEncode(b);
+ok(fogEncode(new Uint8Array(60)) === '', 'máscara vazia vira texto vazio');
+const back = fogLoad({ c: cols, b: enc }, cols, rows);
+ok([...back].every((v, i) => v === b[i]), 'fogLoad desfaz fogEncode');
+const bigger = fogLoad({ c: cols, b: enc }, 12, 8);
+ok(bigger[0] === 1 && bigger[1 * 12 + 3] === 1 && bigger[5 * 12 + 9] === 1, 'mapa maior reencaixa pelo canto superior esquerdo');
+const smaller = fogLoad({ c: cols, b: enc }, 5, 3);
+ok(smaller[0] === 1 && smaller[1 * 5 + 3] === 1, 'mapa menor corta o que sobra');
+ok(fogLoad({ c: 10, b: '@@@' }, 10, 6).every((v) => v === 0), 'base64 inválido não quebra');
+const vis = fogVisible([{ x: 5, y: 3, sz: 1 }], cols, rows, 2);
+ok(vis[3 * cols + 5] === 1 && vis[3 * cols + 6] === 1 && vis[0] === 0, 'visão em volta do token');
+ok(fogVisible([{ x: 5, y: 3, sz: 1 }], cols, rows, 0).every((v) => !v), 'raio 0 não enxerga nada');
+const draft = { b: new Uint8Array(cols * rows), m: new Uint8Array(cols * rows).fill(1), cols, rows };
+fogPaint(draft, 2, 2, 3, true);
+ok(draft.b[2 * cols + 2] === 1 && draft.b[1 * cols + 1] === 1 && draft.b[3 * cols + 3] === 1 && draft.b[0] === 0, 'pincel 3x3 revela');
+fogPaint(draft, 2, 2, 1, false);
+ok(draft.b[2 * cols + 2] === 0 && draft.m[2 * cols + 2] === 0 && draft.b[1 * cols + 1] === 1, 'cobrir apaga revelado e memória');
+fogPaint(draft, 0, 0, 5, true); ok(true, 'pincel na borda não estoura');
+const fc = { on: true, cols, rows, b: new Uint8Array(cols * rows), vis: null };
+ok(fogHidesToken(fc, { x: 4, y: 4, sz: 1 }) === true, 'inimigo em área coberta some');
+ok(fogHidesToken(fc, { x: 4, y: 4, sz: 1, cid: 'c' }) === false && fogHidesToken(fc, { x: 4, y: 4, sz: 1, side: 'a' }) === false, 'grupo e aliados nunca somem');
+fc.b[4 * cols + 4] = 1; ok(fogHidesToken(fc, { x: 4, y: 4, sz: 1 }) === false, 'inimigo em área revelada aparece');
+fc.b[4 * cols + 4] = 0; fc.b[5 * cols + 5] = 1; ok(fogHidesToken(fc, { x: 4, y: 4, sz: 2 }) === false, 'token grande aparece se um quadrado dele está limpo');
+ok(fogHidesToken({ on: false }, { x: 0, y: 0 }) === false, 'sem névoa nada some');
+const pk = fogPack({ on: true, vis: 3 }, cols, b, new Uint8Array(cols * rows));
+ok(pk.on && pk.vis === 3 && pk.c === cols && pk.b === enc && pk.m === '', 'fogPack junta tudo');
+
+// --- gerador
+function seeded(seed) { let s = seed; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }
+const pw = D.monsters.map(G.monsterPower);
+ok(Math.min(...pw) > 0 && Math.max(...pw) < 80, `poder dos monstros entre ${Math.min(...pw)} e ${Math.max(...pw)}`);
+ok(G.avgDamage('10') === 10 && G.avgDamage('1d6+2') === 5.5 && G.avgDamage('2d6 - 1') === 6, 'dano médio');
+for (const diff of ['facil', 'medio', 'dificil', 'mortal']) {
+  const bud = G.budgetFor({ n: 4, lv: 3, diff });
+  const list = G.buildEncounter(D.monsters, { budget: bud, rng: seeded(7) });
+  const cost = G.encounterCost(list);
+  ok(list.length > 0 && cost <= bud, `${diff}: orçamento ${bud}, encontro ${G.encounterText(list)} custa ${cost}`);
+}
+const filt = G.buildEncounter(D.monsters, { budget: 80, group: 'Golens', rng: seeded(3) });
+ok(filt.length > 0 && filt.every((x) => x.m.g === 'Golens'), 'filtro de grupo');
+ok(G.buildEncounter(D.monsters, { budget: 1, rng: seeded(1) }).length === 0, 'orçamento pequeno demais devolve vazio');
+ok(G.buildEncounter(D.monsters, { budget: 100, q: 'zzzzzz' }).length === 0, 'busca sem resultado devolve vazio');
+for (const rich of ['pobre', 'normal', 'rico']) {
+  const t = G.buildTreasure(D, { lv: 5, rich, rng: seeded(11) });
+  ok(t.coins >= 5 && t.items.every((i) => i.q >= 1 && i.price > 0), `tesouro ${rich}: ${G.treasureText(t)}`);
+}
+ok(G.priceOf({ $: '1.200' }) === 1200 && G.priceOf({ $: '120' }) === 120 && G.priceOf({}) === 0, 'preço');
+
+// --- backup
+const sys = systemOf('d2t');
+const c = R.cleanChar({ name: 'Aria', race: 'Humano', cls: 'Guerreiro', lv: 3, at: { f: 5, a: 4, i: 3, v: 3 }, img: 'f:abcdef123456abcdef123456' });
+const chars = [{ id: 'rpgc:old1', uid: 'u1', ownerName: 'Ana', d: c }];
+const tokens = [
+  { id: 'rpgk:1', uid: 'u1', cid: 'rpgc:old1', x: 2, y: 3, sz: 1, side: 'a', sc: 'main' },
+  { id: 'rpgk:2', uid: '', npc: { n: 'Lobo 1', src: 'Lobo', at: { f: 4, a: 4 }, pv: 20, pvMax: 20, pm: 0, pmMax: 0, df: 10, ds: 6, rd: 0, atk: [{ n: 'Mordida', k: 'c', d: '1d6+2', t: 'Perfuração' }], ab: ['Faro'] }, x: 5, y: 5, sz: 1, side: 'e', hid: true, sc: 'rpgn:s1', img: 'f:1111aaaa2222bbbb3333cccc' },
+  { id: 'rpgk:3', cid: 'rpgc:inexistente', x: 1, y: 1 },
+];
+const pack = B.packCampaign({ cp: { name: 'Minha campanha', desc: 'x' }, sys: 'd2t', state: { map: { cols: 20, rows: 12, img: 'f:aaaabbbbccccddddeeeeffff' }, fog: { on: true, vis: 3, c: 20, b: enc }, sc: 'rpgn:s1' },
+  scenes: [{ id: 'rpgn:s1', name: 'Taverna', ord: 1, map: { cols: 15, rows: 10 }, fog: {} }], chars, tokens,
+  diary: [{ t: 'handout', n: 0, title: 'Carta', text: 'Olá', img: 'f:9999aaaabbbbccccdddd0000', rev: true, to: ['u1', 'estranho'], ts: 5 }] }, (id) => 'img:' + id.slice(-4));
+const text = JSON.stringify(pack);
+const parsed = B.parseBackup(text);
+ok(parsed.data && parsed.data.type === 'campaign', 'parseBackup aceita o próprio arquivo');
+ok(B.parseBackup('{"app":"outro"}').err && B.parseBackup('lixo').err && B.parseBackup('').err, 'parseBackup recusa lixo');
+ok(B.parseBackup(JSON.stringify({ ...pack, v: 99 })).err, 'recusa versão futura');
+let n = 0;
+const imp = B.buildImport(parsed.data, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: (s) => !!s && s === 'd2t', uidOk: (u) => u === 'u1', me: 'gm', imgId: (k) => (k ? 'f:new' + String(++n).padStart(20, '0') : '') });
+ok(!imp.err && imp.recs.length > 5, 'importação gera registros: ' + JSON.stringify(imp.counts));
+const byK = (k) => imp.recs.filter((r) => r.k === k);
+ok(byK('rpgm').length === 1 && byK('rpgs')[0].id === 'rpgs:' + imp.cp.id, 'campanha e estado novos');
+ok(byK('rpgn').length === 1 && byK('rpgs')[0].sc === byK('rpgn')[0].id, 'cena ativa foi remapeada');
+ok(byK('rpgk').length === 2, 'token de ficha inexistente foi descartado');
+const tk = byK('rpgk'); const ch = byK('rpgc')[0];
+ok(tk.find((t) => t.cid).cid === ch.id && ch.uid === 'u1', 'token aponta para a ficha nova, dono preservado');
+ok(tk.find((t) => t.npc).sc === byK('rpgn')[0].id && tk.find((t) => t.npc).npc.atk[0].d === '1d6+2', 'criatura na cena certa e com ataque');
+ok(byK('rpgd')[0].to.length === 1 && byK('rpgd')[0].to[0] === 'u1', 'destinatários desconhecidos saem do handout');
+ok(imp.recs.every((r) => r.k === 'rpgm' || r.cp === imp.cp.id), 'todo registro novo carrega a campanha');
+ok(imp.recs.every((r) => JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : 16000)), 'todos cabem no limite de tamanho do app');
+const ids = imp.recs.map((r) => r.id); ok(new Set(ids).size === ids.length && ids.every((i) => i.length <= 80), 'ids únicos e curtos');
+const evil = B.buildImport({ app: 'rpgzitos', type: 'campaign', v: 1, sys: 'd2t', state: { map: { cols: 99999, rows: -4 } }, chars: [{ id: 1, uid: 'x', d: { name: 'x'.repeat(500), pv: 'abc', lv: 9999 } }], tokens: [{ x: 'a', y: 9e9, npc: { n: 1, atk: 'oi' } }], diary: [{ title: 5, text: 'y'.repeat(20000) }] }, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: () => true, uidOk: () => false, me: 'gm' });
+ok(!evil.err && byKind(evil, 'rpgs').map.cols === 80 && byKind(evil, 'rpgs').map.rows === 5, 'mapa absurdo é limitado');
+function byKind(r, k) { return r.recs.find((x) => x.k === k); }
+ok(byKind(evil, 'rpgc').d.name.length === 60 && byKind(evil, 'rpgc').d.lv === 20 && byKind(evil, 'rpgc').uid === 'gm', 'ficha absurda é limpa e vai para o Mestre');
+ok(byKind(evil, 'rpgd').text.length === 6000, 'texto gigante é cortado');
+ok(B.buildImport({ ...parsed.data, sys: 'dnd' }, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: () => false, uidOk: () => true, me: 'gm' }).err, 'sistema desconhecido é recusado');
+const one = B.packCharacter({ sys: 'd2t', d: c, imgKey: 'img:1' });
+const ci = B.buildCharacterImport(one, { cleanChar: sys.cleanChar, imgId: () => 'f:novoaaaaaaaaaaaaaaaaaaaa' });
+ok(ci.name === 'Aria' && ci.img === 'f:novoaaaaaaaaaaaaaaaaaaaa' && ci.on === false, 'ficha avulsa volta igual, sem estar "em uso"');
+console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
+process.exit(fails ? 1 : 0);

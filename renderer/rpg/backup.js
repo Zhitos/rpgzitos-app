@@ -1,0 +1,148 @@
+// Backup de fichas e campanhas: monta o arquivo de exportação e transforma um arquivo importado em registros
+// novos. Contas puras (sem tela nem rede). Tudo o que vem de fora é tratado como não confiável: campo a campo,
+// com limites, e a importação sempre cria registros NOVOS (nunca sobrescreve nada que já existe).
+
+export const APP = 'rpgzitos';
+export const BACKUP_V = 1;
+export const MAX_BACKUP_CHARS = 60 * 1024 * 1024;
+
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const num = (v, a, b, d = 0) => (Number.isFinite(+v) && v !== null && v !== '' ? clamp(Math.trunc(+v), a, b) : d);
+const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
+const b64 = (s) => str(s, 12000).replace(/[^A-Za-z0-9+/=]/g, '');
+
+export function parseBackup(text) {
+  if (typeof text !== 'string' || !text.trim()) return { err: 'O arquivo está vazio.' };
+  if (text.length > MAX_BACKUP_CHARS) return { err: 'O arquivo é grande demais (passa de 60 MB).' };
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { err: 'Isso não é um backup do RPGzitos (o arquivo não é um JSON válido).' };
+  }
+  if (!data || typeof data !== 'object' || data.app !== APP || !['character', 'campaign'].includes(data.type)) return { err: 'Isso não é um backup do RPGzitos.' };
+  if (!Number.isFinite(data.v) || data.v > BACKUP_V) return { err: 'Esse backup é de uma versão mais nova do app. Atualize o RPGzitos e tente de novo.' };
+  return { data };
+}
+
+// ------------------------------------------------------------ exportar
+export function packCharacter({ sys, d, imgKey = '' }) {
+  return { app: APP, type: 'character', v: BACKUP_V, exported: new Date().toISOString(), sys, name: str(d?.name, 60), d: { ...clone(d), img: imgKey || undefined } };
+}
+
+// key(idDoArquivo) devolve a chave da imagem dentro do backup ("img:3"), ou '' se a imagem não vai junto
+export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary }, key = () => '') {
+  const st = state || {};
+  const mapOut = (m) => {
+    const o = clone(m || {});
+    if (o.img) o.img = key(o.img);
+    return o;
+  };
+  return {
+    app: APP,
+    type: 'campaign',
+    v: BACKUP_V,
+    exported: new Date().toISOString(),
+    sys,
+    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400) },
+    state: { map: mapOut(st.map), fog: clone(st.fog || {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main' },
+    scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}) })),
+    chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined } })),
+    tokens: tokens.map((t) => ({
+      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', sc: t.sc || 'main',
+    })),
+    diary: diary.map((e) => ({ t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0 })),
+  };
+}
+
+// ------------------------------------------------------------ importar
+const cleanMap = (m, imgId) => {
+  const o = { cols: num(m?.cols, 5, 80, 30), rows: num(m?.rows, 5, 80, 20), nogrid: !!m?.nogrid };
+  if (typeof m?.img === 'string' && m.img) o.img = imgId(m.img);
+  return o;
+};
+const cleanFog = (f) => ({ on: !!f?.on, vis: num(f?.vis, 0, 12, 0), mem: !!f?.mem, c: num(f?.c, 1, 200, 30), b: b64(f?.b), m: b64(f?.m) });
+const cleanNpc = (n) => ({
+  n: str(n?.n, 60) || 'Criatura',
+  src: str(n?.src, 60),
+  at: Object.fromEntries(['f', 'a', 'i', 'v'].filter((k) => Number.isFinite(+n?.at?.[k])).map((k) => [k, num(n.at[k], 0, 30)])),
+  pv: num(n?.pv, 0, 9999),
+  pvMax: num(n?.pvMax, 1, 9999, 1),
+  pm: num(n?.pm, 0, 9999),
+  pmMax: num(n?.pmMax, 0, 9999),
+  df: num(n?.df, 0, 99, 8),
+  ds: num(n?.ds, 0, 60, 6),
+  rd: num(n?.rd, 0, 99),
+  atk: (Array.isArray(n?.atk) ? n.atk : []).slice(0, 8).map((a) => ({ n: str(a?.n, 40), k: a?.k === 'd' ? 'd' : 'c', d: str(a?.d, 30), t: str(a?.t, 30) })),
+  ab: (Array.isArray(n?.ab) ? n.ab : []).slice(0, 12).map((x) => str(x, 60)).filter(Boolean),
+});
+
+// ctx: { rid, cleanChar, sysOk(id), uidOk(uid), me, imgId(chave)->idDoArquivoNovoOu'' }
+export function buildImport(data, ctx) {
+  const { rid, cleanChar, sysOk, uidOk, me } = ctx;
+  const imgId = ctx.imgId || (() => '');
+  if (!sysOk(data.sys)) return { err: `Esta campanha usa o sistema "${str(data.sys, 30)}", que esta versão do app não tem.` };
+  const cpId = 'rpgm:' + rid(10);
+  const recs = [];
+  const sceneIds = new Map([['main', 'main']]);
+  const charIds = new Map();
+  const now = Date.now();
+  const okUids = (list) => (Array.isArray(list) ? list.filter((u) => typeof u === 'string' && uidOk(u)).slice(0, 60) : []);
+
+  const scenes = (Array.isArray(data.scenes) ? data.scenes : []).slice(0, 40);
+  for (const s of scenes) sceneIds.set(String(s?.id), 'rpgn:' + rid(10));
+  scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog) }));
+
+  const st = data.state || {};
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+
+  for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
+    const id = 'rpgc:' + rid(12);
+    charIds.set(String(c?.id), id);
+    const raw = { ...(c?.d && typeof c.d === 'object' ? c.d : {}) };
+    raw.img = typeof raw.img === 'string' && raw.img ? imgId(raw.img) : '';
+    const d = cleanChar(raw);
+    if (!d.img) delete d.img;
+    recs.push({ k: 'rpgc', id, cp: cpId, uid: typeof c?.uid === 'string' && uidOk(c.uid) ? c.uid : me, d });
+  }
+  const charUid = new Map(recs.filter((r) => r.k === 'rpgc').map((r) => [r.id, r.uid]));
+
+  for (const t of (Array.isArray(data.tokens) ? data.tokens : []).slice(0, 400)) {
+    const base = { k: 'rpgk', id: 'rpgk:' + rid(12), cp: cpId, sc: sceneIds.get(String(t?.sc)) || 'main', x: num(t?.x, 0, 200), y: num(t?.y, 0, 200), sz: num(t?.sz, 1, 6, 1), hid: !!t?.hid };
+    if (['a', 'e', 'n'].includes(t?.side)) base.side = t.side;
+    if (typeof t?.img === 'string' && t.img) {
+      const im = imgId(t.img);
+      if (im) base.img = im;
+    }
+    if (t?.cid) {
+      const cid = charIds.get(String(t.cid));
+      if (!cid) continue;
+      recs.push({ ...base, uid: charUid.get(cid) || me, cid });
+    } else if (t?.npc && typeof t.npc === 'object') {
+      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: cleanNpc(t.npc) });
+    }
+  }
+
+  (Array.isArray(data.diary) ? data.diary : []).slice(0, 300).forEach((e, i) => {
+    const rec = { k: 'rpgd', id: 'rpgd:' + rid(10), cp: cpId, t: e?.t === 'handout' ? 'handout' : 'sessao', n: num(e?.n, 0, 9999), title: str(e?.title, 80) || 'Sem título', text: str(e?.text, 6000), rev: !!e?.rev, to: okUids(e?.to), ts: num(e?.ts, 0, 8.64e15, now + i) };
+    if (typeof e?.img === 'string' && e.img) {
+      const im = imgId(e.img);
+      if (im) rec.img = im;
+    }
+    recs.push(rec);
+  });
+
+  const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };
+  return { cp, recs: [cp, ...recs], counts: { scenes: scenes.length, chars: charIds.size, tokens: recs.filter((r) => r.k === 'rpgk').length, diary: recs.filter((r) => r.k === 'rpgd').length } };
+}
+
+// uma ficha avulsa: devolve a ficha limpa (com o sprite já trocado pelo id novo, se veio um)
+export function buildCharacterImport(data, { cleanChar, imgId = () => '' }) {
+  const raw = { ...(data.d && typeof data.d === 'object' ? data.d : {}) };
+  raw.img = typeof raw.img === 'string' && raw.img ? imgId(raw.img) : '';
+  const d = cleanChar(raw);
+  if (!d.img) delete d.img;
+  d.on = false;
+  return d;
+}

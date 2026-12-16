@@ -1,0 +1,13 @@
+{
+  "appId": "app.rpgzitos",
+  "appName": "RPGzitos",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  }
+}

@@ -1,0 +1,492 @@
+// Telas novas da mesa: lobby de campanhas, cenas, névoa de guerra, gerador de encontros e tesouro, diário e
+// handouts, e backup (exportar e importar). Tudo se pendura em "T" (o mesmo objeto que table.js e panels.js usam).
+import * as R from './rules.js';
+import * as B from './backup.js';
+import * as G from './gen.js';
+import { SYSTEMS, DEFAULT_SYSTEM, systemList, systemOf, systemTitle } from './systems.js';
+
+const MAX_IMG = 8 * 1024 * 1024;
+const IMG_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']; // SVG fica de fora de propósito
+
+export function installExtras(T) {
+  const { h, api, S, ic, btn, me, add } = T;
+  const gm = () => T.isGm();
+  const stateIdOf = (cpId) => (cpId === T.MAIN ? 'rpgs' : 'rpgs:' + cpId);
+  const inCp = (k, cpId) => api.recs(k).filter((r) => T.cpOf(r) === cpId);
+  const userName = (uid) => api.user(uid)?.name || 'Alguém';
+  const slug = (s) =>
+    String(s || 'sem nome')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^A-Za-z0-9 ._-]+/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 50) || 'sem nome';
+  const field = (label, node) => h('label', 'rt-f', h('span', null, label), node);
+  const note = (text) => h('p', 'muted rt-note-s', text);
+
+  // ------------------------------------------------------------ arquivos
+  const pickFile = (accept) =>
+    new Promise((resolve) => {
+      const f = h('input', { type: 'file', accept });
+      f.onchange = () => resolve(f.files[0] || null);
+      f.oncancel = () => resolve(null);
+      f.click();
+    });
+  const blobToB64 = (blob) =>
+    new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+      fr.onerror = () => reject(fr.error);
+      fr.readAsDataURL(blob);
+    });
+  const b64ToBlob = (b64, type) => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type });
+  };
+  // guarda as imagens do arquivo importado e devolve chave -> id novo
+  async function importImages(images) {
+    const map = new Map();
+    if (!images || typeof images !== 'object') return map;
+    for (const [key, v] of Object.entries(images).slice(0, 200)) {
+      if (!v || typeof v.data !== 'string' || !IMG_TYPES.includes(v.type) || v.data.length > MAX_IMG * 1.4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.data)) continue;
+      try {
+        const blob = b64ToBlob(v.data, v.type);
+        if (blob.size > MAX_IMG) continue;
+        map.set(key, await api.addFile(new File([blob], 'img', { type: v.type })));
+      } catch {
+        /* imagem estragada: fica sem imagem */
+      }
+    }
+    return map;
+  }
+  // chaves "img:N" -> arquivo; devolve { key(id), collect() } para embutir as imagens no backup
+  function imageBag(include) {
+    const ids = new Map();
+    return {
+      key(id) {
+        if (!include || typeof id !== 'string' || !id) return '';
+        if (!ids.has(id)) ids.set(id, 'img:' + (ids.size + 1));
+        return ids.get(id);
+      },
+      async collect() {
+        const out = {};
+        let missing = 0;
+        for (const [id, key] of ids) {
+          let blob = null;
+          try {
+            blob = await api.getBlob(id, api.gm());
+          } catch {
+            /* sem a imagem */
+          }
+          if (!blob || !IMG_TYPES.includes(blob.type) || blob.size > MAX_IMG) {
+            missing++;
+            continue;
+          }
+          out[key] = { type: blob.type, data: await blobToB64(blob) };
+        }
+        return { images: out, missing };
+      },
+    };
+  }
+
+  // ------------------------------------------------------------ exportar
+  async function exportCampaign(cp, withImages) {
+    const bag = imageBag(withImages);
+    const sys = systemOf(cp.sys);
+    const chars = inCp('rpgc', cp.id).map((r) => ({ id: r.id, uid: r.uid, ownerName: userName(r.uid), d: sys.cleanChar(r.d) }));
+    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id) }, bag.key);
+    const { images, missing } = await bag.collect();
+    pack.images = images;
+    const text = JSON.stringify(pack);
+    if (text.length > B.MAX_BACKUP_CHARS) return api.toast('O arquivo passou de 60 MB: exporte sem as imagens');
+    api.download(`RPGzitos ${slug(cp.name)}.json`, new Blob([text], { type: 'application/json' }));
+    api.toast(`Campanha exportada${missing ? ` (${missing} imagem(ns) não estavam disponíveis neste PC)` : ''}`);
+  }
+  T.exportCampaignDialog = (cp) => {
+    let withImages = true;
+    const m = T.modal('Exportar campanha', h('div', 'rt-wiz',
+      h('p', null, `Salva "${cp.name}" num arquivo: fichas, cenas, mapas, tokens, névoa e diário. Para restaurar, use "Importar campanha" na lista de campanhas.`),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: true, onchange: (e) => (withImages = e.target.checked) }), 'Incluir as imagens (mapas, sprites, handouts): o arquivo fica maior'),
+      btn('rt-btn primary', 'download', 'Exportar', async () => { m.close(); await exportCampaign(cp, withImages); })));
+  };
+  T.exportChar = async (c) => {
+    const bag = imageBag(true);
+    const pack = B.packCharacter({ sys: T.sys.id, d: c.d, imgKey: bag.key(c.d.img) });
+    pack.images = (await bag.collect()).images;
+    api.download(`Ficha ${slug(c.d.name)}.json`, new Blob([JSON.stringify(pack)], { type: 'application/json' }));
+    api.toast('Ficha exportada');
+  };
+
+  // ------------------------------------------------------------ importar
+  async function readBackup() {
+    const f = await pickFile('.json,application/json');
+    if (!f) return null;
+    if (f.size > B.MAX_BACKUP_CHARS) return void api.toast('O arquivo é grande demais (passa de 60 MB)');
+    const res = B.parseBackup(await f.text());
+    if (res.err) return void api.toast(res.err);
+    return res.data;
+  }
+  T.importCharFile = async () => {
+    const data = await readBackup();
+    if (!data) return;
+    if (data.type !== 'character') return api.toast('Esse arquivo é de uma campanha. Importe pela lista de campanhas.');
+    if (data.sys !== T.sys.id) return api.toast(`Essa ficha é do sistema "${String(data.sys).slice(0, 30)}", e esta campanha usa ${T.sys.name}`);
+    const imgs = await importImages(data.images);
+    const d = B.buildCharacterImport(data, { cleanChar: T.sys.cleanChar, imgId: (k) => imgs.get(k) || '' });
+    d.player = d.player || me.name;
+    d.on = !T.myChars().some((x) => x.d.on);
+    const id = 'rpgc:' + R.rid(12);
+    api.put({ k: 'rpgc', id, cp: S.cp, uid: me.id, d: T.sys.cleanChar(d) });
+    S.cid = id;
+    api.toast(`${d.name || 'Personagem'} importado`);
+    T.go('ficha');
+  };
+  async function importCampaignFile() {
+    if (!gm()) return;
+    const data = await readBackup();
+    if (!data) return;
+    if (data.type !== 'campaign') return api.toast('Esse arquivo é de uma ficha. Importe pela aba Ficha de uma campanha.');
+    const sys = systemOf(data.sys);
+    const users = api.users();
+    const dry = B.buildImport(data, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: (id) => typeof id === 'string' && Object.hasOwn(SYSTEMS, id), uidOk: (u) => users.some((x) => x.id === u), me: me.id });
+    if (dry.err) return api.toast(dry.err);
+    const nImg = Object.keys(data.images || {}).length;
+    const m = T.modal('Importar campanha', h('div', 'rt-wiz',
+      h('p', null, h('b', null, dry.cp.name), ` · ${systemTitle(sys)}`),
+      h('p', 'muted', `${dry.counts.chars} personagem(ns), ${dry.counts.scenes + 1} cena(s), ${dry.counts.tokens} token(s), ${dry.counts.diary} entrada(s) do diário, ${nImg} imagem(ns).`),
+      note('Vira uma campanha nova: nada do que já existe é trocado. Fichas de quem não está neste servidor passam a ser suas (do Mestre).'),
+      btn('rt-btn primary', 'upload', 'Importar', async () => {
+        m.close();
+        const imgs = await importImages(data.images);
+        const fin = B.buildImport(data, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: (id) => typeof id === 'string' && Object.hasOwn(SYSTEMS, id), uidOk: (u) => users.some((x) => x.id === u), me: me.id, imgId: (k) => imgs.get(k) || '' });
+        if (fin.err) return api.toast(fin.err);
+        for (const r of fin.recs) api.put(r);
+        api.toast(`Campanha "${fin.cp.name}" importada`);
+        T.renderTab();
+      })));
+  }
+
+  // ------------------------------------------------------------ lobby de campanhas
+  function campaignCard(c) {
+    const sys = systemOf(c.sys);
+    const chars = inCp('rpgc', c.id).length;
+    const sessions = inCp('rpgd', c.id).filter((e) => e.t === 'sessao').length;
+    const scenes = inCp('rpgn', c.id).length + 1;
+    const who = c.pl?.length ? c.pl.map(userName).join(', ') : 'Todos do servidor';
+    return h('div', 'rt-cpcard',
+      h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
+      c.desc && h('p', 'muted', c.desc),
+      h('div', 'rt-cpmeta', h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
+      h('div', 'rt-row',
+        btn('rt-btn primary', 'swords', 'Entrar', () => T.enter(c.id)),
+        gm() && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
+        gm() && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportCampaignDialog(c)),
+        gm() && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => deleteCampaign(c))));
+  }
+  T.renderLobby = (body) => {
+    const list = T.campaigns().filter(T.canSeeCp).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    body.replaceChildren(h('div', 'rt-lobby',
+      h('div', 'rt-lobby-h',
+        h('div', null, h('h2', null, 'Suas mesas'), h('p', 'muted', gm() ? 'Cada campanha tem o próprio sistema, jogadores, mapas, fichas e diário. Você pode mestrar quantas quiser.' : 'Escolha a campanha em que você vai jogar.')),
+        gm() && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Nova campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'upload', 'Importar campanha', importCampaignFile))),
+      list.length
+        ? h('div', 'rt-cards', list.map(campaignCard))
+        : h('div', 'rt-empty big', h('b', null, gm() ? 'Nenhuma campanha ainda.' : 'O Mestre ainda não te colocou em nenhuma campanha.'), h('span', null, gm() ? 'Crie a primeira: você escolhe o sistema de RPG, quem joga e a história do mundo.' : 'Quando ele criar uma campanha para você, ela aparece aqui.'), gm() && btn('rt-btn primary', 'plus', 'Criar campanha', () => T.campaignDialog()))));
+  };
+  T.campaignDialog = (cp) => {
+    if (!gm()) return;
+    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, all: !cp?.pl?.length, pl: new Set(cp?.pl || []) };
+    const users = api.users().filter((u) => u.id !== me.id);
+    const box = h('div', 'rt-wiz');
+    const m = T.modal(cp ? 'Editar campanha' : 'Nova campanha', box);
+    const draw = () => {
+      const sys = systemOf(st.sys);
+      box.replaceChildren(
+        field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
+        field('Sistema de RPG', cp
+          ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
+          : h('select', { class: 'rt-sel', onchange: (e) => { st.sys = e.target.value; draw(); } }, systemList().map((x) => h('option', { value: x.id, selected: x.id === st.sys }, systemTitle(x))))),
+        h('p', 'muted', sys.desc),
+        field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
+        h('div', 'rt-f', h('span', null, 'Quem joga'),
+          h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', checked: st.all, onchange: () => { st.all = true; draw(); } }), 'Todos do servidor'),
+          h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', checked: !st.all, onchange: () => { st.all = false; draw(); } }), 'Só estas pessoas'),
+          !st.all && (users.length
+            ? h('div', 'rt-chips', users.map((u) => h('label', { class: 'rt-chip' + (st.pl.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.pl.has(u.id), onchange: (e) => { e.target.checked ? st.pl.add(u.id) : st.pl.delete(u.id); draw(); } }), u.name)))
+            : h('div', 'muted', 'Ninguém além de você apareceu neste servidor ainda.')),
+          !st.all && note('Quem não está na lista não vê esta campanha. Outras pessoas podem ser incluídas depois.')),
+        btn('rt-btn primary', 'check', cp ? 'Salvar' : 'Criar campanha', () => {
+          const name = st.name.trim().slice(0, 60);
+          if (!name) return api.toast('Dê um nome à campanha');
+          const pl = st.all ? [] : [...st.pl].slice(0, 60);
+          if (!st.all && !pl.length) return api.toast('Escolha quem joga, ou marque "Todos do servidor"');
+          const id = cp?.id || 'rpgm:' + R.rid(10);
+          api.put({ k: 'rpgm', id, name, sys: st.sys, desc: st.desc.trim().slice(0, 400), pl, ts: cp?.ts || Date.now() });
+          m.close();
+          api.toast(cp ? 'Campanha salva' : `Campanha "${name}" criada`);
+          T.renderTab();
+        }),
+      );
+    };
+    draw();
+  };
+  async function deleteCampaign(c) {
+    const n = ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr'].reduce((s, k) => s + inCp(k, c.id).length, 0);
+    if (!(await window.askConfirm(`Apagar a campanha "${c.name}"?\n\nSomem para todos: ${n} registro(s) entre fichas, tokens, cenas, diário e rolagens. Não dá para desfazer: exporte antes se quiser guardar.`, { ok: 'Apagar tudo', danger: true }))) return;
+    for (const k of ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr']) for (const r of inCp(k, c.id)) api.put({ k, id: r.id, del: true });
+    if (api.get(stateIdOf(c.id))) api.put({ k: 'rpgs', id: stateIdOf(c.id), del: true });
+    if (!c.synthetic) api.put({ k: 'rpgm', id: c.id, del: true });
+    if (api.cp() === c.id) api.setCp('');
+    api.toast(`Campanha "${c.name}" apagada`);
+    T.renderTab();
+  }
+
+  // ------------------------------------------------------------ cenas
+  T.switchScene = (id) => {
+    if (!gm()) return;
+    const target = id === 'main' ? null : api.get(id);
+    if (id !== 'main' && !(target && target.k === 'rpgn' && T.cpOf(target) === S.cp)) return;
+    if (id === T.scId()) return;
+    if (T.state().combat?.on) {
+      api.toast('Encerre o combate antes de trocar de cena');
+      return T.renderTab();
+    }
+    const m = (target ? target.map : T.state().map) || {};
+    const cols = m.cols || 30, rows = m.rows || 20;
+    if (S.bring !== false) for (const t of T.tokRaw().filter((x) => x.cid)) api.put({ ...t, sc: id, x: R.clamp(t.x, 0, cols - (t.sz || 1)), y: R.clamp(t.y, 0, rows - (t.sz || 1)) });
+    T.putState({ sc: id });
+    api.toast('Cena: ' + (target?.name || T.state().sceneName || 'Cena inicial'));
+  };
+  async function deleteScene(sc) {
+    if (!(await window.askConfirm(`Apagar a cena "${sc.name}"?\n\nOs monstros e tokens dela também somem.`, { ok: 'Apagar', danger: true }))) return;
+    if (T.scId() === sc.id) T.putState({ sc: 'main' });
+    for (const t of T.recs('rpgk')) if (t.sc === sc.id) api.put({ k: 'rpgk', id: t.id, del: true });
+    api.put({ k: 'rpgn', id: sc.id, del: true });
+    T.renderTab();
+  }
+  T.sceneSection = () => {
+    const cur = T.scId();
+    const st = T.state();
+    const map = T.map();
+    const scenes = T.scenes();
+    let newName = '';
+    const rename = (cur0, apply) => {
+      const input = h('input', { class: 'rt-in', value: cur0, maxLength: 60 });
+      const go = () => {
+        const v = input.value.trim().slice(0, 60);
+        if (!v) return;
+        apply(v);
+        mm.close();
+        T.renderTab();
+      };
+      const mm = T.modal('Renomear cena', h('div', 'rt-wiz', input, btn('rt-btn primary', 'check', 'Salvar', go)));
+      input.onkeydown = (e) => e.key === 'Enter' && go();
+      input.focus();
+    };
+    const row = (id, name, onRename, onDelete) =>
+      h('div', 'rt-scrow' + (id === cur ? ' on' : ''),
+        h('b', null, name), id === cur && h('span', 'rt-tag ok', 'ativa'),
+        h('span', 'grow'),
+        id !== cur && btn('rt-chip', 'play', 'Ativar', () => T.switchScene(id), 'Mostrar esta cena para todos'),
+        btn('rt-chip', 'pencil', null, onRename, 'Renomear'),
+        onDelete && btn('rt-chip danger', 'x', null, onDelete, 'Apagar a cena'));
+    const create = (open) => {
+      const name = newName.trim().slice(0, 60) || `Cena ${scenes.length + 2}`;
+      const id = 'rpgn:' + R.rid(10);
+      api.put({ k: 'rpgn', id, cp: S.cp, name, ord: (scenes.at(-1)?.ord || 0) + 1, map: { cols: 30, rows: 20 }, fog: {} });
+      if (open) T.switchScene(id);
+      T.renderTab();
+    };
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+    file.onchange = () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      if (f.size > MAX_IMG) return api.toast('A imagem passa de 8 MB');
+      api.addFile(f).then((id) => {
+        T.putMap({ img: id });
+        api.toast('Mapa trocado');
+        T.renderTab();
+      });
+    };
+    return h('section', 'rt-sec', h('h3', null, 'Cenas e mapa'),
+      h('div', 'rt-sclist',
+        row('main', st.sceneName || 'Cena inicial', () => rename(st.sceneName || 'Cena inicial', (v) => T.putState({ sceneName: v }))),
+        scenes.map((sc) => row(sc.id, sc.name, () => rename(sc.name, (v) => api.put({ ...sc, name: v })), () => deleteScene(sc)))),
+      h('div', 'rt-row',
+        h('input', { class: 'rt-in grow', placeholder: 'Nova cena (ex.: Taverna, Masmorra)', maxLength: 60, oninput: (e) => (newName = e.target.value), onkeydown: (e) => e.key === 'Enter' && create(true) }),
+        btn('rt-btn primary', 'plus', 'Criar e abrir', () => create(true)), btn('rt-btn ghost', 'plus', 'Só criar', () => create(false))),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: S.bring !== false, onchange: (e) => (S.bring = e.target.checked) }), 'Ao trocar de cena, levar os personagens dos jogadores junto'),
+      h('h4', null, 'Mapa da cena ativa'),
+      h('div', 'rt-row', file, btn('rt-btn primary', 'image', map.img ? 'Trocar imagem do mapa' : 'Escolher imagem do mapa', () => file.click()), map.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { T.putMap({ img: '' }); T.renderTab(); })),
+      h('div', 'rt-row',
+        h('label', 'rt-f inline', h('span', null, 'Colunas'), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: map.cols || 30, onchange: (e) => T.putMap({ cols: R.clamp(R.int(e.target.value, 30), 5, 80) }) })),
+        h('label', 'rt-f inline', h('span', null, 'Linhas'), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: map.rows || 20, onchange: (e) => T.putMap({ rows: R.clamp(R.int(e.target.value, 20), 5, 80) }) })),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: !map.nogrid, onchange: (e) => T.putMap({ nogrid: !e.target.checked }) }), 'Mostrar a grade')),
+      note('Cada quadrado vale 1,5 m. A imagem é esticada para caber na grade: ajuste colunas e linhas até os quadrados baterem com o desenho.'),
+      h('div', 'rt-row',
+        btn('rt-btn ghost', 'users', 'Colocar todos os personagens no mapa', () => { for (const c of T.chars()) if (c.d.on || T.chars().filter((x) => x.uid === c.uid).length === 1) T.placeChar(c); api.toast('Personagens no mapa'); }),
+        btn('rt-btn ghost danger', 'x', 'Tirar todos os monstros', async () => { if (await window.askConfirm('Tirar todas as criaturas desta cena?', { ok: 'Tirar todas', danger: true })) for (const t of T.tokRaw()) if (t.npc) api.put({ k: 'rpgk', id: t.id, del: true }); })));
+  };
+
+  // ------------------------------------------------------------ névoa de guerra
+  T.fogControls = (compact) => {
+    const f = T.fogRaw();
+    const fc = T.fogCtx();
+    const set = (patch) => T.putFog({ ...T.fogRaw(), ...patch });
+    const all = (v) => new Uint8Array(fc.cols * fc.rows).fill(v);
+    const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
+    return h('div', 'rt-fogctl',
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.on, onchange: (e) => set({ on: e.target.checked }) }), 'Névoa ligada nesta cena'),
+      f.on && h('div', 'rt-row', h('label', null, 'Visão dos personagens (quadrados)'), T.stepper(fc.radius, (v) => set({ vis: R.clamp(v, 0, 12) }), '0 = só enxergam o que você revelar')),
+      f.on && h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.mem, onchange: (e) => set({ mem: e.target.checked }) }), 'Lembrar o que já foi visto (fica escurecido)'),
+      f.on && compact && h('div', 'rt-row', seg([['reveal', 'Revelar'], ['cover', 'Cobrir']], S.fogMode, (v) => { S.fogMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
+      f.on && compact && note('Arraste no mapa para pintar. O pincel é em quadrados.'),
+      f.on && h('div', 'rt-row',
+        btn('rt-chip', 'eye', 'Revelar tudo', () => T.putMasks(all(1), fc.m)),
+        btn('rt-chip', 'eye-off', 'Cobrir tudo', () => T.putMasks(all(0), all(0))),
+        f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0)))));
+  };
+  T.fogSection = () =>
+    h('section', 'rt-sec', h('h3', null, 'Névoa de guerra'),
+      note('Cobre o mapa da cena ativa. Você enxerga tudo (a névoa aparece fraca para você). Os jogadores só veem o que você revelar ou o que os personagens enxergam. Monstros em área coberta ficam fora da tela dos jogadores.'),
+      T.fogControls(false),
+      btn('rt-btn ghost', 'brush', 'Pintar a névoa no mapa', () => { S.tool = 'fog'; T.go('mesa'); }),
+      note('Escondido é só na tela: o RPGzitos não tem servidor, então os dados passam entre os apps. Serve para a mesa de amigos, não para impedir quem queira fuçar.'));
+
+  // ------------------------------------------------------------ gerador de encontros e tesouro
+  T.genSection = () => {
+    const D = T.D;
+    const party = T.chars().map((c) => c.d);
+    const g = (S.gen ||= { n: Math.max(1, party.length || 4), lv: party.length ? Math.round(party.reduce((s, c) => s + c.lv, 0) / party.length) : 1, diff: 'medio', group: '', q: '', rich: 'normal', enc: [], hidden: false, tre: null, who: '' });
+    const sec = h('section', 'rt-sec');
+    const groups = [...new Set(D.monsters.map((m) => m.g))];
+    const draw = () => {
+      const budget = G.budgetFor(g);
+      const cost = G.encounterCost(g.enc);
+      const roll = () => {
+        g.enc = G.buildEncounter(D.monsters, { budget, group: g.group, q: g.q });
+        if (!g.enc.length) api.toast('Nenhuma criatura cabe nesse filtro e dificuldade');
+        draw();
+      };
+      const encRows = g.enc.map((x, i) => h('div', 'rt-encrow',
+        h('b', null, x.m.n), h('small', null, `PV ${x.m.pv} · Def ${x.m.df} · poder ${G.monsterPower(x.m)}`),
+        h('span', 'grow'),
+        T.stepper(x.q, (v) => { if (v <= 0) g.enc.splice(i, 1); else x.q = R.clamp(v, 1, 20); draw(); }, 'Quantidade')));
+      const charOpts = T.chars();
+      sec.replaceChildren(
+        h('h3', null, 'Gerador de encontros e tesouro'),
+        note('O "poder" é uma estimativa do app (vida, defesa, dano e habilidades), não uma regra do livro: serve para começar de um encontro razoável e ajustar à mão.'),
+        h('div', 'rt-row', h('label', null, 'Jogadores'), T.stepper(g.n, (v) => { g.n = R.clamp(v, 1, 12); draw(); }), h('label', null, 'Nível'), T.stepper(g.lv, (v) => { g.lv = R.clamp(v, 1, 20); draw(); })),
+        h('div', 'rt-row',
+          h('select', { class: 'rt-sel', onchange: (e) => { g.diff = e.target.value; draw(); } }, G.DIFFS.map(([id, l]) => h('option', { value: id, selected: g.diff === id }, l))),
+          h('select', { class: 'rt-sel', onchange: (e) => { g.group = e.target.value; } }, h('option', { value: '' }, 'Qualquer tipo'), groups.map((x) => h('option', { value: x, selected: g.group === x }, x))),
+          h('input', { class: 'rt-in grow', placeholder: 'Filtrar (ex.: lobo, golem)', value: g.q, oninput: (e) => (g.q = e.target.value) })),
+        h('div', 'rt-row', btn('rt-btn primary', 'dices', g.enc.length ? 'Sortear de novo' : 'Sortear encontro', roll), h('span', 'muted', `Orçamento de poder: ${budget}`)),
+        g.enc.length ? h('div', 'rt-enc', encRows, h('div', 'rt-row', h('span', cost > budget ? 'rt-tag bad' : 'rt-tag ok', `Poder ${cost} de ${budget}`),
+          h('label', 'rt-check', h('input', { type: 'checkbox', checked: g.hidden, onchange: (e) => (g.hidden = e.target.checked) }), 'Entrar escondidos'),
+          btn('rt-btn primary', 'plus', 'Colocar no mapa', () => { for (const x of g.enc) T.addMonster(x.m, x.q, g.hidden); api.toast(G.encounterText(g.enc) + ' no mapa'); }))) : null,
+        h('h4', null, 'Tesouro'),
+        h('div', 'rt-row',
+          h('select', { class: 'rt-sel', onchange: (e) => (g.rich = e.target.value) }, G.RICHNESS.map(([id, l]) => h('option', { value: id, selected: g.rich === id }, l))),
+          btn('rt-btn primary', 'sparkles', g.tre ? 'Sortear de novo' : 'Sortear tesouro', () => { g.tre = G.buildTreasure(D, { lv: g.lv, rich: g.rich }); draw(); })),
+        g.tre && h('div', 'rt-enc',
+          h('div', 'rt-treasure', G.treasureText(g.tre)),
+          h('div', 'rt-row',
+            btn('rt-btn ghost', 'scroll', 'Anunciar na mesa', () => T.note('Tesouro encontrado: ' + G.treasureText(g.tre), 'narr')),
+            charOpts.length && h('select', { class: 'rt-sel', onchange: (e) => (g.who = e.target.value) }, h('option', { value: '' }, 'Dar a…'), charOpts.map((c) => h('option', { value: c.id, selected: g.who === c.id }, c.d.name || 'Sem nome'))),
+            charOpts.length && btn('rt-btn primary', 'check', 'Dar', () => {
+              const c = T.charById(g.who);
+              if (!c) return api.toast('Escolha um personagem');
+              const d = c.d;
+              const inv = d.inv.map((x) => ({ ...x }));
+              for (const it of g.tre.items) {
+                const have = inv.find((x) => R.norm(x.n) === R.norm(it.n));
+                if (have) have.q += it.q;
+                else inv.push({ n: it.n, q: it.q, eq: 0 });
+              }
+              T.putChar(c, { ...d, money: d.money + g.tre.coins, inv });
+              T.note(`${d.name || 'Personagem'} recebeu: ${G.treasureText(g.tre)}.`, 'sys');
+              api.toast('Entregue na ficha');
+            }))),
+      );
+    };
+    draw();
+    return sec;
+  };
+
+  // ------------------------------------------------------------ diário e handouts
+  const myEntries = () =>
+    T.recs('rpgd')
+      .filter((e) => gm() || (e.rev && (!e.to?.length || e.to.includes(me.id))))
+      .sort((a, b) => (b.t === 'sessao' ? (b.n || 0) - (a.n || 0) : 0) || (b.ts || 0) - (a.ts || 0));
+  function viewEntry(e) {
+    const img = h('img', { class: 'rt-handimg', hidden: true, alt: '' });
+    if (e.img) api.fileUrl(e.img, api.gm()).then((u) => u && ((img.src = u), (img.hidden = false)));
+    return T.modal(e.title, h('div', 'rt-wiz', h('div', 'rt-row', h('span', 'rt-tag', e.t === 'sessao' ? `Sessão${e.n ? ' ' + e.n : ''}` : 'Handout')), img, e.text ? T.prose(e.text) : h('div', 'muted', 'Sem texto.')), { wide: !!e.img });
+  }
+  T.showHandout = (id, fromNet) => {
+    const e = api.get(id);
+    if (!e || e.k !== 'rpgd' || T.cpOf(e) !== S.cp || S.lobby) return;
+    if (!gm() && !(e.rev && (!e.to?.length || e.to.includes(me.id)))) return;
+    if (fromNet) api.toast('O Mestre mostrou: ' + e.title);
+    viewEntry(e);
+  };
+  function editEntry(kind, e) {
+    const st = { title: e?.title || '', text: e?.text || '', n: e?.n || inCp('rpgd', S.cp).filter((x) => x.t === 'sessao').length + 1, img: e?.img || '', mode: e ? (e.rev ? (e.to?.length ? 'some' : 'all') : 'draft') : 'draft', to: new Set(e?.to || []) };
+    const users = api.users().filter((u) => u.id !== me.id);
+    const box = h('div', 'rt-wiz');
+    const m = T.modal((e ? 'Editar ' : 'Novo(a) ') + (kind === 'sessao' ? 'registro de sessão' : 'handout'), box, { wide: true });
+    const draw = () => box.replaceChildren(
+      h('div', 'rt-row', field('Título', h('input', { class: 'rt-in grow', value: st.title, maxLength: 80, oninput: (ev) => (st.title = ev.target.value) })),
+        kind === 'sessao' && field('Nº', h('input', { class: 'rt-in sm', type: 'number', min: 0, value: st.n, oninput: (ev) => (st.n = R.clamp(R.int(ev.target.value), 0, 9999)) }))),
+      field(kind === 'sessao' ? 'O que aconteceu' : 'Texto do handout', h('textarea', { class: 'rt-in', rows: 9, maxLength: 6000, value: st.text, placeholder: kind === 'sessao' ? 'Resumo da sessão, pistas, decisões, PNJs que apareceram…' : 'Carta, rumor, pergunta do enigma, notícia do mural…', oninput: (ev) => (st.text = ev.target.value) })),
+      h('div', 'rt-row', btn('rt-btn ghost', 'image', st.img ? 'Trocar imagem' : 'Anexar imagem', () => T.pickImage((id) => { st.img = id; draw(); }, 8)), st.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { st.img = ''; draw(); })),
+      h('div', 'rt-f', h('span', null, 'Quem vê'),
+        [['draft', 'Rascunho: só eu'], ['all', 'Todos da campanha'], ['some', 'Só algumas pessoas']].map(([v, l]) => h('label', 'rt-check', h('input', { type: 'radio', name: 'dmode', checked: st.mode === v, onchange: () => { st.mode = v; draw(); } }), l)),
+        st.mode === 'some' && h('div', 'rt-chips', users.length ? users.map((u) => h('label', { class: 'rt-chip' + (st.to.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.to.has(u.id), onchange: (ev) => { ev.target.checked ? st.to.add(u.id) : st.to.delete(u.id); draw(); } }), u.name)) : h('span', 'muted', 'Ninguém além de você neste servidor.'))),
+      note('Escondido é só na tela dos jogadores: o RPGzitos não tem servidor, então os dados passam entre os apps.'),
+      btn('rt-btn primary', 'check', 'Salvar', () => {
+        const title = st.title.trim().slice(0, 80);
+        if (!title) return api.toast('Dê um título');
+        if (st.mode === 'some' && !st.to.size) return api.toast('Escolha quem vê, ou use "Todos da campanha"');
+        const rec = { k: 'rpgd', id: e?.id || 'rpgd:' + R.rid(10), cp: S.cp, t: kind, n: kind === 'sessao' ? st.n : 0, title, text: st.text.slice(0, 6000), rev: st.mode !== 'draft', to: st.mode === 'some' ? [...st.to].slice(0, 60) : [], ts: e?.ts || Date.now() };
+        if (st.img) rec.img = st.img;
+        api.put(rec);
+        m.close();
+        T.renderTab();
+      }));
+    draw();
+  }
+  function entryCard(e) {
+    const who = e.to?.length ? 'Para: ' + e.to.map(userName).join(', ') : 'Todos';
+    return h('div', 'rt-entrycard',
+      h('div', 'rt-entry-h', h('b', null, e.title), e.t === 'sessao' && e.n ? h('span', 'rt-tag', 'Sessão ' + e.n) : null, gm() && h('span', 'rt-tag ' + (e.rev ? 'ok' : 'mid'), e.rev ? who : 'Rascunho'), e.img && ic('image')),
+      e.text && h('p', 'muted', e.text.length > 170 ? e.text.slice(0, 170) + '…' : e.text),
+      h('div', 'rt-row',
+        btn('rt-chip', 'book', 'Abrir', () => viewEntry(e)),
+        gm() && btn('rt-chip', 'pencil', 'Editar', () => editEntry(e.t, e)),
+        gm() && btn('rt-chip', e.rev ? 'eye-off' : 'eye', e.rev ? 'Esconder' : 'Revelar', () => { api.put({ ...e, rev: !e.rev, to: e.rev ? e.to : [] }); T.renderTab(); }, e.rev ? 'Voltar a rascunho' : 'Mostrar para todos da campanha'),
+        gm() && e.t === 'handout' && btn('rt-chip', 'screen-share', 'Mostrar à mesa', () => { if (!e.rev) api.put({ ...e, rev: true, to: [] }); api.send({ t: 'handout', id: e.id }); viewEntry(e); }, 'Abre agora na tela de quem pode ver'),
+        gm() && btn('rt-chip danger', 'x', null, async () => { if (await window.askConfirm(`Apagar "${e.title}"?`, { ok: 'Apagar', danger: true })) { api.put({ k: 'rpgd', id: e.id, del: true }); T.renderTab(); } }, 'Apagar')));
+  }
+  T.renderDiario = (body) => {
+    const list = myEntries();
+    const sessions = list.filter((e) => e.t === 'sessao');
+    const hands = list.filter((e) => e.t === 'handout');
+    body.replaceChildren(h('div', 'rt-diario',
+      h('div', 'rt-lobby-h', h('div', null, h('h2', null, 'Diário · ' + T.cpName()), h('p', 'muted', gm() ? 'Registre as sessões e entregue cartas, mapas e pistas aos jogadores quando fizer sentido.' : 'O que o Mestre registrou e entregou até agora.'))),
+      h('div', 'rt-fcols',
+        h('section', 'rt-sec', h('h3', null, 'Sessões', gm() && btn('rt-btn ghost sm', 'plus', 'Nova sessão', () => editEntry('sessao'))), sessions.length ? sessions.map(entryCard) : h('div', 'rt-empty', gm() ? 'Nenhuma sessão registrada.' : 'O Mestre ainda não revelou nenhuma sessão.')),
+        h('section', 'rt-sec', h('h3', null, 'Handouts', gm() && btn('rt-btn ghost sm', 'plus', 'Novo handout', () => editEntry('handout'))), hands.length ? hands.map(entryCard) : h('div', 'rt-empty', gm() ? 'Nenhum handout criado.' : 'Nada entregue ainda.')))));
+  };
+
+  // ------------------------------------------------------------ backup (aba Mestre)
+  T.backupSection = () =>
+    h('section', 'rt-sec', h('h3', null, 'Backup'),
+      note('Salva esta campanha inteira (fichas, cenas, mapas, tokens, névoa e diário) num arquivo. Para restaurar ou levar para outro servidor, use "Importar campanha" na lista de campanhas. Cada jogador também exporta a própria ficha na aba Ficha.'),
+      btn('rt-btn ghost', 'download', 'Exportar esta campanha', () => T.exportCampaignDialog(T.cp())));
+}

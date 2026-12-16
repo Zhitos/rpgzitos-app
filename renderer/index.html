@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' wss: https:">
+  <title>RPGzitos</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="linear.css">
+</head>
+<body>
+  <header id="titlebar">
+    <div class="tb-brand"><img class="logo" src="icon.png" alt="">RPGzitos</div>
+    <div class="tb-group" id="tbGroup"></div>
+    <button class="tb-update" id="tbUpdate" hidden><i data-icon="download" class="sm"></i><span id="tbUpdateText">Atualização pronta</span></button>
+    <div class="tb-status"><span id="connDot" class="dot"></span><span id="connText">Procurando amigos…</span></div>
+    <button class="tb-check-update" id="tbCheckUpdate" title="Procurar atualizações" hidden><i data-icon="refresh"></i></button>
+    <div class="tb-buttons" id="winButtons">
+      <button data-win="min" title="Minimizar"><i data-icon="minus"></i></button>
+      <button data-win="max" title="Maximizar"><i data-icon="square" class="sm"></i></button>
+      <button data-win="close" title="Fechar" class="close"><i data-icon="x"></i></button>
+    </div>
+  </header>
+
+  <!-- barra de ferramentas do PC (os botões da call vêm para cá pelo app.js) -->
+  <nav id="toolbar" hidden>
+    <span class="tool-sep" id="toolSepEnd"></span>
+    <button type="button" class="tool" id="tbAway" title="Ficar ausente"><i data-icon="moon"></i><span>Ausente</span></button>
+    <span class="grow"></span>
+    <button type="button" class="tool" id="tbRpg" data-rpg-session title="Mesa de RPG" hidden><i data-icon="dices"></i><span>Mesa RPG</span></button>
+    <button type="button" class="tool" id="tbBolao" title="Bolão do The Game Awards" hidden><i data-icon="trophy"></i><span>Bolão TGA</span></button>
+    <button type="button" class="tool" id="tbFriends" title="Amigos e mensagens privadas"><i data-icon="users"></i><span>Amigos</span><span class="badge" data-friends-badge hidden></span></button>
+    <button type="button" class="tool" id="tbInvite" title="Convidar amigos"><i data-icon="user-plus"></i><span>Convidar</span></button>
+    <button type="button" class="tool" id="tbServer" title="Perfil do servidor"><i data-icon="server"></i><span>Servidor</span></button>
+    <button type="button" class="tool" id="tbSettings" title="Configurações (Ctrl+,)"><i data-icon="settings"></i><span>Opções</span></button>
+  </nav>
+
+  <nav id="mobileNav">
+    <button type="button" data-pane="side"><i data-icon="hash"></i><span>Canais</span><b class="mn-dot" id="mnUnread" hidden></b></button>
+    <button type="button" data-pane="center" class="active"><i data-icon="message-square"></i><span>Conversa</span></button>
+    <button type="button" data-pane="right"><i data-icon="users"></i><span>Painel</span><b class="mn-dot call" id="mnCall" hidden></b></button>
+  </nav>
+
+  <div id="app">
+    <!-- ===== esquerda: grupo e canais ===== -->
+    <aside id="side">
+      <nav id="servers" aria-label="Servidores"></nav>
+      <div class="side-main">
+      <div class="group-card">
+        <div class="group-avatar" id="groupAvatar" title="Perfil do servidor">T</div>
+        <div class="group-info">
+          <div class="group-name" id="groupName" title="Perfil do servidor">Grupo</div>
+          <div class="group-sub" id="groupSub">1 online</div>
+          <div class="group-desc" id="groupDesc" hidden></div>
+        </div>
+        <button class="icon-btn" id="btnRpg" data-rpg-session title="Mesa de RPG" hidden><i data-icon="dices"></i></button>
+        <button class="icon-btn" id="btnBolao" title="Bolão do The Game Awards" hidden><i data-icon="trophy"></i></button>
+        <button class="icon-btn" id="btnFriends" title="Amigos e mensagens privadas"><i data-icon="users"></i><span class="badge dot-badge" data-friends-badge hidden></span></button>
+        <button class="icon-btn" id="btnServer" title="Perfil do servidor"><i data-icon="settings"></i></button>
+        <button class="icon-btn" id="btnInvite" title="Convidar amigos"><i data-icon="user-plus"></i></button>
+      </div>
+
+      <nav id="channels">
+        <div class="ch-head"><span>Canais de texto</span><button class="icon-btn sm" data-add="text" title="Criar canal de texto"><i data-icon="plus"></i></button></div>
+        <ul id="textList" class="ch-list"></ul>
+        <div class="ch-head"><span>Canais de voz</span><button class="icon-btn sm" data-add="voice" title="Criar canal de voz"><i data-icon="plus"></i></button></div>
+        <ul id="voiceList" class="ch-list"></ul>
+        <div id="catList"></div>
+        <button type="button" class="ghost sm add-cat" id="btnAddCat"><i data-icon="plus"></i>Nova categoria</button>
+      </nav>
+
+      <div id="voiceBar" hidden>
+        <div class="vb-info">
+          <div class="vb-status"><i data-icon="audio-lines"></i><span id="vbStatusText">Voz conectada</span><span class="ping" id="vbPing"></span></div>
+          <div class="vb-channel" id="vbChannel"></div>
+        </div>
+        <button class="icon-btn" id="vbStream" title="Transmitir tela"><i data-icon="screen-share"></i></button>
+        <button class="icon-btn" id="vbNoise" title="Supressão de ruído"><i data-icon="sparkles"></i></button>
+        <button class="icon-btn danger" id="vbLeave" title="Desconectar"><i data-icon="phone-off"></i></button>
+      </div>
+
+      <div class="me-card">
+        <span class="avatar" id="meAvatar"></span>
+        <div class="me-info"><div id="meName"></div><div class="me-sub" id="meSub">Online</div></div>
+        <button class="icon-btn" id="btnMute" title="Microfone"><i data-icon="mic"></i></button>
+        <button class="icon-btn" id="btnDeafen" title="Áudio"><i data-icon="headphones"></i></button>
+        <button class="icon-btn" id="btnSettings" title="Configurações"><i data-icon="settings"></i></button>
+      </div>
+      </div>
+    </aside>
+
+    <!-- ===== centro: canal aberto ===== -->
+    <main id="center">
+      <header id="viewHead">
+        <i id="viewIcon" data-icon="hash"></i>
+        <span id="viewTitle" title="Renomear canal"></span>
+        <button type="button" class="icon-btn sm" id="btnRenameCh" title="Editar canal"><i data-icon="pencil" class="sm"></i></button>
+        <span id="viewTopic" class="view-topic" hidden></span>
+        <span class="grow"></span>
+        <label class="chat-search" id="chatSearch" hidden><i data-icon="search" class="sm"></i><input id="chatSearchInput" placeholder="Buscar neste canal"><span id="chatSearchCount" class="muted small"></span></label>
+        <span id="viewSub" class="muted"></span>
+        <button type="button" class="icon-btn" id="btnChatSearch" title="Buscar mensagens (Ctrl+F)"><i data-icon="search"></i></button>
+      </header>
+
+
+      <section id="textView" class="view">
+        <div id="messages" class="chat-scroll"></div>
+        <div id="typing"></div>
+        <form id="composer" autocomplete="off">
+          <div id="pending"></div>
+          <div class="composer-row">
+            <label class="icon-btn" title="Anexar arquivo"><i data-icon="paperclip"></i><input type="file" id="fileInput" multiple hidden></label>
+            <textarea id="input" rows="1" maxlength="2000"></textarea>
+            <button type="button" class="icon-btn" id="btnEmoji" title="Emoji"><i data-icon="face-slightly-smiling-plus"></i></button>
+          </div>
+        </form>
+        <div id="dropHint" hidden><i data-icon="upload"></i>Solte para anexar</div>
+      </section>
+
+      <section id="voiceView" class="view" hidden>
+        <div id="nowPlaying" hidden>
+          <img id="npArt" alt="">
+          <div class="np-text"><b id="npTitle"></b><span id="npSub"></span></div>
+          <div class="np-eq"><span></span><span></span><span></span></div>
+          <button type="button" class="icon-btn" id="npMute" title="Mutar música (só para você)"><i data-icon="volume-2"></i></button>
+        </div>
+        <section id="stage"></section>
+        <div id="sndFeed"></div>
+        <footer id="controls">
+          <button class="ctl" id="ctlMute" title="Microfone"><i data-icon="mic"></i><span>Mic</span></button>
+          <button class="ctl" id="ctlDeafen" title="Áudio"><i data-icon="headphones"></i><span>Áudio</span></button>
+          <button class="ctl" id="ctlCam" title="Câmera"><i data-icon="video-off"></i><span>Câmera</span></button>
+          <button class="ctl" id="ctlStream" title="Transmitir tela"><i data-icon="screen-share"></i><span>Stream</span></button>
+          <button class="ctl" id="ctlStreamSwap" title="Trocar a janela ou tela transmitida" hidden><i data-icon="refresh"></i><span>Trocar</span></button>
+          <button class="ctl" id="ctlStreamCfg" title="Qualidade da stream" hidden><i data-icon="sliders"></i><span>Qualidade</span></button>
+          <button class="ctl" id="ctlMusic" title="Música"><i data-icon="list-music"></i><span>Música</span></button>
+          <button class="ctl" id="ctlSounds" title="Soundboard"><i data-icon="drum"></i><span>Sons</span></button>
+          <button class="ctl" id="ctlRpg" title="Mesa de RPG: mapa, fichas e dados"><i data-icon="dices"></i><span>RPG</span></button>
+          <button class="ctl" id="ctlNoise" title="Supressão de ruído"><i data-icon="sparkles"></i><span>Ruído</span></button>
+          <button class="ctl join" id="ctlCall"><i data-icon="phone"></i><span>Entrar</span></button>
+        </footer>
+      </section>
+
+      <section id="rpgSessionView" class="view rpg-session-view" hidden></section>
+    </main>
+
+    <!-- player do YouTube escondido e pequeno: só o som importa (vídeo pequeno = YouTube manda 144p, quase nada para decodificar) -->
+    <div id="ytBox" aria-hidden="true"><div id="ytPlayer"></div></div>
+
+    <!-- ===== direita: pessoas e música ===== -->
+    <aside id="right">
+      <nav class="tabs">
+        <button class="tab active" data-tab="people"><i data-icon="users"></i>Pessoas</button>
+        <button class="tab" data-tab="chat"><i data-icon="message-square"></i>Chat<span class="badge" id="callBadge" hidden></span></button>
+        <button class="tab" data-tab="music"><i data-icon="list-music"></i>Música</button>
+        <button class="tab" data-tab="sounds"><i data-icon="drum"></i>Sons</button>
+        <button class="tab" data-tab="bolao" hidden><i data-icon="trophy"></i>TGA</button>
+        <span class="tab-ink" id="tabInk"></span>
+      </nav>
+
+      <section class="pane" id="panePeople">
+        <ul id="peopleList" class="people"></ul>
+        <p class="hint" id="aloneHint">Ninguém mais online. Mande o convite para os amigos.</p>
+      </section>
+
+      <section class="pane" id="paneChat" hidden>
+        <div class="call-chat-head" id="callChatHead"></div>
+        <div id="callMessages" class="chat-scroll"></div>
+        <form id="callComposer" class="call-composer" autocomplete="off">
+          <textarea id="callInput" rows="1" maxlength="2000" placeholder="Mensagem para a call · /play música"></textarea>
+          <button type="button" class="icon-btn" id="callEmoji" title="Emoji"><i data-icon="face-slightly-smiling-plus"></i></button>
+        </form>
+      </section>
+
+      <section class="pane" id="paneMusic" hidden>
+        <div id="musicOff" class="music-off">
+          <i data-icon="list-music" class="big-icon"></i>
+          <p>Entre em um canal de voz para ouvir música junto com a galera.</p>
+        </div>
+        <div id="musicOn" hidden>
+          <div class="player">
+            <div class="media-box">
+              <img id="plArt" alt="" hidden>
+              <div id="mediaEmpty" class="media-empty"><i data-icon="disc-3"></i></div>
+            </div>
+            <div class="pl-meta">
+              <div class="pl-title" id="plTitle">Nada tocando</div>
+              <div class="pl-sub" id="plSub">Cole um link abaixo para começar</div>
+            </div>
+            <div class="pl-progress" id="plProgress"><div id="plBar"></div></div>
+            <div class="pl-times"><span id="plCur">0:00</span><span id="plDur">0:00</span></div>
+            <div class="pl-buttons">
+              <button class="icon-btn" id="plRestart" title="Voltar ao início"><i data-icon="skip-back"></i></button>
+              <button class="play-btn" id="plPlay" title="Tocar / pausar"><i data-icon="play"></i></button>
+              <button class="icon-btn" id="plSkip" title="Próxima"><i data-icon="skip-forward"></i></button>
+              <button class="icon-btn" id="plShuffle" title="Embaralhar a fila"><i data-icon="shuffle"></i></button>
+              <button class="icon-btn" id="plAuto" title="Autoplay: quando a fila acabar, toca músicas parecidas"><i data-icon="infinity"></i></button>
+              <span class="pl-vol"><button type="button" class="icon-btn" id="plMute" title="Mutar música (só para você)"><i data-icon="volume-2"></i></button><input type="range" id="plVol" min="0" max="100" title="Volume da música para você"></span>
+            </div>
+          </div>
+
+          <div class="search-wrap">
+            <form id="addForm" class="add-form" autocomplete="off">
+              <i data-icon="search"></i>
+              <input id="addInput" placeholder="Buscar música ou colar link (YouTube Music, Spotify, Deezer)">
+            </form>
+            <ul id="searchResults" class="results" hidden></ul>
+          </div>
+
+          <div class="queue-head"><span>Próximas</span><span id="queueCount"></span></div>
+          <ul id="queue"></ul>
+          <p class="hint" id="queueEmpty">A fila está vazia.</p>
+        </div>
+      </section>
+
+      <section class="pane bol-pane" id="paneBolao" hidden>
+        <div class="bol-top">
+          <div class="bol-title"><b>Bolão · The Game Awards 2026</b><small class="muted" id="bolClock"></small></div>
+          <div class="bol-rank" id="bolRank"></div>
+          <div class="bol-bar">
+            <div class="bol-mode" role="group" aria-label="Modo"><button type="button" data-mode="vote">Votar</button><button type="button" data-mode="mark">Marcar vencedor</button></div>
+            <span class="muted small" id="bolInfo"></span>
+          </div>
+          <p class="muted small bol-hint" id="bolHint"></p>
+        </div>
+        <div class="bol-list" id="bolList"></div>
+      </section>
+
+      <section class="pane" id="paneSounds" hidden>
+        <div class="sounds-head">
+          <label class="pl-vol" title="Volume dos sons para você"><i data-icon="volume-2"></i><input type="range" id="sndVol" min="0" max="100"></label>
+          <label class="primary sm"><i data-icon="plus" class="sm"></i>Adicionar som<input type="file" id="sndFile" accept="audio/*,video/*" multiple hidden></label>
+        </div>
+        <p class="hint" id="soundsHint">Clique num som para tocar para todo mundo na call.</p>
+        <div id="soundGrid"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- barra de status do PC -->
+  <footer id="statusBar" hidden>
+    <span class="sb-item" id="sbVoice"></span>
+    <span class="sb-item" id="sbPtt" hidden></span>
+    <span class="grow"></span>
+    <span class="sb-item" id="sbVersion"></span>
+  </footer>
+
+
+  <!-- ===== tela de entrada ===== -->
+  <div id="setup" class="overlay" hidden>
+    <div class="ob">
+      <!-- lado esquerdo: o que é o rpgzitos -->
+      <section class="ob-hero">
+        <div class="ob-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <img class="ob-logo" src="icon.png" alt="">
+        <h1>RPGzitos</h1>
+        <p class="ob-tag">O cantinho da sua galera. Direto entre vocês, sem servidor no meio.</p>
+        <ul class="ob-feats">
+          <li><i data-icon="phone"></i><div><b>Call e stream</b><span>Voz limpa, câmera e tela em até 1440p.</span></div></li>
+          <li><i data-icon="list-music"></i><div><b>Música junto</b><span>Todo mundo ouve no mesmo ponto, com fila e autoplay.</span></div></li>
+        </ul>
+        <p class="ob-free">De graça, sem anúncio e sem conta em site nenhum.</p>
+      </section>
+
+      <!-- lado direito: dois passos -->
+      <form class="ob-form" id="setupForm">
+        <div class="ob-steps" id="obSteps"><span class="on"></span><span></span></div>
+
+        <div class="ob-step" data-step="1">
+          <h2>Crie seu perfil</h2>
+          <p class="muted">Leva 10 segundos. Dá para mudar tudo depois.</p>
+          <div class="ob-preview">
+            <span class="ob-av" id="obAv">?</span>
+            <div><b id="obName">Seu nome</b><span>É assim que a galera vai te ver</span></div>
+          </div>
+          <div class="google-row" data-google hidden>
+            <button type="button" class="google-btn" id="suGoogle"><span class="g-logo"></span><span>Entrar com Google</span></button>
+            <div class="google-acc" id="suGoogleAcc" hidden></div>
+            <div class="or"><span>ou só escolha um nome</span></div>
+          </div>
+          <label>Seu nome<input id="suName" maxlength="32" required autofocus placeholder="Como te chamam?"></label>
+          <label>Sua cor<div class="colors" id="suColors"></div></label>
+          <p class="invite-note" id="suInviteNote" hidden>Você recebeu um convite. É só escolher seu nome.</p>
+        </div>
+
+        <div class="ob-step" data-step="2" hidden>
+          <h2>Seu servidor</h2>
+          <p class="muted">Depois dá para ter vários e trocar pelos ícones da esquerda.</p>
+          <div class="ob-modes" id="suSeg">
+            <label><input type="radio" name="suMode" value="new" checked><span><i data-icon="plus"></i><b>Criar</b><small>Um servidor novo, você é o dono</small></span></label>
+            <label><input type="radio" name="suMode" value="join"><span><i data-icon="user-plus"></i><b>Tenho convite</b><small>Entrar no servidor de um amigo</small></span></label>
+            <label><input type="radio" name="suMode" value="discord"><span><i data-icon="download"></i><b>Vim do Discord</b><small>Trazer canais e cargos de lá</small></span></label>
+          </div>
+          <label id="suGroupLabel">Nome do servidor<input id="suGroup" maxlength="32" placeholder="Ex.: Os Brabos"></label>
+          <label id="suCodeLabel" hidden>Link ou código de convite<input id="suCode" placeholder="RPGZITOS-…" autocomplete="off"></label>
+          <div id="suDiscordBox" hidden>
+            <label>Link do modelo do servidor<input id="suDiscord" placeholder="https://discord.new/…" autocomplete="off"></label>
+            <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link. Vêm o nome, as categorias, os canais e os cargos. Mensagens e membros não vêm.</p>
+          </div>
+        </div>
+
+        <p class="error" id="suError"></p>
+        <div class="ob-actions">
+          <button type="button" class="ghost" id="obBack" hidden>Voltar</button>
+          <button class="primary wide" id="obNext">Continuar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== modais ===== -->
+  <dialog id="dmDlg" class="dm-dlg">
+    <div class="dm-wrap">
+      <aside class="dm-side">
+        <div class="dm-side-head">
+          <h2>Amigos</h2>
+          <button type="button" class="icon-btn sm" id="dmNewGroup" title="Novo grupo de DM"><i data-icon="plus"></i></button>
+          <button type="button" class="icon-btn sm" data-close title="Fechar"><i data-icon="x"></i></button>
+        </div>
+        <div id="dmList" class="dm-list"></div>
+      </aside>
+      <section class="dm-main">
+        <div class="dm-head-row">
+          <button type="button" class="icon-btn sm" id="dmBack" title="Conversas"><i data-icon="chevron-right" class="flip"></i></button>
+          <header id="dmHead" class="dm-head"></header>
+        </div>
+        <div id="dmMsgs" class="dm-msgs"></div>
+        <div id="dmTyping" class="dm-typing muted small"></div>
+        <form id="dmForm" class="dm-form"><input id="dmInput" maxlength="2000" autocomplete="off" placeholder="Escolha uma conversa" disabled></form>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="dcImpDlg">
+    <h2>Importar mensagens do Discord</h2>
+    <ol class="dc-steps small">
+      <li>Abra <a href="https://discord.com/developers/applications" target="_blank">discord.com/developers/applications</a>, clique em <b>New Application</b> e vá em <b>Bot</b>.</li>
+      <li>Ligue <b>Message Content Intent</b> e clique em <b>Reset Token</b> para copiar o token.</li>
+      <li>Em <b>OAuth2 → URL Generator</b>, marque <b>bot</b> e as permissões <b>View Channels</b> e <b>Read Message History</b>. Abra o link gerado e adicione o bot ao seu servidor.</li>
+      <li>Cole o token aqui. Ele fica só na memória enquanto importa: não é salvo nem vai para ninguém além do Discord.</li>
+    </ol>
+    <label>Token do bot<span class="code-box"><input id="dcToken" type="password" autocomplete="off" spellcheck="false"><button type="button" class="primary" id="dcConnect">Conectar</button></span></label>
+    <div id="dcPick" hidden>
+      <label>Servidor do Discord<select id="dcGuild"></select></label>
+      <div class="dc-chans" id="dcChans"></div>
+      <label class="check"><input type="checkbox" id="dcFiles" checked> Baixar imagens e anexos (até 8 MB cada)</label>
+    </div>
+    <p class="small" id="dcStatus"></p>
+    <div class="dc-bar" id="dcBarBox" hidden><div id="dcBar"></div></div>
+    <p class="error" id="dcError"></p>
+    <menu><button type="button" class="ghost" id="dcClose">Fechar</button><button type="button" class="primary" id="dcGo" hidden>Importar</button></menu>
+  </dialog>
+
+  <dialog id="newSrvDlg">
+    <form id="newSrvForm">
+      <h2>Novo servidor</h2>
+      <p class="muted">Você continua nos servidores em que já está. Dá para trocar pelos ícones da esquerda.</p>
+      <div class="seg">
+        <label><input type="radio" name="nsMode" value="create" checked><span>Criar</span></label>
+        <label><input type="radio" name="nsMode" value="join"><span>Entrar com convite</span></label>
+        <label><input type="radio" name="nsMode" value="discord"><span>Importar do Discord</span></label>
+      </div>
+      <div data-ns="create"><label>Nome do servidor<input id="nsName" maxlength="32" placeholder="Os Brabos"></label></div>
+      <div data-ns="join" hidden><label>Link ou código de convite<input id="nsCode" autocomplete="off" placeholder="RPGZITOS-XXXX-…"></label></div>
+      <div data-ns="discord" hidden>
+        <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link. Vêm o nome, as categorias, os canais e os cargos. Mensagens e membros não vêm: mande o convite do rpgzitos para a galera.</p>
+        <label>Link do modelo<span class="code-box"><input id="nsDiscord" autocomplete="off" placeholder="https://discord.new/…"><button type="button" class="ghost" id="nsDiscordLoad">Ver</button></span></label>
+        <p class="small" id="nsPreview" hidden></p>
+      </div>
+      <p class="error small" id="nsError"></p>
+      <menu><button type="button" class="ghost" data-close>Cancelar</button><button class="primary" id="nsGo">Criar servidor</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="bolCall" class="bol-call">
+    <div class="bol-call-icon"><i data-icon="trophy"></i></div>
+    <h2>VOTE NO TGA</h2>
+    <p class="muted" id="bolCallSub"></p>
+    <menu><button class="ghost" data-later>Depois</button><button class="primary" data-go>Votar agora</button></menu>
+  </dialog>
+  <dialog id="inviteDlg">
+    <h2>Convidar amigos</h2>
+    <p class="muted">Mande o app RPGzitos e este código. Quem tiver o código entra no grupo, então mande só para quem você confia.</p>
+    <label>Link de convite<span class="code-box"><input id="inviteLink" readonly><button class="primary" id="btnCopyLink"><i data-icon="link"></i>Copiar link</button></span></label>
+    <label>Ou o código<span class="code-box"><input id="inviteCode" readonly><button class="ghost" id="btnCopyCode"><i data-icon="copy"></i>Copiar</button></span></label>
+    <menu><button class="ghost" data-close>Fechar</button></menu>
+  </dialog>
+
+  <dialog id="serverDlg">
+    <h2>Perfil do servidor</h2>
+    <p class="muted">Todo mundo do grupo vê as mudanças.</p>
+    <div class="srv-preview" id="srvPreview"></div>
+    <label>Nome<input id="srvName" maxlength="32"></label>
+    <label>Descrição <small class="muted" id="srvDescCount"></small><textarea id="srvDesc" maxlength="200" rows="3" placeholder="Sobre o que é o grupo?"></textarea></label>
+    <div class="pf-media">
+      <button type="button" class="ghost sm" id="srvIconBtn"><i data-icon="image"></i>Trocar ícone</button>
+      <button type="button" class="ghost sm" id="srvIconDel" hidden>Remover ícone</button>
+      <button type="button" class="ghost sm" id="srvBannerBtn"><i data-icon="image"></i>Trocar banner</button>
+      <button type="button" class="ghost sm" id="srvBannerDel" hidden>Remover banner</button>
+      <input type="file" id="srvFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+    </div>
+    <small class="muted">GIF animado funciona. Até 6 MB.</small>
+    <label class="inline">Cor do ícone <input type="color" id="srvColor"></label>
+    <h3 class="srv-sec">Emojis do grupo</h3>
+    <p class="muted small">Use no chat e nas reações com :nome:. Imagem até 512 KB (GIF animado funciona).</p>
+    <div class="emo-add"><input id="srvEmoName" maxlength="32" placeholder="nome_do_emoji"><button type="button" class="ghost sm" id="srvEmoAdd"><i data-icon="plus"></i>Escolher imagem</button></div>
+    <input type="file" id="srvEmoFile" accept="image/png,image/gif,image/webp,image/jpeg" hidden>
+    <div class="emo-list" id="srvEmojis"></div>
+    <div id="srvRpgBox" hidden>
+      <h3 class="srv-sec">Mesa de RPG</h3>
+      <label class="check"><input type="checkbox" id="srvRpgOn"> Mostrar a mesa de RPG neste servidor</label>
+      <p class="muted small">Desligada, o botão da mesa some para todo mundo. As fichas e o mapa ficam guardados para quando ligar de novo.</p>
+    </div>
+    <div id="srvAdmin"></div>
+    <h3 class="srv-sec">Vindo do Discord?</h3>
+    <p class="muted small">Traga o histórico de mensagens (com imagens) de um servidor do Discord usando um bot seu.</p>
+    <button type="button" class="ghost" id="btnDcImport"><i data-icon="download"></i>Importar mensagens do Discord</button>
+    <menu><button class="ghost" data-close>Cancelar</button><button class="primary" id="srvSave">Salvar</button></menu>
+  </dialog>
+
+  <dialog id="channelDlg" class="ch-dlg">
+    <h2 id="chDlgTitle">Criar canal</h2>
+    <div class="ch-tabs" id="chDlgTabs">
+      <button type="button" data-tab="geral" class="on"><i data-icon="settings" class="sm"></i>Geral</button>
+      <button type="button" data-tab="perms"><i data-icon="shield-check" class="sm"></i>Permissões</button>
+    </div>
+    <div id="chDlgGeral" class="ch-pane">
+      <label>Nome<input id="chDlgName" maxlength="40"></label>
+      <label id="chDlgTopicWrap">Tópico <span class="muted small">(aparece no topo do canal)</span><textarea id="chDlgTopic" maxlength="300" rows="2" placeholder="Sobre o que é este canal?"></textarea></label>
+      <label id="chDlgCatWrap">Categoria<select id="chDlgCat"></select></label>
+      <label id="chDlgSlowWrap">Modo lento <span class="muted small">(tempo entre mensagens de cada pessoa)</span><select id="chDlgSlow"></select></label>
+      <label id="chDlgLimitWrap">Limite de pessoas na call <span class="muted small">(0 = sem limite)</span><input id="chDlgLimit" type="number" min="0" max="99"></label>
+      <div id="chDlgPrivWrap" class="ch-priv">
+        <label class="check"><input type="checkbox" id="chDlgPriv"> <i data-icon="lock" class="sm"></i> Privado para alguns cargos</label>
+        <p class="muted small" id="chDlgPrivHint"></p>
+        <div id="chDlgRoles" class="ch-priv-roles"></div>
+      </div>
+    </div>
+    <div id="chDlgPerms" class="ch-pane ch-perms" hidden>
+      <div class="cp-targets" id="chPermTargets"></div>
+      <div class="cp-list" id="chPermList"></div>
+    </div>
+    <menu>
+      <button class="ghost danger-text" id="chDlgDelete" hidden>Apagar canal</button>
+      <button class="ghost" id="chDlgSync" type="button" hidden title="Apaga as permissões próprias do canal: passa a seguir a categoria"><i data-icon="refresh-ccw" class="sm"></i>Igual à categoria</button>
+      <span class="grow"></span>
+      <button class="ghost" data-close>Cancelar</button>
+      <button class="primary" id="chDlgSave">Criar</button>
+    </menu>
+  </dialog>
+
+  <dialog id="settingsDlg">
+    <div class="st-layout">
+      <nav class="st-nav" id="stNav">
+        <div class="st-nav-head">Configurações</div>
+        <button type="button" class="st-tab active" data-st="profile"><i data-icon="user"></i>Perfil</button>
+        <button type="button" class="st-tab" data-st="account"><i data-icon="badge-check"></i>Conta</button>
+        <button type="button" class="st-tab" data-st="voice"><i data-icon="mic"></i>Voz e áudio</button>
+        <button type="button" class="st-tab" data-st="look"><i data-icon="palette"></i>Aparência</button>
+        <button type="button" class="st-tab" data-st="plugins"><i data-icon="puzzle"></i>Plugins</button>
+        <button type="button" class="st-tab" data-st="themes"><i data-icon="brush"></i>Temas e CSS</button>
+        <button type="button" class="st-tab" data-st="app"><i data-icon="settings"></i>App</button>
+        <span class="grow"></span>
+        <button type="button" class="st-tab danger-text" id="btnLeaveGroup"><i data-icon="log-out"></i>Sair do grupo</button>
+        <div class="st-ver"><span class="app-version" id="appVersion"></span></div>
+      </nav>
+
+      <div class="st-body">
+        <!-- ===== Perfil ===== -->
+        <section class="st-page" data-page="profile">
+          <h2>Perfil</h2>
+          <p class="muted">Tudo aqui é de graça e os seus amigos veem do jeitinho que você montar.</p>
+          <div class="pf-editor">
+            <div class="pf-form">
+              <label>Nome<input id="stName" maxlength="32"></label>
+              <div class="pf-row">
+                <label>Pronomes<input id="pfPronouns" maxlength="40" placeholder="ele/dele, ela/dela…"></label>
+                <label>Status
+                  <span class="pf-status"><button type="button" class="icon-btn" id="pfStatusEmoji" title="Emoji do status">🙂</button><input id="pfStatus" maxlength="60" placeholder="O que você está fazendo?"></span>
+                </label>
+              </div>
+              <label>Sobre mim <small class="muted" id="pfBioCount"></small><textarea id="pfBio" maxlength="300" rows="4" placeholder="Aceita **negrito**, *itálico*, links e ||spoiler||"></textarea></label>
+
+              <h3>Avatar e banner</h3>
+              <div class="pf-media">
+                <button type="button" class="ghost sm" id="pfAvatarBtn"><i data-icon="image"></i>Trocar avatar</button>
+                <button type="button" class="ghost sm" id="pfAvatarDel" hidden>Remover avatar</button>
+                <button type="button" class="ghost sm" id="pfBannerBtn"><i data-icon="image"></i>Trocar banner</button>
+                <button type="button" class="ghost sm" id="pfBannerDel" hidden>Remover banner</button>
+                <input type="file" id="pfFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+              </div>
+              <small class="muted">GIF animado funciona nos dois. Até 6 MB.</small>
+              <label class="inline">Cor do banner <input type="color" id="pfBannerColor"></label>
+
+              <h3>Nome</h3>
+              <div class="pf-row">
+                <label class="inline">Cor <input type="color" id="pfNameColor"></label>
+                <label class="check"><input type="checkbox" id="pfGradOn"> Degradê</label>
+                <label class="inline" id="pfGradWrap">até <input type="color" id="pfGrad"></label>
+              </div>
+              <label>Fonte do nome
+                <select id="pfFont">
+                  <option value="">Padrão</option>
+                  <option value="serif">Clássica</option>
+                  <option value="mono">Código</option>
+                  <option value="round">Arredondada</option>
+                  <option value="hand">Manuscrita</option>
+                  <option value="display">Impacto</option>
+                  <option value="elegant">Elegante</option>
+                </select>
+              </label>
+              <label>Efeito do nome
+                <select id="pfNameFx">
+                  <option value="">Nenhum</option>
+                  <option value="glow">Brilho</option>
+                  <option value="shine">Reflexo passando</option>
+                  <option value="wave">Arco-íris animado</option>
+                </select>
+              </label>
+
+              <h3>Estilo do perfil</h3>
+              <label class="check"><input type="checkbox" id="pfThemeOn"> Cores do perfil (o cartão fica com o seu degradê)</label>
+              <div class="pf-row" id="pfThemeWrap">
+                <label class="inline">Primária <input type="color" id="pfTheme1"></label>
+                <label class="inline">Destaque <input type="color" id="pfTheme2"></label>
+              </div>
+              <label>Decoração do avatar
+                <select id="pfDeco">
+                  <option value="">Nenhuma</option>
+                  <option value="ring">Anel na sua cor</option>
+                  <option value="glow">Aura brilhante</option>
+                  <option value="rainbow">Arco-íris girando</option>
+                  <option value="fire">Fogo</option>
+                  <option value="ice">Gelo</option>
+                  <option value="gold">Ouro</option>
+                  <option value="pulse">Pulsando</option>
+                </select>
+              </label>
+              <label>Efeito do perfil
+                <select id="pfEffect">
+                  <option value="">Nenhum</option>
+                  <option value="sparkle">Brilhinhos</option>
+                  <option value="snow">Neve</option>
+                  <option value="hearts">Corações</option>
+                  <option value="stars">Estrelas</option>
+                  <option value="confetti">Confete</option>
+                </select>
+              </label>
+            </div>
+            <div class="pf-preview">
+              <div class="pf-preview-label">Prévia</div>
+              <div id="pfPreview"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== Conta ===== -->
+        <section class="st-page" data-page="account" hidden>
+          <h2>Conta</h2>
+          <p class="muted">Opcional. Com a conta Google os amigos veem um selo azul conferido pelo Google.</p>
+          <div class="google-row" data-google hidden>
+            <button type="button" class="google-btn" id="stGoogle"><span class="g-logo"></span><span>Conectar conta Google</span></button>
+            <div class="google-acc" id="stGoogleAcc" hidden></div>
+          </div>
+          <p class="muted" data-nogoogle>O login com Google não está ativo nesta versão.</p>
+          <h3>Seus dados</h3>
+          <p class="muted">Perfil, mensagens, sons e configurações ficam só neste PC (e nos PCs dos amigos do grupo).</p>
+        </section>
+
+        <!-- ===== Voz ===== -->
+        <section class="st-page" data-page="voice" hidden>
+          <h2>Voz e áudio</h2>
+          <label>Microfone<select id="stMic"></select></label>
+          <label>Saída de áudio<select id="stOut"></select></label>
+          <label>Câmera<select id="stCam"></select></label>
+          <div class="sens" id="sensBox">
+            <div class="sens-head"><span>Sensibilidade do microfone</span><b id="stGateVal"></b></div>
+            <div class="sens-bar">
+              <div class="sens-level" id="sensLevel"></div>
+              <div class="sens-thr" id="sensThr"></div>
+              <input type="range" id="stGateDb" min="-80" max="-10" step="1" aria-label="Sensibilidade do microfone">
+            </div>
+            <small class="muted">Fale normalmente: a barra fica verde quando o seu som passa para os amigos. Se o teclado ou o barulho de fundo deixar a barra verde, arraste o limite para a direita.</small>
+            <label class="check"><input type="checkbox" id="stGateAuto"> Ajustar a sensibilidade sozinho (pelo barulho de fundo)</label>
+            <label class="check"><input type="checkbox" id="stGateOn"> Usar sensibilidade (desligado: o mic fica sempre aberto)</label>
+            <label class="check"><input type="checkbox" id="stImpact"> Abaixar estalos de teclado e batidas na mesa (também com você falando)</label>
+          </div>
+          <label>Supressão de ruído
+            <select id="stNoise">
+              <option value="strong">Forte: RNNoise (recomendada)</option>
+              <option value="basic">Básica: a do WebRTC/navegador</option>
+              <option value="off">Desligada</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="stEcho"> Cancelamento de eco (para quem usa caixa de som)</label>
+          <label class="check"><input type="checkbox" id="stHear"> Me ouvir no teste do mic (use fone)</label>
+          <div class="ptt-row" data-desk hidden>
+            <span>Aperte para falar <small class="muted">(funciona dentro do jogo; tecla ou botão do mouse)</small></span>
+            <button type="button" class="ghost" id="stPttKey">Desligado</button>
+            <button type="button" class="ghost" id="stPttOff">Desligar</button>
+          </div>
+          <label class="check"><input type="checkbox" id="stSounds"> Sons de entrar/sair da call e de mensagem</label>
+          <div class="sfx-row" id="stSfx-join">
+            <span>Som de quando alguém entra <small class="muted sfx-file"></small></span>
+            <button type="button" class="icon-btn" data-play title="Ouvir"><i data-icon="play"></i></button>
+            <label class="ghost sfx-pick">Escolher arquivo<input type="file" accept="audio/*" hidden></label>
+            <button type="button" class="ghost" data-reset>Padrão</button>
+          </div>
+          <div class="sfx-row" id="stSfx-leave">
+            <span>Som de quando alguém sai <small class="muted sfx-file"></small></span>
+            <button type="button" class="icon-btn" data-play title="Ouvir"><i data-icon="play"></i></button>
+            <label class="ghost sfx-pick">Escolher arquivo<input type="file" accept="audio/*" hidden></label>
+            <button type="button" class="ghost" data-reset>Padrão</button>
+          </div>
+
+          <label>Volume desses sons <b id="stSfxVal"></b><input type="range" id="stSfxVol" min="0" max="150" step="5"></label>
+
+          <h3>Rede e estabilidade (Cloudflare / Anti-Ping)</h3>
+          <label>Modo de conexão da call e da stream
+            <select id="stNetMode">
+              <option value="auto">Automático (Recomendado · direto, e pela Cloudflare só se precisar)</option>
+              <option value="cloudflare">Sempre pelo servidor da Cloudflare (mais atraso; só se a conexão direta cair muito)</option>
+              <option value="p2p">Direto P2P (Sem servidor intermediário)</option>
+            </select>
+          </label>
+          <small class="muted">No <b>Automático</b> a call vai direto entre os PCs (menor atraso) e só passa pelo servidor da Cloudflare quando a conexão direta não funciona. Forçar o servidor não alivia o PC de quem transmite: para isso, use o modo PC Fraco / Anti-Ping.</small>
+          <label class="check"><input type="checkbox" id="stAntiPing" checked> Modo PC Fraco / Anti-Ping nas streams (prioriza a voz, destrava a CPU e divide o upload com vários espectadores)</label>
+        </section>
+
+        <!-- ===== Aparência ===== -->
+        <section class="st-page" data-page="look" hidden>
+          <h2>Aparência</h2>
+          <p class="muted">Muda na hora e fica só no seu PC.</p>
+          <label>Estilo
+            <select id="lkStyle">
+              <option value="linear">Nítido: plano, denso e com um acento só (padrão)</option>
+              <option value="bolha">Bolha: cantos redondos, mensagens em balões e animações com mola</option>
+              <option value="classico">Clássico: o visual de antes (estilo TeamSpeak)</option>
+            </select>
+          </label>
+          <h3>Tema</h3>
+          <div class="theme-grid" id="lkThemes"></div>
+          <div class="pf-row">
+            <label class="inline">Cor de destaque <input type="color" id="lkAccent"></label>
+            <button type="button" class="ghost sm" id="lkAccentReset">Usar a do tema</button>
+          </div>
+          <h3>Imagem de fundo</h3>
+          <div class="pf-media">
+            <button type="button" class="ghost sm" id="lkBgBtn"><i data-icon="image"></i>Escolher imagem ou GIF</button>
+            <button type="button" class="ghost sm" id="lkBgDel" hidden>Tirar fundo</button>
+            <input type="file" id="lkBgFile" accept="image/*" hidden>
+          </div>
+          <div id="lkBgOpts">
+            <label>Escurecer <b id="lkDimVal"></b><input type="range" id="lkDim" min="0" max="90" step="5"></label>
+            <label>Desfocar <b id="lkBlurVal"></b><input type="range" id="lkBlur" min="0" max="30"></label>
+            <label>Transparência dos painéis <b id="lkGlassVal"></b><input type="range" id="lkGlass" min="0" max="80" step="5"></label>
+          </div>
+          <h3>Texto e layout</h3>
+          <label data-desk-only>Tamanho da interface <b id="lkScaleNow" class="muted small"></b>
+            <select id="lkScale">
+              <option value="0">Automático (se ajusta ao monitor)</option>
+              <option value="0.7">70%</option>
+              <option value="0.8">80%</option>
+              <option value="0.9">90%</option>
+              <option value="1">100%</option>
+              <option value="1.1">110%</option>
+              <option value="1.25">125%</option>
+            </select>
+          </label>
+          <label>Tamanho da fonte <b id="lkFontVal"></b><input type="range" id="lkFont" min="80" max="130" step="5"></label>
+          <label>Fonte do app
+            <select id="lkFontFamily">
+              <option value="">Segoe UI (padrão)</option>
+              <option value="inter">Inter / sistema</option>
+              <option value="round">Arredondada</option>
+              <option value="mono">Monoespaçada</option>
+              <option value="serif">Serifada</option>
+            </select>
+          </label>
+          <label>Cantos
+            <select id="lkRadius">
+              <option value="square">Retos</option>
+              <option value="">Normais</option>
+              <option value="round">Bem arredondados</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="lkCompact"> Mensagens compactas (sem avatar, tudo numa linha)</label>
+          <label class="check"><input type="checkbox" id="lkNoAnim"> Reduzir animações</label>
+          <label class="check"><input type="checkbox" id="lkNoFx"> Esconder efeitos de perfil e decorações animadas dos outros</label>
+        </section>
+
+        <!-- ===== Plugins ===== -->
+        <section class="st-page" data-page="plugins" hidden>
+          <h2>Plugins</h2>
+          <p class="muted">Como no Vencord: liga e desliga na hora.</p>
+          <input class="search-plugins" id="plSearch" placeholder="Procurar plugin…">
+          <div class="plugin-list" id="plBuiltin"></div>
+          <h3>Seus plugins (estilo BetterDiscord)</h3>
+          <p class="muted">Arquivos <code>.plugin.js</code> feitos para o RPGzitos. <b>Só instale de quem você confia</b>: um plugin roda com acesso total ao app.</p>
+          <div class="pf-media">
+            <button type="button" class="ghost sm" id="plImport"><i data-icon="upload"></i>Importar arquivo</button>
+            <button type="button" class="ghost sm" id="plFromUrl"><i data-icon="link"></i>Importar de um link</button>
+            <input type="file" id="plFile" accept=".js" hidden>
+          </div>
+          <div class="plugin-list" id="plUser"></div>
+        </section>
+
+        <!-- ===== Temas e CSS ===== -->
+        <section class="st-page" data-page="themes" hidden>
+          <h2>Temas e CSS</h2>
+          <p class="muted">Temas <code>.theme.css</code> no formato do BetterDiscord (cabeçalho com <code>@name</code>) feitos para o RPGzitos.</p>
+          <div class="pf-media">
+            <button type="button" class="ghost sm" id="thImport"><i data-icon="upload"></i>Importar tema</button>
+            <button type="button" class="ghost sm" id="thFromUrl"><i data-icon="link"></i>Importar de um link</button>
+            <input type="file" id="thFile" accept=".css" hidden>
+          </div>
+          <div class="plugin-list" id="thList"></div>
+          <h3>CSS rápido (QuickCSS)</h3>
+          <p class="muted">Aplica enquanto você digita. Ex.: <code>:root { --accent: hotpink; }</code></p>
+          <textarea id="quickCss" class="code-area" spellcheck="false" rows="10" placeholder="/* seu CSS aqui */"></textarea>
+        </section>
+
+        <!-- ===== App ===== -->
+        <section class="st-page" data-page="app" hidden>
+          <h2>App</h2>
+          <div data-desk hidden>
+            <div data-pc>
+            <label class="check"><input type="checkbox" id="stHotkeys"> Atalhos que funcionam até dentro do jogo: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> muta o mic, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> ensurdece</label>
+            <label class="check"><input type="checkbox" id="stTray"> O X esconde na bandeja (a call e a música continuam)</label>
+            <label class="check"><input type="checkbox" id="stAutostart"> Abrir junto com o Windows</label>
+            <label class="check"><input type="checkbox" id="stGpu"> Usar a placa de vídeo (aceleração de hardware): as lives pesam menos no processador, mas o app usa uns 300 a 600 MB de RAM a mais. Reinicia o app.</label>
+            </div>
+            <h3>Atividade</h3>
+            <label class="check"><input type="checkbox" id="stAct"> Mostrar para os amigos o que estou jogando ou ouvindo</label>
+            <p class="muted small">O rpgzitos reconhece uns 25 mil jogos sozinho. Só o nome do jogo aparece, nunca o que mais está aberto no seu PC. Jogo que não aparece? Cadastre aqui (o nome do .exe aparece no Gerenciador de Tarefas, em Detalhes).</p>
+            <div class="act-add"><input id="stActName" maxlength="60" placeholder="Nome do jogo"><input id="stActExe" maxlength="80" placeholder="jogo.exe"><button type="button" class="ghost sm" id="stActAdd"><i data-icon="plus"></i>Cadastrar</button></div>
+            <div id="stActList" class="act-list"></div>
+            <h3>Atualizações</h3>
+          </div>
+          <div class="update-row">
+            <span class="update-status" id="updStatus"></span>
+            <button type="button" class="ghost sm" id="btnCheckUpdate" data-desk hidden><i data-icon="refresh"></i>Procurar atualizações</button>
+          </div>
+        </section>
+
+        <menu class="st-foot">
+          <span class="muted small" id="stFootNote">Aparência, plugins e temas são salvos na hora.</span>
+          <span class="grow"></span>
+          <button class="ghost" data-close>Cancelar</button>
+          <button class="primary" id="btnSaveSettings">Salvar</button>
+        </menu>
+      </div>
+      <button type="button" class="icon-btn st-close" data-close title="Fechar (Esc)"><i data-icon="x"></i></button>
+    </div>
+  </dialog>
+
+  <dialog id="trimDlg">
+    <h2>Recortar som</h2>
+    <p class="muted">Arraste as bordas laranja para escolher o trecho (até 15 segundos).</p>
+    <div class="trim-wave" id="trimWave">
+      <canvas id="trimCanvas"></canvas>
+      <div class="trim-sel" id="trimSel"><span class="trim-h" data-h="a"></span><span class="trim-h" data-h="b"></span></div>
+      <div class="trim-head" id="trimHead" hidden></div>
+    </div>
+    <div class="trim-info">
+      <button type="button" class="play-btn sm" id="trimPlay" title="Ouvir trecho"><i data-icon="play"></i></button>
+      <span id="trimRange"></span>
+      <span class="grow"></span>
+      <span id="trimLen" class="muted"></span>
+    </div>
+    <label>Nome<input id="trimName" maxlength="24"></label>
+    <menu><button class="ghost" id="trimCancel">Cancelar</button><button class="primary" id="trimSave">Salvar som</button></menu>
+  </dialog>
+
+  <dialog id="streamDlg">
+    <h2 id="streamDlgTitle">Transmitir</h2>
+    <div id="srcPick">
+      <div class="src-tabs"><button class="src-tab active" data-src="screen">Telas</button><button class="src-tab" data-src="window">Janelas</button></div>
+      <div class="sources" id="sources"></div>
+    </div>
+    <div class="sq">
+      <div class="sq-simple" role="radiogroup" aria-labelledby="sqSimpleLbl">
+        <span class="sq-simple-lbl" id="sqSimpleLbl">Qualidade</span>
+        <div class="sq-cards" id="sqCards">
+          <label class="sq-card"><input type="radio" name="sqq" value="auto"><b>Automático</b></label>
+          <label class="sq-card"><input type="radio" name="sqq" value="light"><b>Leve</b></label>
+          <label class="sq-card"><input type="radio" name="sqq" value="games"><b>Jogos</b></label>
+          <label class="sq-card"><input type="radio" name="sqq" value="text"><b>Texto</b></label>
+        </div>
+        <p class="muted small sq-custom-note" id="sqCustomNote" hidden>Personalizada</p>
+      </div>
+      <details class="sq-adv" id="sqAdv">
+        <summary>Opções avançadas</summary>
+        <div class="sq-adv-body">
+      <label>Predefinição
+        <select id="sqPreset">
+          <option value="auto">Automático · escolhido pelo seu PC (recomendado)</option>
+          <option value="ultralight">Super Leve · 480p 20 fps (PC / internet muito fraca)</option>
+          <option value="potato">PC Fraco / Anti-Ping · 720p 24 fps (não sobe o ping)</option>
+          <option value="light">Leve · 720p 30 fps (internet fraca)</option>
+          <option value="std">Padrão · 1080p 30 fps</option>
+          <option value="games">Jogos · 1080p 60 fps</option>
+          <option value="text">Texto e código · 1080p 15 fps, nitidez máxima</option>
+          <option value="max">Máxima · 1440p 60 fps</option>
+          <option value="custom">Personalizado</option>
+        </select>
+      </label>
+      <p class="muted small" id="sqHw"></p>
+      <div class="sq-grid">
+        <label>Resolução<select id="sqRes"></select></label>
+        <label>Quadros por segundo<select id="sqFps"></select></label>
+        <label>Codec<select id="sqCodec"></select></label>
+        <label>Quando a internet apertar
+          <select id="sqMode">
+            <option value="motion">Manter a fluidez (baixa a nitidez)</option>
+            <option value="detail">Manter a nitidez (baixa os fps)</option>
+            <option value="balanced">Equilibrar</option>
+          </select>
+        </label>
+      </div>
+      <label>Rota da conexão
+        <select id="sqNetMode">
+          <option value="auto">Automático (Recomendado · direto, e pela Cloudflare só se precisar)</option>
+          <option value="cloudflare">Sempre pelo servidor da Cloudflare (mais atraso; só se a conexão direta cair muito)</option>
+          <option value="p2p">Direto P2P (Sem servidor intermediário)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="sqAntiPing" checked> Proteção Anti-Ping (prioriza sua voz na rede, alivia a CPU e divide o upload se vários amigos assistirem)</label>
+      <label class="sq-rate">
+        <span class="sq-rate-head">Taxa de bits <b id="sqRateVal"></b></span>
+        <input type="range" id="sqRate" min="0" max="50" step="0.5">
+        <small class="muted">No 0 fica automático pela resolução e fps. Mais alto = mais nítido, mas precisa de upload bom (cada amigo assistindo usa essa taxa).</small>
+      </label>
+      <input type="checkbox" id="streamAudio" checked hidden>
+      <label>Qualidade do som da stream
+        <select id="sqAudioRate">
+          <option value="96">Leve · 96 kbps</option>
+          <option value="128">Boa · 128 kbps</option>
+          <option value="192">Alta · 192 kbps (estéreo, recomendado)</option>
+          <option value="256">Máxima · 256 kbps</option>
+        </select>
+      </label>
+        </div>
+      </details>
+      <div class="sq-live" id="sqLive" hidden></div>
+    </div>
+    <menu><button class="ghost" data-close>Cancelar</button><button class="primary" id="btnGoLive" disabled>Transmitir</button></menu>
+  </dialog>
+
+  <dialog id="switcherDlg" class="switcher">
+    <input id="swInput" placeholder="Para onde você quer ir?" autocomplete="off">
+    <div id="swList" class="sw-list"></div>
+    <p class="muted small">Setas para escolher, Enter para abrir. Canal de voz: entra na call.</p>
+  </dialog>
+
+  <dialog id="keysDlg">
+    <h2>Atalhos de teclado</h2>
+    <div class="keys-grid">
+      <span><kbd>Ctrl</kbd>+<kbd>K</kbd></span><span>Trocar de canal rápido</span>
+      <span><kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd></span><span>Canal anterior / próximo</span>
+      <span><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd></span><span>Próximo canal com mensagem nova</span>
+      <span><kbd>Ctrl</kbd>+<kbd>F</kbd></span><span>Buscar mensagens no canal</span>
+      <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></span><span>Mutar / desmutar o microfone</span>
+      <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></span><span>Ensurdecer</span>
+      <span><kbd>Ctrl</kbd>+<kbd>,</kbd></span><span>Configurações</span>
+      <span><kbd>↑</kbd> no campo vazio</span><span>Editar sua última mensagem</span>
+      <span><kbd>@</kbd></span><span>Mencionar alguém (Tab ou Enter completa)</span>
+      <span>Botão direito</span><span>Menu da pessoa (volume, silenciar, cutucar, trazer para o seu canal), do canal e do DJ</span>
+      <span>Arrastar alguém</span><span>Solte num canal de voz para mover a pessoa para lá</span>
+      <span>Aperte para falar</span><span>Escolha a tecla em Configurações → Voz e áudio</span>
+      <span><kbd>Ctrl</kbd>+<kbd>/</kbd></span><span>Esta lista</span>
+    </div>
+    <menu><button class="ghost" data-close>Fechar</button></menu>
+  </dialog>
+
+  <!-- cutucar (poke do TeamSpeak) -->
+  <dialog id="pokeDlg">
+    <h2>Cutucar <span id="pokeTo"></span></h2>
+    <input id="pokeText" maxlength="100" placeholder="Mensagem (opcional)" autocomplete="off">
+    <menu><button class="ghost" data-close>Cancelar</button><button id="pokeSend">Cutucar</button></menu>
+  </dialog>
+  <dialog id="pokeInDlg">
+    <h2><span id="pokeFrom"></span> cutucou você</h2>
+    <p id="pokeMsg"></p>
+    <menu><button id="pokeReply" class="ghost">Cutucar de volta</button><button data-close>OK</button></menu>
+  </dialog>
+
+
+  <div id="lightbox" hidden><img id="lightboxImg" alt=""><button class="icon-btn" id="lightboxClose" title="Fechar"><i data-icon="x"></i></button></div>
+  <div id="popover" hidden></div>
+  <div id="toast" hidden></div>
+
+  <script src="bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+// The Game Awards 2026 (10/12/2026, Peacock Theater, Los Angeles): categorias e indicados oficiais.
+// Fonte: lista oficial de indicados (anunciada em 17/11/2026), conferida na Wikipedia "The Game Awards 2026".
+// Cada categoria tem um id fixo (é o que vai nos votos); "pts" é quanto vale acertar.
+export const TGA = {
+  id: 'tga2026',
+  title: 'The Game Awards 2026',
+  show: Date.UTC(2026, 11, 11, 0, 30), // 10/12, 21h30 em Brasília (19h30 em Los Angeles)
+  lock: Date.UTC(2027, 0, 10), // sem trava por horário: cada categoria trava quando marcam o vencedor
+  until: Date.UTC(2027, 0, 10), // a aba some depois disso
+  cats: [
+    ['goty', 'Jogo do Ano', 3, ['007 First Light – IO Interactive', 'Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'The Legend of Zelda: Ocarina of Time – Nintendo', 'Phantom Blade Zero – S-Game', 'Resident Evil Requiem – Capcom']],
+    ['direction', 'Melhor Direção de Jogo', 1, ['Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'Pragmata – Capcom', 'Phantom Blade Zero – S-Game', 'Resident Evil Requiem – Capcom']],
+    ['narrative', 'Melhor Narrativa', 1, ['007 First Light – IO Interactive', 'The Blood of Dawnwalker – Rebel Wolves / Bandai Namco', 'Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'Resident Evil Requiem – Capcom']],
+    ['art', 'Melhor Direção de Arte', 1, ['Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'Mouse: P.I. for Hire – Fumi Games / PlaySide', 'Phantom Blade Zero – S-Game', 'The Legend of Zelda: Ocarina of Time – Nintendo']],
+    ['music', 'Melhor Trilha Sonora e Música', 1, ['Ace Combat 8: Wings of Theve – Bandai Namco', 'Grand Theft Auto VI – Rockstar Games', 'The Legend of Zelda: Ocarina of Time – Nintendo', 'Mixtape – Beethoven & Dinosaur / Annapurna', 'Phantom Blade Zero – S-Game']],
+    ['audio', 'Melhor Design de Áudio', 1, ['Ace Combat 8: Wings of Theve – Bandai Namco', 'Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'Resident Evil Requiem – Capcom', 'Star Wars: Galactic Racer – Fuse Games / Secret Mode']],
+    ['performance', 'Melhor Atuação', 1, ["Angela Sant'Albano – Grace Ashcroft, Resident Evil Requiem", "Liam McIntyre – Wolverine, Marvel's Wolverine", 'Manni L. Perez – Lucia Caminos, Grand Theft Auto VI', 'Patrick Gibson – James Bond, 007 First Light', 'Rahul Kohli – Arjun Devraj, Saros']],
+    ['impact', 'Jogos de Impacto', 1, ['Big Walk – House House / Panic', 'Cairn – The Game Bakers', 'Forever Ago – Third Shift / Annapurna', 'Life Is Strange: Reunion – Deck Nine / Square Enix', "lily's world XD – SonderingEmily / Kwalee", 'Mixtape – Beethoven & Dinosaur / Annapurna']],
+    ['indie', 'Melhor Jogo Independente', 1, ['Big Walk – House House / Panic', 'Cairn – The Game Bakers', 'Denshattack! – Undercoders / Fireshine', 'Mewgenics – Edmund McMillen, Tyler Glaiel', 'Mina the Hollower – Yacht Club Games']],
+    ['debut', 'Melhor Estreia Indie', 1, ['Dressmaker – Cozy Lives / Free Lives', 'Esoteric Ebb – Christoffer Bodegård / Raw Fury', 'Orbitals – Shapefarm / Kepler Interactive', 'Replaced – Sad Cat Studios / Thunderful', 'Silver Pines – Wych Elm / Team17']],
+    ['ongoing', 'Melhor Jogo Contínuo', 1, ['ARC Raiders – Embark Studios', 'Final Fantasy XIV – Square Enix', 'Fortnite – Epic Games', "No Man's Sky – Hello Games", 'The Witcher 3: Wild Hunt – CD Projekt Red']],
+    ['community', 'Melhor Suporte à Comunidade', 1, ['Crimson Desert – Pearl Abyss', 'Helldivers II – Arrowhead / Sony', "No Man's Sky – Hello Games", 'Warframe – Digital Extremes', 'The Witcher 3: Wild Hunt – CD Projekt Red']],
+    ['mobile', 'Melhor Jogo Mobile', 1, ['Arknights: Endfield – Hypergryph / Gryphline', 'Monster Hunter Outlanders – TiMi / Level Infinite', 'Neverness to Everness – Hotta Studio / Perfect World', 'Pokémon Champions – The Pokémon Works / The Pokémon Company', 'Where Winds Meet – Everstone Studio / NetEase']],
+    ['vr', 'Melhor Jogo VR / AR', 1, ['Forefront – Triangle Factory', 'Into the Radius 2 – CM Immersive', 'Little Nightmares VR: Altered Echoes – Iconik / Bandai Namco', 'TMNT: Empire City – Cortopia Studios / Beyond Frames', 'Thief VR: Legacy of Shadow – Maze Theory / Vertigo Games']],
+    ['action', 'Melhor Jogo de Ação', 1, ['Ace Combat 8: Wings of Theve – Bandai Namco', 'Gears of War: E-Day – The Coalition / Xbox', 'Onimusha: Way of the Sword – Capcom', 'Phantom Blade Zero – S-Game', 'Saros – Housemarque / Sony']],
+    ['adventure', 'Melhor Jogo de Ação / Aventura', 1, ['007 First Light – IO Interactive', 'Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'The Legend of Zelda: Ocarina of Time – Nintendo', 'Pragmata – Capcom', 'Resident Evil Requiem – Capcom']],
+    ['rpg', 'Melhor RPG', 1, ['The Blood of Dawnwalker – Rebel Wolves / Bandai Namco', 'Final Fantasy Resonance – Lancarse / Square Enix', "Fire Emblem: Fortune's Weave – Intelligent Systems / Nintendo", 'Monster Hunter Stories 3: Twisted Reflection – Capcom', 'Trails in the Sky 2nd Chapter – Nihon Falcom / GungHo']],
+    ['fighting', 'Melhor Jogo de Luta', 1, ['2XKO – Riot Games', 'Avatar Legends: The Fighting Game – Gameplay Group / Paramount', 'Invincible VS – Quarter Up / Skybound', 'Marvel Tōkon: Fighting Souls – Arc System Works / Sony', "My Hero Academia: All's Justice – Byking / Bandai Namco"]],
+    ['family', 'Melhor Jogo para a Família', 1, ['Big Walk – House House / Panic', 'Lego Batman: Legacy of the Dark Knight – TT Games / WB Games', 'Nintendo Switch Sports Resort – Nintendo', 'Pokémon Pokopia – Game Freak, Omega Force / Nintendo', 'Yoshi and the Mysterious Book – Good-Feel / Nintendo']],
+    ['strategy', 'Melhor Simulação / Estratégia', 1, ['Mewgenics – Edmund McMillen, Tyler Glaiel', 'Planet Zoo 2 – Frontier Developments', 'Pokémon Pokopia – Game Freak, Omega Force / Nintendo', 'Slay the Spire II – Mega Crit', 'Star Wars Zero Company – Bit Reactor / EA']],
+    ['sports', 'Melhor Esporte / Corrida', 1, ['EA Sports FC 27 – EA Vancouver, EA Romania / EA', 'Forza Horizon 6 – Playground Games / Xbox', 'Nintendo Switch Sports Resort – Nintendo', 'Screamer – Milestone', 'Star Wars: Galactic Racer – Fuse Games / Secret Mode']],
+    ['multiplayer', 'Melhor Multijogador', 1, ['Big Walk – House House / Panic', 'Call of Duty: Modern Warfare 4 – Infinity Ward / Activision', 'Gears of War: E-Day – The Coalition / Xbox', 'Marathon – Bungie', 'Meccha Chameleon – Lemorion_1224', 'Orbitals – Shapefarm / Kepler Interactive']],
+    ['access', 'Inovação em Acessibilidade', 1, ["Assassin's Creed Black Flag Resynced – Ubisoft", 'Forza Horizon 6 – Playground Games / Xbox', 'Gears of War: E-Day – The Coalition / Xbox', "Marvel's Wolverine – Insomniac / Sony", 'Rhythm Heaven Groove – Nintendo']],
+    ['anticipated', 'Jogo Mais Aguardado', 1, ['Fable – Playground Games / Xbox', 'Final Fantasy VII Revelation – Square Enix', 'God of War Laufey – Santa Monica Studio / Sony', 'Resident Evil Veronica – Capcom', 'The Witcher IV – CD Projekt Red']],
+    ['ugc', 'Melhor Criação de Usuário', 1, ["A Dream of Silence ReVamped – Lizardpunk (Baldur's Gate 3)", 'Create Aeronautics – Simulated Team (Minecraft)', 'nopixel V – Nopixel Studios (GTA Online)', 'Star Wars Droid Tycoon – FOAD (Fortnite)', 'TTK – Sable Digital (Roblox)']],
+    ['players', 'Voz dos Jogadores', 1, ['Grand Theft Auto VI – Rockstar Games', 'The Legend of Zelda: Ocarina of Time – Nintendo', 'Pragmata – Capcom', 'Resident Evil Requiem – Capcom', 'Wuthering Waves – Kuro Games']],
+    ['adaptation', 'Melhor Adaptação', 1, ['Cyberpunk: Edgerunners 2 – anime, Netflix', 'Fallout, 2ª temporada – série, Amazon', 'Mortal Kombat II – filme, Warner Bros.', 'Resident Evil – filme, Columbia Pictures', 'The Super Mario Galaxy Movie – animação, Universal']],
+    ['esportsgame', 'Melhor Jogo de Esports', 1, ['Counter-Strike 2 – Valve', 'Dota 2 – Valve', 'League of Legends – Riot Games', 'Mobile Legends: Bang Bang – Moonton', 'Valorant – Riot Games']],
+    ['athlete', 'Melhor Atleta de Esports', 1, ['Chovy – Gen.G', 'donk – Team Spirit', 'erde – Loud', 'Yatoro – Team Spirit', 'ZywOo – Team Vitality']],
+    ['team', 'Melhor Time de Esports', 1, ['Gen.G – League of Legends', 'Loud – Valorant', 'Team Falcons – Counter-Strike 2', 'Team Falcons – Rocket League', 'Team Spirit – Dota 2', 'Team Vitality – Counter-Strike 2']],
+    ['creator', 'Criador de Conteúdo do Ano', 1, ['CDawg', 'Cellbit', 'IShowSpeed', 'lilsimsie', 'OhnePixel']],
+  ].map(([id, name, pts, nominees]) => ({ id, name, pts, nominees })),
+};

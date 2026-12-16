@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Convite · RPGzitos</title>
+  <link rel="icon" href="icon.png">
+  <style>
+    :root { color-scheme: dark; --accent: #ff7a1a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at top, #241d17, #141619 60%); color: #e4e6ea; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+    .card { width: min(420px, 100%); background: #1c1f23; border: 1px solid #2a2e34; border-radius: 16px; padding: 28px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+    img { width: 84px; height: 84px; border-radius: 20px; object-fit: cover; }
+    h1 { font-size: 22px; margin: 16px 0 6px; }
+    p { color: #8b929c; margin: 0 0 18px; }
+    a.btn { display: block; padding: 12px; border-radius: 8px; font-weight: 700; text-decoration: none; margin-top: 10px; }
+    .primary { background: var(--accent); color: #1a0d02; }
+    .ghost { background: #2c3137; color: #e4e6ea; }
+    small { display: block; margin-top: 18px; color: #5d636c; }
+    .bad { color: #f05454; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="icon.png" alt="">
+    <h1 id="title">Você foi convidado para o RPGzitos</h1>
+    <p id="sub">Abrindo o app…</p>
+    <a class="btn primary" id="open" href="#">Abrir no RPGzitos</a>
+    <a class="btn ghost" id="dlWin" href="https://github.com/Zhitos/rpgzitos-app/releases/latest">Baixar para Windows</a>
+    <a class="btn ghost" id="dlAndroid" href="https://github.com/Zhitos/rpgzitos-app/releases/latest">Baixar para Android</a>
+    <small>Depois de instalar, volte aqui e toque em "Abrir no RPGzitos".<br>No Android, permita instalar apps do navegador quando ele pedir.</small>
+  </main>
+  <script>
+    // links diretos para o instalador de cada sistema (e o do celular primeiro no celular)
+    fetch('https://api.github.com/repos/Zhitos/rpgzitos-app/releases/latest')
+      .then((r) => r.json())
+      .then((rel) => {
+        const find = (re) => (rel.assets || []).find((a) => re.test(a.name))?.browser_download_url;
+        const win = find(/\.exe$/i);
+        const apk = find(/\.apk$/i);
+        if (win) document.getElementById('dlWin').href = win;
+        if (apk) document.getElementById('dlAndroid').href = apk;
+        else document.getElementById('dlAndroid').remove();
+      })
+      .catch(() => {});
+    if (/android/i.test(navigator.userAgent)) document.getElementById('dlWin').before(document.getElementById('dlAndroid'));
+    // o código vem depois do # e não é enviado a nenhum servidor
+    const code = decodeURIComponent(location.hash.slice(1)).replace(/[^A-Za-z0-9-]/g, '');
+    if (code.replace(/-/g, '').length < 16) {
+      document.getElementById('title').textContent = 'Convite inválido';
+      document.getElementById('sub').innerHTML = '<span class="bad">Peça o link de novo para quem te convidou.</span>';
+      document.getElementById('open').remove();
+    } else {
+      const url = 'rpgzitos://join/' + code;
+      document.getElementById('open').href = url;
+      location.href = url;
+      setTimeout(() => (document.getElementById('sub').textContent = 'Se o app não abriu, clique no botão abaixo.'), 1500);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+renderer/bundle.js
+renderer/room.bundle.js
+renderer/rpg.bundle.js
+*.log
+renderer/vendor/
+oauth.json
+www/
+android-release.jks
+renderer/ns-lab.bundle.js
+bin/
+turn.json
+renderer/turn.gen.js
+rpgzitos-bot/
+sfu.json
