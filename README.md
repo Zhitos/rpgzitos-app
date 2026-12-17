@@ -129,7 +129,8 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   resumo) que seguem a ordem do livro. Combatente, Especialista, Ocultista e o Sobrevivente do suplemento (por estágios).
 - **Ficha** com o diagrama de hexágonos do livro (AGI, FOR, INT, PRE, VIG; tocar num hexágono rola o teste), PV/PE/SAN, Defesa, carga, DT dos rituais, as 28
   perícias com graus de treinamento, armas e proteções com modificações, poderes, rituais, inventário por categoria,
-  progressão de NEX (com as escolhas a fazer) e estágios do Sobrevivente.
+  progressão de NEX (com as escolhas a fazer) e estágios do Sobrevivente. Depois de criada a ficha, **só o Mestre sobe
+  ou desce o NEX** (na própria ficha ou em "+5% de NEX" na aba Mestre); o app recusa a mudança vinda do jogador.
 - **Mesa**: testes de d20 (atributo = quantidade de dados, fica o melhor; atributo 0 rola dois e fica o pior), ataque
   contra a Defesa com crítico pela margem de ameaça e multiplicador, bônus e penalidades de situação (flanco,
   cobertura, à distância contra adjacente), gasto de PE, conjurar rituais com a DT e o limite de PE por turno,
@@ -137,9 +138,11 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
   condições) com busca.
 - **Grimório**: aba para **pesquisar** rituais (com o símbolo de cada um), poderes, habilidades de classe, trilhas e
-  origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um ritual ou uma habilidade nova: ela fica
+  origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um **ritual**, uma **habilidade** (de uma
+  classe, ganha num NEX ou sempre) ou um **poder** (geral, paranormal ou de classe): a criação fica
   *pendente* até o **Mestre aprovar** (painel "Aprovações pendentes" na aba Mestre, com selo de quantas há). Depois de
-  aprovada entra no sistema da campanha (Grimório, Livro, ficha e escolhas). Se a criação trouxe um **elemento novo**,
+  aprovada entra no sistema da campanha (Grimório, Livro, ficha e escolhas; uma habilidade aprovada passa a valer para
+  todo agente daquela classe ao chegar no NEX escolhido). Se a criação trouxe um **elemento novo**,
   ele passa a existir na mesa quando o Mestre aprova. O Mestre também pode recusar com um motivo; o autor edita e reenvia.
 - **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques), criador de ameaças a partir do VD,
   montador de encontro com a conta de equilíbrio por VD, agentes da mesa (+5% de NEX, PP), efeito de insanidade,

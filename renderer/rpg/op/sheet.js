@@ -69,14 +69,15 @@ export function installSheet(T, hooks, V, U) {
     const trilhaOpen = surv ? d.est >= 2 : d.nex >= 10;
     const dossie = h('section', 'op-dossie',
       h('div', 'op-dos-top',
-        h('div', 'op-stamp', surv ? h('small', null, 'ESTÁGIO') : h('small', null, 'NEX'), h('b', null, surv ? d.est : d.nex + '%')),
+        h('div', { class: 'op-stamp', title: gm ? '' : 'Quem sobe o NEX é o Mestre' }, surv ? h('small', null, 'ESTÁGIO') : h('small', null, 'NEX'), h('b', null, surv ? d.est : d.nex + '%')),
         h('div', 'op-dos-id',
           h('input', { class: 'op-name', value: d.name, maxLength: 60, placeholder: 'Nome do agente', disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
           h('div', 'op-dos-sub',
             h('select', { class: 'rt-sel', title: 'Origem', disabled: !can, onchange: (e) => full({ race: e.target.value }) }, h('option', { value: '' }, 'Origem…'), D.origens.map((o) => h('option', { value: o.n, selected: o.n === d.race }, o.n)), d.race && !D.origens.some((o) => o.n === d.race) && h('option', { value: d.race, selected: true }, d.race)),
             h('select', { class: 'rt-sel', title: 'Classe', disabled: !can, onchange: (e) => full({ cls: e.target.value, trilha: '' }) }, D.classes.map((k) => h('option', { value: k.n, selected: k.id === cls.id }, k.n))),
             h('select', { class: 'rt-sel', title: trilhaOpen ? 'Trilha' : surv ? 'A trilha é escolhida no 2º estágio' : 'A trilha é escolhida em NEX 10%', disabled: !can || !trilhaOpen, onchange: (e) => full({ trilha: e.target.value }) }, h('option', { value: '' }, trilhaOpen ? 'Trilha…' : 'Trilha (NEX 10%)'), trilhas.map((t) => h('option', { value: t.id || O.norm(t.n), selected: t.id === d.trilha || O.norm(t.n) === O.norm(d.trilha) }, t.n))),
-            can && h('span', 'op-nex',
+            // depois de criada a ficha, só o Mestre sobe ou desce o NEX (ou o estágio)
+            gm && h('span', 'op-nex',
               h('label', null, surv ? 'Estágio' : 'NEX'),
               btn('rt-ib', 'minus', null, () => bump(-1), 'Descer um passo'),
               btn('rt-ib', 'plus', null, () => bump(1), surv ? 'Subir um estágio' : 'Subir 5% de NEX'),

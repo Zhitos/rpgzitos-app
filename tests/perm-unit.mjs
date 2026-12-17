@@ -89,6 +89,12 @@ ok(can(inB('rpgc', { uid: 'p1', by: 'co1' })), 'co-mestre edita a ficha de um jo
 ok(can(inB('rpgc', { uid: 'p1', by: 'p1' })), 'o jogador edita a própria ficha');
 ok(!can(inB('rpgc', { uid: 'p1', by: 'p2' })), 'outro jogador não edita a ficha');
 ok(!can(inA('rpgc', { uid: 'p1', by: 'co1' })), 'co-mestre não edita ficha em campanha alheia');
+set(inB('rpgc', { uid: 'p1', by: 'p1', d: { nex: 10, name: 'A' } }));
+ok(can(inB('rpgc', { uid: 'p1', by: 'p1', d: { nex: 10, name: 'B' } })), 'o jogador muda o nome sem mexer no NEX');
+ok(!can(inB('rpgc', { uid: 'p1', by: 'p1', d: { nex: 15, name: 'A' } })), 'o jogador não sobe o próprio NEX');
+ok(can(inB('rpgc', { uid: 'p1', by: 'gm1', d: { nex: 15, name: 'A' } })), 'o Mestre sobe o NEX da ficha');
+ok(can({ ...inB('rpgc', { uid: 'p1', by: 'p1' }), del: true }), 'o jogador ainda apaga a própria ficha');
+ok(can({ ...inB('rpgc', { uid: 'p2', by: 'p2', d: { nex: 99 } }), id: 'rpgc:nova' }), 'na criação o jogador escolhe o NEX inicial');
 ok(can(inB('rpgk', { npc: { n: 'Orc' }, by: 'co1' })), 'co-mestre põe criatura no mapa');
 ok(!can(inB('rpgk', { npc: { n: 'Orc' }, uid: 'p1', by: 'p1' })), 'jogador não cria criatura');
 ok(can(inB('rpgk', { uid: 'p1', cid: 'x', by: 'p1' })), 'jogador move o próprio token');

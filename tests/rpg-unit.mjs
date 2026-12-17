@@ -75,7 +75,7 @@ const tokens = [
 const pack = B.packCampaign({ cp: { name: 'Minha campanha', desc: 'x' }, sys: 'd2t', state: { map: { cols: 20, rows: 12, img: 'f:aaaabbbbccccddddeeeeffff' }, fog: { on: true, vis: 3, c: 20, b: enc }, sc: 'rpgn:s1' },
   scenes: [{ id: 'rpgn:s1', name: 'Taverna', ord: 1, map: { cols: 15, rows: 10 }, fog: {} }], chars, tokens,
   diary: [{ t: 'handout', n: 0, title: 'Carta', text: 'Olá', img: 'f:9999aaaabbbbccccdddd0000', rev: true, to: ['u1', 'estranho'], ts: 5 }],
-  hb: [{ t: 'ritual', st: 'ok', d: { n: 'Chama', ci: 2, el: ['natureza'], nel: { n: 'Natureza', c: '#2f8f6b' }, x: 'Texto do ritual', dis: 3, ver: 0 } }, { t: 'poder', st: 'no', d: { n: 'Raiz', cat: 'xx', x: 'Texto do poder' } }, { t: 'lixo', d: { n: 'x', x: 'y' } }] }, (id) => 'img:' + id.slice(-4));
+  hb: [{ t: 'ritual', st: 'ok', d: { n: 'Chama', ci: 2, el: ['natureza'], nel: { n: 'Natureza', c: '#2f8f6b' }, x: 'Texto do ritual', dis: 3, ver: 0 } }, { t: 'poder', st: 'no', d: { n: 'Raiz', cat: 'xx', x: 'Texto do poder' } }, { t: 'hab', st: 'ok', d: { n: 'Reflexos', cls: 'combatente', nex: 10, u: '1 PE', x: 'Texto da habilidade' } }, { t: 'lixo', d: { n: 'x', x: 'y' } }] }, (id) => 'img:' + id.slice(-4));
 const text = JSON.stringify(pack);
 const parsed = B.parseBackup(text);
 ok(parsed.data && parsed.data.type === 'campaign', 'parseBackup aceita o próprio arquivo');
@@ -88,7 +88,8 @@ const byK = (k) => imp.recs.filter((r) => r.k === k);
 ok(byK('rpgm').length === 1 && byK('rpgs')[0].id === 'rpgs:' + imp.cp.id, 'campanha e estado novos');
 ok(byK('rpgn').length === 1 && byK('rpgs')[0].sc === byK('rpgn')[0].id, 'cena ativa foi remapeada');
 ok(byK('rpgk').length === 2, 'token de ficha inexistente foi descartado');
-ok(byK('rpgh').length === 2 && byK('rpgh')[0].st === 'ok' && byK('rpgh')[0].d.nel.n === 'Natureza' && byK('rpgh')[1].st === 'pend' && byK('rpgh')[1].d.cat === 'geral', 'rituais e poderes criados na mesa voltam na importação (lixo descartado, recusado vira pendente)');
+ok(byK('rpgh').length === 3 && byK('rpgh')[0].st === 'ok' && byK('rpgh')[0].d.nel.n === 'Natureza' && byK('rpgh')[1].st === 'pend' && byK('rpgh')[1].d.cat === 'geral', 'rituais e poderes criados na mesa voltam na importação (lixo descartado, recusado vira pendente)');
+ok(byK('rpgh')[2].t === 'hab' && byK('rpgh')[2].d.cls === 'combatente' && byK('rpgh')[2].d.nex === 10 && byK('rpgh')[2].d.u === '1 PE', 'habilidade criada na mesa volta na importação');
 const tk = byK('rpgk'); const ch = byK('rpgc')[0];
 ok(tk.find((t) => t.cid).cid === ch.id && ch.uid === 'u1', 'token aponta para a ficha nova, dono preservado');
 ok(tk.find((t) => t.npc).sc === byK('rpgn')[0].id && tk.find((t) => t.npc).npc.atk[0].d === '1d6+2', 'criatura na cena certa e com ataque');

@@ -891,8 +891,8 @@ function permitted(r, cur) {
       return gmOfRec(by, r, cur);
     case 'rpgh': // ritual ou habilidade criado por um jogador: ele só cria/edita como "pendente"; o Mestre aprova ou recusa
       return gmOfRec(by, r, cur) || (r.uid === by && (!cur || cur.uid === by) && (!!r.del || r.st === 'pend'));
-    case 'rpgc':
-      return gmOfRec(by, r, cur) || (cur ? cur.uid === by && r.uid === by : r.uid === by);
+    case 'rpgc': // o jogador edita a própria ficha, mas o NEX (ou estágio) depois de criada só o Mestre muda
+      return gmOfRec(by, r, cur) || (cur ? cur.uid === by && r.uid === by && (!!r.del || (r.d?.nex === cur.d?.nex && r.d?.est === cur.d?.est)) : r.uid === by);
     case 'rpgk':
       return gmOfRec(by, r, cur) || (!!r.uid && r.uid === by && (!cur || cur.uid === by) && !r.npc);
     case 'rpgr':
