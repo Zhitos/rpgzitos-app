@@ -32,13 +32,13 @@ export const textOn = (hex) => {
   const n = parseInt(m[1], 16);
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150 ? '#1a1414' : '#fff';
 };
-// troca os elementos da mesa pelos do livro + os aprovados: [{id, n, c}]
+// troca os elementos da mesa pelos do livro + os aprovados: [{id, n, c, img?}] (img: endereço da imagem enviada pela mesa)
 export function registerElements(extra = []) {
   for (const k of Object.keys(ELEM)) if (!ELEM[k].base) delete ELEM[k];
   for (const e of extra) {
     const id = e.id || elemId(e.n);
     if (!id || ELEM[id]) continue;
-    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: '', extra: 1 };
+    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: /^(blob:|rpg-op\/)/.test(e.img || '') ? e.img : '', extra: 1 };
   }
 }
 // o elemento que oprime cada um (Sangue > Conhecimento > Energia > Morte > Sangue); Medo não tem relação

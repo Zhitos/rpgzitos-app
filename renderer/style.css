@@ -2992,3 +2992,17 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .rt-memb-sw { grid-row: 1 / span 2; width: 22px; height: 22px; border-radius: 6px; border: 1px solid #0006; background: linear-gradient(rgba(196,201,208,calc(.1 + var(--o) * .9)), rgba(196,201,208,calc(.1 + var(--o) * .9))), repeating-linear-gradient(45deg, #2a2d33 0 4px, #3a3e46 4px 8px); }
 .op-cast-mist { flex-wrap: wrap; }
 .op-cast-mist b { font: 400 16px var(--f-tit); }
+
+/* 1.3.6: Minhas criações (elementos, imagem rápida) e filtros do Grimório */
+.op-mine-h { margin: 14px 2px 6px; font: 700 .72rem/1 var(--op-ui, inherit); letter-spacing: .09em; text-transform: uppercase; color: var(--tinta2, #6b5d4a); }
+.op-mine-h:first-child { margin-top: 2px; }
+.op-elcard { display: flex; align-items: center; gap: 14px; }
+.op-elbig { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid var(--tinta, #2b2118); border-radius: 50%; background: #fffc; overflow: hidden; }
+.op-elbig .op-rsym { width: 100%; height: 100%; object-fit: contain; padding: 6px; border: 0; background: none; box-sizing: border-box; }
+.op-elbig .op-elsym.glyph { width: 100%; height: 100%; border-radius: 0; display: grid; place-items: center; font-size: 28px; font-weight: 800; }
+.op-elinfo { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.op-pend .rt-row { flex-wrap: wrap; gap: 6px; }
+.op-symprev .op-elsym.glyph.big { width: 100%; height: 100%; border-radius: 0; display: grid; place-items: center; font-size: 40px; font-weight: 800; padding: 0; }
+.op-grim.op-wide .rt-pick-body { grid-template-columns: minmax(0, 1fr); }
+.op-grim.op-wide .rt-pick-list { display: none; }
+.op-pend .op-elcard { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 14px; }

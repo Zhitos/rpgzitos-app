@@ -164,6 +164,11 @@ export function buildImport(data, ctx) {
       recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: me, t: 'ameaca', st: 'ok', d: clone(d), ts: now });
       return;
     }
+    if (e?.t === 'elem' && d && typeof d === 'object' && str(d.n, 20)) {
+      const sym = typeof d.sym === 'string' && d.sym ? imgId(d.sym) || undefined : undefined;
+      recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: sym ? me : '', t: 'elem', st: 'ok', d: { n: str(d.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#777777', sym }, ts: now });
+      return;
+    }
     if (!d || typeof d !== 'object' || !['ritual', 'poder', 'hab'].includes(e.t) || !str(d.n, 60) || !str(d.x, 3500)) return;
     const el = (Array.isArray(d.el) ? d.el : []).map((x) => str(x, 24)).filter((x) => /^[a-z0-9-]{1,24}$/.test(x)).slice(0, 6);
     const nel = d.nel && typeof d.nel === 'object' && str(d.nel.n, 20) ? { n: str(d.nel.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.nel.c) ? d.nel.c : '#777777' } : undefined;
