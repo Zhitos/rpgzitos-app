@@ -67,8 +67,16 @@ export function installSheet(T, hooks, V, U) {
       save(patch);
       T.renderTab();
     };
+    // quando um poder muda o máximo (PV, PE, SAN), o valor atual sobe junto, como ao subir de NEX
+    const withRise = (patch) => {
+      const s0 = cur();
+      const a = O.maxima(s0);
+      const b = O.maxima({ ...s0, ...patch });
+      return { ...patch, pv: s0.pv + Math.max(0, b.pv - a.pv), pm: s0.pm + Math.max(0, b.pe - a.pe), san: s0.san + Math.max(0, b.san - a.san) };
+    };
     const d = c.d;
     const der = O.derive(d);
+    const allFx = O.effectsOf(d);
     const cls = D.classes.find((k) => O.norm(k.n) === O.norm(d.cls)) || D.classes[0];
     const surv = cls.id === 'sobrevivente';
     const pend = surv ? { at: 0, gr: 0, pod: 0 } : O.pending(d, cls);
@@ -79,6 +87,8 @@ export function installSheet(T, hooks, V, U) {
     const inp = (key, props = {}) => h('input', { class: 'rt-in', value: d[key], disabled: !can, onchange: (e) => save({ [key]: props.type === 'number' ? O.int(e.target.value) : e.target.value }), ...props });
 
     // ---------------------------------------------------------- dossiê (cabeçalho)
+    // quem deu o quê: "Calejado +7" para o tipo de bônus pedido
+    const via = (k) => der.fx.list.flatMap((e) => e.mods.filter((m) => m.k === k).map((m) => `${e.n} ${m.v > 0 ? '+' : ''}${m.v}`)).join(', ');
     const trilhas = cls.trilhas || [];
     const trilha = trilhas.find((t) => t.id === d.trilha || O.norm(t.n) === O.norm(d.trilha));
     const trilhaOpen = surv ? d.est >= 2 : d.nex >= 10;
@@ -103,16 +113,21 @@ export function installSheet(T, hooks, V, U) {
       h('div', 'op-dos-grid',
         h('div', 'op-pentwrap', U.pentagon({ at: d.at, edit: can, onChange: (id, v) => full({ at: { ...d.at, [id]: O.clamp(v, 0, surv ? 3 : O.MAX_ATTR) } }), onRoll: (id) => hooks.testAttr(srcOf(), id) })),
         h('div', 'op-vitals',
-          ['pv', 'pm', 'san'].map((k) => U.vital(k, d[k], d[k + 'Max'], (v) => { hooks.setVital({ char: c }, k, v); T.renderTab(); }, { edit: gm || c.uid === me.id })),
+          ['pv', 'pm', 'san'].map((k) => {
+            const vc = U.vital(k, d[k], d[k + 'Max'], (v) => { hooks.setVital({ char: c }, k, v); T.renderTab(); }, { edit: gm || c.uid === me.id });
+            const why = via(k === 'pm' ? 'pe' : k);
+            if (why) { vc.title = `O máximo inclui: ${why}`; vc.classList.add('fx'); }
+            return vc;
+          }),
           h('div', 'op-conds', d.conds.map((id) => h('span', { class: 'op-cond', title: (D.condicoes.find((x) => x.id === id)?.x || '').slice(0, 300) }, D.condicoes.find((x) => x.id === id)?.n || id)))),
         h('div', 'op-stats',
-          stat('Defesa', der.def, `10 + Agi ${d.at.a}${der.dfProt ? ' + proteção ' + der.dfProt : ''}${d.bon.def ? ' + ' + d.bon.def : ''}${der.carga.over ? ' − 5 (carga)' : ''}`),
-          stat('Deslocamento', der.desl + ' m', `${der.cells} quadrados${der.carga.over ? ' (carga: −3 m)' : ''}`),
-          stat('Limite de PE', der.lim, 'PE que cabem em uma ação por turno'),
+          stat('Defesa', der.def, `10 + Agi ${d.at.a}${der.dfProt ? ' + proteção ' + der.dfProt : ''}${d.bon.def ? ' + ' + d.bon.def + ' (manual)' : ''}${via('def') ? ' + ' + via('def') : ''}${der.carga.over ? ' − 5 (carga)' : ''}`),
+          stat('Deslocamento', der.desl + ' m', `${der.cells} quadrados${via('desl') ? ' · inclui ' + via('desl') : ''}${der.carga.over ? ' (carga: −3 m)' : ''}`),
+          stat('Limite de PE', der.lim, `PE que cabem em uma ação por turno${via('lim') ? ' · inclui ' + via('lim') : ''}`),
           stat('DT dos rituais', der.dt, `10 + limite de PE (${der.lim}) + Presença (${d.at.p})`),
           stat('Carga', `${der.carga.used}/${der.carga.max}`, der.carga.over ? 'Sobrecarregado: −5 Defesa e em perícias com carga, −3 m' : '5 x Força (Força 0: 2)', der.carga.over),
           stat('Patente', der.patente.n, `${d.pp} PP · crédito ${d.cred || der.patente.cred}`),
-          der.rd ? stat('RD', der.rd, 'Redução de dano física da proteção') : null),
+          der.rd ? stat('RD', der.rd, `Redução de dano${via('rd') ? ' · inclui ' + via('rd') : ' física da proteção'}`) : null),
       ),
     );
     function stat(label, val, tip, bad) {
@@ -168,10 +183,37 @@ export function installSheet(T, hooks, V, U) {
     }
 
     // ---------------------------------------------------------- habilidades e poderes
+    // painel dos efeitos automáticos: chave geral, uma chave por efeito e o que cada um muda
+    function fxPanel() {
+      const toggleAll = (on) => full(withRise({ auto: on ? 1 : 0 }));
+      const toggleOne = (key, on) => {
+        const off = new Set(cur().fxOff || []);
+        on ? off.delete(key) : off.add(key);
+        full(withRise({ fxOff: [...off] }));
+      };
+      const manual = Object.values(d.bon).some((v) => v);
+      const total = {};
+      for (const e of der.fx.list) for (const m of e.mods) total[m.k] = (total[m.k] || 0) + m.v;
+      return h('section', { class: 'op-fx' + (d.auto === 0 ? ' off' : '') },
+        h('div', 'op-fx-h',
+          h('div', 'op-fx-t', h('b', null, 'Efeitos automáticos'), h('small', null, 'O que origem, poderes e trilha mudam nos números da ficha')),
+          h('label', { class: 'op-sw', title: 'Liga ou desliga todo o cálculo automático desta ficha' }, h('input', { type: 'checkbox', checked: d.auto !== 0, disabled: !can, onchange: (e) => toggleAll(e.target.checked) }), h('span', null, d.auto === 0 ? 'Desligado' : 'Ligado'))),
+        allFx.length
+          ? h('div', 'op-fx-list', allFx.map((e) => h('div', { class: 'op-fxr' + (e.off || d.auto === 0 ? ' off' : '') + (e.cond ? ' cond' : '') },
+            h('input', { type: 'checkbox', checked: !e.off, disabled: !can || d.auto === 0, title: 'Aplicar este efeito', onchange: (ev) => toggleOne(e.key, ev.target.checked) }),
+            h('div', 'op-fxr-t', h('b', null, e.n), h('small', null, e.src + (e.count > 1 ? ` · x${e.count}` : ''))),
+            h('div', 'op-fxr-m', e.mods.length ? e.mods.map((m) => h('span', { class: 'op-fx-chip', title: m.why }, O.modText(m))) : null, e.cond ? h('em', null, e.cond) : null))))
+          : h('p', 'muted', 'Nenhum poder ou origem desta ficha muda números sozinho.'),
+        d.auto !== 0 && Object.keys(total).length
+          ? h('div', 'op-fx-sum', h('b', null, 'Soma aplicada: '), Object.entries(total).map(([k, v]) => O.modText({ k, v })).join(' · '))
+          : null,
+        manual && allFx.length ? h('p', 'op-note', 'Você tem ajustes manuais na aba Pessoal. Se já somou à mão algum bônus que aparece aqui, desligue o efeito ou zere o ajuste para não contar duas vezes.') : null,
+        h('p', 'muted op-fx-foot', 'Ficam de fora os efeitos que dependem de escolha, de uma ação ou do momento (Ataque Especial, dados extras, bônus temporários).'));
+    }
     function tabHabil() {
-      const parts = [];
+      const parts = [fxPanel()];
       const origin = d.pod.find((p) => p.k === 'origem');
-      if (origin) parts.push(abil('Origem', origin.n, origin.x));
+      if (origin) parts.push(abil('Origem', origin.n, origin.x, fxTag(origin.n)));
       const have = (nex) => (surv ? nex <= d.est : nex <= d.nex);
       if (surv) {
         for (const [st, n, x] of cls.hab) if (have(+st)) parts.push(abil(`Estágio ${st}`, n, x));
@@ -185,14 +227,29 @@ export function installSheet(T, hooks, V, U) {
       }
       const chosen = d.pod.filter((p) => p.k !== 'origem');
       parts.push(h('h4', null, 'Poderes escolhidos'));
-      if (chosen.length) for (const p of chosen) parts.push(h('div', 'op-ab own', h('div', null, h('b', null, p.n), p.k && h('span', 'rt-tag', p.k)), h('span', null, p.x), can && btn('rt-ib', 'x', null, () => full({ pod: d.pod.filter((x) => x !== d.pod.find((y) => y.n === p.n && y.k === p.k)) }))));
+      if (chosen.length) for (const p of chosen) parts.push(h('div', 'op-ab own', h('div', null, h('b', null, p.n), p.k && h('span', 'rt-tag', p.k), fxTag(p.n)), h('span', null, p.x), can && btn('rt-ib', 'x', null, () => full({ pod: d.pod.filter((x) => x !== d.pod.find((y) => y.n === p.n && y.k === p.k)) }))));
       else parts.push(h('p', 'muted', 'Nenhum poder escolhido ainda.'));
       if (can) parts.push(h('div', 'op-row',
         btn('rt-btn primary', 'plus', 'Adicionar poder', () => addPower()),
         btn('rt-btn ghost', 'pencil', 'Poder livre', () => customPower())));
       return h('div', 'op-habil', parts);
     }
-    const abil = (src, name, text) => h('div', 'op-ab', h('div', null, h('b', null, name), h('small', null, src)), h('span', null, text));
+    const abil = (src, name, text, tag) => h('div', 'op-ab', h('div', null, h('b', null, name), h('small', null, src), tag), h('span', null, text));
+    // selo "muda a ficha" nos poderes que têm efeito automático
+    const fxTag = (name) => {
+      const e = allFx.find((x) => x.key === O.fxKey(name));
+      if (!e) return null;
+      const live = d.auto !== 0 && !e.off && e.mods.length;
+      return h('span', { class: 'op-fx-tag' + (live ? '' : ' off'), title: live ? e.mods.map((m) => m.why).join(' · ') : 'Efeito automático desligado ou sem condição' }, ic('sparkles'), live ? e.mods.map(O.modText).join(', ') : 'sem efeito agora');
+    };
+    // avisa o que o poder recém-adicionado mudou na ficha (ou por que não mudou)
+    function fxToast(e) {
+      if (!e) return;
+      if (d.auto === 0) return api.toast(`${e.n} muda a ficha, mas o cálculo automático está desligado`);
+      if (e.off) return;
+      if (e.cond && !e.mods.length) return api.toast(`${e.n}: ${e.cond}`);
+      api.toast(`${e.n} (${e.src}) aplicado: ${e.mods.map(O.modText).join(', ')}`);
+    }
     function addPower() {
       const items = [
         ...(cls.pod || []).map((p) => ({ ...p, _k: 'classe', _g: `Poder de ${cls.n.toLowerCase()}` })),
@@ -205,7 +262,8 @@ export function installSheet(T, hooks, V, U) {
         onPick: (p) => {
           const patch = { pod: [...cur().pod, { n: p.n, k: p._k, x: p.x || '' }] };
           if (p._k === 'classe' && pend.pod > 0) patch.up = { ...cur().up, pod: cur().up.pod + 1 };
-          full(patch);
+          full(withRise(patch));
+          fxToast(O.effectsOf({ ...cur(), ...patch }).find((e) => e.key === O.fxKey(p.n)));
           if (p._k === 'paranormal') T.note(`${d.name || 'Agente'} recebeu o poder paranormal ${p.n}: perde SAN conforme o Mestre decidir.`, 'sys');
         },
       });
@@ -358,7 +416,14 @@ export function installSheet(T, hooks, V, U) {
     const tabs = { pericias: tabPericias, combate: tabCombate, habil: tabHabil, rituais: tabRituais, inv: tabInv, pessoal: tabPessoal };
     const cur2 = tabs[S.opTab] ? S.opTab : 'pericias';
     const tabBar = h('div', 'op-tabs', TABS.map(([id, icn, label]) => h('button', { class: 'op-tab' + (id === cur2 ? ' on' : ''), onclick: () => { S.opTab = id; T.renderTab(); } }, ic(icn), label)));
-    fill(body, h('div', 'rt-ficha op-ficha', head, dossie, tabBar, h('div', 'op-pane', tabs[cur2]())));
+    const fxLine = allFx.length
+      ? h('button', { type: 'button', class: 'op-fxline' + (d.auto === 0 ? ' off' : ''), title: 'Ver e ajustar os efeitos automáticos', onclick: () => { S.opTab = 'habil'; T.renderTab(); } },
+        ic('sparkles'),
+        d.auto === 0
+          ? h('span', null, 'Cálculo automático de poderes desligado')
+          : [h('b', null, 'Aplicado na ficha:'), ...(der.fx.list.length ? der.fx.list.map((e) => h('span', 'op-fx-chip', `${e.n}: ${e.mods.filter((m) => !m.k.startsWith('sk:') || true).map(O.modText).join(', ')}`)) : [h('span', null, 'nenhum efeito ligado')])])
+      : null;
+    fill(body, h('div', 'rt-ficha op-ficha', head, dossie, fxLine, tabBar, h('div', 'op-pane', tabs[cur2]())));
     if (!can) body.querySelector('.op-ficha')?.classList.add('readonly');
   };
 }

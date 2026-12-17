@@ -132,5 +132,44 @@ ok(O.textOn('#f1f1f1') === '#1a1414' && O.textOn('#9b2fc4') === '#fff', 'cor do 
 const pw = D.poderesGerais.find((p) => p.pr?.atr?.AGI) || {};
 ok(O.reqUnmet({ at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, nex: 5, pod: [] }, pw, D).length >= 1 && O.reqUnmet({ at: { a: 5, f: 1, i: 1, p: 1, v: 1 }, sk: { Acrobacia: 1 }, nex: 99, pod: [] }, { pr: { atr: { AGI: 2 } } }, D).length === 0, 'requisito de atributo');
 ok(O.reqUnmet({ at: {}, sk: { Luta: 1 }, nex: 5, pod: [] }, { pr: { trOu: ['Luta', 'Pontaria'], nex: 30 } }, D).join() === 'NEX 30%', 'treinado em uma das duas + NEX');
+
+// --- efeitos automáticos de origem, poderes e trilha
+{
+  const base = { cls: 'Combatente', nex: 35, at: { a: 2, f: 3, i: 1, p: 2, v: 3 } };
+  const plain = mk(base);
+  const pod = (n, k = 'geral') => ({ n, k, x: '' });
+  let f = mk({ ...base, pod: [pod('Calejado', 'origem'), pod('Vitalidade Reforçada')] });
+  ok(f.pvMax === plain.pvMax + 7 + 7, `NEX 35: Calejado +7 e Vitalidade Reforçada +7 PV (${plain.pvMax} → ${f.pvMax})`);
+  ok(O.derive(f).sk.fortitude.bonus === O.derive(plain).sk.fortitude.bonus + 2, 'Vitalidade Reforçada: +2 em Fortitude');
+  f = mk({ ...base, pod: [pod('Vitalidade Reforçada')], auto: 0 });
+  ok(f.pvMax === plain.pvMax && f.auto === 0 && O.fxSum(f).list.length === 0, 'cálculo automático desligado não muda nada');
+  f = mk({ ...base, pod: [pod('Vitalidade Reforçada'), pod('Personalidade Esotérica')], fxOff: ['vitalidadereforcada'] });
+  ok(f.pvMax === plain.pvMax && f.pmMax === plain.pmMax + 3, 'desligar um efeito só tira ele; os outros seguem (+3 PE)');
+  ok(O.effectsOf(f).find((e) => e.key === 'vitalidadereforcada').off && O.effectsOf(f).length === 2, 'a lista mostra o efeito desligado e o de quem vem');
+  f = mk({ ...base, pod: [pod('Vontade Inabalável')] });
+  ok(f.pmMax === plain.pmMax + 3 && O.derive(f).sk.vontade.bonus === 2, 'Vontade Inabalável: +1 PE por 10% de NEX (3) e +2 Vontade');
+  f = mk({ ...base, nex: 35, pod: [pod('Dedicação', 'origem')] });
+  ok(f.pmMax === mk({ ...base, nex: 35 }).pmMax + 4 && O.derive(f).lim === O.derive(plain).lim + 1, 'Dedicação NEX 35: +1 +1 a cada NEX ímpar = +4 PE, limite +1');
+  f = mk({ ...base, pod: [pod('Cicatrizes Psicológicas', 'origem'), pod('Patrulha', 'origem'), pod('Atlético')] });
+  ok(f.sanMax === plain.sanMax + 7 && O.derive(f).def === O.derive(plain).def + 2 && O.derive(f).desl === O.derive(plain).desl + 3, 'SAN +7, Defesa +2, deslocamento +3');
+  f = mk({ ...base, pod: [pod('Reflexos Defensivos', 'classe'), pod('Tanque de Guerra', 'classe')] });
+  ok(O.derive(f).def === O.derive(plain).def + 2 && O.derive(f).sk.reflexos.bonus === 2 && O.effectsOf(f).find((e) => e.key === 'tanquedeguerra').cond, 'Tanque de Guerra sem proteção pesada não vale (e diz por quê)');
+  f = mk({ ...base, pod: [pod('Tanque de Guerra', 'classe')], inv: [{ n: 'Proteção pesada', k: 'p', df: 5, pesada: 1, eq: 1, e: 5 }] });
+  ok(O.derive(f).rd === 4 && O.derive(f).def === O.derive(mk({ ...base, inv: f.inv })).def + 2, 'Tanque de Guerra com proteção pesada: +2 Defesa e +2 RD');
+  f = mk({ ...base, pod: [pod('Mão Pesada', 'origem'), pod('Para Bellum', 'origem'), pod('Golpe de Sorte', 'paranormal')] });
+  const cc = O.weaponInfo(f, O.derive(f), { n: 'Faca', k: 'a', g: 'cc', d: '1d4', c: '19', pf: 's', eq: 1 });
+  const pl = O.weaponInfo(plain, O.derive(plain), { n: 'Faca', k: 'a', g: 'cc', d: '1d4', c: '19', pf: 's', eq: 1 });
+  const fo = O.weaponInfo(f, O.derive(f), { n: 'Pistola', k: 'a', g: 'fogo', d: '1d12', c: '18', pf: 's', eq: 1 });
+  const fo0 = O.weaponInfo(plain, O.derive(plain), { n: 'Pistola', k: 'a', g: 'fogo', d: '1d12', c: '18', pf: 's', eq: 1 });
+  ok(cc.dmgFlat === pl.dmgFlat + 2 && cc.mg === pl.mg - 1 && cc.notes.some((n) => /Mão Pesada/.test(n)), 'Mão Pesada +2 no corpo a corpo, Golpe de Sorte +1 na margem, e a rolagem diz quem deu');
+  ok(fo.dmgFlat === fo0.dmgFlat + 2 && !fo.notes.some((n) => /Mão Pesada/.test(n)), 'Para Bellum só em arma de fogo');
+  f = mk({ ...base, pod: [pod('Sangue de Ferro', 'paranormal'), pod('Sangue de Ferro', 'paranormal')] });
+  ok(f.pvMax === plain.pvMax + 2 * 7 * 2 && O.effectsOf(f)[0].count === 2, 'poder repetido soma duas vezes (Sangue de Ferro x2)');
+  f = mk({ cls: 'Sobrevivente', est: 3, trilha: 'durao', at: { a: 1, f: 1, i: 1, p: 1, v: 1 } });
+  ok(f.pvMax === mk({ cls: 'Sobrevivente', est: 3, at: { a: 1, f: 1, i: 1, p: 1, v: 1 } }).pvMax + 6, 'Durão: +6 PV no 3º estágio (agora pela lista de efeitos)');
+  f = mk({ ...base, trilha: 'tropa-de-choque', pod: [] });
+  ok(f.pvMax === plain.pvMax + 7 && O.effectsOf(f)[0].src.includes('Tropa de Choque'), 'Casca Grossa da trilha Tropa de Choque: +7 PV');
+  ok(mk({ ...base, auto: 0 }).auto === 0 && mk(base).auto === 1 && mk({ ...base, fxOff: ['a', 'a'] }).fxOff.length === 1, 'auto e fxOff são guardados e limpos');
+}
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo.');
 process.exit(fails ? 1 : 0);

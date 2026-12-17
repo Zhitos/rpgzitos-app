@@ -160,6 +160,10 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Investigação**: aba com quadro de cortiça. O Mestre cria pistas (pessoa, local, objeto, documento, testemunho, símbolo),
   liga umas às outras com fios, e deixa ocultas, reveladas ou trancadas por um teste. Quando o jogador passa no teste a
   pista é revelada sozinha e vai para o Diário.
+- **Efeitos automáticos**: origem, poderes e trilha que mudam números da ficha (PV, PE e SAN máximos, Defesa, deslocamento, RD,
+  limite de PE, perícias de resistência, dano de arma por tipo, margem de ameaça) entram na conta sozinhos. A aba Habilidades tem uma
+  chave geral e uma chave por efeito, mostra o que cada um muda e de onde vem; a ficha e a rolagem do ataque também dizem a origem do bônus.
+- **Vantagem e desvantagem**: o painel "Próxima rolagem" troca dado extra e dado a menos por Vantagem (+1d20) e Desvantagem (−1d20).
 - **Símbolo nos rituais criados**: envie uma imagem ao propor um ritual no Grimório; aparece na ficha, ao conjurar e no registro.
 - **Visual próprio**: ao entrar numa campanha de Ordem Paranormal a mesa troca para o estilo do pacote (papel, tinta,
   vermelho-sangue, fontes Special Elite / Permanent Marker / Tenor Sans / Oswald / Crimson Pro, cores dos cinco

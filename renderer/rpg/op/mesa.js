@@ -75,7 +75,7 @@ export function installMesa(T) {
     let dice = n + (extra.dice || 0);
     if (S.mod.dice) {
       dice += S.mod.dice;
-      mods.push({ l: S.mod.dice > 0 ? 'Dado extra' : 'Dado a menos', d: S.mod.dice });
+      mods.push({ l: S.mod.dice > 0 ? 'Vantagem' : 'Desvantagem', d: S.mod.dice });
     }
     for (const m of extra.mods || []) mods.push(m);
     if (S.mod.flat) parts = [...parts, { l: 'Bônus', v: S.mod.flat }];
@@ -367,24 +367,36 @@ export function installMesa(T) {
       } else col2.append(h('div', 'muted', 'Token de outra pessoa.'));
     }
 
-    // modificadores da próxima rolagem
+    // modificadores da próxima rolagem: vantagem/desvantagem (±1d20), bônus, DT, dano extra, cobertura e PE
     const m = S.mod;
     const o = (S.opx ||= {});
-    const seg = h('div', 'rt-seg', [[-1, 'Dado a menos'], [0, 'Normal'], [1, 'Dado extra']].map(([v, l]) => h('button', { class: m.dice === v ? 'on' : '', title: v ? `${v > 0 ? '+' : '−'}1d20 na próxima rolagem` : '', onclick: () => { m.dice = v; redraw(); } }, l)));
-    col3.append(h('div', 'rt-dk-h', h('b', null, 'Próxima rolagem')), seg,
-      h('div', 'rt-row', h('label', null, 'Bônus'), T.stepper(m.flat, (v) => { m.flat = O.clamp(v, -30, 60); redraw(); }), h('label', null, 'DT'), h('input', { class: 'rt-in sm', type: 'number', min: 0, value: m.df, placeholder: '—', onchange: (e) => (m.df = e.target.value) })),
-      h('div', 'rt-row',
-        h('label', null, 'Dano +'), T.stepper(O.int(o.dmgBonus), (v) => { o.dmgBonus = O.clamp(v, -20, 60); redraw(); }),
-        h('select', { class: 'rt-sel grow', title: 'Alvo atrás de cobertura ou camuflado', onchange: (e) => { const [cb, cm] = e.target.value.split(','); o.cob = +cb; o.cam = +cm; redraw(); } },
-          [['0,0', 'Alvo exposto'], ['1,0', 'Cobertura (+5 Defesa)'], ['0,20', 'Camuflagem leve (20%)'], ['0,50', 'Camuflagem total (50%)']].map(([v, l]) => h('option', { value: v, selected: v === `${o.cob ? 1 : 0},${o.cam || 0}` }, l)))),
-    );
+    const dirty = !!(m.dice || m.flat || m.df || o.dmgBonus || o.cob || o.cam || o.pe);
+    const adv = h('div', { class: 'op-adv', role: 'group', 'aria-label': 'Vantagem ou desvantagem' }, [
+      [-1, 'Desvantagem', '−1d20', 'Rola um d20 a menos nesta rolagem (fica o pior)'],
+      [0, 'Normal', '', 'Sem dado a mais nem a menos'],
+      [1, 'Vantagem', '+1d20', 'Rola um d20 a mais nesta rolagem (fica o melhor)'],
+    ].map(([v, l, sub, tip]) => h('button', { type: 'button', class: 'op-adv-b ' + (v < 0 ? 'dis' : v > 0 ? 'vant' : 'nor') + (m.dice === v ? ' on' : ''), title: tip, 'aria-pressed': m.dice === v ? 'true' : 'false', onclick: () => { m.dice = v; redraw(); } },
+      h('i', null, v < 0 ? '▼' : v > 0 ? '▲' : '●'), h('b', null, l), sub ? h('small', null, sub) : h('small', null, ' ')))) ;
+    const fld = (label, node, cls = '') => h('div', 'op-nr-f ' + cls, h('label', null, label), node);
+    col3.classList.add('op-nr');
+    col3.append(
+      h('div', 'op-nr-h', h('b', null, 'Próxima rolagem'),
+        dirty && btn('rt-link', null, 'Limpar', () => { m.dice = 0; m.flat = 0; m.df = ''; o.dmgBonus = 0; o.cob = 0; o.cam = 0; o.pe = 0; redraw(); }, 'Zera tudo o que está marcado para a próxima rolagem')),
+      adv,
+      h('div', 'op-nr-grid',
+        fld('Bônus', T.stepper(m.flat, (v) => { m.flat = O.clamp(v, -30, 60); redraw(); }, 'Soma no resultado')),
+        fld('DT', h('input', { class: 'rt-in sm', type: 'number', min: 0, value: m.df, placeholder: '—', title: 'Dificuldade do teste (deixe vazio para só ver o total)', onchange: (e) => (m.df = e.target.value) })),
+        fld('Dano +', T.stepper(O.int(o.dmgBonus), (v) => { o.dmgBonus = O.clamp(v, -20, 60); redraw(); }, 'Soma no dano do próximo ataque')),
+        fld('Alvo', h('select', { class: 'rt-sel', title: 'Alvo atrás de cobertura ou camuflado', onchange: (e) => { const [cb, cm] = e.target.value.split(','); o.cob = +cb; o.cam = +cm; redraw(); } },
+          [['0,0', 'Exposto'], ['1,0', 'Cobertura (+5 Def.)'], ['0,20', 'Camuflagem 20%'], ['0,50', 'Camuflagem 50%']].map(([v, l]) => h('option', { value: v, selected: v === `${o.cob ? 1 : 0},${o.cam || 0}` }, l))), 'wide')));
     const ch = (src?.char || c)?.d;
     if (ch?.cls === 'Combatente') {
       const max = specialMax(ch);
-      col3.append(h('div', 'rt-row', h('label', null, 'Ataque Especial'),
-        h('select', { class: 'rt-sel', title: 'Gasta PE no próximo ataque: 2 PE = +5; cada PE a mais soma outro +5', onchange: (e) => { o.pe = O.int(e.target.value); redraw(); } }, h('option', { value: 0 }, '—'), Array.from({ length: max - 1 }, (_, i) => i + 2).map((p) => h('option', { value: p, selected: o.pe === p }, `${p} PE (+${5 * (p - 1)})`))),
-        h('select', { class: 'rt-sel', onchange: (e) => { o.to = e.target.value; } }, [['atk', 'no ataque'], ['dmg', 'no dano']].map(([v, l]) => h('option', { value: v, selected: (o.to || 'atk') === v }, l)))));
-    } else if (ch) col3.append(h('div', 'rt-row', h('label', null, 'Gastar PE'), T.stepper(O.int(o.pe), (v) => { o.pe = O.clamp(v, 0, 20); redraw(); }, 'PE gastos no próximo ataque (+5 por PE acima do primeiro)')));
+      col3.append(h('div', 'op-nr-f wide special', h('label', null, 'Ataque Especial'),
+        h('div', 'op-nr-pair',
+          h('select', { class: 'rt-sel', title: 'Gasta PE no próximo ataque: 2 PE = +5; cada PE a mais soma outro +5', onchange: (e) => { o.pe = O.int(e.target.value); redraw(); } }, h('option', { value: 0 }, '—'), Array.from({ length: max - 1 }, (_, i) => i + 2).map((p) => h('option', { value: p, selected: o.pe === p }, `${p} PE · +${(p - 1) * 5}`))),
+          h('select', { class: 'rt-sel', onchange: (e) => { o.to = e.target.value; } }, [['atk', 'no ataque'], ['dmg', 'no dano']].map(([v, l]) => h('option', { value: v, selected: (o.to || 'atk') === v }, l))))));
+    } else if (ch) col3.querySelector('.op-nr-grid').insertBefore(fld('Gastar PE', T.stepper(O.int(o.pe), (v) => { o.pe = O.clamp(v, 0, 20); redraw(); }, 'PE gastos no próximo ataque (+5 por PE acima do primeiro)')), col3.querySelector('.op-nr-grid').lastElementChild);
     if (actor && target) {
       const sit = situation(actor, target, infos, { g: actor.char ? 'cc' : 'cc' });
       col3.append(h('div', 'rt-sit', h('b', null, `${O.metersBetween(actor, target).toLocaleString('pt-BR')} m até ${target.name}`), sit.notes.map((n) => h('div', 'rt-mod', n))));

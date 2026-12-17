@@ -172,7 +172,7 @@ export function newChar(name = '') {
     name, player: '', race: '', cls: 'Combatente', trilha: '', nex: 5, est: 1,
     at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, bon: { def: 0, pv: 0, pe: 0, san: 0, desl: 0 }, prof: [],
     pv: 1, pvMax: 1, pm: 1, pmMax: 1, san: 1, sanMax: 1, lv: 1,
-    afin: '', elem: '', rit: [], pod: [], inv: [], pp: 0, cred: '', up: { at: 0, gr: 0, pod: 0, rit: 0 },
+    afin: '', elem: '', rit: [], pod: [], inv: [], auto: 1, fxOff: [], pp: 0, cred: '', up: { at: 0, gr: 0, pod: 0, rit: 0 },
     apar: '', pers: '', hist: '', obj: '', notes: '', conds: [], on: false, wiz: 0,
   };
 }
@@ -220,6 +220,8 @@ export function cleanChar(raw) {
   d.rit = (Array.isArray(r.rit) ? r.rit : []).map((x) => cut(x, 50)).filter(Boolean).slice(0, 60);
   d.pod = (Array.isArray(r.pod) ? r.pod : []).map(cleanPod).filter(Boolean).slice(0, 60);
   d.inv = (Array.isArray(r.inv) ? r.inv : []).map(cleanItem).filter(Boolean).slice(0, 90);
+  d.auto = r.auto === 0 || r.auto === false ? 0 : 1; // efeitos automáticos dos poderes (ligado por padrão)
+  d.fxOff = [...new Set((Array.isArray(r.fxOff) ? r.fxOff : []).map((x) => cut(x, 50)).filter(Boolean))].slice(0, 60);
   d.pp = num(r.pp, 0, 9999);
   d.cred = cut(r.cred, 20);
   d.up = { at: num(r.up?.at, 0, 30), gr: num(r.up?.gr, 0, 30), pod: num(r.up?.pod, 0, 30), rit: num(r.up?.rit, 0, 60) };
@@ -251,17 +253,105 @@ export function maxima(d) {
   let pv = k.pv[0] + k.pv[1] * s + (k.vigPv ? d.at.v * (s + 1) : d.at.v);
   let pe = k.pe[0] + k.pe[1] * s + (k.prePe ? d.at.p * (s + 1) : d.at.p);
   const san = k.san[0] + k.san[1] * s;
-  if (k.surv && d.trilha === 'durao') pv += d.est >= 3 ? 6 : d.est >= 2 ? 4 : 0;
-  pv += d.bon.pv;
-  pe += d.bon.pe;
-  return { pv: Math.max(1, pv), pe: Math.max(0, pe), san: Math.max(1, san + d.bon.san) };
+  const fx = fxSum(d);
+  pv += d.bon.pv + fx.pv;
+  pe += d.bon.pe + fx.pe;
+  return { pv: Math.max(1, pv), pe: Math.max(0, pe), san: Math.max(1, san + d.bon.san + fx.san) };
 }
+
+
+// ---------------------------------------------------------------- efeitos automáticos de origens, poderes e trilhas
+// Cada entrada diz de onde vem o bônus (origem, poder, trilha) e o que ele muda na ficha. A chave é o nome normalizado do
+// poder. Quando a ficha tem `auto: 0`, ou o poder está em `fxOff`, nada disso entra na conta.
+const L5 = (d) => Math.max(1, Math.round((d.nex || 5) / 5)); // "por 5% de NEX"
+const RES = ['fortitude', 'reflexos', 'vontade'];
+const mod = (k, v, why) => ({ k, v, why });
+const resMods = (v) => RES.map((id) => mod('sk:' + id, v, `+${v} em ${SK_BY[id].n}`));
+const heavy = (d) => (d.inv || []).some((i) => i.k === 'p' && i.eq && !i.esc && i.pesada);
+export const FX_DEFS = {
+  calejado: { src: 'Origem', n: 'Calejado', m: (d) => [mod('pv', L5(d), `+1 PV por 5% de NEX (NEX ${d.nex}%)`)] },
+  maopesada: { src: 'Origem', n: 'Mão Pesada', m: () => [mod('dmgCc', 2, '+2 no dano corpo a corpo')] },
+  parabellum: { src: 'Origem', n: 'Para Bellum', m: () => [mod('dmgFogo', 2, '+2 no dano com armas de fogo')] },
+  patrulha: { src: 'Origem', n: 'Patrulha', m: () => [mod('def', 2, '+2 na Defesa')] },
+  dedicacao: { src: 'Origem', n: 'Dedicação', m: (d) => [mod('pe', 1 + Math.max(0, Math.floor(((d.nex || 5) - 5) / 10)), `+1 PE e +1 a cada NEX ímpar (NEX ${d.nex}%)`), mod('lim', 1, '+1 no limite de PE por turno')] },
+  cicatrizespsicologicas: { src: 'Origem', n: 'Cicatrizes Psicológicas', m: (d) => [mod('san', L5(d), `+1 SAN por 5% de NEX (NEX ${d.nex}%)`)] },
+  folegodenadador: { src: 'Origem', n: 'Fôlego de Nadador', m: () => [mod('pv', 5, '+5 PV')] },
+  lutaoufuga: { src: 'Origem', n: 'Luta ou Fuga', m: () => [mod('sk:vontade', 2, '+2 em Vontade')] },
+  mutacao: { src: 'Origem', n: 'Mutação', m: () => [mod('rd', 2, 'RD 2')] },
+  atletico: { src: 'Poder geral', n: 'Atlético', m: () => [mod('desl', 3, '+3 m de deslocamento')] },
+  personalidadeesoterica: { src: 'Poder geral', n: 'Personalidade Esotérica', m: () => [mod('pe', 3, '+3 PE')] },
+  vitalidadereforcada: { src: 'Poder geral', n: 'Vitalidade Reforçada', m: (d) => [mod('pv', L5(d), `+1 PV por 5% de NEX (NEX ${d.nex}%)`), mod('sk:fortitude', 2, '+2 em Fortitude')] },
+  vontadeinabalavel: { src: 'Poder geral', n: 'Vontade Inabalável', m: (d) => [mod('pe', Math.floor((d.nex || 5) / 10), `+1 PE por 10% de NEX (NEX ${d.nex}%)`), mod('sk:vontade', 2, '+2 em Vontade')] },
+  reflexosdefensivos: { src: 'Poder de combatente', n: 'Reflexos Defensivos', m: () => [mod('def', 2, '+2 na Defesa'), ...resMods(2)] },
+  tanquedeguerra: { src: 'Poder de combatente', n: 'Tanque de Guerra', m: (d) => (heavy(d) ? [mod('def', 2, '+2 na Defesa (proteção pesada)'), mod('rd', 2, '+2 na RD (proteção pesada)')] : []), cond: (d) => (heavy(d) ? '' : 'só vale com proteção pesada equipada') },
+  precognicao: { src: 'Poder paranormal', n: 'Precognição', m: () => [mod('def', 2, '+2 na Defesa'), ...resMods(2)] },
+  sensitivo: { src: 'Poder paranormal', n: 'Sensitivo', m: () => ['diplomacia', 'intimidacao', 'intuicao'].map((id) => mod('sk:' + id, 5, `+5 em ${SK_BY[id].n}`)) },
+  visaodooculto: { src: 'Poder paranormal', n: 'Visão do Oculto', m: () => [mod('sk:percepcao', 5, '+5 em Percepção')] },
+  espreitardabesta: { src: 'Poder paranormal', n: 'Espreitar da Besta', m: () => [mod('sk:furtividade', 5, '+5 em Furtividade')] },
+  golpedesorte: { src: 'Poder paranormal', n: 'Golpe de Sorte', m: () => [mod('mg', 1, '+1 na margem de ameaça dos ataques')] },
+  potencialaprimorado: { src: 'Poder paranormal', n: 'Potencial Aprimorado', multi: 1, m: (d) => [mod('pe', L5(d), `+1 PE por NEX, retroativo (NEX ${d.nex}%)`)] },
+  sangue_de_ferro: { src: 'Poder paranormal', n: 'Sangue de Ferro', multi: 1, m: (d) => [mod('pv', 2 * L5(d), `+2 PV por NEX, retroativo (NEX ${d.nex}%)`)] },
+};
+FX_DEFS.sanguedeferro = FX_DEFS.sangue_de_ferro;
+delete FX_DEFS.sangue_de_ferro;
+// efeitos que vêm da trilha escolhida (a trilha não é um poder da lista)
+const TRILHA_FX = [
+  { id: 'tropa-de-choque', key: 'trilha:cascagrossa', src: 'Trilha Tropa de Choque', n: 'Casca Grossa', ok: (d) => d.nex >= 10, m: (d) => [mod('pv', L5(d), `+1 PV por 5% de NEX (NEX ${d.nex}%)`)] },
+  { id: 'durao', key: 'trilha:durao', src: 'Trilha Durão', n: 'Durão', ok: (d) => d.est >= 2, m: (d) => [mod('pv', d.est >= 3 ? 6 : 4, d.est >= 3 ? '+4 PV e +2 PV no 3º estágio' : '+4 PV')] },
+];
+export const fxKey = (name) => norm(name).replace(/[^a-z0-9]/g, '');
+// lista completa dos efeitos que a ficha tem (ligados ou não); cada um com `off` e `cond` (motivo de estar sem efeito agora)
+export function effectsOf(d) {
+  const out = [];
+  const seen = {};
+  for (const p of d.pod || []) {
+    const key = fxKey(p.n);
+    const def = FX_DEFS[key];
+    if (!def) continue;
+    if (seen[key] && !def.multi) continue;
+    seen[key] = (seen[key] || 0) + 1;
+    if (seen[key] > 1) {
+      const e = out.find((x) => x.key === key);
+      e.count++;
+      continue;
+    }
+    out.push({ key, src: p.k === 'origem' ? 'Origem' : def.src, n: def.n, count: 1, m: def.m, cond: def.cond });
+  }
+  for (const t of TRILHA_FX) if (d.trilha === t.id && t.ok(d)) out.push({ key: t.key, src: t.src, n: t.n, count: 1, m: t.m });
+  const off = new Set(d.fxOff || []);
+  return out.map((e) => {
+    let mods = e.m(d);
+    if (e.count > 1) mods = mods.map((m) => ({ ...m, v: m.v * e.count, why: `${m.why} (x${e.count})` }));
+    const cond = e.cond ? e.cond(d) : '';
+    return { key: e.key, src: e.src, n: e.n, count: e.count, mods, cond, off: off.has(e.key) };
+  });
+}
+const ZERO = () => ({ pv: 0, pe: 0, san: 0, def: 0, desl: 0, rd: 0, lim: 0, dmgCc: 0, dmgFogo: 0, mg: 0, sk: {}, list: [], on: false });
+// soma dos efeitos que valem agora (cálculo automático ligado e efeito não desligado)
+export function fxSum(d) {
+  const t = ZERO();
+  if (d.auto === 0) return t;
+  t.on = true;
+  for (const e of effectsOf(d)) {
+    if (e.off || !e.mods.length) continue;
+    t.list.push(e);
+    for (const m of e.mods) {
+      if (m.k.startsWith('sk:')) t.sk[m.k.slice(3)] = (t.sk[m.k.slice(3)] || 0) + m.v;
+      else t[m.k] += m.v;
+    }
+  }
+  return t;
+}
+export const FX_LABEL = { pv: 'PV máx.', pe: 'PE máx.', san: 'SAN máx.', def: 'Defesa', desl: 'm de deslocamento', rd: 'RD', lim: 'limite de PE', dmgCc: 'dano corpo a corpo', dmgFogo: 'dano de arma de fogo', mg: 'margem de ameaça' };
+// o que um efeito muda, em frases curtas ("+7 PV máx.")
+export const modText = (m) => (m.k.startsWith('sk:') ? `${m.v > 0 ? '+' : ''}${m.v} ${SK_BY[m.k.slice(3)]?.n || m.k}` : `${m.v > 0 ? '+' : ''}${m.v} ${FX_LABEL[m.k] || m.k}`);
 
 export const CARGA_LIMIT = (f) => (f <= 0 ? 2 : 5 * f);
 export function derive(d) {
   const k = CLS[clsId(d)];
   const m = maxima(d);
-  const lim = k.surv ? 1 : peLimitByNex(d.nex);
+  const fx = fxSum(d);
+  const lim = (k.surv ? 1 : peLimitByNex(d.nex)) + fx.lim;
   const items = d.inv || [];
   const used = items.reduce((s, it) => s + (it.e || 0) * (it.q || 1), 0);
   const max = CARGA_LIMIT(d.at.f);
@@ -279,19 +369,21 @@ export function derive(d) {
     df += v;
   }
   if (armor.some((p) => p.pesada)) rd = Math.max(rd, 2);
-  const def = 10 + d.at.a + df + d.bon.def - (over ? 5 : 0);
-  const desl = 9 + d.bon.desl - (over ? 3 : 0);
+  rd += fx.rd;
+  const def = 10 + d.at.a + df + d.bon.def + fx.def - (over ? 5 : 0);
+  const desl = 9 + d.bon.desl + fx.desl - (over ? 3 : 0);
   const heavyPen = armor.some((p) => p.pesada) ? 5 : 0; // proteção pesada: −5 em testes com penalidade de carga
   const sk = {};
   for (const [id, n, at, tr, ca] of SK) {
     const g = d.sk[id] || 0;
     const pen = ca ? (over ? 5 : 0) + heavyPen : 0;
-    sk[id] = { id, n, at, dice: d.at[at], grau: g, bonus: grauBonus(g) - pen, tr: !!tr, can: !tr || g > 0, ca: !!ca, pen };
+    const f = fx.sk[id] || 0;
+    sk[id] = { id, n, at, dice: d.at[at], grau: g, bonus: grauBonus(g) - pen + f, tr: !!tr, can: !tr || g > 0, ca: !!ca, pen, fx: f };
   }
   const profs = [...new Set([...k.prof, ...(d.prof || [])])];
   const dt = 10 + lim + d.at.p;
   const patente = patenteOf(d.pp);
-  return { ...m, lim, def, desl, carga: { used, max, over }, sk, dt, rd, dfProt: df, patente, profs, steps: stepsOf(d), cells: Math.max(1, Math.round(desl / CELL_M)) };
+  return { ...m, fx, lim, def, desl, carga: { used, max, over }, sk, dt, rd, dfProt: df, patente, profs, steps: stepsOf(d), cells: Math.max(1, Math.round(desl / CELL_M)) };
 }
 export const dtOf = (der, attr) => 10 + der.lim + attr;
 // círculo máximo que a ficha lança
@@ -333,6 +425,14 @@ export function weaponInfo(d, der, it) {
     notes.push('Sem proficiência: −2 dados no ataque');
   }
   if (g === 'cc' || /soma for/i.test(it.x || '')) dmg += d.at.f; // corpo a corpo (e arco composto) somam a Força
+  // poderes e origens: dano por tipo de arma e margem de ameaça (com o nome de quem deu cada bônus nas notas da rolagem)
+  const wfx = fxSum(d);
+  for (const e of wfx.list) {
+    for (const m of e.mods) {
+      if ((m.k === 'dmgCc' && g === 'cc') || (m.k === 'dmgFogo' && g === 'fogo')) { dmg += m.v; notes.push(`${e.n}: ${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} no dano`); }
+      if (m.k === 'mg') { mg -= m.v; notes.push(`${e.n}: +${m.v} na margem de ameaça`); }
+    }
+  }
   return { n: it.n, item: it, g, skill, dice, atk, dmgFlat: dmg, dd, xd, mg: Math.max(2, mg), mult, dmgText: dmgVariant(it), type: it.t || '', notes, prof };
 }
 export function weaponsOf(d, der) {
