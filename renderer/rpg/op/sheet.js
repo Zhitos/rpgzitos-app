@@ -194,21 +194,30 @@ export function installSheet(T, hooks, V, U) {
       const manual = Object.values(d.bon).some((v) => v);
       const total = {};
       for (const e of der.fx.list) for (const m of e.mods) total[m.k] = (total[m.k] || 0) + m.v;
+      const ck = (on, disabled, fn, title) => h('button', { type: 'button', class: 'op-ck' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', disabled, title, onclick: fn }, on ? ic('check') : null);
       return h('section', { class: 'op-fx' + (d.auto === 0 ? ' off' : '') },
         h('div', 'op-fx-h',
-          h('div', 'op-fx-t', h('b', null, 'Efeitos automáticos'), h('small', null, 'O que origem, poderes e trilha mudam nos números da ficha')),
-          h('label', { class: 'op-sw', title: 'Liga ou desliga todo o cálculo automático desta ficha' }, h('input', { type: 'checkbox', checked: d.auto !== 0, disabled: !can, onchange: (e) => toggleAll(e.target.checked) }), h('span', null, d.auto === 0 ? 'Desligado' : 'Ligado'))),
+          h('div', 'op-fx-t', h('b', null, ic('sparkles'), 'Efeitos automáticos'), h('small', null, 'Origem, poderes e trilha que mudam números da ficha')),
+          h('div', { class: 'op-seg op-fx-sw', role: 'group', 'aria-label': 'Cálculo automático' },
+            h('button', { type: 'button', class: 'op-segb' + (d.auto !== 0 ? ' on' : ''), disabled: !can, onclick: () => d.auto === 0 && toggleAll(true) }, 'Ligado'),
+            h('button', { type: 'button', class: 'op-segb' + (d.auto === 0 ? ' on off' : ''), disabled: !can, onclick: () => d.auto !== 0 && toggleAll(false) }, 'Desligado'))),
         allFx.length
-          ? h('div', 'op-fx-list', allFx.map((e) => h('div', { class: 'op-fxr' + (e.off || d.auto === 0 ? ' off' : '') + (e.cond ? ' cond' : '') },
-            h('input', { type: 'checkbox', checked: !e.off, disabled: !can || d.auto === 0, title: 'Aplicar este efeito', onchange: (ev) => toggleOne(e.key, ev.target.checked) }),
-            h('div', 'op-fxr-t', h('b', null, e.n), h('small', null, e.src + (e.count > 1 ? ` · x${e.count}` : ''))),
-            h('div', 'op-fxr-m', e.mods.length ? e.mods.map((m) => h('span', { class: 'op-fx-chip', title: m.why }, O.modText(m))) : null, e.cond ? h('em', null, e.cond) : null))))
+          ? h('div', 'op-fx-list', allFx.map((e) => {
+            const dead = e.off || d.auto === 0;
+            return h('div', { class: 'op-fxr' + (dead ? ' off' : '') + (e.cond ? ' cond' : '') },
+              ck(!e.off, !can || d.auto === 0, () => toggleOne(e.key, e.off), e.off ? 'Aplicar este efeito' : 'Não aplicar este efeito'),
+              h('div', 'op-fxr-t', h('b', null, e.n), h('small', null, e.src + (e.count > 1 ? ` · x${e.count}` : ''))),
+              h('div', 'op-fxr-m', e.mods.length ? e.mods.map((m) => h('span', { class: 'op-fx-chip', title: m.why }, O.modText(m))) : null, e.cond ? h('em', null, e.cond) : null));
+          }))
           : h('p', 'muted', 'Nenhum poder ou origem desta ficha muda números sozinho.'),
         d.auto !== 0 && Object.keys(total).length
-          ? h('div', 'op-fx-sum', h('b', null, 'Soma aplicada: '), Object.entries(total).map(([k, v]) => O.modText({ k, v })).join(' · '))
+          ? h('div', 'op-fx-sum', h('span', null, 'Soma aplicada'), Object.entries(total).map(([k, v]) => h('b', null, O.modText({ k, v }))))
           : null,
-        manual && allFx.length ? h('p', 'op-note', 'Você tem ajustes manuais na aba Pessoal. Se já somou à mão algum bônus que aparece aqui, desligue o efeito ou zere o ajuste para não contar duas vezes.') : null,
-        h('p', 'muted op-fx-foot', 'Ficam de fora os efeitos que dependem de escolha, de uma ação ou do momento (Ataque Especial, dados extras, bônus temporários).'));
+        h('details', 'op-fx-how',
+          h('summary', null, 'Como funciona'),
+          h('p', null, 'A ficha soma sozinha o que esses poderes dão. Desligue um efeito (ou tudo) se a mesa decidiu outra coisa ou se você já somou o bônus à mão.'),
+          manual && allFx.length ? h('p', 'op-note', 'Você tem ajustes manuais na aba Pessoal: se algum deles já é um destes bônus, zere o ajuste ou desligue o efeito para não contar duas vezes.') : null,
+          h('p', null, 'Ficam de fora os efeitos que dependem de escolha, de uma ação ou do momento (Ataque Especial, dados extras, bônus temporários).')));
     }
     function tabHabil() {
       const parts = [fxPanel()];

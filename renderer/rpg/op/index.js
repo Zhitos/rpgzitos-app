@@ -16,6 +16,7 @@ export function installOp(T) {
   const hooks = installMesa(T);
   const V = makeViews(T);
   const U = makeUtil(T);
+  hooks.U = U;
   installRolls(T, hooks, V, U);
   installSheet(T, hooks, V, U);
   installWizard(T, hooks, V, U);

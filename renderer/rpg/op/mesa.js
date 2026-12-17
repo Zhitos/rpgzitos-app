@@ -278,7 +278,7 @@ export function installMesa(T) {
     const isGm = gm();
     const c = actor?.char || (!actor && T.myChar()) || null;
     const col1 = h('div', 'rt-dk actor');
-    const col2 = h('div', 'rt-dk acts');
+    const col2 = h('div', 'rt-dk acts op-dk2');
     const col3 = h('div', 'rt-dk mods');
     const redraw = () => T.renderDock();
     const combat = T.combat();
@@ -287,12 +287,23 @@ export function installMesa(T) {
       const name = actor?.name || c.d.name || 'Sem nome';
       const can = actor ? T.canCtl(actor.tok) : true;
       const st = actor || { pv: c.d.pv, pvMax: c.d.pvMax, pm: c.d.pm, pmMax: c.d.pmMax, san: c.d.san, sanMax: c.d.sanMax, conds: c.d.conds, char: c };
-      const defTxt = actor ? `Defesa ${actor.def}${actor.rd ? ' · RD ' + actor.rd : ''}` : `Defesa ${O.derive(c.d).def}`;
-      col1.append(h('div', 'rt-dk-h', h('b', null, name), h('span', 'muted', defTxt)));
+      const cd = c?.d;
+      const der0 = actor ? null : cd ? O.derive(cd) : null;
+      const defN = actor ? actor.def : der0?.def;
+      const rdN = actor ? actor.rd : der0?.rd;
+      const sub = cd ? (cd.cls === 'Sobrevivente' ? `Sobrevivente · estágio ${cd.est}` : `${cd.cls} · NEX ${cd.nex}%`) : actor?.mon ? `VD ${actor.mon.vd ?? '—'}` : '';
+      col1.classList.add('op-dk1');
+      col1.append(h('div', 'op-dk-id',
+        h('div', 'op-dk-name', h('b', null, name), sub ? h('small', null, sub) : null),
+        defN != null ? h('div', { class: 'op-dk-def', title: `Defesa ${defN}${rdN ? ' · RD ' + rdN : ''}` }, h('small', null, 'DEF'), h('b', null, defN)) : null,
+        rdN ? h('div', { class: 'op-dk-def rd', title: `Redução de dano ${rdN}` }, h('small', null, 'RD'), h('b', null, rdN)) : null));
+      const Uu = hooks.U;
       if (can) {
-        col1.append(T.vital('PV', 'pv', st.pv, st.pvMax, (v) => hooks.setVital(actor || { char: c }, 'pv', v)));
-        if (st.pmMax) col1.append(T.vital('PE', 'pm', st.pm, st.pmMax, (v) => hooks.setVital(actor || { char: c }, 'pm', v)));
-        if (st.sanMax) col1.append(T.vital('SAN', 'san', st.san, st.sanMax, (v) => hooks.setVital(actor || { char: c }, 'san', v)));
+        const vit = h('div', 'op-dk-vit');
+        vit.append(Uu.vitalMini('pv', st.pv, st.pvMax, (v) => hooks.setVital(actor || { char: c }, 'pv', v), { edit: true }));
+        if (st.pmMax) vit.append(Uu.vitalMini('pm', st.pm, st.pmMax, (v) => hooks.setVital(actor || { char: c }, 'pm', v), { edit: true }));
+        if (st.sanMax) vit.append(Uu.vitalMini('san', st.san, st.sanMax, (v) => hooks.setVital(actor || { char: c }, 'san', v), { edit: true }));
+        col1.append(vit);
         if (!actor && c) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu agente no mapa', () => T.placeChar(c)));
       } else col1.append(h('div', 'muted', 'Você não controla este token.'));
       const names = st.conds.map((id) => condById(id)?.n || id);
@@ -327,11 +338,12 @@ export function installMesa(T) {
         }
         if (!weapons.length) atkRow.append(h('span', 'muted', 'Sem ataques.'));
         col2.append(h('div', 'rt-dk-h', h('b', null, 'Atacar'), target ? h('span', 'rt-tgt', ic('target'), target.name, isGm || !target.npc ? ` · Defesa ${target.def}` : '') : h('span', 'muted', isGm ? 'botão direito num token para mirar' : 'clique num inimigo para mirar')), atkRow);
-        const tests = h('div', 'rt-acts-row');
-        for (const a of O.AT) tests.append(h('button', { class: 'rt-act attr', style: { '--c': a.c }, title: `Teste de ${a.n}: ${Math.max(1, src.at?.[a.id] ?? 1)}d20`, onclick: () => hooks.testAttr(src, a.id) }, h('b', null, a.s), h('small', null, src.at?.[a.id] ?? '—')));
+        const attrs = h('div', 'op-attrs');
+        const tests = h('div', 'op-pick');
+        for (const a of O.AT) attrs.append(h('button', { class: 'rt-act attr', style: { '--c': a.c }, title: `Teste de ${a.n}: ${Math.max(1, src.at?.[a.id] ?? 1)}d20`, onclick: () => hooks.testAttr(src, a.id) }, h('b', null, a.s), h('small', null, src.at?.[a.id] ?? '—')));
         if (src.char) {
           const der = src.der;
-          const sel = h('select', { class: 'rt-sel grow' }, h('option', { value: '' }, 'Perícia…'), O.SK.map(([id, n]) => { const s = der.sk[id]; return h('option', { value: id, disabled: !s.can && !isGm }, `${n} ${s.bonus >= 0 ? '+' : ''}${s.bonus} (${s.dice}d20)${s.can ? '' : ' · só treinados'}`); }));
+          const sel = h('select', { class: 'rt-sel', 'aria-label': 'Teste de perícia' }, h('option', { value: '' }, 'Perícia…'), O.SK.map(([id, n]) => { const s = der.sk[id]; return h('option', { value: id, disabled: !s.can && !isGm }, `${n} ${s.bonus >= 0 ? '+' : ''}${s.bonus} (${s.dice}d20)${s.can ? '' : ' · só treinados'}`); }));
           sel.onchange = () => {
             if (sel.value) hooks.testSkill(src.char, sel.value, actor);
             sel.value = '';
@@ -339,7 +351,7 @@ export function installMesa(T) {
           tests.append(sel);
           const rits = (src.char.d.rit || []).map((n) => (T.D.rituais || []).find((r) => r.n === n)).filter(Boolean);
           if (rits.length) {
-            const rsel = h('select', { class: 'rt-sel grow', title: 'Conjurar um ritual: gasta PE' }, h('option', { value: '' }, 'Ritual…'), rits.map((r, i) => h('option', { value: i }, `${r.n} (${r.ci}º · ${O.ritualCost(r)} PE)`)), rits.some((r) => r.dis) && h('optgroup', { label: 'Discente' }, rits.filter((r) => r.dis).map((r) => h('option', { value: 'd' + rits.indexOf(r) }, `${r.n} — discente (${O.ritualCost(r, 'dis')} PE)`))), rits.some((r) => r.ver) && h('optgroup', { label: 'Verdadeiro' }, rits.filter((r) => r.ver).map((r) => h('option', { value: 'v' + rits.indexOf(r) }, `${r.n} — verdadeiro (${O.ritualCost(r, 'ver')} PE)`))));
+            const rsel = h('select', { class: 'rt-sel', 'aria-label': 'Conjurar ritual', title: 'Conjurar um ritual: gasta PE' }, h('option', { value: '' }, 'Ritual…'), rits.map((r, i) => h('option', { value: i }, `${r.n} (${r.ci}º · ${O.ritualCost(r)} PE)`)), rits.some((r) => r.dis) && h('optgroup', { label: 'Discente' }, rits.filter((r) => r.dis).map((r) => h('option', { value: 'd' + rits.indexOf(r) }, `${r.n} — discente (${O.ritualCost(r, 'dis')} PE)`))), rits.some((r) => r.ver) && h('optgroup', { label: 'Verdadeiro' }, rits.filter((r) => r.ver).map((r) => h('option', { value: 'v' + rits.indexOf(r) }, `${r.n} — verdadeiro (${O.ritualCost(r, 'ver')} PE)`))));
             rsel.onchange = () => {
               const v = rsel.value;
               rsel.value = '';
@@ -352,10 +364,10 @@ export function installMesa(T) {
         } else {
           for (const [k, l] of [['perc', 'Percepção'], ['fort', 'Fortitude'], ['ref', 'Reflexos'], ['von', 'Vontade']]) tests.append(btn('rt-chip', 'dices', l, () => npcTest(src, k, l), `${src.mon?.[k]?.[0] || 1}d20 +${src.mon?.[k]?.[1] || 0}`));
         }
-        col2.append(h('div', 'rt-dk-h', h('b', null, 'Testes')), tests);
+        col2.append(h('div', 'rt-dk-h', h('b', null, 'Testes')), attrs, tests);
         if (src.char) {
           const der = src.der;
-          const re = h('div', 'rt-acts-row');
+          const re = h('div', 'rt-acts-row op-react');
           const ref = der.sk.reflexos, fort = der.sk.fortitude;
           re.append(
             btn('rt-chip', 'shield', `Esquiva (+${ref.bonus} Defesa)`, () => reaction(src, actor, 'reflexos', 'Esquiva', (d) => `Esquiva: soma ${d.total - d.dice[d.ki]} à Defesa contra um ataque (reação)`), ref.can ? 'Reação: Reflexos treinada. Soma o bônus de Reflexos à Defesa contra um ataque.' : 'Precisa de Reflexos treinada'),
