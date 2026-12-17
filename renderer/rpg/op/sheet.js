@@ -186,7 +186,7 @@ export function installSheet(T, hooks, V, U) {
         ...D.poderesParanormais.map((p) => ({ ...p, _k: 'paranormal', _g: `Paranormal · ${O.ELEM[p.el]?.n || 'Geral'}` })),
       ];
       U.picker({
-        title: 'Adicionar poder', items, label: (p) => p.n, sub: (p) => `${p._g}${p.req ? ' · ' + p.req : ''}`, view: (p) => V.poder({ ...p, el: p._k === 'paranormal' ? p.el : '' }),
+        title: 'Adicionar poder', items, label: (p) => p.n, sub: (p) => `${p._g}${p.req ? ' · ' + p.req : ''}${O.reqUnmet(cur(), p, D).length ? ' · ⚠ requisito' : ''}`, view: (p) => { const um = O.reqUnmet(cur(), p, D); return h('div', null, V.poder({ ...p, el: p._k === 'paranormal' ? p.el : '' }), um.length ? h('p', 'rt-tag bad', 'Falta para cumprir o requisito: ' + um.join(', ') + '. O Mestre decide se vale.') : null); },
         filters: [['', 'Todos', null], ['classe', `De ${cls.n}`, (p) => p._k === 'classe'], ['geral', 'Gerais', (p) => p._k === 'geral'], ['paranormal', 'Paranormais', (p) => p._k === 'paranormal']],
         onPick: (p) => {
           const patch = { pod: [...cur().pod, { n: p.n, k: p._k, x: p.x || '' }] };
@@ -214,7 +214,7 @@ export function installSheet(T, hooks, V, U) {
         const dt = O.ritualDt(d, der, r);
         const warn = r.ci > maxC;
         return h('div', { class: 'op-ritual', style: { '--c': O.ELEM[r.el[0]]?.c } },
-          h('div', 'op-r-h', h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), V.elems(r.el), warn && h('span', 'rt-tag bad', 'acima do seu círculo')),
+          h('div', 'op-r-h', r.img?.[0] && h('img', { class: 'op-card-sym', src: 'rpg-op/rituais/' + r.img[0], alt: '', loading: 'lazy' }), h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), V.elems(r.el), V.srcTag(r), warn && h('span', 'rt-tag bad', 'acima do seu círculo')),
           h('div', 'op-r-m', [`${O.ritualCost(r)} PE`, `DT ${dt}`, r.ex, r.al, r.du, r.re && `Resistência: ${r.re}`].filter(Boolean).map((x) => h('span', null, x))),
           h('p', null, r.x),
           h('div', 'op-row',

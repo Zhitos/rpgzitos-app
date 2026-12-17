@@ -9,7 +9,7 @@ if (!googleId && existsSync('oauth.json')) googleId = JSON.parse(readFileSync('o
 
 rmSync('www', { recursive: true, force: true });
 mkdirSync('www');
-for (const f of ['style.css', 'linear.css', 'bundle.js', 'rpg.bundle.js', 'rpg-data.json', 'rpg-op.json', 'gate-worklet.js', 'icon.png', 'vendor', 'sfx']) cpSync(`renderer/${f}`, `www/${f}`, { recursive: true });
+for (const f of ['style.css', 'linear.css', 'bundle.js', 'rpg.bundle.js', 'rpg-data.json', 'rpg-op.json', 'rpg-op', 'gate-worklet.js', 'icon.png', 'vendor', 'sfx']) cpSync(`renderer/${f}`, `www/${f}`, { recursive: true });
 
 await build({
   entryPoints: ['mobile/bridge.js'],

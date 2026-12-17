@@ -504,6 +504,7 @@ function mount(root, api) {
     T.gmDirty();
     T.sys = systemOf(cp.sys);
     T.sysx = T.sys.id === 'op' ? opHooks : null;
+    root.dataset.sys = T.sys.id;
     T.D = null;
     api.setCp(id);
     renderTop();
@@ -526,6 +527,7 @@ function mount(root, api) {
     S.picked = true; // quem abriu o lobo de propósito não volta sozinho para a última campanha
     T.sys = null;
     T.sysx = null;
+    delete root.dataset.sys;
     T.D = null;
     renderTop();
     renderTab();
@@ -542,6 +544,7 @@ function mount(root, api) {
   const TABS = [
     ['mesa', 'swords', 'Mesa'],
     ['ficha', 'scroll', 'Ficha'],
+    ['grimorio', 'sparkles', 'Grimório'],
     ['livro', 'book', 'Livro'],
     ['diario', 'pencil', 'Diário'],
     ['mestre', 'crown', 'Mestre'],
@@ -557,7 +560,7 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label)))
+        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.isGm() && h('span', 'rt-badge gm', ic('crown'), api.isGm() ? 'Mestre' : 'Co-mestre'),
@@ -581,11 +584,13 @@ function mount(root, api) {
     S.dirty = false;
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
+    T.sysx?.sync?.(); // junta o que os jogadores criaram e o Mestre aprovou aos dados do sistema
     const ok = T.sys?.tabs || ['mesa'];
     if (T.sheetsOnly(T.cp()) && S.tab !== 'ficha') return T.go('ficha'); // "só fichas": o jogador não vê mapa, livro nem diário
     if (S.tab !== 'mesa' && (!ok.includes(S.tab) || (S.tab === 'mestre' && !T.isGm()))) return T.go('mesa');
     if (S.tab === 'mesa') renderMesa();
     else if (S.tab === 'ficha') (T.sysx || T).renderFicha(body);
+    else if (S.tab === 'grimorio') T.sysx?.renderGrimorio?.(body);
     else if (S.tab === 'livro') (T.sysx || T).renderLivro(body);
     else if (S.tab === 'diario') T.renderDiario(body);
     else if (S.tab === 'mestre') (T.sysx || T).renderMestre(body);
@@ -1289,7 +1294,7 @@ function mount(root, api) {
       }
       if (S.lobby) return ['rpgm', 'rpgx', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
       if (kinds.has('rpgr')) collectInits();
-      if (kinds.has('rpgc') || kinds.has('grp')) renderTop();
+      if (kinds.has('rpgc') || kinds.has('grp') || kinds.has('rpgh')) renderTop(); // rpgh: selo de pendências na aba Mestre
       if (S.tab === 'mesa' && M) {
         if (kinds.has('rpgs') || kinds.has('rpgn')) {
           syncMap();
@@ -1314,7 +1319,7 @@ function mount(root, api) {
       if (S.selfPut) return T.refreshComputed?.();
       const a = document.activeElement;
       if (root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) S.dirty = true;
-      else if (['rpgc', 'rpgk', 'rpgs', 'rpgn', 'rpgd'].some((k) => kinds.has(k))) renderTab();
+      else if (['rpgc', 'rpgk', 'rpgs', 'rpgn', 'rpgd', 'rpgh'].some((k) => kinds.has(k))) renderTab();
     },
     onNet(d, uid) {
       if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));

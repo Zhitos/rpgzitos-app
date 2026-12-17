@@ -67,6 +67,22 @@ set(inA('rpgn', { by: 'gm1' })); set({ ...inB('rpgn', { by: 'gm1' }), id: 'rpgn:
 ok(!can({ k: 'rpgn', id: 'rpgn:1', del: true, by: 'co1' }), 'apagar cena da campanha alheia: recusado');
 ok(can({ k: 'rpgn', id: 'rpgn:b', del: true, by: 'co1' }), 'apagar cena da campanha dele sem "cp" no registro: ok');
 
+// rituais e habilidades criados pelos jogadores (rpgh): entram como pendentes; só o Mestre aprova
+const hb = (extra = {}) => ({ k: 'rpgh', id: 'rpgh:1', cp: 'rpgm:B', uid: 'p1', st: 'pend', t: 'ritual', ...extra });
+ok(can(hb({ by: 'p1' })), 'jogador cria um ritual pendente');
+ok(!can(hb({ by: 'p1', st: 'ok' })), 'jogador não aprova o próprio ritual');
+ok(!can(hb({ by: 'p1', st: 'no' })), 'jogador não marca o próprio ritual como recusado');
+ok(!can(hb({ by: 'p2', uid: 'p1' })), 'jogador não cria em nome de outro');
+ok(can(hb({ by: 'gm1', st: 'ok' })), 'o dono aprova');
+ok(can(hb({ by: 'co1', st: 'ok' })), 'co-mestre aprova na campanha em que foi posto');
+ok(!can({ ...hb({ by: 'co1', st: 'ok' }), cp: 'rpgm:A', id: 'rpgh:2' }), 'co-mestre não aprova em campanha alheia');
+set(hb({ by: 'gm1', st: 'ok' }));
+ok(!can(hb({ by: 'p1', st: 'ok', t: 'ritual' })), 'depois de aprovado, o jogador não mantém "aprovado" ao editar');
+ok(can(hb({ by: 'p1', st: 'pend' })), 'ao editar, volta a pendente');
+ok(can({ k: 'rpgh', id: 'rpgh:1', del: true, uid: 'p1', by: 'p1' }), 'o autor apaga o que criou');
+ok(!can({ k: 'rpgh', id: 'rpgh:1', del: true, uid: 'p1', by: 'p2' }), 'outro jogador não apaga');
+ok(can({ k: 'rpgh', id: 'rpgh:1', del: true, uid: 'p1', by: 'gm1' }), 'o Mestre apaga');
+
 // fichas, tokens, rolagens
 set(inB('rpgc', { uid: 'p1', by: 'p1' }));
 ok(can(inB('rpgc', { uid: 'p1', by: 'co1' })), 'co-mestre edita a ficha de um jogador na campanha dele');

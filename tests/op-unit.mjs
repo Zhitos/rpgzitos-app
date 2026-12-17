@@ -120,6 +120,17 @@ ok(D.ameacas.every((m) => m.n && m.vd >= 0 && m.pv > 0 && m.def >= 0 && m.at), '
 ok(D.equip.armas.length >= 30 && D.equip.armas.every((w) => ['cc', 'disp', 'fogo'].includes(w.g) && ['s', 't', 'p'].includes(w.p)), 'armas');
 ok(D.condicoes.some((x) => x.id === 'morrendo') && D.condicoes.some((x) => x.id === 'machucado') && D.condicoes.some((x) => x.id === 'perturbado'), 'condições usadas pela mesa existem no compêndio');
 ok(D.insanidade.length === 20 && D.regras.nex.length === 20, 'tabela de insanidade e de NEX');
-ok(D.rituais.every((r) => !r.x || r.x.length < 400), 'resumos de ritual curtos (não reproduzem o texto do livro)');
+ok(D.rituais.length === 98 && D.rituais.every((r) => r.x && r.img?.length), 'os 98 rituais do pacote, todos com texto e símbolo');
+ok(D.elementos.length === 5 && D.elementos.every((e) => e.img && e.c), 'cinco elementos com imagem e cor');
+// elementos novos aprovados pelo Mestre e requisitos de poder
+O.registerElements([{ n: 'Natureza', c: '#2f8f6b' }, { n: 'Sangue', c: '#000000' }]);
+ok(O.ELEM.natureza?.n === 'Natureza' && O.ELEM.natureza.c === '#2f8f6b' && O.ELEM.sangue.c === '#b5121b', 'elemento novo entra e os do livro não são trocados');
+ok(O.ritualElems({ el: ['energia', 'natureza'] }) === 'Energia / Natureza', 'ritual mostra o nome do elemento novo');
+O.registerElements([]);
+ok(!O.ELEM.natureza && Object.keys(O.ELEM).length === 5, 'sem aprovados, só os cinco do livro');
+ok(O.textOn('#f1f1f1') === '#1a1414' && O.textOn('#9b2fc4') === '#fff', 'cor do texto sobre a etiqueta');
+const pw = D.poderesGerais.find((p) => p.pr?.atr?.AGI) || {};
+ok(O.reqUnmet({ at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, nex: 5, pod: [] }, pw, D).length >= 1 && O.reqUnmet({ at: { a: 5, f: 1, i: 1, p: 1, v: 1 }, sk: { Acrobacia: 1 }, nex: 99, pod: [] }, { pr: { atr: { AGI: 2 } } }, D).length === 0, 'requisito de atributo');
+ok(O.reqUnmet({ at: {}, sk: { Luta: 1 }, nex: 5, pod: [] }, { pr: { trOu: ['Luta', 'Pontaria'], nex: 30 } }, D).join() === 'NEX 30%', 'treinado em uma das duas + NEX');
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo.');
 process.exit(fails ? 1 : 0);

@@ -51,37 +51,89 @@ export function makeUtil(T) {
     }
     return n;
   };
-  // pentágono dos atributos (como na ficha do livro): Agilidade no alto, Intelecto, Vigor, Presença e Força ao redor
-  U.pentagon = ({ at, edit, onChange, onRoll, max = O.MAX_ATTR }) => {
-    const W = 300, H = 280, cx = 150, cy = 142, R = 104;
-    const order = ['a', 'i', 'v', 'p', 'f'];
-    const pos = order.map((id, k) => ({ id, x: cx + R * Math.cos(((-90 + 72 * k) * Math.PI) / 180), y: cy + R * Math.sin(((-90 + 72 * k) * Math.PI) / 180) }));
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.setAttribute('class', 'op-pent-svg');
-    const poly = (r, cls) => {
-      const p = document.createElementNS(NS, 'polygon');
-      p.setAttribute('points', order.map((_, k) => `${cx + r * Math.cos(((-90 + 72 * k) * Math.PI) / 180)},${cy + r * Math.sin(((-90 + 72 * k) * Math.PI) / 180)}`).join(' '));
-      p.setAttribute('class', cls);
-      svg.append(p);
+  // ---------------------------------------------------------- diagrama de atributos da ficha do livro
+  // círculo preto central com "ATRIBUTOS" e cinco hexágonos: AGI em cima, FOR e INT nas laterais, PRE e VIG embaixo,
+  // com arcos finos e linhas de inscrições paranormais por trás. Devolve o SVG como texto.
+  const HEX_KEY = { AGI: 'a', FOR: 'f', INT: 'i', PRE: 'p', VIG: 'v' };
+  const HEX_NOME = { AGI: 'AGILIDADE', FOR: 'FORÇA', INT: 'INTELECTO', PRE: 'PRESENÇA', VIG: 'VIGOR' };
+  U.hexSvg = (at, base) => {
+    const W = 400, H = 378, cx = 200, cy = 190, R = 63;
+    const POS = { AGI: [200, 72], FOR: [74, 150], INT: [326, 150], PRE: [110, 300], VIG: [290, 300] };
+    const ATRS = ['AGI', 'FOR', 'INT', 'PRE', 'VIG'];
+    let seed = 7;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const hexPts = (x, y, rr) => [...Array(6)].map((_, i) => { const a = (Math.PI / 180) * (60 * i - 90); return [x + rr * Math.cos(a), y + rr * Math.sin(a)]; });
+    const glifo = (x, y, sz, ang) => {
+      let d = '';
+      const n = 2 + Math.floor(r() * 2);
+      for (let k = 0; k < n; k++) {
+        const t = r();
+        if (t < 0.35) d += `M${-sz * 0.4 + r() * sz * 0.8},${-sz * 0.5}l${(r() - 0.5) * sz * 0.5},${sz}`;
+        else if (t < 0.6) d += `M${-sz * 0.5},${(r() - 0.5) * sz * 0.8}l${sz},${(r() - 0.5) * sz * 0.4}`;
+        else if (t < 0.8) d += `M${-sz * 0.4},${-sz * 0.4}l${sz * 0.4},${sz * 0.8}l${sz * 0.4},${-sz * 0.8}`;
+        else d += `M${(r() - 0.5) * sz},${(r() - 0.5) * sz}m-${sz * 0.18},0a${sz * 0.18},${sz * 0.18} 0 1,0 ${sz * 0.36},0a${sz * 0.18},${sz * 0.18} 0 1,0 -${sz * 0.36},0`;
+      }
+      return `<path transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${ang.toFixed(1)})" d="${d}"/>`;
     };
-    poly(R, 'op-pent-o');
-    poly(R * 0.66, 'op-pent-m');
-    poly(R * 0.33, 'op-pent-m');
-    const val = document.createElementNS(NS, 'polygon');
-    val.setAttribute('class', 'op-pent-v');
-    val.setAttribute('points', pos.map((p, k) => { const r = (R * Math.min(max, at[p.id])) / max; return `${cx + r * Math.cos(((-90 + 72 * k) * Math.PI) / 180)},${cy + r * Math.sin(((-90 + 72 * k) * Math.PI) / 180)}`; }).join(' '));
-    svg.append(val);
-    const box = h('div', 'op-pent', svg);
-    for (const p of pos) {
-      const a = O.AT_BY[p.id];
-      box.append(h('div', { class: 'op-pnode', style: { left: p.x + 'px', top: p.y + 'px', '--c': a.c } },
-        h('button', { class: 'op-pnum', title: onRoll ? `Teste de ${a.n}: ${Math.max(1, at[p.id])}d20${at[p.id] < 1 ? ' (pior de 2)' : ''}` : a.n, disabled: !onRoll, onclick: () => onRoll?.(p.id) }, at[p.id]),
-        h('span', 'op-plab', a.s),
-        edit && h('span', 'op-pbtn', btn('rt-ib', 'minus', null, () => onChange(p.id, at[p.id] - 1)), btn('rt-ib', 'plus', null, () => onChange(p.id, at[p.id] + 1)))));
+    const inscr = (x1, y1, x2, y2, off) => {
+      const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      let g = '';
+      const n = Math.floor(L / 5.1);
+      for (let i = 1; i < n; i++) { if (r() < 0.07) continue; const t = i / n; g += glifo(x1 + dx * t + nx * off, y1 + dy * t + ny * off, 4.2, ang); }
+      return g;
+    };
+    const LADOS = { AGI: [[5, 0], [0, 1]], FOR: [[3, 4], [4, 5], [5, 0]], INT: [[0, 1], [1, 2], [2, 3]], PRE: [[2, 3], [3, 4], [4, 5]], VIG: [[1, 2], [2, 3], [3, 4]] };
+    let ins = '';
+    for (const a of ATRS) { const [x, y] = POS[a]; const p = hexPts(x, y, R); for (const [i, j] of LADOS[a]) ins += inscr(p[i][0], p[i][1], p[j][0], p[j][1], -10); }
+    let arcos = '';
+    [104, 112, 121].forEach((rr, k) => { arcos += `<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#111" stroke-width="${k === 1 ? 1.6 : 1}" stroke-dasharray="${k === 2 ? '38 10 6 10' : 'none'}"/>`; });
+    for (const a of ATRS) {
+      const [x, y] = POS[a];
+      const ang = Math.atan2(y - cy, x - cx);
+      for (const d of [-0.32, 0.32]) { const a1 = ang + d; arcos += `<path d="M${cx + 90 * Math.cos(a1)},${cy + 90 * Math.sin(a1)} Q${cx + 125 * Math.cos(a1 + d * 0.7)},${cy + 125 * Math.sin(a1 + d * 0.7)} ${cx + 150 * Math.cos(ang + d * 1.05)},${cy + 150 * Math.sin(ang + d * 1.05)}" fill="none" stroke="#111" stroke-width="1.3"/>`; }
     }
+    const pts = (a, rr) => hexPts(...POS[a], rr).map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' ');
+    const hexs = ATRS.map((a) => {
+      const [x, y] = POS[a];
+      const v = at[HEX_KEY[a]];
+      const ed = base && base[HEX_KEY[a]] !== v;
+      return `<g class="hexatr" data-atr="${HEX_KEY[a]}"><polygon points="${pts(a, R)}" fill="#fff" stroke="#111" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="${pts(a, R - 7)}" fill="none" stroke="#111" stroke-width=".8" opacity=".35"/>
+  <text x="${x}" y="${y - 6}" text-anchor="middle" font-family="Special Elite,Courier New,monospace" font-size="38" fill="${ed ? '#8b0d12' : '#111'}">${v}</text>
+  <text x="${x}" y="${y + 16}" text-anchor="middle" font-family="Tenor Sans,Arial,sans-serif" font-size="8.5" font-weight="700" letter-spacing=".6" fill="#111">${HEX_NOME[a]}</text>
+  <text x="${x}" y="${y + 38}" text-anchor="middle" font-family="Oswald,Impact,Arial Narrow,sans-serif" font-size="22" font-weight="700" letter-spacing="1" fill="#111" transform="translate(${x},0) scale(.86,1) translate(${-x},0)">${a}</text></g>`;
+    }).join('');
+    return `<svg class="hexsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Atributos">
+ <defs><filter id="rug" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></defs>
+ ${arcos}<g fill="none" stroke="#111" stroke-width="1.15" stroke-linecap="round">${ins}</g>
+ <circle cx="${cx}" cy="${cy}" r="94" fill="#141414" filter="url(#rug)"/><circle cx="${cx}" cy="${cy}" r="80" fill="none" stroke="#3a3a3a" stroke-width="1"/>
+ <text x="${cx}" y="${cy + 9}" text-anchor="middle" font-family="Oswald,Impact,Arial Narrow,sans-serif" font-weight="700" font-size="24" fill="#fff" letter-spacing="1.5" transform="translate(${cx},0) scale(.9,1) translate(${-cx},0)">ATRIBUTOS</text>
+ ${hexs}</svg>`;
+  };
+  // o diagrama pronto para a tela; edit = botões − e + logo abaixo; onRoll = tocar num hexágono rola o teste
+  U.pentagon = ({ at, edit, onChange, onRoll, base }) => {
+    const box = h('div', 'op-hexbox');
+    box.innerHTML = U.hexSvg(at, base);
+    if (onRoll) {
+      box.classList.add('roll');
+      box.querySelectorAll('.hexatr').forEach((g) => { g.onclick = () => onRoll(g.dataset.atr); g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.onkeydown = (e) => e.key === 'Enter' && onRoll(g.dataset.atr); });
+    }
+    if (edit) box.append(h('div', 'op-atrctl', O.AT.map((a) => h('div', 'op-atrc', h('small', null, a.s), h('span', null, btn('rt-ib', 'minus', null, () => onChange(a.id, at[a.id] - 1)), btn('rt-ib', 'plus', null, () => onChange(a.id, at[a.id] + 1)))))));
     return box;
+  };
+  // ---------------------------------------------------------- símbolos e etiquetas de elemento
+  U.asset = (p) => p; // os símbolos ficam em rpg-op/ ao lado do app (Electron e Android copiam a pasta)
+  U.elTag = (id, { img = false } = {}) => {
+    const e = O.ELEM[id];
+    if (!e) return null;
+    return h('span', { class: 'op-el' + (id === 'medo' ? ' medo' : ''), style: { background: e.c, color: e.tx }, title: e.n }, img && e.img ? h('img', { src: e.img, alt: '' }) : null, e.n);
+  };
+  U.elSym = (id, size = 22) => {
+    const e = O.ELEM[id];
+    if (!e) return null;
+    return e.img
+      ? h('img', { class: 'op-elsym', src: e.img, alt: e.n, title: e.n, style: { width: size + 'px', height: size + 'px' } })
+      : h('span', { class: 'op-elsym glyph', title: e.n, style: { width: size + 'px', height: size + 'px', background: e.c, color: e.tx, fontSize: size * 0.55 + 'px' } }, e.n.slice(0, 1).toUpperCase());
   };
   return U;
 }

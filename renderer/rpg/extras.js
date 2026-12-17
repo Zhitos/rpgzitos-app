@@ -97,7 +97,7 @@ export function installExtras(T) {
     const bag = imageBag(withImages);
     const sys = systemOf(cp.sys);
     const chars = inCp('rpgc', cp.id).map((r) => ({ id: r.id, uid: r.uid, ownerName: userName(r.uid), d: sys.cleanChar(r.d) }));
-    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id) }, bag.key);
+    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id), hb: inCp('rpgh', cp.id).filter((r) => !r.del && r.d) }, bag.key);
     const { images, missing } = await bag.collect();
     pack.images = images;
     const text = JSON.stringify(pack);
@@ -180,7 +180,7 @@ export function installExtras(T) {
     const gms = T.gmUids(c).map(userName);
     const ac = T.access(c);
     const only = T.sheetsOnly(c);
-    return h('div', 'rt-cpcard',
+    return h('div', 'rt-cpcard sys-' + sys.id,
       h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
       c.desc && h('p', 'muted', c.desc),
       h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
@@ -263,7 +263,9 @@ export function installExtras(T) {
     const m = T.modal(cp ? 'Editar campanha' : 'Nova campanha', box);
     const draw = () => {
       const sys = systemOf(st.sys);
+      m.el.dataset.sys = sys.id; // a janela já mostra o visual da mesa do sistema escolhido
       box.replaceChildren(
+        sys.id === 'op' ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, 'Ordem Paranormal'), h('span', null, 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
           ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
@@ -299,9 +301,9 @@ export function installExtras(T) {
     draw();
   };
   async function deleteCampaign(c) {
-    const n = ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr'].reduce((s, k) => s + inCp(k, c.id).length, 0);
+    const n = ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr', 'rpgh'].reduce((s, k) => s + inCp(k, c.id).length, 0);
     if (!(await window.askConfirm(`Apagar a campanha "${c.name}"?\n\nSomem para todos: ${n} registro(s) entre fichas, tokens, cenas, diário e rolagens. Não dá para desfazer: exporte antes se quiser guardar.`, { ok: 'Apagar tudo', danger: true }))) return;
-    for (const k of ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr']) for (const r of inCp(k, c.id)) api.put({ k, id: r.id, del: true });
+    for (const k of ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr', 'rpgh']) for (const r of inCp(k, c.id)) api.put({ k, id: r.id, del: true });
     if (api.get(stateIdOf(c.id))) api.put({ k: 'rpgs', id: stateIdOf(c.id), del: true });
     if (!c.synthetic) api.put({ k: 'rpgm', id: c.id, del: true });
     if (api.cp() === c.id) api.setCp('');

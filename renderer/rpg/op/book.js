@@ -55,7 +55,7 @@ export function installBook(T, hooks, V) {
     const D = T.D;
     const E = D.equip;
     return [
-      ['regras', 'Regras', () => [{ n: 'Resumo das regras', _rules: 1 }], () => 'Guia rápido', () => rulesView()],
+      ['regras', 'Regras', () => [{ n: 'Resumo das regras', _rules: 1 }], (x) => x.n, () => 'Guia rápido', () => rulesView()],
       ['origens', 'Origens', () => D.origens, (o) => o.n, (o) => `${o.sk.map(V.skName).join(' · ')}${o.src === 'sh' ? ' · Sobrevivendo' : ''}`, V.origem],
       ['classes', 'Classes', () => D.classes, (c) => c.n, (c) => (c.src === 'sh' ? 'Sobrevivendo ao Horror' : 'Livro de Regras'), V.classe],
       ['pericias', 'Perícias', () => D.skills, (s) => s.n, (s) => `${O.AT_BY[O.SK_BY[s.id].at].n}${s.tr ? ' · só treinados' : ''}`, (s) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, s.n), h('span', 'rt-tag', O.AT_BY[O.SK_BY[s.id].at].s), s.tr ? h('span', 'rt-tag', 'só treinados') : null, s.ca ? h('span', 'rt-tag', 'penalidade de carga') : null), T.prose(s.x))],

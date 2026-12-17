@@ -1,12 +1,12 @@
 {
   "name": "rpgzitos",
   "productName": "RPGzitos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Call, stream e música P2P para você e seus amigos.",
   "main": "main.js",
   "private": true,
   "scripts": {
-    "build:ui": "node scripts/copy-vendor.mjs && esbuild renderer/app.js --bundle --format=iife --target=chrome120 --define:import.meta.url=location.href --outfile=renderer/bundle.js && esbuild renderer/rpg/table.js --bundle --minify --format=iife --target=chrome120 --outfile=renderer/rpg.bundle.js",
+    "build:ui": "node scripts/copy-vendor.mjs && node scripts/fetch-fonts.mjs && esbuild renderer/app.js --bundle --format=iife --target=chrome120 --define:import.meta.url=location.href --outfile=renderer/bundle.js && esbuild renderer/rpg/table.js --bundle --minify --format=iife --target=chrome120 --outfile=renderer/rpg.bundle.js",
     "start": "npm run build:ui && electron .",
     "dist": "npm run build:ui && electron-builder --win nsis --x64 --publish never",
     "release": "npm version patch && git push --follow-tags",
@@ -34,6 +34,7 @@
       "renderer/rpg.bundle.js",
       "renderer/rpg-data.json",
       "renderer/rpg-op.json",
+      "renderer/rpg-op/**",
       "renderer/gate-worklet.js",
       "renderer/pcm-worklet.js",
       "renderer/icon.png",

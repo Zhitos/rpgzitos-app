@@ -580,7 +580,7 @@ const sfx = {
 //   grp  nome do grupo            ch  canal (texto/voz)       msg  mensagem
 //   q    música na fila de um canal de voz                   pb   o que está tocando num canal de voz
 //   snd  som do soundboard (o áudio em si vai pelo armazenamento de arquivos)
-const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx']);
+const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh']);
 const recs = new Map();
 let clock = 0;
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
@@ -588,7 +588,7 @@ const newer = (a, b) => !b || a.v > b.v || (a.v === b.v && String(a.by) > String
 
 function validRec(r) {
   if (!r || typeof r !== 'object' || !KINDS.has(r.k) || typeof r.id !== 'string' || r.id.length > 80 || !Number.isFinite(r.v)) return false;
-  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgk' || r.k === 'rpgn' ? 16000 : r.k === 'rpgd' ? 12000 : 8000); // ficha de RPG é maior
+  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgk' || r.k === 'rpgn' ? 16000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
 }
 function seed() {
   merge(
@@ -889,6 +889,8 @@ function permitted(r, cur) {
     case 'rpgn': // cena
     case 'rpgd': // diário e handouts
       return gmOfRec(by, r, cur);
+    case 'rpgh': // ritual ou habilidade criado por um jogador: ele só cria/edita como "pendente"; o Mestre aprova ou recusa
+      return gmOfRec(by, r, cur) || (r.uid === by && (!cur || cur.uid === by) && (!!r.del || r.st === 'pend'));
     case 'rpgc':
       return gmOfRec(by, r, cur) || (cur ? cur.uid === by && r.uid === by : r.uid === by);
     case 'rpgk':
@@ -1052,7 +1054,7 @@ function onRecsChanged(list) {
     if ($('#serverDlg').open) renderAdmin();
   }
   if (kinds.has('rekey')) onRekey(list.find((r) => r.k === 'rekey'));
-  if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('grp')) onRpgRecs(list);
+  if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('rpgh') || kinds.has('grp')) onRpgRecs(list);
   if (kinds.has('emo') || kinds.has('pin')) for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
   if (kinds.has('rx')) refreshReactions(new Set(list.filter((r) => r.k === 'rx').map((r) => r.msg)));
   if (kinds.has('msg')) {

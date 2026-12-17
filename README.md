@@ -125,9 +125,9 @@ A mesa que já existia antes das campanhas vira a **Campanha principal** automat
 
 Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 
-- **Criação de ficha** em 8 passos (conceito, origem, classe, atributos no pentágono, perícias, rituais, equipamento e
+- **Criação de ficha** em 8 passos (conceito, origem, classe, atributos no diagrama de hexágonos, perícias, rituais, equipamento e
   resumo) que seguem a ordem do livro. Combatente, Especialista, Ocultista e o Sobrevivente do suplemento (por estágios).
-- **Ficha** com o pentágono de atributos (AGI, FOR, INT, PRE, VIG), PV/PE/SAN, Defesa, carga, DT dos rituais, as 28
+- **Ficha** com o diagrama de hexágonos do livro (AGI, FOR, INT, PRE, VIG; tocar num hexágono rola o teste), PV/PE/SAN, Defesa, carga, DT dos rituais, as 28
   perícias com graus de treinamento, armas e proteções com modificações, poderes, rituais, inventário por categoria,
   progressão de NEX (com as escolhas a fazer) e estágios do Sobrevivente.
 - **Mesa**: testes de d20 (atributo = quantidade de dados, fica o melhor; atributo 0 rola dois e fica o pior), ataque
@@ -136,14 +136,25 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   iniciativa, condições automáticas (Morrendo, Machucado, Enlouquecendo, Perturbado) e dano Mental na Sanidade.
 - **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
   condições) com busca.
+- **Grimório**: aba para **pesquisar** rituais (com o símbolo de cada um), poderes, habilidades de classe, trilhas e
+  origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um ritual ou uma habilidade nova: ela fica
+  *pendente* até o **Mestre aprovar** (painel "Aprovações pendentes" na aba Mestre, com selo de quantas há). Depois de
+  aprovada entra no sistema da campanha (Grimório, Livro, ficha e escolhas). Se a criação trouxe um **elemento novo**,
+  ele passa a existir na mesa quando o Mestre aprova. O Mestre também pode recusar com um motivo; o autor edita e reenvia.
 - **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques), criador de ameaças a partir do VD,
   montador de encontro com a conta de equilíbrio por VD, agentes da mesa (+5% de NEX, PP), efeito de insanidade,
   interlúdio (dormir/relaxar) e gerador de missões que manda o resultado para o Diário.
+- **Visual próprio**: ao entrar numa campanha de Ordem Paranormal a mesa troca para o estilo do pacote (papel, tinta,
+  vermelho-sangue, fontes Special Elite / Permanent Marker / Tenor Sans / Oswald / Crimson Pro, cores dos cinco
+  elementos). O cartão da campanha no lobby e a janela de nova campanha também mostram esse estilo.
 
-Os textos do compêndio (`renderer/rpg-op.json`) são **resumos escritos à parte**; os números (custos, DTs, dano, VD,
-PV, Defesa, pré-requisitos) acompanham o livro. As regras de cada habilidade continuam no livro, com a página indicada.
-Os dois livros têm direitos reservados: se você publica o aplicativo (instalador, repositório público), confira se
-o uso desse conteúdo é permitido para o seu caso.
+**Dados e imagens**: vêm do *Ordem Paranormal – Pacote 1* enviado pelo dono da mesa (`renderer/rpg-op.json`: 98 rituais
+com texto completo, 30 poderes paranormais, poderes gerais e de classe, 27 trilhas, 46 origens, 93 ameaças; imagens em
+`renderer/rpg-op/`). As fontes **não ficam no repositório**: `scripts/fetch-fonts.mjs` baixa os arquivos na hora do
+build (`npm run build:ui`) para `renderer/rpg-op/fonts/`; sem internet o app usa fontes parecidas do sistema.
+Os livros têm direitos reservados ("proibida a reprodução"): use só entre a sua mesa e, se o repositório for público,
+considere deixá-lo **privado** depois de publicar a versão (o app só precisa de repositório público para checar
+atualizações).
 
 Testes: `npm run test:op`.
 

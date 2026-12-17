@@ -7,6 +7,7 @@ import { installSheet } from './sheet.js';
 import { installWizard } from './wizard.js';
 import { installBook } from './book.js';
 import { installMaster } from './master.js';
+import { installGrimorio } from './grimorio.js';
 
 export function installOp(T) {
   const hooks = installMesa(T);
@@ -15,6 +16,7 @@ export function installOp(T) {
   installSheet(T, hooks, V, U);
   installWizard(T, hooks, V, U);
   installBook(T, hooks, V);
+  installGrimorio(T, hooks, V, U);
   installMaster(T, hooks, V, U);
   T.addThreat = hooks.addThreat;
   return hooks;

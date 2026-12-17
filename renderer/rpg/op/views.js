@@ -1,5 +1,5 @@
 // Como cada coisa do compêndio de Ordem Paranormal aparece na tela (origem, classe, ritual, item, ameaça…).
-// Os textos do compêndio são resumos escritos para o app; a página do livro aparece como referência quando existe.
+// Textos, símbolos e elementos vêm do pacote Ordem Paranormal fornecido pelo dono da mesa; a página do livro aparece como referência quando existe.
 import * as O from './rules.js';
 
 export function makeViews(T) {
@@ -10,7 +10,7 @@ export function makeViews(T) {
   };
   const text = (s) => (s ? T.prose(s) : null);
   const elems = (els) =>
-    h('span', 'op-els', (Array.isArray(els) ? els : [els]).filter(Boolean).map((e) => h('span', { class: 'op-el', style: { '--c': O.ELEM[e]?.c || '#888' } }, O.ELEM[e]?.n || e)));
+    h('span', 'op-els', (Array.isArray(els) ? els : [els]).filter(Boolean).map((e) => h('span', { class: 'op-el' + (e === 'medo' ? ' medo' : ''), style: { background: O.ELEM[e]?.c || '#777', color: O.ELEM[e]?.tx || '#fff' } }, O.ELEM[e]?.img ? h('img', { src: O.ELEM[e].img, alt: '' }) : null, O.ELEM[e]?.n || e)));
   const skName = (id) => (id === '?' ? 'à escolha' : O.SK_BY[id]?.n || id);
   const pgRef = (pg, src) => (pg ? h('small', 'muted', ` ${src === 'sh' ? 'Sobrevivendo ao Horror' : 'Livro de Regras'} p. ${pg}`) : null);
   const V = {};
@@ -43,16 +43,20 @@ export function makeViews(T) {
       h('div', 'op-abs', (t.p || []).map((p) => (Array.isArray(p) ? h('div', 'op-ab', h('b', null, `${p[0]}º estágio · ${p[1]}`), h('span', null, p[2])) : h('div', 'op-ab', h('b', null, `NEX ${p.nex}% · ${p.n}`), h('span', null, p.x))))),
     );
 
+  // símbolos do ritual (o livro mostra a imagem de cada um; "Amaldiçoar Arma" tem 4 variações)
+  const syms = (r) => (r.img?.length ? h('div', 'op-syms', r.img.map((f) => h('img', { class: 'op-rsym', src: 'rpg-op/rituais/' + f, alt: 'Símbolo de ' + r.n, loading: 'lazy' }))) : null);
+  const srcTag = (x) => (x.hb ? h('span', 'rt-tag hb', 'Criado na mesa') : x.src === 'sh' ? h('span', 'rt-tag', 'Sobrevivendo ao Horror') : null);
   V.ritual = (r) =>
-    h('div', 'rt-entry op-entry',
-      h('div', 'rt-entry-h', h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), elems(r.el), pgRef(r.pg)),
-      meta([`Custo: ${O.CIRCLE_PE[r.ci]} PE`, r.dis && `Discente: +${r.dis} PE`, r.ver && `Verdadeiro: +${r.ver} PE`, r.ex && `Execução: ${r.ex}`, r.al && `Alcance: ${r.al}`, r.tg, r.du && `Duração: ${r.du}`, r.re && `Resistência: ${r.re}`]),
-      text(r.x),
+    h('div', 'rt-entry op-entry op-ritual-v',
+      h('div', 'rt-entry-h', h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), elems(r.el), srcTag(r), pgRef(r.pg)),
+      h('div', 'op-ritual-body', syms(r), h('div', 'op-ritual-info',
+        meta([`Custo: ${O.CIRCLE_PE[r.ci]} PE`, r.dis && `Discente: +${r.dis} PE`, r.ver && `Verdadeiro: +${r.ver} PE`, r.ex && `Execução: ${r.ex}`, r.al && `Alcance: ${r.al}`, r.tg, r.du && `Duração: ${r.du}`, r.re && `Resistência: ${r.re}`]),
+        text(r.x))),
     );
 
   V.poder = (p) =>
     h('div', 'rt-entry op-entry',
-      h('div', 'rt-entry-h', h('b', null, p.n), p.el && p.el !== 'geral' && elems(p.el), p.req && h('span', 'rt-tag', p.req)),
+      h('div', 'rt-entry-h', h('b', null, p.n), p.el && p.el !== 'geral' && elems(p.el), srcTag(p), p.req && h('span', 'rt-tag', p.req)),
       text(p.x),
       p.af && h('p', 'muted', `Afinidade: ${p.af}`),
     );
@@ -87,6 +91,8 @@ export function makeViews(T) {
     );
 
   V.elems = elems;
+  V.syms = syms;
+  V.srcTag = srcTag;
   V.meta = meta;
   V.skName = skName;
   return V;

@@ -32,7 +32,7 @@ export function packCharacter({ sys, d, imgKey = '' }) {
 }
 
 // key(idDoArquivo) devolve a chave da imagem dentro do backup ("img:3"), ou '' se a imagem não vai junto
-export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary }, key = () => '') {
+export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb = [] }, key = () => '') {
   const st = state || {};
   const mapOut = (m) => {
     const o = clone(m || {});
@@ -52,6 +52,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary }, k
     tokens: tokens.map((t) => ({
       id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', sc: t.sc || 'main',
     })),
+    hb: hb.map((e) => ({ t: e.t, st: e.st, d: clone(e.d) })),
     diary: diary.map((e) => ({ t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0 })),
   };
 }
@@ -131,6 +132,18 @@ export function buildImport(data, ctx) {
       if (im) rec.img = im;
     }
     recs.push(rec);
+  });
+
+  // rituais e poderes criados pela mesa (Ordem Paranormal): voltam com o mesmo estado (aprovado ou pendente); o autor original não é guardado
+  (Array.isArray(data.hb) ? data.hb : []).slice(0, 300).forEach((e) => {
+    const d = e?.d;
+    if (!d || typeof d !== 'object' || (e.t !== 'ritual' && e.t !== 'poder') || !str(d.n, 60) || !str(d.x, 3500)) return;
+    const el = (Array.isArray(d.el) ? d.el : []).map((x) => str(x, 24)).filter((x) => /^[a-z0-9-]{1,24}$/.test(x)).slice(0, 6);
+    const nel = d.nel && typeof d.nel === 'object' && str(d.nel.n, 20) ? { n: str(d.nel.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.nel.c) ? d.nel.c : '#777777' } : undefined;
+    const clean = e.t === 'ritual'
+      ? { n: str(d.n, 60), ci: num(d.ci, 1, 4, 1), el, ex: str(d.ex, 40), al: str(d.al, 40), tg: str(d.tg, 140), du: str(d.du, 40), re: str(d.re, 60), x: str(d.x, 3500), dis: num(d.dis, 0, 20, 0), ver: num(d.ver, 0, 20, 0), nel }
+      : { n: str(d.n, 60), cat: ['geral', 'paranormal', 'combatente', 'especialista', 'ocultista'].includes(d.cat) ? d.cat : 'geral', req: str(d.req, 60), x: str(d.x, 3500), el: el.slice(0, 1), nel };
+    recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: '', t: e.t, st: e.st === 'ok' ? 'ok' : 'pend', d: clean, ts: now });
   });
 
   const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };

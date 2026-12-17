@@ -15,13 +15,32 @@ export const AT = [
   { id: 'v', n: 'Vigor', s: 'VIG', c: '#b07cff' },
 ];
 export const AT_BY = Object.fromEntries(AT.map((a) => [a.id, a]));
+// elementos: n = nome, c = cor da etiqueta (a do livro), tx = cor do texto sobre ela, img = símbolo.
+// Os elementos novos aprovados pelo Mestre entram aqui na hora (registerElements), sem sumir os do livro.
 export const ELEM = {
-  sangue: { n: 'Sangue', c: '#d8434f' },
-  morte: { n: 'Morte', c: '#9aa0aa' },
-  conhecimento: { n: 'Conhecimento', c: '#e6b84a' },
-  energia: { n: 'Energia', c: '#b36cff' },
-  medo: { n: 'Medo', c: '#f2f2f2' },
+  sangue: { n: 'Sangue', c: '#b5121b', tx: '#fff', img: 'rpg-op/elementos/sangue.webp', base: 1 },
+  morte: { n: 'Morte', c: '#1d1d1d', tx: '#fff', img: 'rpg-op/elementos/morte.webp', base: 1 },
+  conhecimento: { n: 'Conhecimento', c: '#c99a12', tx: '#1a1414', img: 'rpg-op/elementos/conhecimento.webp', base: 1 },
+  energia: { n: 'Energia', c: '#9b2fc4', tx: '#fff', img: 'rpg-op/elementos/energia.webp', base: 1 },
+  medo: { n: 'Medo', c: '#f1f1f1', tx: '#000', img: 'rpg-op/elementos/medo.webp', base: 1 },
 };
+export const elemId = (n) => norm(String(n || '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+// cor legível sobre a etiqueta (preto ou branco)
+export const textOn = (hex) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150 ? '#1a1414' : '#fff';
+};
+// troca os elementos da mesa pelos do livro + os aprovados: [{id, n, c}]
+export function registerElements(extra = []) {
+  for (const k of Object.keys(ELEM)) if (!ELEM[k].base) delete ELEM[k];
+  for (const e of extra) {
+    const id = e.id || elemId(e.n);
+    if (!id || ELEM[id]) continue;
+    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: '', extra: 1 };
+  }
+}
 // o elemento que oprime cada um (Sangue > Conhecimento > Energia > Morte > Sangue); Medo não tem relação
 export const OPRIME = { sangue: 'conhecimento', conhecimento: 'energia', energia: 'morte', morte: 'sangue' };
 
@@ -196,8 +215,8 @@ export function cleanChar(raw) {
   for (const [id] of SK) if (r.sk?.[id]) d.sk[id] = num(r.sk[id], 0, 3);
   for (const k of ['def', 'pv', 'pe', 'san', 'desl']) d.bon[k] = num(r.bon?.[k], -30, 60);
   d.prof = [...new Set((Array.isArray(r.prof) ? r.prof : []).filter((x) => ['s', 't', 'p', 'l', 'pe'].includes(x)))];
-  d.afin = ELEM[r.afin] ? r.afin : '';
-  d.elem = ELEM[r.elem] ? r.elem : '';
+  d.afin = /^[a-z0-9-]{1,24}$/.test(r.afin || '') ? r.afin : ''; // inclui elementos novos aprovados pelo Mestre
+  d.elem = /^[a-z0-9-]{1,24}$/.test(r.elem || '') ? r.elem : '';
   d.rit = (Array.isArray(r.rit) ? r.rit : []).map((x) => cut(x, 50)).filter(Boolean).slice(0, 60);
   d.pod = (Array.isArray(r.pod) ? r.pod : []).map(cleanPod).filter(Boolean).slice(0, 60);
   d.inv = (Array.isArray(r.inv) ? r.inv : []).map(cleanItem).filter(Boolean).slice(0, 90);
@@ -437,3 +456,25 @@ export function balance(nexSum, vdSum, veterans = false) {
 }
 // ataque de uma ameaça: d20 x vezes, melhor resultado, mais o bônus
 export const npcAttack = (a) => ({ dice: Math.max(1, a.a?.[0] || 1), bonus: a.a?.[1] || 0, mg: a.cm || 20, mult: a.m || 2 });
+
+// Requisitos de poderes (campo "pr" do pacote): devolve o que a ficha ainda não cumpre. É só um aviso: o Mestre decide.
+const AT_KEY = { AGI: 'a', FOR: 'f', INT: 'i', PRE: 'p', VIG: 'v' };
+export function reqUnmet(d, p, D) {
+  const pr = p?.pr;
+  if (!pr || !d) return [];
+  const out = [];
+  for (const [k, v] of Object.entries(pr.atr || {})) if ((d.at?.[AT_KEY[k]] ?? 0) < v) out.push(`${k.slice(0, 1) + k.slice(1).toLowerCase()} ${v}`);
+  const trained = (n) => (d.sk?.[n] || 0) >= 1;
+  const miss = (pr.tr || []).filter((n) => !trained(n));
+  if (miss.length) out.push(`treinado em ${miss.join(' e ')}`);
+  if (pr.trOu?.length && !pr.trOu.some(trained)) out.push(`treinado em ${pr.trOu.join(' ou ')}`);
+  if (pr.nex && (d.nex || 0) < pr.nex) out.push(`NEX ${pr.nex}%`);
+  if (pr.pod && !(d.pod || []).some((x) => norm(x.n) === norm(pr.pod))) out.push(`poder ${pr.pod}`);
+  if (pr.el && D) {
+    for (const [en, cnt] of Object.entries(pr.el)) {
+      const have = (d.pod || []).filter((x) => x.k === 'paranormal' && norm(D.poderesParanormais.find((q) => q.n === x.n)?.el || '') === norm(en)).length;
+      if (have < cnt) out.push(`${cnt} poder(es) de ${en}`);
+    }
+  }
+  return out;
+}
