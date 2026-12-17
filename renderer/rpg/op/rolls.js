@@ -129,7 +129,7 @@ export function installRolls(T, hooks, V, U) {
   // ------------------------------------------------------------ conjurar
   // estado da membrana do lugar de quem conjura: o que ele permite, o custo certo e o que impede
   const membRit = (inf, r, form) => {
-    const mem = T.mistFx?.(inf) || null;
+    const mem = T.mistFx?.(inf, 'rit') || null;
     const out = { mem, cost: O.ritualCost(r, form), problems: [], notes: [], verOk: !!r.ver };
     if (!mem) return out;
     if (mem.block) out.problems.push(`Membrana ${mem.n}: não dá para usar rituais aqui`);

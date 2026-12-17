@@ -127,6 +127,8 @@ const FG = await import(P + 'fog.js');
   const mc0 = FG.mistClean({ on: 1, lvl: 9, area: 'zz', rules: 0, n: 5 });
   ok(mc0.on === true && mc0.lvl === 4 && mc0.area === 'all' && mc0.rules === false && mc0.n === '', 'membrana: valores inválidos voltam ao padrão');
   ok(FG.mistClean({}).lvl === 1 && FG.mistClean({}).rules === true && FG.mistClean({ lvl: -3 }).lvl === 0, 'membrana: padrão é Estável com regras ligadas; nível limitado de 0 a 4');
+  ok(FG.mistClean({}).aff === 'both' && FG.mistClean({ aff: 'rit' }).aff === 'rit' && FG.mistClean({ aff: 'cri' }).rules === true && FG.mistClean({ aff: 'none' }).rules === false && FG.mistClean({ aff: 'xx' }).aff === 'both', 'membrana: o Mestre escolhe se muda rituais, outros efeitos, os dois ou nada');
+  ok(FG.mistClean({ rules: false }).aff === 'none' && FG.mistClean({ rules: true }).aff === 'both', 'membrana: campo antigo "rules" vira a nova escolha');
   ok(FG.mistClean({ dens: 3, rit: 'none' }).lvl === 3 && FG.mistClean({ dens: 3, rit: 'none' }).rules === false, 'membrana: dados da 1.3.3 (densidade e regra) viram nível e regras');
   ok(FG.MEMB.length === 5 && FG.MEMB.map((m) => m.n).join() === 'Intacta,Estável,Danificada,Arruinada,Rompida', 'membrana: cinco estados, da Intacta à Rompida');
   ok(FG.MEMB[0].mo === 0 && FG.MEMB.every((m, i) => i === 0 || m.mo > FG.MEMB[i - 1].mo), 'membrana: Intacta sem neblina e a densidade só aumenta');

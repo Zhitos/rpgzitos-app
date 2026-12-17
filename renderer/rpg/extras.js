@@ -643,8 +643,13 @@ export function installExtras(T) {
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && h('div', 'rt-row', seg([['add', 'Adicionar'], ['erase', 'Apagar']], S.mistMode || 'add', (v) => { S.mistMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde o estado vale.'),
       mc.on && mc.area === 'paint' && h('div', 'rt-row', btn('rt-chip', 'cloud-fog', 'Cobrir o mapa todo', () => T.putMistMask(all(1))), btn('rt-chip', 'x', 'Limpar tudo', () => T.putMistMask(all(0)))),
-      mc.on && T.sysx && h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.rules, onchange: (e) => set({ rules: e.target.checked }) }), 'Aplicar as regras do estado (rituais e criaturas)'),
-      mc.on && T.sysx && note(mc.rules ? `${MEMB[mc.lvl].n}: ${MEMB[mc.lvl].short}` : 'As regras estão desligadas: a neblina é só clima, nada muda nos rituais nem nas criaturas.'),
+      mc.on && T.sysx && h('div', 'rt-fld', h('label', null, 'O que o estado muda'), seg([['rit', 'Rituais'], ['cri', 'Outros efeitos'], ['both', 'Os dois'], ['none', 'Nada']], mc.aff, (v) => set({ aff: v, rules: v !== 'none' }))),
+      mc.on && T.sysx && note({
+        rit: 'Só os rituais mudam (o que o estado permite conjurar, formas e PE). Criaturas e outros efeitos não mudam.',
+        cri: 'Só os outros efeitos mudam (como o reforço das criaturas em Arruinada). Os rituais seguem as regras normais.',
+        both: 'Rituais e outros efeitos mudam conforme o estado.',
+        none: 'A neblina é só clima: nada muda nos rituais nem nas criaturas.',
+      }[mc.aff] + (mc.aff === 'none' ? '' : ` ${MEMB[mc.lvl].n}: ${MEMB[mc.lvl].short}`)),
       note('Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
   };
   T.fogSection = () =>

@@ -191,7 +191,7 @@ export function installMesa(T) {
       const pre = w.t === 'dist' ? 'Distância' : 'Corpo a corpo'; sub = (p) => `${pre} · ${p.dice.length}d20${p.worst ? ' (pior)' : ''}`;
     }
     // membrana Arruinada: as criaturas de dentro dela ficam mais fortes
-    const mem = !att.char ? T.mistFx?.(att) : null;
+    const mem = !att.char ? T.mistFx?.(att, 'cri') : null;
     if (mem?.buff) {
       parts.push({ l: 'Membrana', v: 10 });
       dd += 2;

@@ -109,8 +109,8 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   (criaturas com +10 nos ataques e +2 dados de dano do mesmo tipo; todos os rituais saem na forma verdadeira, sem PE
   adicional e sem requisitos) e **Rompida** (sem regras: o Mestre decide). O estado vale para a cena toda ou só onde o
   Mestre pintar, e pode ficar ligado **junto com a névoa de guerra**. No sistema Ordem Paranormal as regras do estado são
-  aplicadas sozinhas nos rituais e nas criaturas de dentro dele (o Mestre sempre pode conjurar), e há uma chave para
-  deixar a neblina só como clima. Fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba Mestre.
+  aplicadas nos rituais e nas criaturas de dentro dele (o Mestre sempre pode conjurar), e o Mestre escolhe **o que o estado
+  muda**: só **Rituais**, só **Outros efeitos** (como o reforço das criaturas), **Os dois** ou **Nada** (a neblina vira só clima). Fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba Mestre.
 - **Mapa e combate**: duas criaturas nunca dividem o mesmo quadrado (o token pode ocupar vários, conforme o tamanho). Ao
   trocar de cena, o personagem que já está na cena nova não é duplicado. Apagar a ficha tira o token do mapa. Em combate
   o jogador só move o personagem na vez dele na iniciativa; o Mestre move qualquer um e, em **Ordem**, muda a ordem,

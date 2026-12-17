@@ -99,7 +99,9 @@ export function fogHidesToken(fc, tok) {
 // Neblina paranormal = estado da membrana. Uma cena guarda cena.mist = { on, lvl, area, rules, n, c }
 //   lvl 0..4: Intacta (sem neblina), Estável, Danificada, Arruinada, Rompida; quanto pior, mais neblina cinza
 //   area "all": a cena toda; "paint": só os quadrados da máscara "n" (mesma forma das máscaras da névoa de guerra)
-//   rules: o estado muda os rituais e as criaturas de quem está dentro (só no sistema com regras)
+//   aff: o que o estado muda para quem está dentro (só no sistema com regras): "rit" só os rituais, "cri" só os outros efeitos
+//        (criaturas), "both" os dois, "none" nada (a neblina é só clima). "rules" = aff diferente de "none" (campo antigo)
+export const MEMB_AFF = ['both', 'rit', 'cri', 'none'];
 export const MEMB = [
   { n: 'Intacta', mo: 0, short: 'Sem neblina. Nenhuma criatura paranormal invade e não dá para usar rituais.', block: true },
   { n: 'Estável', mo: 0.3, short: 'Só criaturas fracas (como Zumbi de Sangue). Rituais até o 3º círculo, sem as formas discente e verdadeira.', maxCirc: 3, noForms: true },
@@ -112,11 +114,13 @@ export const mistLoad = (mist, cols, rows) => fogLoad(mist, cols, rows, 'n');
 export const mistClean = (m) => {
   const old = [1, 2, 3].includes(m?.dens | 0) ? m.dens | 0 : 1; // a 1.3.3 guardava "densidade"
   const lvl = m?.lvl != null ? Math.max(0, Math.min(4, m.lvl | 0)) : old;
+  const aff = MEMB_AFF.includes(m?.aff) ? m.aff : m?.rules != null ? (m.rules ? 'both' : 'none') : m?.rit ? (m.rit !== 'none' ? 'both' : 'none') : 'both';
   return {
     on: !!m?.on,
     lvl,
     area: m?.area === 'paint' ? 'paint' : 'all',
-    rules: m?.rules != null ? !!m.rules : m?.rit ? m.rit !== 'none' : true,
+    aff,
+    rules: aff !== 'none',
     c: Math.max(1, Math.min(200, (m?.c | 0) || 30)),
     n: typeof m?.n === 'string' ? m.n : '',
   };

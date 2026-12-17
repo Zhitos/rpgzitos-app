@@ -67,7 +67,8 @@ const cleanMist = (m) => ({
   on: !!m?.on,
   lvl: num(m?.lvl, 0, 4, 1),
   area: m?.area === 'paint' ? 'paint' : 'all',
-  rules: m?.rules == null ? true : !!m.rules,
+  aff: ['both', 'rit', 'cri', 'none'].includes(m?.aff) ? m.aff : m?.rules == null ? 'both' : m.rules ? 'both' : 'none',
+  rules: ['both', 'rit', 'cri', 'none'].includes(m?.aff) ? m.aff !== 'none' : m?.rules == null ? true : !!m.rules,
   c: num(m?.c, 1, 200, 30),
   n: b64(m?.n),
 });

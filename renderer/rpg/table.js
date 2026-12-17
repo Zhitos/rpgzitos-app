@@ -155,9 +155,11 @@ function mount(root, api) {
   };
   T.putMistMask = (n) => T.putMist(mistPack(T.mistRaw(), T.mistCtx().cols, n));
   // regras do estado da membrana para quem está dentro dela (só campanhas com sistema, e só se o Mestre deixou as regras ligadas)
-  T.mistFx = (inf) => {
+  // kind: 'rit' (rituais) ou 'cri' (outros efeitos, como o reforço das criaturas); sem kind vale se algum estiver ligado
+  T.mistFx = (inf, kind) => {
     const mc = T.mistCtx();
-    if (!T.sysx || !mc.on || !mc.rules) return null;
+    if (!T.sysx || !mc.on || mc.aff === 'none') return null;
+    if (kind && mc.aff !== 'both' && mc.aff !== kind) return null;
     if (!mistCovers(mc, inf?.tok || inf)) return null;
     return { lvl: mc.lvl, ...MEMB[mc.lvl] };
   };
