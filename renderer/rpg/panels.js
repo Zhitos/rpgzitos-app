@@ -489,7 +489,7 @@ export function installPanels(T) {
         h('button', { class: 'rt-inv-n', onclick: () => { S.cid = c.id; T.go('ficha'); } }, h('b', null, c.d.name || 'Sem nome'), h('small', null, `${T.userName(c.uid)} · ${c.d.race} ${c.d.cls} nv. ${c.d.lv} · Esq ${der.esq} Blq ${der.blq} Det ${der.det} RD ${der.rd} · XP ${c.d.xp} · ${c.d.money} moedas`)),
         T.vital('PV', 'pv', c.d.pv, c.d.pvMax, (v) => { T.setVital({ char: T.charById(c.id) }, 'pv', v); T.renderTab(); }), T.vital('PM', 'pm', c.d.pm, c.d.pmMax, (v) => { T.setVital({ char: T.charById(c.id) }, 'pm', v); T.renderTab(); }),
         btn('rt-chip', 'sparkles', 'XP', () => give('xp', 'XP')), btn('rt-chip', 'plus', 'Moedas', () => give('money', 'moedas')),
-        onMap ? h('span', 'rt-tag ok', 'no mapa') : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }));
+        onMap ? h('span', 'op-onmap', h('span', 'rt-tag ok', 'no mapa'), btn('rt-chip danger', 'x', 'Tirar', () => T.unplaceTok(T.tokRaw().find((t) => t.cid === c.id)), 'Tirar do mapa')) : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }));
     }) : h('div', 'rt-empty', 'Ninguém criou personagem ainda.'));
     const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
     const gen = T.sys?.features?.encounters ? T.genSection() : null;

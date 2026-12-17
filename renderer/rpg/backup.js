@@ -71,7 +71,7 @@ const cleanMist = (m) => ({
   c: num(m?.c, 1, 200, 30),
   n: b64(m?.n),
 });
-const cleanFog = (f) => ({ on: !!f?.on, vis: num(f?.vis, 0, 12, 0), mem: !!f?.mem, c: num(f?.c, 1, 200, 30), b: b64(f?.b), m: b64(f?.m) });
+const cleanFog = (f) => ({ on: !!f?.on, area: f?.area === 'paint' ? 'paint' : 'all', vis: num(f?.vis, 0, 12, 0), mem: !!f?.mem, c: num(f?.c, 1, 200, 30), b: b64(f?.b), m: b64(f?.m), k: b64(f?.k) });
 const cleanNpc = (n) => ({
   n: str(n?.n, 60) || 'Criatura',
   src: str(n?.src, 60),

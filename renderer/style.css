@@ -3006,3 +3006,4 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .op-grim.op-wide .rt-pick-body { grid-template-columns: minmax(0, 1fr); }
 .op-grim.op-wide .rt-pick-list { display: none; }
 .op-pend .op-elcard { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 14px; }
+.op-onmap { display: inline-flex; align-items: center; gap: 6px; }

@@ -328,7 +328,7 @@ export function installMesa(T) {
           btn('rt-chip', 'image', 'Sprite', () => T.pickImage((id) => T.putTok(api.get(actor.id), { img: id })), 'Trocar o desenho deste token por uma imagem sua'),
           btn('rt-chip danger', 'x', 'Tirar', () => api.put({ k: 'rpgk', id: actor.id, del: true })),
         ));
-      } else if (isGm && actor) col1.append(h('div', 'rt-row', btn('rt-chip danger', 'x', 'Tirar do mapa', () => api.put({ k: 'rpgk', id: actor.id, del: true }))));
+      } else if (actor && actor.char && can) col1.append(h('div', 'rt-row', btn('rt-chip danger', 'x', 'Tirar do mapa', () => T.unplaceTok(actor.tok), 'Tira o agente do mapa; dá para pôr de novo')));
     }
 
     // ações

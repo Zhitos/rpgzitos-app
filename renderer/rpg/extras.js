@@ -614,15 +614,17 @@ export function installExtras(T) {
     const all = (v) => new Uint8Array(fc.cols * fc.rows).fill(v);
     const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
     return h('div', 'rt-fogctl',
-      h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.on, onchange: (e) => set({ on: e.target.checked }) }), 'Névoa ligada nesta cena'),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.on, onchange: (e) => { if (compact) S.tool = e.target.checked ? 'fog' : S.tool === 'fog' ? '' : S.tool; set({ on: e.target.checked }); if (compact) T.renderFogPanel(); } }), 'Névoa ligada nesta cena'),
+      f.on && h('div', 'rt-fld', h('label', null, 'Onde fica a névoa'), seg([['all', 'Mapa todo'], ['paint', 'Só onde eu pintar']], fc.area, (v) => { set({ area: v }); if (compact) { S.tool = 'fog'; if (v === 'paint') S.fogMode = 'cover'; } })),
       f.on && h('div', 'rt-row', h('label', null, 'Visão dos personagens (quadrados)'), T.stepper(fc.radius, (v) => set({ vis: R.clamp(v, 0, 12) }), '0 = só enxergam o que você revelar')),
       f.on && h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.mem, onchange: (e) => set({ mem: e.target.checked }) }), 'Lembrar o que já foi visto (fica escurecido)'),
-      f.on && compact && S.tool !== 'fog' && btn('rt-chip', 'brush', 'Pintar a névoa no mapa', () => { S.tool = 'fog'; T.renderFogPanel(); }),
+      f.on && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['fog', 'Pintar a névoa'], ['', 'Só mover o mapa']], S.tool === 'fog' ? 'fog' : '', (v) => T.setEnvTool(v))),
       f.on && compact && S.tool === 'fog' && h('div', 'rt-row', seg([['reveal', 'Revelar'], ['cover', 'Cobrir']], S.fogMode, (v) => { S.fogMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      f.on && compact && S.tool === 'fog' && note('Arraste no mapa para pintar. O pincel é em quadrados.'),
+      f.on && compact && S.tool === 'fog' && note('Arraste no mapa para escolher onde a névoa fica: Cobrir põe névoa, Revelar tira. O pincel é em quadrados.'),
+      f.on && compact && S.tool === 'fog' && fc.area === 'paint' && note('A névoa só existe onde você pintar com "Cobrir"; "Revelar" apaga o que pintou.'),
       f.on && h('div', 'rt-row',
-        btn('rt-chip', 'eye', 'Revelar tudo', () => T.putMasks(all(1), fc.m)),
-        btn('rt-chip', 'eye-off', 'Cobrir tudo', () => T.putMasks(all(0), all(0))),
+        btn('rt-chip', 'eye', fc.area === 'paint' ? 'Limpar toda a névoa' : 'Revelar tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, fc.m, all(0)) : T.putMasks(all(1), fc.m))),
+        btn('rt-chip', 'eye-off', fc.area === 'paint' ? 'Cobrir o mapa todo' : 'Cobrir tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, all(0), all(1)) : T.putMasks(all(0), all(0)))),
         f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0)))));
   };
   // ------------------------------------------------------------ neblina paranormal = estado da membrana
@@ -637,7 +639,7 @@ export function installExtras(T) {
         h('div', 'rt-memb', MEMB.map((m, i) => h('button', { type: 'button', class: 'rt-memb-b' + (mc.lvl === i ? ' on' : ''), onclick: () => set({ lvl: i }) },
           h('i', { class: 'rt-memb-sw', style: { '--o': m.mo } }), h('b', null, m.n), h('small', null, m.short))))),
       mc.on && h('div', 'rt-fld', h('label', null, 'Onde fica'), seg([['all', 'Cena toda'], ['paint', 'Só onde eu pintar']], mc.area, (v) => { set({ area: v }); if (v === 'paint') T.openEnv?.('mist'); })),
-      mc.on && mc.area === 'paint' && compact && S.tool !== 'mist' && btn('rt-chip', 'brush', 'Pintar a membrana no mapa', () => { S.tool = 'mist'; T.renderFogPanel(); T.drawMist?.(); }),
+      mc.on && mc.area === 'paint' && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['mist', 'Pintar a membrana'], ['', 'Só mover o mapa']], S.tool === 'mist' ? 'mist' : '', (v) => T.setEnvTool(v))),
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && h('div', 'rt-row', seg([['add', 'Adicionar'], ['erase', 'Apagar']], S.mistMode || 'add', (v) => { S.mistMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde o estado vale.'),
       mc.on && mc.area === 'paint' && h('div', 'rt-row', btn('rt-chip', 'cloud-fog', 'Cobrir o mapa todo', () => T.putMistMask(all(1))), btn('rt-chip', 'x', 'Limpar tudo', () => T.putMistMask(all(0)))),

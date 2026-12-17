@@ -98,6 +98,10 @@ ok(can({ ...inB('rpgc', { uid: 'p2', by: 'p2', d: { nex: 99 } }), id: 'rpgc:nova
 ok(can(inB('rpgk', { npc: { n: 'Orc' }, by: 'co1' })), 'co-mestre põe criatura no mapa');
 ok(!can(inB('rpgk', { npc: { n: 'Orc' }, uid: 'p1', by: 'p1' })), 'jogador não cria criatura');
 ok(can(inB('rpgk', { uid: 'p1', cid: 'x', by: 'p1' })), 'jogador move o próprio token');
+set(inB('rpgk', { id: 'rpgk:t1', uid: 'p1', cid: 'x', by: 'p1' }));
+ok(can({ ...inB('rpgk', { id: 'rpgk:t1', uid: 'p1', by: 'p1' }), del: true }), 'o jogador tira o próprio token do mapa');
+ok(!can({ ...inB('rpgk', { id: 'rpgk:t1', uid: 'p1', by: 'p2' }), del: true }), 'outro jogador não tira o token alheio');
+ok(can({ ...inB('rpgk', { id: 'rpgk:t1', uid: 'p1', by: 'gm1' }), del: true }), 'o Mestre tira qualquer token do mapa');
 set(inB('rpgr', { uid: 'p1', by: 'p1' }));
 ok(can(inB('rpgr', { del: true, uid: 'p1', by: 'co1' })), 'co-mestre limpa o registro de rolagens da campanha');
 ok(!can(inB('rpgr', { del: true, uid: 'p1', by: 'p2' })), 'jogador não apaga rolagem de outro');

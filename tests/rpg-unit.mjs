@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const P = ROOT + 'renderer/rpg/';
-const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken } = await import(P + 'fog.js');
+const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear } = await import(P + 'fog.js');
 const G = await import(P + 'gen.js');
 const B = await import(P + 'backup.js');
 const R = await import(P + 'rules.js');
@@ -41,6 +41,18 @@ fc.b[4 * cols + 4] = 0; fc.b[5 * cols + 5] = 1; ok(fogHidesToken(fc, { x: 4, y: 
 ok(fogHidesToken({ on: false }, { x: 0, y: 0 }) === false, 'sem névoa nada some');
 const pk = fogPack({ on: true, vis: 3 }, cols, b, new Uint8Array(cols * rows));
 ok(pk.on && pk.vis === 3 && pk.c === cols && pk.b === enc && pk.m === '', 'fogPack junta tudo');
+// névoa "só onde eu pintar": o mapa começa limpo e o pincel cobre
+const pd = { area: 'paint', cols, rows, b: new Uint8Array(cols * rows), m: new Uint8Array(cols * rows), k: new Uint8Array(cols * rows) };
+const pc = { on: true, area: 'paint', cols, rows, b: pd.b, k: pd.k, vis: null };
+ok(fogClear(pc, 0) && fogHidesToken(pc, { x: 4, y: 4, sz: 1 }) === false, 'névoa por pincel: sem pintar, tudo limpo e inimigos aparecem');
+fogPaint(pd, 4, 4, 3, false);
+ok(pd.k[4 * cols + 4] === 1 && pd.k[3 * cols + 3] === 1 && pd.k[0] === 0 && pd.b.every((v) => !v), 'Cobrir pinta névoa em k sem mexer em b');
+ok(!fogClear(pc, 4 * cols + 4) && fogHidesToken(pc, { x: 4, y: 4, sz: 1 }) === true && fogHidesToken(pc, { x: 0, y: 0, sz: 1 }) === false, 'inimigo some só dentro da área pintada');
+pc.vis = new Uint8Array(cols * rows); pc.vis[4 * cols + 4] = 1;
+ok(fogClear(pc, 4 * cols + 4), 'a visão dos personagens limpa dentro da área pintada');
+fogPaint(pd, 4, 4, 1, true); ok(pd.k[4 * cols + 4] === 0 && pd.k[3 * cols + 3] === 1, 'Revelar tira a névoa pintada');
+const pk2 = fogPack({ on: true, area: 'paint' }, cols, pd.b, pd.m, pd.k);
+ok(pk2.area === 'paint' && fogLoad(pk2, cols, rows, 'k')[3 * cols + 3] === 1, 'a máscara k é guardada e lida de volta');
 
 // --- gerador
 function seeded(seed) { let s = seed; return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }

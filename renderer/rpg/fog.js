@@ -2,6 +2,7 @@
 // Cada cena guarda duas máscaras de bits (uma por quadrado, linha a linha), em base64:
 //   b  revelado pelo Mestre (fica sempre limpo)
 //   m  já visto por algum personagem (fica escurecido quando ninguém o enxerga agora)
+//   k  (só no modo area "paint") quadrados que o Mestre cobriu: o resto do mapa fica limpo
 // "c" é o número de colunas com que as máscaras foram gravadas: se o mapa mudar de tamanho, elas se encaixam
 // no mapa novo pelo canto de cima à esquerda.
 
@@ -35,7 +36,11 @@ export function fogEncode(arr) {
 }
 
 // monta o objeto "fog" da cena com as duas máscaras já no tamanho certo
-export const fogPack = (base, cols, b, m) => ({ ...(base || {}), c: cols, b: fogEncode(b), m: fogEncode(m) });
+export const fogPack = (base, cols, b, m, k) => ({ ...(base || {}), c: cols, b: fogEncode(b), m: fogEncode(m), ...(k ? { k: fogEncode(k) } : {}) });
+
+// este quadrado está limpo (sem névoa)? area "all": a névoa cobre o mapa todo e só b (revelado) ou a visão limpam;
+// area "paint": só os quadrados pintados em k têm névoa, e a visão dos personagens ainda limpa o que estiver pintado
+export const fogClear = (fc, i) => (fc.area === 'paint' ? !fc.k?.[i] || !!(fc.vis && fc.vis[i]) : !!(fc.b[i] || (fc.vis && fc.vis[i])));
 
 // quadrados enxergados agora: dentro de "r" quadrados de cada fonte de visão ({ x, y, sz }: canto e tamanho)
 export function fogVisible(sources, cols, rows, r) {
@@ -56,6 +61,7 @@ export function fogVisible(sources, cols, rows, r) {
 }
 
 // pinta um bloco "size" x "size" em volta do quadrado (x, y). reveal: revela; senão cobre (apaga também a memória)
+// com draft.area "paint" o pincel mexe só na máscara k (cobrir = pôr névoa, revelar = tirar)
 export function fogPaint(draft, x, y, size, reveal) {
   const half = size >> 1;
   for (let dy = -half; dy < size - half; dy++)
@@ -64,6 +70,11 @@ export function fogPaint(draft, x, y, size, reveal) {
       const cy = y + dy;
       if (cx < 0 || cy < 0 || cx >= draft.cols || cy >= draft.rows) continue;
       const i = cy * draft.cols + cx;
+      if (draft.area === 'paint') {
+        if (draft.k) draft.k[i] = reveal ? 0 : 1;
+        if (!reveal) draft.m[i] = 0;
+        continue;
+      }
       draft.b[i] = reveal ? 1 : 0;
       if (!reveal) draft.m[i] = 0;
     }
@@ -80,7 +91,7 @@ export function fogHidesToken(fc, tok) {
       const y = tok.y + dy;
       if (x < 0 || y < 0 || x >= fc.cols || y >= fc.rows) continue;
       const i = y * fc.cols + x;
-      if (fc.b[i] || (fc.vis && fc.vis[i])) return false;
+      if (fogClear(fc, i)) return false;
     }
   return true;
 }

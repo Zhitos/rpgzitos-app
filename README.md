@@ -98,7 +98,7 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
 - **Cenas e mapas**: cada cena tem a própria imagem de fundo, tamanho de grade, tokens e névoa. O Mestre troca de cena
   num clique e leva os personagens junto (ou não). Ao escolher a imagem do mapa, o Mestre vê uma **prévia com a grade**
   e só depois de confirmar ela vai para os jogadores.
-- **Névoa de guerra**: o Mestre pinta o que revela ou cobre (pincel 1, 3 ou 5 quadrados). Opcionalmente os personagens
+- **Névoa de guerra**: igual à membrana, o Mestre escolhe **"Mapa todo"** (tudo coberto, ele revela) ou **"Só onde eu pintar"** (mapa limpo, ele cobre com o pincel só onde quiser). Pincel de 1, 3 ou 5 quadrados; ao ligar a névoa o pincel já fica ativo. Opcionalmente os personagens
   enxergam em volta (raio em quadrados) e o mapa lembra o que já foi visto. Monstros em área coberta ficam fora da
   tela dos jogadores. O botão de pessoas na barra do mapa mostra ao Mestre **como os jogadores estão vendo** (névoa
   inteira e sem os monstros escondidos).
@@ -176,6 +176,7 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   limite de PE, perícias de resistência, dano de arma por tipo, margem de ameaça) entram na conta sozinhos. A aba Habilidades tem uma
   chave geral e uma chave por efeito, mostra o que cada um muda e de onde vem; a ficha e a rolagem do ataque também dizem a origem do bônus.
 - **Vantagem e desvantagem**: o painel "Próxima rolagem" troca dado extra e dado a menos por Vantagem (+1d20) e Desvantagem (−1d20).
+- **Tirar a ficha do mapa**: o dono da ficha e o Mestre têm o botão **Tirar do mapa** no painel de ações (e o Mestre também na aba Mestre); dá para pôr de novo depois.
 - **Minhas criações (Mestre)**: o Mestre vê aqui tudo o que a mesa criou (rituais, poderes, habilidades e **elementos**), inclusive o que um jogador propôs e ele aprovou, e pode **editar ou apagar a qualquer hora**. Rituais e elementos têm o botão **Adicionar imagem** direto no cartão. O Mestre também cria elementos do zero (nome, cor e imagem). O Grimório filtra habilidades e trilhas por **classe** e os poderes por **sem paranormais / só paranormais**.
 - **Símbolo nos rituais criados**: envie uma imagem ao propor um ritual no Grimório; aparece na ficha, ao conjurar e no registro.
 - **Visual próprio**: ao entrar numa campanha de Ordem Paranormal a mesa troca para o estilo do pacote (papel, tinta,

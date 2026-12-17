@@ -74,6 +74,8 @@ export function installBook(T, hooks, V) {
     if (!cats.some((c) => c.id === L.cat)) L.cat = 'regras';
     const list = h('div', 'rt-pick-list');
     const detail = h('div', 'rt-pick-detail');
+    // várias listas (poderes, proteções, equipamento) são remontadas a cada chamada: o item escolhido é achado pela chave, não pela identidade do objeto
+    const keyOf = (c, it) => `${c.id}|${c.title(it)}|${c.sub(it)}`;
     const draw = () => {
       const nq = norm(L.q);
       const use = nq.length >= 2 ? cats.filter((c) => c.id !== 'regras') : cats.filter((c) => c.id === L.cat);
@@ -82,14 +84,15 @@ export function installBook(T, hooks, V) {
         if (nq.length >= 2 && !norm(c.title(it)).includes(nq) && !(nq.length > 3 && norm(it.x || '').includes(nq))) continue;
         res.push([it, c]);
       }
-      fill(list, ...res.slice(0, 300).map(([it, c]) => h('button', { class: 'rt-pick-i' + (L.sel === it ? ' on' : ''), onclick: () => { L.sel = it; L.selCat = c.id; draw(); } }, h('b', null, c.title(it)), h('small', null, `${nq.length >= 2 ? c.label + ' · ' : ''}${c.sub(it)}`))), res.length > 300 ? h('div', 'muted', `Mais ${res.length - 300} resultados: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nada encontrado.') : null);
+      fill(list, ...res.slice(0, 300).map(([it, c]) => h('button', { class: 'rt-pick-i' + (L.selKey === keyOf(c, it) ? ' on' : ''), onclick: () => { L.selKey = keyOf(c, it); L.selCat = c.id; draw(); } }, h('b', null, c.title(it)), h('small', null, `${nq.length >= 2 ? c.label + ' · ' : ''}${c.sub(it)}`))), res.length > 300 ? h('div', 'muted', `Mais ${res.length - 300} resultados: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nada encontrado.') : null);
       const c = cats.find((x) => x.id === L.selCat);
-      if (L.sel && c && c.get().includes(L.sel)) fill(detail, c.view(L.sel));
+      const cur = L.selKey && c ? c.get().find((it) => keyOf(c, it) === L.selKey) : null;
+      if (cur) fill(detail, c.view(cur));
       else if (L.cat === 'regras' && nq.length < 2) fill(detail, rulesView());
       else fill(detail, h('div', 'rt-empty', 'Ordem Paranormal RPG. Escolha um assunto ao lado ou busque por qualquer palavra.'));
     };
     fill(body, h('div', 'rt-livro op-livro',
-      h('div', 'rt-cats', cats.map((c) => h('button', { class: 'rt-cat' + (L.cat === c.id ? ' on' : ''), onclick: () => { L.cat = c.id; L.q = ''; L.sel = null; L.selCat = ''; T.renderTab(); } }, c.label, c.id !== 'regras' && h('em', null, c.get().length)))),
+      h('div', 'rt-cats', cats.map((c) => h('button', { class: 'rt-cat' + (L.cat === c.id ? ' on' : ''), onclick: () => { L.cat = c.id; L.q = ''; L.selKey = ''; L.selCat = ''; T.renderTab(); } }, c.label, c.id !== 'regras' && h('em', null, c.get().length)))),
       h('div', 'rt-pick',
         h('div', 'rt-pick-top', h('input', { class: 'rt-in grow', placeholder: 'Buscar no livro…', value: L.q, oninput: (e) => { L.q = e.target.value; draw(); } })),
         h('div', 'rt-pick-body', list, detail))));

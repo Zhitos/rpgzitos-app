@@ -143,7 +143,7 @@ export function installMaster(T, hooks, V, U) {
           h('span', 'op-ag-tags', h('span', 'rt-tag', `${der.patente.n} · ${c.d.pp} PP`), conds.map((n) => h('span', 'rt-tag bad', n))),
           h('span', 'op-ag-btns',
             btn('rt-chip', 'sparkles', surv ? '+estágio' : '+5% NEX', () => advance(c), 'Avançar o agente'), btn('rt-chip', 'plus', 'PP', () => givePP(c), 'Dar ou tirar pontos de prestígio'),
-            onMap ? h('span', 'rt-tag ok', 'no mapa') : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }))));
+            onMap ? h('span', 'op-onmap', h('span', 'rt-tag ok', 'no mapa'), btn('rt-chip danger', 'x', 'Tirar', () => T.unplaceTok(T.tokRaw().find((t) => t.cid === c.id)), 'Tirar do mapa')) : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }))));
     })) : h('div', 'rt-empty', 'Ninguém criou agente ainda.'));
 
     // ---------------------------------------------------------- sanidade e interlúdio

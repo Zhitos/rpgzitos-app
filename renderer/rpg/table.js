@@ -14,7 +14,7 @@ import * as R from './rules.js';
 import { installPanels } from './panels.js';
 import { spriteUrl } from './sprites.js';
 import { systemOf } from './systems.js';
-import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, mistPack, mistLoad, mistClean, mistCovers, MEMB } from './fog.js';
+import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB } from './fog.js';
 import { installExtras } from './extras.js';
 import { installOp } from './op/index.js';
 
@@ -142,7 +142,7 @@ function mount(root, api) {
     const m = T.map();
     const f = T.fogRaw();
     const cols = m.cols || 30, rows = m.rows || 20;
-    const fc = { on: !!f.on, cols, rows, radius: R.clamp(R.int(f.vis), 0, 12), mem: !!f.mem, b: fogLoad(f, cols, rows, 'b'), m: fogLoad(f, cols, rows, 'm'), vis: null };
+    const fc = { on: !!f.on, area: f.area === 'paint' ? 'paint' : 'all', k: f.area === 'paint' ? fogLoad(f, cols, rows, 'k') : null, cols, rows, radius: R.clamp(R.int(f.vis), 0, 12), mem: !!f.mem, b: fogLoad(f, cols, rows, 'b'), m: fogLoad(f, cols, rows, 'm'), vis: null };
     if (fc.on && fc.radius > 0) fc.vis = fogVisible(T.tokRaw().filter((t) => t.cid), cols, rows, fc.radius);
     return (fcCache = fc);
   };
@@ -162,7 +162,7 @@ function mount(root, api) {
     return { lvl: mc.lvl, ...MEMB[mc.lvl] };
   };
   T.mistIn = (tok) => T.mistCtx().lvl > 0 && mistCovers(T.mistCtx(), tok);
-  T.putMasks = (b, m) => T.putFog(fogPack(T.fogRaw(), T.fogCtx().cols, b, m));
+  T.putMasks = (b, m, k) => { const fc = T.fogCtx(); T.putFog(fogPack(T.fogRaw(), fc.cols, b, m, k || (fc.area === 'paint' ? fc.k : null))); };
   // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
   T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
   T.tokVisible = (t) => (T.isGm() && !T.viewAsPlayer()) || (!t.hid && !fogHidesToken(T.fogCtx(), t));
@@ -192,6 +192,14 @@ function mount(root, api) {
   // mover: o Mestre sempre; o jogador só no próprio token e, em combate, só na vez dele na iniciativa
   T.canMove = (t) => !!t && (T.isGm() || (T.canCtl(t) && (!combat().on || T.curTok() === t.id)));
   T.putTok = (t, patch) => api.put({ ...t, ...patch });
+  // tira o token do mapa (o personagem continua existindo e dá para pôr de novo); vale para o Mestre e para o dono da ficha
+  T.unplaceTok = (tok) => {
+    if (!tok || !T.canCtl(tok)) return;
+    if (S.actor === tok.id) S.actor = '';
+    if (S.target === tok.id) S.target = '';
+    api.put({ k: 'rpgk', id: tok.id, cp: tok.cp, sc: tok.sc, uid: tok.uid, del: true });
+    T.renderTab?.();
+  };
   // escolher uma imagem do PC (sprite de token); guarda no grupo e devolve o id
   T.pickImage = (cb, maxMb = 2) => {
     const f = h('input', { type: 'file', accept: 'image/*' });
@@ -803,7 +811,7 @@ function mount(root, api) {
     const ctx = M.fog.getContext('2d');
     const img = ctx.createImageData(cols, rows);
     for (let i = 0; i < cols * rows; i++) {
-      const clear = fc.b[i] || (fc.vis && fc.vis[i]);
+      const clear = fogClear(fc, i);
       const seen = !clear && fc.mem && fc.m[i];
       img.data.set([8, 10, 14, clear ? 0 : seen ? (gm ? 90 : 150) : gm ? 125 : 255], i * 4);
     }
@@ -821,6 +829,13 @@ function mount(root, api) {
     M.fogBtn.classList.toggle('on', !!S.env);
     renderFogPanel();
   }
+  // escolhe o pincel do ambiente: 'fog' (névoa de guerra), 'mist' (membrana) ou '' (só mover o mapa)
+  T.setEnvTool = (tool) => {
+    S.tool = tool;
+    if (tool) { S.env = true; M?.fogBtn?.classList.add('on'); M?.rulerBtn?.classList.remove('on'); }
+    renderFogPanel();
+    T.drawMist?.();
+  };
   T.openEnv = (tool) => {
     S.env = true;
     S.tool = tool || S.tool;
@@ -854,7 +869,7 @@ function mount(root, api) {
   function fogDown(e) {
     const fc = T.fogCtx();
     if (!fc.on) return api.toast('Ligue a névoa no painel do mapa primeiro');
-    const draft = { cols: fc.cols, rows: fc.rows, b: Uint8Array.from(fc.b), m: Uint8Array.from(fc.m) };
+    const draft = { cols: fc.cols, rows: fc.rows, area: fc.area, b: Uint8Array.from(fc.b), m: Uint8Array.from(fc.m), k: fc.k ? Uint8Array.from(fc.k) : null, vis: fc.vis };
     const reveal = S.fogMode !== 'cover';
     const brush = (ev) => {
       const p = toMap(ev);
@@ -866,7 +881,7 @@ function mount(root, api) {
     const up = () => {
       M.wrap.removeEventListener('pointermove', brush);
       M.wrap.removeEventListener('pointerup', up);
-      T.putMasks(draft.b, draft.m);
+      T.putMasks(draft.b, draft.m, draft.k);
     };
     M.wrap.addEventListener('pointermove', brush);
     M.wrap.addEventListener('pointerup', up);
@@ -1306,7 +1321,7 @@ function mount(root, api) {
           btn('rt-chip', 'image', 'Sprite', () => T.pickImage((id) => T.putTok(api.get(actor.id), { img: id })), 'Trocar o desenho deste token por uma imagem sua'),
           btn('rt-chip danger', 'x', 'Tirar', () => api.put({ k: 'rpgk', id: actor.id, del: true })),
         ));
-      } else if (gm && actor) col1.append(h('div', 'rt-row', btn('rt-chip danger', 'x', 'Tirar do mapa', () => api.put({ k: 'rpgk', id: actor.id, del: true }))));
+      } else if (actor && actor.char && can) col1.append(h('div', 'rt-row', btn('rt-chip danger', 'x', 'Tirar do mapa', () => T.unplaceTok(actor.tok), 'Tira o personagem do mapa; dá para pôr de novo')));
     }
     // ações
     const src = actor || (c && { char: c, at: c.d.at, der: R.derive(c.d, T.D), id: '', name: c.d.name, conds: c.d.conds, x: 0, y: 0, npc: false });
