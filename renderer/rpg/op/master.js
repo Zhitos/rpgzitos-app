@@ -35,19 +35,22 @@ export function installMaster(T, hooks, V, U) {
     };
     const drawM = () => {
       const q = norm(M.q);
-      const res = D.ameacas.filter((m) => (!q || norm(m.n).includes(q)) && (!M.el || m.el === M.el) && (!M.src || (M.src === 'sh') === (m.src === 'sh')) && m.vd >= M.vdMin && m.vd <= M.vdMax).sort((a, b) => a.vd - b.vd || a.n.localeCompare(b.n));
+      const res = D.ameacas.filter((m) => (!q || norm(m.n).includes(q)) && (!M.el || m.el === M.el) && (!M.src || (M.src === 'hb' ? !!m.hb : M.src === 'sh' ? m.src === 'sh' : !m.hb && m.src !== 'sh')) && m.vd >= M.vdMin && m.vd <= M.vdMax).sort((a, b) => a.vd - b.vd || a.n.localeCompare(b.n));
       fill(mlist, ...res.slice(0, 80).map((m) => h('div', 'rt-mrow',
         h('button', { class: 'rt-inv-n', onclick: () => T.modal(m.n, V.ameaca(m)) }, h('b', null, m.n), h('small', null, `VD ${m.vd} · PV ${m.pv} · Def ${m.def}${m.atk[0] ? ' · ' + m.atk[0].n + ' ' + m.atk[0].d : ''}`)),
+        m.hb && h('span', 'rt-tag hb', 'da mesa'),
         m.el && h('span', { class: 'op-dot', title: O.ELEM[m.el]?.n, style: { background: O.ELEM[m.el]?.c } }),
+        btn('rt-chip', 'pencil', null, () => hooks.editThreat(m, m.hb ? m._rec : null), m.hb ? 'Editar esta ameaça da mesa' : 'Copiar para a mesa e ajustar PV, Defesa e ataques'),
         btn('rt-chip', 'plus', '1', () => hooks.addThreat(m, 1, M.hidden), 'Colocar no mapa'),
         btn('rt-chip', 'swords', 'encontro', () => { const ex = M.enc.find((x) => x.m === m); ex ? ex.q++ : M.enc.push({ m, q: 1 }); drawEnc(); }, 'Somar ao encontro'))), res.length > 80 ? h('div', 'muted', `Mais ${res.length - 80} ameaças: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nenhuma ameaça com esse filtro.') : null);
     };
     const best = h('section', 'rt-sec', h('h3', null, ic('flame'), 'Ameaças'),
-      note(`${D.ameacas.length} ameaças do Livro de Regras e do Sobrevivendo ao Horror, do VD ${Math.min(...D.ameacas.map((m) => m.vd))} ao ${Math.max(...D.ameacas.map((m) => m.vd))}. Os números são os do livro; as regras das habilidades ficam na página indicada.`),
+      note(`${D.ameacas.length} ameaças (${D.ameacas.filter((m) => m.hb).length} da mesa), do VD ${Math.min(...D.ameacas.map((m) => m.vd))} ao ${Math.max(...D.ameacas.map((m) => m.vd))}. Os números do livro ficam como estão: o lápis copia a ameaça para a mesa, onde você muda PV, Defesa, ataques e habilidades.`),
+      h('div', 'rt-row', btn('rt-btn primary sm', 'plus', 'Nova ameaça', () => hooks.editThreat(null), 'Montar uma criatura do zero ou a partir de uma do livro')),
       h('div', 'rt-row', h('input', { class: 'rt-in grow', placeholder: 'Buscar ameaça…', value: M.q, oninput: (e) => { M.q = e.target.value; drawM(); } }),
         h('select', { class: 'rt-sel', onchange: (e) => { M.el = e.target.value; drawM(); } }, h('option', { value: '' }, 'Elemento'), Object.entries(O.ELEM).map(([k, v]) => h('option', { value: k, selected: M.el === k }, v.n))),
         h('select', { class: 'rt-sel', onchange: (e) => { [M.vdMin, M.vdMax] = e.target.value.split(',').map(Number); drawM(); } }, [['0,999', 'Qualquer VD'], ['0,20', 'VD até 20'], ['21,40', 'VD 21–40'], ['41,60', 'VD 41–60'], ['61,100', 'VD 61–100'], ['101,999', 'VD 101+']].map(([v, l]) => h('option', { value: v, selected: v === `${M.vdMin},${M.vdMax}` }, l)))),
-      h('div', 'rt-row', h('select', { class: 'rt-sel', onchange: (e) => { M.src = e.target.value; drawM(); } }, [['', 'Todos os livros'], ['base', 'Livro de Regras'], ['sh', 'Sobrevivendo ao Horror']].map(([v, l]) => h('option', { value: v, selected: M.src === v }, l))),
+      h('div', 'rt-row', h('select', { class: 'rt-sel', onchange: (e) => { M.src = e.target.value; drawM(); } }, [['', 'Todas as ameaças'], ['base', 'Livro de Regras'], ['sh', 'Sobrevivendo ao Horror'], ['hb', 'Criadas na mesa']].map(([v, l]) => h('option', { value: v, selected: M.src === v }, l))),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: M.hidden, onchange: (e) => (M.hidden = e.target.checked) }), 'Entrar escondido')),
       mlist, encBox);
     drawM();
@@ -57,6 +60,7 @@ export function installMaster(T, hooks, V, U) {
     const cr = (M.cr ||= { n: '', vd: 40, el: 'sangue', tam: 'Médio', def: 15, pv: 60, atkDice: 2, atkBonus: 10, dmg: '2d6+4', tipo: 'Impacto', t: 'cc', cm: 20, m: 2, desl: 9, at: { a: 2, f: 2, i: 1, p: 1, v: 2 }, fort: 5, ref: 5, von: 0, ref0: '' });
     const crBox = h('div', 'op-creator');
     const num = (key, label, props = {}) => h('label', 'rt-f inline', h('span', null, label), h('input', { class: 'rt-in sm', type: 'number', value: cr[key], ...props, oninput: (e) => (cr[key] = +e.target.value || 0) }));
+    const crThreat = () => { const a = cr.at; return { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: Math.max(1, cr.pv), tam: cr.tam, desl: `${cr.desl}m`, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, ini: [a.a, 0], perc: [a.p, 0], fort: [a.v, cr.fort], ref: [a.a, cr.ref], von: [a.p, cr.von], atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }] }; };
     const drawCr = () => {
       const sug = O.suggestThreat(D.ameacas, cr.vd);
       fill(crBox, 
@@ -79,7 +83,8 @@ export function installMaster(T, hooks, V, U) {
           const m = { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: Math.max(1, cr.pv), mach: Math.floor(cr.pv / 2), tam: cr.tam, desl: `${cr.desl}m`, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, ini: [a.a, 0], perc: [a.p, 0], fort: [a.v, cr.fort], ref: [a.a, cr.ref], von: [a.p, cr.von], pp: [0, ''], res: '', vul: '', imu: '', hab: [], atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }] };
           hooks.addThreat(m, 1, M.hidden);
           api.toast(`${m.n} no mapa`);
-        }), btn('rt-btn ghost', 'plus', 'Somar ao encontro', () => { if (!cr.n.trim()) return api.toast('Dê um nome à ameaça'); const a = cr.at; M.enc.push({ q: 1, m: { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: cr.pv, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }], tam: cr.tam, desl: `${cr.desl}m`, hab: [] } }); drawEnc(); })),
+        }), btn('rt-btn ghost', 'scroll', 'Guardar na mesa', () => { if (hooks.saveThreat(crThreat())) { api.toast(`${cr.n.trim()} guardada nas ameaças da mesa`); T.renderTab(); } }, 'Salvar como criatura da mesa: fica na lista de ameaças e dá para editar depois'),
+          btn('rt-btn ghost', 'plus', 'Somar ao encontro', () => { if (!cr.n.trim()) return api.toast('Dê um nome à ameaça'); const a = cr.at; M.enc.push({ q: 1, m: { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: cr.pv, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }], tam: cr.tam, desl: `${cr.desl}m`, hab: [] } }); drawEnc(); })),
         sug ? h('p', 'muted', `Referência para VD ${cr.vd}: Defesa ~${sug.def}, PV ~${sug.pv}, ataque ${sug.atkDice}d20+${sug.atkBonus}, dano ~${sug.dmg}.`) : null);
     };
     drawCr();
@@ -120,19 +125,26 @@ export function installMaster(T, hooks, V, U) {
       input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
       input.focus();
     };
-    const partyBox = h('section', 'rt-sec', h('h3', null, 'Agentes da mesa'), party.length ? party.map((c) => {
+    const partyBox = h('section', 'rt-sec', h('h3', null, 'Agentes da mesa', party.length ? h('small', 'muted', ` ${party.length}`) : null), party.length ? h('div', 'op-agents', party.map((c) => {
       const onMap = T.tokRaw().some((t) => t.cid === c.id);
       const der = O.derive(c.d);
       const surv = O.clsId(c.d) === 'sobrevivente';
-      return h('div', 'rt-prow',
-        T.portrait(c, 'sm'),
-        h('button', { class: 'rt-inv-n', onclick: () => { S.cid = c.id; T.go('ficha'); } }, h('b', null, c.d.name || 'Sem nome'), h('small', null, `${T.userName(c.uid)} · ${c.d.race || '—'} · ${c.d.cls} ${surv ? 'estágio ' + c.d.est : 'NEX ' + c.d.nex + '%'} · Defesa ${der.def} · ${der.patente.n} (${c.d.pp} PP)`)),
-        T.vital('PV', 'pv', c.d.pv, c.d.pvMax, (v) => { hooks.setVital({ char: T.charById(c.id) }, 'pv', v); T.renderTab(); }),
-        T.vital('PE', 'pm', c.d.pm, c.d.pmMax, (v) => { hooks.setVital({ char: T.charById(c.id) }, 'pm', v); T.renderTab(); }),
-        T.vital('SAN', 'san', c.d.san, c.d.sanMax, (v) => { hooks.setVital({ char: T.charById(c.id) }, 'san', v); T.renderTab(); }),
-        btn('rt-chip', 'sparkles', surv ? '+estágio' : '+5% NEX', () => advance(c), 'Avançar o agente'), btn('rt-chip', 'plus', 'PP', () => givePP(c), 'Dar ou tirar pontos de prestígio'),
-        onMap ? h('span', 'rt-tag ok', 'no mapa') : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }));
-    }) : h('div', 'rt-empty', 'Ninguém criou agente ainda.'));
+      const set = (k) => (v) => { hooks.setVital({ char: T.charById(c.id) }, k, v); T.renderTab(); };
+      const conds = c.d.conds.map((id) => D.condicoes.find((x) => x.id === id)?.n || id);
+      return h('div', { class: 'op-agent' + (c.d.pv <= 0 ? ' down' : '') },
+        h('div', 'op-ag-h',
+          T.portrait(c, 'sm'),
+          h('button', { class: 'op-ag-id', onclick: () => { S.cid = c.id; T.go('ficha'); } },
+            h('b', null, c.d.name || 'Sem nome'),
+            h('small', null, `${T.isGmUid(c.uid) ? 'NPC do Mestre' : T.userName(c.uid)} · ${c.d.race || '—'} · ${c.d.cls} ${surv ? 'estágio ' + c.d.est : 'NEX ' + c.d.nex + '%'}`)),
+          h('span', { class: 'op-ag-def', title: 'Defesa' }, h('small', null, 'DEF'), h('b', null, der.def))),
+        h('div', 'op-ag-vit', ['pv', 'pm', 'san'].map((k) => U.vitalMini(k, c.d[k], c.d[k + 'Max'], set(k)))),
+        h('div', 'op-ag-foot',
+          h('span', 'op-ag-tags', h('span', 'rt-tag', `${der.patente.n} · ${c.d.pp} PP`), conds.map((n) => h('span', 'rt-tag bad', n))),
+          h('span', 'op-ag-btns',
+            btn('rt-chip', 'sparkles', surv ? '+estágio' : '+5% NEX', () => advance(c), 'Avançar o agente'), btn('rt-chip', 'plus', 'PP', () => givePP(c), 'Dar ou tirar pontos de prestígio'),
+            onMap ? h('span', 'rt-tag ok', 'no mapa') : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }))));
+    })) : h('div', 'rt-empty', 'Ninguém criou agente ainda.'));
 
     // ---------------------------------------------------------- sanidade e interlúdio
     const tl = (S.opTool ||= { conf: 1 });

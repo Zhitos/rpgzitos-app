@@ -699,7 +699,7 @@ export function installExtras(T) {
   function viewEntry(e) {
     const img = h('img', { class: 'rt-handimg', hidden: true, alt: '' });
     if (e.img) api.fileUrl(e.img, api.gm()).then((u) => u && ((img.src = u), (img.hidden = false)));
-    return T.modal(e.title, h('div', 'rt-wiz', h('div', 'rt-row', h('span', 'rt-tag', e.t === 'sessao' ? `Sessão${e.n ? ' ' + e.n : ''}` : 'Handout')), img, e.text ? T.prose(e.text) : h('div', 'muted', 'Sem texto.')), { wide: !!e.img });
+    return T.modal(e.title, h('div', 'rt-wiz', h('div', 'rt-row', h('span', 'rt-tag', e.t === 'sessao' ? `Sessão${e.n ? ' ' + e.n : ''}` : e.t === 'pista' ? 'Pista' + (e.cl?.cat ? ' · ' + e.cl.cat : '') : 'Handout')), img, e.text ? T.prose(e.text) : h('div', 'muted', 'Sem texto.')), { wide: !!e.img });
   }
   T.showHandout = (id, fromNet) => {
     const e = api.get(id);
@@ -737,12 +737,12 @@ export function installExtras(T) {
   function entryCard(e) {
     const who = e.to?.length ? 'Para: ' + e.to.map(userName).join(', ') : 'Todos';
     return h('div', 'rt-entrycard',
-      h('div', 'rt-entry-h', h('b', null, e.title), e.t === 'sessao' && e.n ? h('span', 'rt-tag', 'Sessão ' + e.n) : null, gm() && h('span', 'rt-tag ' + (e.rev ? 'ok' : 'mid'), e.rev ? who : 'Rascunho'), e.img && ic('image')),
+      h('div', 'rt-entry-h', h('b', null, e.title), e.t === 'sessao' && e.n ? h('span', 'rt-tag', 'Sessão ' + e.n) : null, e.t === 'pista' && e.cl?.cat ? h('span', 'rt-tag', e.cl.cat) : null, gm() && h('span', 'rt-tag ' + (e.rev ? 'ok' : 'mid'), e.t === 'pista' ? ({ hid: 'Oculta', lock: 'Trancada', rev: 'Revelada' }[e.cl?.st] || 'Oculta') : e.rev ? who : 'Rascunho'), e.img && ic('image')),
       e.text && h('p', 'muted', e.text.length > 170 ? e.text.slice(0, 170) + '…' : e.text),
       h('div', 'rt-row',
         btn('rt-chip', 'book', 'Abrir', () => viewEntry(e)),
-        gm() && btn('rt-chip', 'pencil', 'Editar', () => editEntry(e.t, e)),
-        gm() && btn('rt-chip', e.rev ? 'eye-off' : 'eye', e.rev ? 'Esconder' : 'Revelar', () => { api.put({ ...e, rev: !e.rev, to: e.rev ? e.to : [] }); T.renderTab(); }, e.rev ? 'Voltar a rascunho' : 'Mostrar para todos da campanha'),
+        gm() && btn('rt-chip', 'pencil', 'Editar', () => (e.t === 'pista' ? T.sysx?.editClue?.(e) : editEntry(e.t, e))),
+        gm() && e.t !== 'pista' && btn('rt-chip', e.rev ? 'eye-off' : 'eye', e.rev ? 'Esconder' : 'Revelar', () => { api.put({ ...e, rev: !e.rev, to: e.rev ? e.to : [] }); T.renderTab(); }, e.rev ? 'Voltar a rascunho' : 'Mostrar para todos da campanha'),
         gm() && e.t === 'handout' && btn('rt-chip', 'screen-share', 'Mostrar à mesa', () => { if (!e.rev) api.put({ ...e, rev: true, to: [] }); api.send({ t: 'handout', id: e.id }); viewEntry(e); }, 'Abre agora na tela de quem pode ver'),
         gm() && btn('rt-chip danger', 'x', null, async () => { if (await window.askConfirm(`Apagar "${e.title}"?`, { ok: 'Apagar', danger: true })) { api.put({ k: 'rpgd', id: e.id, del: true }); T.renderTab(); } }, 'Apagar')));
   }
@@ -750,11 +750,13 @@ export function installExtras(T) {
     const list = myEntries();
     const sessions = list.filter((e) => e.t === 'sessao');
     const hands = list.filter((e) => e.t === 'handout');
+    const clues = list.filter((e) => e.t === 'pista' && (gm() || e.rev));
     body.replaceChildren(h('div', 'rt-diario',
       h('div', 'rt-lobby-h', h('div', null, h('h2', null, 'Diário · ' + T.cpName()), h('p', 'muted', gm() ? 'Registre as sessões e entregue cartas, mapas e pistas aos jogadores quando fizer sentido.' : 'O que o Mestre registrou e entregou até agora.'))),
       h('div', 'rt-fcols',
         h('section', 'rt-sec', h('h3', null, 'Sessões', gm() && btn('rt-btn ghost sm', 'plus', 'Nova sessão', () => editEntry('sessao'))), sessions.length ? sessions.map(entryCard) : h('div', 'rt-empty', gm() ? 'Nenhuma sessão registrada.' : 'O Mestre ainda não revelou nenhuma sessão.')),
-        h('section', 'rt-sec', h('h3', null, 'Handouts', gm() && btn('rt-btn ghost sm', 'plus', 'Novo handout', () => editEntry('handout'))), hands.length ? hands.map(entryCard) : h('div', 'rt-empty', gm() ? 'Nenhum handout criado.' : 'Nada entregue ainda.')))));
+        h('section', 'rt-sec', h('h3', null, 'Handouts', gm() && btn('rt-btn ghost sm', 'plus', 'Novo handout', () => editEntry('handout'))), hands.length ? hands.map(entryCard) : h('div', 'rt-empty', gm() ? 'Nenhum handout criado.' : 'Nada entregue ainda.')),
+        T.sysx?.editClue && (clues.length || gm()) ? h('section', 'rt-sec', h('h3', null, 'Pistas', gm() && btn('rt-btn ghost sm', 'search', 'Quadro', () => T.go('invest'), 'Abrir o quadro de investigação')), clues.length ? clues.map(entryCard) : h('div', 'rt-empty', 'Nenhuma pista ainda.')) : null)));
   };
 
   // ------------------------------------------------------------ backup (aba Mestre)

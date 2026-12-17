@@ -8,15 +8,21 @@ import { installWizard } from './wizard.js';
 import { installBook } from './book.js';
 import { installMaster } from './master.js';
 import { installGrimorio } from './grimorio.js';
+import { installRolls } from './rolls.js';
+import { installAmeacas } from './ameacas.js';
+import { installInvest } from './invest.js';
 
 export function installOp(T) {
   const hooks = installMesa(T);
   const V = makeViews(T);
   const U = makeUtil(T);
+  installRolls(T, hooks, V, U);
   installSheet(T, hooks, V, U);
   installWizard(T, hooks, V, U);
   installBook(T, hooks, V);
   installGrimorio(T, hooks, V, U);
+  installAmeacas(T, hooks, V, U);
+  installInvest(T, hooks, V, U);
   installMaster(T, hooks, V, U);
   T.addThreat = hooks.addThreat;
   return hooks;

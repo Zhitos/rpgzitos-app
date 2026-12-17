@@ -151,6 +151,16 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques), criador de ameaças a partir do VD,
   montador de encontro com a conta de equilíbrio por VD, agentes da mesa (+5% de NEX, PP), efeito de insanidade,
   interlúdio (dormir/relaxar) e gerador de missões que manda o resultado para o Diário.
+- **Rolagens de tinta**: o registro da mesa mostra cada teste e ataque como uma ficha do livro: d20 em hexágono, o dado
+  que valeu em destaque, total em círculo e carimbo (Sucesso, Falha, Acertou, Errou, Crítico), com botão de aplicar dano.
+- **Conjurar**: janela com símbolo, DT, formas (Padrão, Discente, Verdadeiro), custo em PE com barra do que sobra, limite
+  por turno e aviso de círculo. O ritual conjurado vira um cartão no registro, com botão de resistir.
+- **Mestre**: agentes do grupo em cartões compactos de PV, PE e Sanidade; **ameaças da mesa** (copie uma do livro e ajuste
+  PV, Defesa, ataques e habilidades, ou crie do zero) ficam na lista e entram no mapa como as do livro.
+- **Investigação**: aba com quadro de cortiça. O Mestre cria pistas (pessoa, local, objeto, documento, testemunho, símbolo),
+  liga umas às outras com fios, e deixa ocultas, reveladas ou trancadas por um teste. Quando o jogador passa no teste a
+  pista é revelada sozinha e vai para o Diário.
+- **Símbolo nos rituais criados**: envie uma imagem ao propor um ritual no Grimório; aparece na ficha, ao conjurar e no registro.
 - **Visual próprio**: ao entrar numa campanha de Ordem Paranormal a mesa troca para o estilo do pacote (papel, tinta,
   vermelho-sangue, fontes Special Elite / Permanent Marker / Tenor Sans / Oswald / Crimson Pro, cores dos cinco
   elementos). O cartão da campanha no lobby e a janela de nova campanha também mostram esse estilo.

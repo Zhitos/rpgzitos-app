@@ -158,6 +158,20 @@ export function makeUtil(T) {
           h('span', 'grow'),
           [1, 5].map((n) => h('button', { type: 'button', onclick: () => set(cur + n), title: `+${n} ${v.s}` }, '+' + n)))));
   };
+  // versão pequena para listas (agentes do grupo): ícone, número, barra e -1 / +1
+  U.vitalMini = (k, cur, max, set, { edit = true } = {}) => {
+    const v = VIT[k];
+    const pct = Math.max(0, Math.min(100, (100 * cur) / Math.max(1, max)));
+    const low = v.low(cur, max);
+    return h('div', { class: 'op-vm ' + k + (low ? ' low' : ''), style: { '--c': v.c }, title: low ? `${v.n}: ${low}` : v.n },
+      U.vitalIcon(k, 30),
+      h('div', 'op-vm-main',
+        h('div', 'op-vm-top', h('small', null, v.s), h('b', null, cur), h('span', null, '/' + max)),
+        h('div', 'op-vm-bar', h('i', { style: { width: pct + '%' } }))),
+      edit && h('div', 'op-vm-ctl',
+        h('button', { type: 'button', title: `−1 ${v.s}`, onclick: () => set(cur - 1) }, '−'),
+        h('button', { type: 'button', title: `+1 ${v.s}`, onclick: () => set(cur + 1) }, '+')));
+  };
   // números da ficha em fichas de papel iguais
   U.statTile = (label, val, tip, bad) => h('div', { class: 'op-stat' + (bad ? ' bad' : ''), title: tip }, h('small', null, label), h('b', null, val));
 

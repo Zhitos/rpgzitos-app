@@ -242,22 +242,7 @@ export function installMesa(T) {
   const cap = (s) => String(s || '').replace(/^./, (x) => x.toUpperCase());
   const markUsed = (id) => T.markUsed?.(id, 'std');
 
-  // ------------------------------------------------------------ rituais
-  hooks.cast = (c, inf, r, form = '') => {
-    const cur = T.charById(c.id)?.d || c.d;
-    const der = O.derive(cur);
-    const cost = O.ritualCost(r, form);
-    if (cost > cur.pm) return api.toast(`PE insuficiente: ${r.n} custa ${cost} e você tem ${cur.pm}`);
-    if (cost > der.lim && !gm()) return api.toast(`${r.n} custa ${cost} PE, mas o seu limite por turno é ${der.lim}`);
-    const dt = O.ritualDt(cur, der, r);
-    const form2 = form === 'dis' ? 'Discente' : form === 'ver' ? 'Verdadeiro' : 'Padrão';
-    const d = { t: 'abil', who: inf?.name || cur.name, tok: inf?.id, label: r.n, sub: `Ritual · ${r.ci}º círculo · ${O.ritualElems(r)}${form ? ' · ' + form2 : ''}`, cost, costL: 'PE' };
-    d.text = [`DT ${dt}${r.re ? ' · ' + r.re : ''}`, [r.ex, r.al, r.tg, r.du].filter(Boolean).join(' · '), r.x].filter(Boolean).join('\n').slice(0, 900);
-    T.putChar(c, { ...cur, pm: cur.pm - cost });
-    if (inf) markUsed(inf.id);
-    T.log(d, S.secret);
-    T.renderDock();
-  };
+  // conjurar ritual: hooks.cast e hooks.castDialog ficam em rolls.js
 
   // ------------------------------------------------------------ pedido de teste do Mestre
   hooks.renderReq = (el, q, c) => {
@@ -360,7 +345,7 @@ export function installMesa(T) {
               rsel.value = '';
               if (v === '') return;
               const form = v[0] === 'd' ? 'dis' : v[0] === 'v' ? 'ver' : '';
-              hooks.cast(src.char, actor, rits[+(form ? v.slice(1) : v)], form);
+              hooks.castDialog(src.char, actor, rits[+(form ? v.slice(1) : v)], form);
             };
             tests.append(rsel);
           }

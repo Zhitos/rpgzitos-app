@@ -52,8 +52,8 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     tokens: tokens.map((t) => ({
       id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', sc: t.sc || 'main',
     })),
-    hb: hb.map((e) => ({ t: e.t, st: e.st, d: clone(e.d) })),
-    diary: diary.map((e) => ({ t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0 })),
+    hb: hb.map((e) => ({ t: e.t, st: e.st, d: { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined } })),
+    diary: diary.map((e) => ({ id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
   };
 }
 
@@ -78,6 +78,14 @@ const cleanNpc = (n) => ({
   atk: (Array.isArray(n?.atk) ? n.atk : []).slice(0, 8).map((a) => ({ n: str(a?.n, 40), k: a?.k === 'd' ? 'd' : 'c', d: str(a?.d, 30), t: str(a?.t, 30) })),
   ab: (Array.isArray(n?.ab) ? n.ab : []).slice(0, 12).map((x) => str(x, 60)).filter(Boolean),
 });
+
+// o que uma pista de investigação guarda além do diário: estado, teste para destrancar, ligações com outras pistas
+// idMap (opcional): id antigo -> id novo, para a importação refazer as ligações
+export function cleanClue(cl, idMap = null) {
+  const st = ['hid', 'lock', 'rev'].includes(cl?.st) ? cl.st : 'hid';
+  const lk = (Array.isArray(cl?.lk) ? cl.lk : []).map((x) => (idMap ? idMap.get(String(x)) : typeof x === 'string' ? x : '')).filter((x) => typeof x === 'string' && x && x.length < 80).slice(0, 8);
+  return { st, once: !!cl?.once, sk: /^[a-z]{3,20}$/.test(cl?.sk || '') ? cl.sk : '', df: num(cl?.df, 0, 99, 0), hide: !!cl?.hide, lk, cat: str(cl?.cat, 24) };
+}
 
 // ctx: { rid, cleanChar, sysOk(id), uidOk(uid), me, imgId(chave)->idDoArquivoNovoOu'' }
 export function buildImport(data, ctx) {
@@ -125,8 +133,15 @@ export function buildImport(data, ctx) {
     }
   }
 
-  (Array.isArray(data.diary) ? data.diary : []).slice(0, 300).forEach((e, i) => {
-    const rec = { k: 'rpgd', id: 'rpgd:' + rid(10), cp: cpId, t: e?.t === 'handout' ? 'handout' : 'sessao', n: num(e?.n, 0, 9999), title: str(e?.title, 80) || 'Sem título', text: str(e?.text, 6000), rev: !!e?.rev, to: okUids(e?.to), ts: num(e?.ts, 0, 8.64e15, now + i) };
+  const diaryIn = (Array.isArray(data.diary) ? data.diary : []).slice(0, 300);
+  const dIds = new Map(diaryIn.map((e) => [String(e?.id), 'rpgd:' + rid(10)]));
+  diaryIn.forEach((e, i) => {
+    const t = ['handout', 'pista'].includes(e?.t) ? e.t : 'sessao';
+    const rec = { k: 'rpgd', id: dIds.get(String(e?.id)) || 'rpgd:' + rid(10), cp: cpId, t, n: num(e?.n, 0, 9999), title: str(e?.title, 80) || 'Sem título', text: str(e?.text, 6000), rev: !!e?.rev, to: okUids(e?.to), ts: num(e?.ts, 0, 8.64e15, now + i) };
+    if (t === 'pista') {
+      rec.cl = cleanClue(e?.cl, dIds);
+      rec.rev = rec.cl.st === 'rev';
+    }
     if (typeof e?.img === 'string' && e.img) {
       const im = imgId(e.img);
       if (im) rec.img = im;
@@ -137,15 +152,19 @@ export function buildImport(data, ctx) {
   // rituais, habilidades e poderes criados pela mesa (Ordem Paranormal): voltam com o mesmo estado (aprovado ou pendente); o autor original não é guardado
   (Array.isArray(data.hb) ? data.hb : []).slice(0, 300).forEach((e) => {
     const d = e?.d;
+    if (e?.t === 'ameaca' && d && typeof d === 'object' && str(d.n, 40)) {
+      recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: me, t: 'ameaca', st: 'ok', d: clone(d), ts: now });
+      return;
+    }
     if (!d || typeof d !== 'object' || !['ritual', 'poder', 'hab'].includes(e.t) || !str(d.n, 60) || !str(d.x, 3500)) return;
     const el = (Array.isArray(d.el) ? d.el : []).map((x) => str(x, 24)).filter((x) => /^[a-z0-9-]{1,24}$/.test(x)).slice(0, 6);
     const nel = d.nel && typeof d.nel === 'object' && str(d.nel.n, 20) ? { n: str(d.nel.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.nel.c) ? d.nel.c : '#777777' } : undefined;
     const clean = e.t === 'hab'
       ? { n: str(d.n, 60), cls: ['combatente', 'especialista', 'ocultista', 'sobrevivente'].includes(d.cls) ? d.cls : 'combatente', nex: num(d.nex, 0, 99, 0), u: str(d.u, 60), x: str(d.x, 3500) }
       : e.t === 'ritual'
-      ? { n: str(d.n, 60), ci: num(d.ci, 1, 4, 1), el, ex: str(d.ex, 40), al: str(d.al, 40), tg: str(d.tg, 140), du: str(d.du, 40), re: str(d.re, 60), x: str(d.x, 3500), dis: num(d.dis, 0, 20, 0), ver: num(d.ver, 0, 20, 0), nel }
+      ? { n: str(d.n, 60), ci: num(d.ci, 1, 4, 1), el, ex: str(d.ex, 40), al: str(d.al, 40), tg: str(d.tg, 140), du: str(d.du, 40), re: str(d.re, 60), x: str(d.x, 3500), dis: num(d.dis, 0, 20, 0), ver: num(d.ver, 0, 20, 0), nel, sym: typeof d.sym === 'string' && d.sym ? imgId(d.sym) || undefined : undefined }
       : { n: str(d.n, 60), cat: ['geral', 'paranormal', 'combatente', 'especialista', 'ocultista'].includes(d.cat) ? d.cat : 'geral', req: str(d.req, 60), x: str(d.x, 3500), el: el.slice(0, 1), nel };
-    recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: '', t: e.t, st: e.st === 'ok' ? 'ok' : 'pend', d: clean, ts: now });
+    recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: clean.sym ? me : '', t: e.t, st: e.st === 'ok' ? 'ok' : 'pend', d: clean, ts: now }); // o símbolo é um arquivo de quem importou
   });
 
   const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };

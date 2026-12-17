@@ -547,6 +547,7 @@ function mount(root, api) {
     ['grimorio', 'sparkles', 'Grimório'],
     ['livro', 'book', 'Livro'],
     ['diario', 'pencil', 'Diário'],
+    ['invest', 'search', 'Investigação'],
     ['mestre', 'crown', 'Mestre'],
   ];
   const top = h('div', 'rt-top');
@@ -561,7 +562,7 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null)))
+        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.isGm() && h('span', 'rt-badge gm', ic('crown'), api.isGm() ? 'Mestre' : 'Co-mestre'),
@@ -594,6 +595,7 @@ function mount(root, api) {
     else if (S.tab === 'grimorio') T.sysx?.renderGrimorio?.(body);
     else if (S.tab === 'livro') (T.sysx || T).renderLivro(body);
     else if (S.tab === 'diario') T.renderDiario(body);
+    else if (S.tab === 'invest') T.sysx?.renderInvest?.(body);
     else if (S.tab === 'mestre') (T.sysx || T).renderMestre(body);
   }
   T.renderTab = renderTab;
@@ -1084,6 +1086,8 @@ function mount(root, api) {
   function logCard(r) {
     const d = r.d;
     if (d.t === 'sys' || d.t === 'note' || d.t === 'narr') return h('div', 'rt-note ' + d.t, d.t !== 'sys' && h('b', null, d.who + ': '), d.text);
+    const own = T.sysx?.logCard?.(r); // o sistema pode desenhar a rolagem à maneira dele (Ordem Paranormal: dados de tinta e carimbos)
+    if (own) return own;
     const card = h('div', 'rt-card' + (d.crit ? ' ' + d.crit : '') + (r.secret ? ' secret' : ''));
     card.append(h('div', 'rt-card-h', h('b', null, d.who), h('span', null, d.label), d.sub && h('em', null, d.sub), r.secret && h('em', 'sec', 'secreta')));
     if (d.dice || d.total != null) {
@@ -1269,6 +1273,7 @@ function mount(root, api) {
     T,
     onRecs(kinds) {
       T.fogDirty();
+      T.sysx?.onRecs?.(kinds); // o sistema reage ao que chegou (o Mestre abre pistas que alguém desvendou)
       if (kinds.has('rpgm') || kinds.has('rpgx')) T.gmDirty();
       if (kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgn')) trackMemory(); // vale em qualquer aba: o Mestre guarda o que os personagens já viram
       if (kinds.has('rpgm') || kinds.has('rpgx')) {
@@ -1295,7 +1300,7 @@ function mount(root, api) {
       }
       if (S.lobby) return ['rpgm', 'rpgx', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
       if (kinds.has('rpgr')) collectInits();
-      if (kinds.has('rpgc') || kinds.has('grp') || kinds.has('rpgh')) renderTop(); // rpgh: selo de pendências na aba Mestre
+      if (kinds.has('rpgc') || kinds.has('grp') || kinds.has('rpgh') || kinds.has('rpgd')) renderTop(); // rpgh: selo de pendências na aba Mestre; rpgd: aba Investigação
       if (S.tab === 'mesa' && M) {
         if (kinds.has('rpgs') || kinds.has('rpgn')) {
           syncMap();
@@ -1317,6 +1322,7 @@ function mount(root, api) {
         }
         return;
       }
+      if (S.tab === 'invest' && kinds.has('rpgr') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return renderTab();
       if (S.selfPut) return T.refreshComputed?.();
       const a = document.activeElement;
       if (root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) S.dirty = true;
@@ -1326,6 +1332,7 @@ function mount(root, api) {
       if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
       else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
       else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
+      else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); T.go('invest'); }
     },
     destroy() {
       clearTimeout(memTimer);
