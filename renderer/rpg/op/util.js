@@ -121,6 +121,46 @@ export function makeUtil(T) {
     if (edit) box.append(h('div', 'op-atrctl', O.AT.map((a) => h('div', 'op-atrc', h('small', null, a.s), h('span', null, btn('rt-ib', 'minus', null, () => onChange(a.id, at[a.id] - 1)), btn('rt-ib', 'plus', null, () => onChange(a.id, at[a.id] + 1)))))));
     return box;
   };
+  // ---------------------------------------------------------- Vida, Esforço e Sanidade (como na ficha do livro)
+  // ícone em tinta dentro de um hexágono preto (o mesmo desenho dos atributos), barra riscada e o número grande
+  const VIT_ICON = {
+    pv: '<path d="M24 37s-12-7.6-12-16.2c0-4.3 3.2-7.3 6.9-7.3 2.4 0 4.3 1.2 5.1 3 .8-1.8 2.7-3 5.1-3 3.7 0 6.9 3 6.9 7.3C36 29.4 24 37 24 37z" fill="#fff"/><path d="M13 24h6l2.4-4.5 3.4 8.6 2.6-6 1.6 1.9H35" fill="none" stroke="#141414" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>',
+    pm: '<path d="M27.5 9 15 26.5h8.4L20 39l13-18h-8.6z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>',
+    san: '<path d="M10 24s5.5-8.5 14-8.5S38 24 38 24s-5.5 8.5-14 8.5S10 24 10 24z" fill="#fff"/><circle cx="24" cy="24" r="5.3" fill="#141414"/><path d="M24 24c.9-1 .4-2.3-.7-2.3-1.6 0-2.1 2.3-.8 3.4 1.8 1.5 4.4-.2 4.1-2.7" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>',
+  };
+  const HEX48 = '24,2 43,13 43,35 24,46 5,35 5,13';
+  const VIT = {
+    pv: { n: 'Vida', s: 'PV', c: '#b5121b', low: (v, m) => (v <= 0 ? 'Morrendo' : v <= m / 2 ? 'Machucado' : '') },
+    pm: { n: 'Esforço', s: 'PE', c: '#c99a12', low: (v) => (v <= 0 ? 'Esgotado' : '') },
+    san: { n: 'Sanidade', s: 'SAN', c: '#2b6cb0', low: (v, m) => (v <= 0 ? 'Enlouquecendo' : v <= m / 2 ? 'Perturbado' : '') },
+  };
+  U.vitalIcon = (k, size = 44) => {
+    const el = h('span', 'op-vc-ic');
+    el.innerHTML = `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><polygon points="${HEX48}" fill="#141414" stroke="${VIT[k].c}" stroke-width="2.5" stroke-linejoin="round"/>${VIT_ICON[k]}</svg>`;
+    return el;
+  };
+  U.vital = (k, cur, max, set, { edit = true } = {}) => {
+    const v = VIT[k];
+    const pct = Math.max(0, Math.min(100, (100 * cur) / Math.max(1, max)));
+    const low = v.low(cur, max);
+    return h('div', { class: 'op-vc ' + k + (low ? ' low' : ''), style: { '--c': v.c } },
+      U.vitalIcon(k),
+      h('div', 'op-vc-main',
+        h('div', 'op-vc-top',
+          h('span', 'op-vc-n', v.n, h('small', null, v.s)),
+          low && h('em', 'op-vc-st', low),
+          h('span', 'op-vc-num',
+            edit ? h('input', { type: 'number', value: cur, 'aria-label': v.n, onchange: (e) => set(O.int(e.target.value, cur)) }) : h('b', null, cur),
+            h('span', null, '/' + max))),
+        h('div', 'op-vc-bar', h('i', { style: { width: pct + '%' } })),
+        edit && h('div', 'op-vc-ctl',
+          [-5, -1].map((n) => h('button', { type: 'button', onclick: () => set(cur + n), title: `${n} ${v.s}` }, String(n).replace('-', '−'))),
+          h('span', 'grow'),
+          [1, 5].map((n) => h('button', { type: 'button', onclick: () => set(cur + n), title: `+${n} ${v.s}` }, '+' + n)))));
+  };
+  // números da ficha em fichas de papel iguais
+  U.statTile = (label, val, tip, bad) => h('div', { class: 'op-stat' + (bad ? ' bad' : ''), title: tip }, h('small', null, label), h('b', null, val));
+
   // ---------------------------------------------------------- símbolos e etiquetas de elemento
   U.asset = (p) => p; // os símbolos ficam em rpg-op/ ao lado do app (Electron e Android copiam a pasta)
   U.elTag = (id, { img = false } = {}) => {

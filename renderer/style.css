@@ -2506,3 +2506,46 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
   .rt[data-sys="op"] .rt-side { flex: none; height: 62vh; min-height: 320px; border-left: 0; border-top: 3px solid var(--tinta); }
 }
 @media (max-width: 640px) { .rt[data-sys="op"] .rt-dk select.rt-sel { flex: 1 1 130px; min-width: 120px; } }
+
+/* ---------------------------------------------------------------- Vida, Esforço e Sanidade no estilo da ficha do livro */
+.op-vitals { display: flex; flex-direction: column; gap: 10px; }
+.op-vc { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 10px 8px 8px; background: #fffb; border: 2px solid #141414; border-left: 6px solid var(--c); border-radius: 2px; box-shadow: 3px 3px 0 #1414141f; }
+.op-vc-ic { display: grid; place-items: center; }
+.op-vc-ic svg { display: block; filter: drop-shadow(0 1px 0 #0004); }
+.op-vc-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.op-vc-top { display: flex; align-items: baseline; gap: 8px; }
+.op-vc-n { font: 400 19px/1 var(--f-mao, cursive); color: #141414; display: inline-flex; align-items: baseline; gap: 6px; }
+.op-vc-n small { font: 700 12px/1 var(--f-num, sans-serif) !important; letter-spacing: .12em; color: var(--c); }
+.op-vc-st { font: 400 10.5px/1 var(--f-tit, monospace); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--c); padding: 3px 6px 2px; transform: rotate(-3deg); }
+.op-vc-num { margin-left: auto; display: inline-flex; align-items: baseline; gap: 2px; font: 700 26px/1 var(--f-num, sans-serif); color: #141414; }
+.op-vc-num span { font-size: 17px; color: #5a4b45; }
+.op-vc-num input, .op-vc-num b { width: 3.2ch; min-width: 0; padding: 0; border: 0; border-bottom: 2px dotted #1414144d; background: transparent; font: inherit; color: inherit; text-align: right; -moz-appearance: textfield; }
+.op-vc-num input::-webkit-inner-spin-button, .op-vc-num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.op-vc-num input:focus { outline: none; border-bottom-color: var(--c); }
+.op-vc-bar { position: relative; height: 14px; border: 2px solid #141414; background: repeating-linear-gradient(-45deg, #0000 0 5px, #14141414 5px 6px), #f4efe3; overflow: hidden; }
+.op-vc-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #fff3, #0000 45%, #0003), var(--c); transition: width .3s; }
+.op-vc-bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(10% - 1px), #14141466 calc(10% - 1px) 10%); pointer-events: none; }
+.op-vc-ctl { display: flex; gap: 4px; }
+.op-vc-ctl .grow { flex: 1; }
+.op-vc-ctl button { min-width: 34px; padding: 2px 6px; border: 1.5px solid #141414; border-radius: 2px; background: #fff; color: #141414; font: 700 13px/1.4 var(--f-num, sans-serif) !important; cursor: pointer; }
+.op-vc-ctl button:hover { background: var(--c); color: #fff; border-color: var(--c); }
+.op-vc.low { box-shadow: 3px 3px 0 #1414141f, inset 0 0 0 999px color-mix(in srgb, var(--c) 7%, transparent); }
+.op-vc.pm .op-vc-st { color: #141414; }
+/* números da ficha: fichas iguais em grade */
+.rt[data-sys="op"] .op-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: center; }
+.rt[data-sys="op"] .op-stat { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 62px; padding: 7px 9px; background: #fffb; border: 2px solid #141414; border-top: 5px solid #141414; border-radius: 2px; box-shadow: 3px 3px 0 #1414141f; }
+.rt[data-sys="op"] .op-stat small { font: 400 10px/1.15 var(--f-lbl) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--sangue-esc); }
+.rt[data-sys="op"] .op-stat b { font: 700 24px/1 var(--f-num) !important; color: #141414; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt[data-sys="op"] .op-stat.bad { border-color: var(--sangue); border-top-color: var(--sangue); }
+.rt[data-sys="op"] .op-dos-grid { grid-template-columns: 300px minmax(260px, 1.2fr) minmax(240px, 1fr); gap: 18px; align-items: center; }
+@media (max-width: 1100px) { .rt[data-sys="op"] .op-dos-grid { grid-template-columns: 1fr; } .rt[data-sys="op"] .op-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .op-vc-num { font-size: 23px; } .op-vc-n { font-size: 17px; } .rt[data-sys="op"] .op-stat b { font-size: 20px; } .rt[data-sys="op"] .op-stats { gap: 6px; } }
+.rt[data-sys="op"] .op-vc .op-vc-num input[type=number] { width: 3.2ch; min-height: 0; padding: 0; border: 0; border-bottom: 2px dotted #1414144d; border-radius: 0; background: transparent; font: 700 26px/1 var(--f-num); color: #141414; text-align: right; box-shadow: none; }
+.rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bottom-color: var(--c); }
+@media (max-width: 420px) { .rt[data-sys="op"] .op-vc .op-vc-num input[type=number] { font-size: 23px; } }
+.op-owner { display: inline-flex; align-items: center; gap: 6px; }
+.op-owner > span { font: 400 10.5px var(--f-lbl); letter-spacing: .09em; text-transform: uppercase; color: var(--sangue-esc); }
+.op-gmopts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border: 2px dashed var(--sangue); background: #b5121b0d; }
+.op-gmopts > small { grid-column: 1 / -1; }
+@media (max-width: 560px) { .op-gmopts { grid-template-columns: 1fr; } .rt[data-sys="op"] .op-stat small { letter-spacing: .03em; overflow-wrap: anywhere; } }
+.rt[data-sys="op"] .rt-fhead .op-owner { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px; }

@@ -13,6 +13,16 @@ export function installSheet(T, hooks, V, U) {
     ['pessoal', 'scroll', 'Pessoal'],
   ];
 
+  // o Mestre passa uma ficha para um jogador (ele passa a jogar com ela) ou a guarda como NPC; os tokens dela vão junto
+  function setOwner(c, uid) {
+    if (!c || uid === c.uid || (T.isGmUid(uid) && T.isGmUid(c.uid))) return;
+    const on = !T.isGmUid(uid) && !T.chars().some((x) => x.uid === uid && x.id !== c.id && x.d.on);
+    api.put({ k: 'rpgc', id: c.id, cp: S.cp, uid, d: O.cleanChar({ ...c.d, on, player: T.isGmUid(uid) ? '' : T.userName(uid) }) });
+    for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ ...t, uid });
+    T.note(T.isGmUid(uid) ? `${c.d.name || 'Agente'} agora é um NPC do Mestre` : `${c.d.name || 'Agente'} agora é de ${T.userName(uid)}`, 'sys');
+    T.renderTab();
+  }
+
   hooks.renderFicha = (body) => {
     const D = T.D;
     const gm = T.isGm();
@@ -23,8 +33,12 @@ export function installSheet(T, hooks, V, U) {
     S.cid = c?.id || '';
     const head = h('div', 'rt-fhead',
       c && h('button', { class: 'rt-porbtn', title: c.uid === me.id && T.canEditChar(c) ? 'Trocar ou ajustar a imagem' : '', disabled: !(c.uid === me.id && T.canEditChar(c)), onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
-      h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm && x.uid !== me.id ? ' — ' + T.userName(x.uid) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum agente)')]),
+      h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm ? ' — ' + (T.isGmUid(x.uid) ? 'NPC' : T.userName(x.uid)) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum agente)')]),
       btn('rt-btn primary', 'plus', 'Novo agente', () => hooks.wizard()),
+      btn('rt-btn ghost', 'dices', 'Aleatório', () => hooks.wizard(null, { random: true }), 'Sortear um agente completo pelas regras; você confere antes de criar'),
+      gm && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', title: 'Passar a ficha para um jogador ou manter como NPC', onchange: (e) => setOwner(c, e.target.value) },
+        h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Mestre (NPC)'),
+        api.users().filter((u) => !T.isGmUid(u.id)).map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))),
       c && c.uid === me.id && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do agente' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
       btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um agente a partir de um arquivo de backup'),
@@ -42,6 +56,7 @@ export function installSheet(T, hooks, V, U) {
         h('div', 'op-seal', ic('sparkles', 'md')), h('b', null, 'Você ainda não tem um agente.'),
         h('span', null, 'Crie o seu em poucos passos: conceito, origem, classe, atributos, perícias e equipamento. Tudo guiado, no estilo do livro.'),
         btn('rt-btn primary big', 'plus', 'Criar agente', () => hooks.wizard()),
+        btn('rt-btn ghost', 'dices', 'Sortear um agente', () => hooks.wizard(null, { random: true })),
         btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile()))));
     }
 
@@ -88,9 +103,7 @@ export function installSheet(T, hooks, V, U) {
       h('div', 'op-dos-grid',
         h('div', 'op-pentwrap', U.pentagon({ at: d.at, edit: can, onChange: (id, v) => full({ at: { ...d.at, [id]: O.clamp(v, 0, surv ? 3 : O.MAX_ATTR) } }), onRoll: (id) => hooks.testAttr(srcOf(), id) })),
         h('div', 'op-vitals',
-          T.vital('PV', 'pv', d.pv, d.pvMax, (v) => { hooks.setVital({ char: c }, 'pv', v); T.renderTab(); }),
-          T.vital('PE', 'pm', d.pm, d.pmMax, (v) => { hooks.setVital({ char: c }, 'pm', v); T.renderTab(); }),
-          T.vital('SAN', 'san', d.san, d.sanMax, (v) => { hooks.setVital({ char: c }, 'san', v); T.renderTab(); }),
+          ['pv', 'pm', 'san'].map((k) => U.vital(k, d[k], d[k + 'Max'], (v) => { hooks.setVital({ char: c }, k, v); T.renderTab(); }, { edit: gm || c.uid === me.id })),
           h('div', 'op-conds', d.conds.map((id) => h('span', { class: 'op-cond', title: (D.condicoes.find((x) => x.id === id)?.x || '').slice(0, 300) }, D.condicoes.find((x) => x.id === id)?.n || id)))),
         h('div', 'op-stats',
           stat('Defesa', der.def, `10 + Agi ${d.at.a}${der.dfProt ? ' + proteção ' + der.dfProt : ''}${d.bon.def ? ' + ' + d.bon.def : ''}${der.carga.over ? ' − 5 (carga)' : ''}`),
@@ -103,7 +116,7 @@ export function installSheet(T, hooks, V, U) {
       ),
     );
     function stat(label, val, tip, bad) {
-      return h('div', { class: 'op-stat' + (bad ? ' bad' : ''), title: tip }, h('small', null, label), h('b', null, val));
+      return U.statTile(label, val, tip, bad);
     }
 
     // subir / descer NEX (ou estágio): o que sobe de máximo também entra no valor atual

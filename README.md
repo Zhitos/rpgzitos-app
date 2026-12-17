@@ -127,7 +127,11 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 
 - **Criação de ficha** em 8 passos (conceito, origem, classe, atributos no diagrama de hexágonos, perícias, rituais, equipamento e
   resumo) que seguem a ordem do livro. Combatente, Especialista, Ocultista e o Sobrevivente do suplemento (por estágios).
-- **Ficha** com o diagrama de hexágonos do livro (AGI, FOR, INT, PRE, VIG; tocar num hexágono rola o teste), PV/PE/SAN, Defesa, carga, DT dos rituais, as 28
+- **Agente aleatório**: na aba Ficha, "Aleatório" sorteia um agente completo e válido (atributos pela classe, origem pela
+  Tabela 1.1 em 2d20, perícias, rituais de 1º círculo e equipamento de Recruta) e abre o resumo para conferir. O Mestre
+  escolhe ali para quem é a ficha (um jogador ou ele mesmo, como NPC) e o NEX inicial. Depois, em "Joga com", o Mestre passa
+  qualquer ficha para um jogador ou a guarda como NPC; os tokens dela vão junto.
+- **Ficha** com o diagrama de hexágonos do livro (AGI, FOR, INT, PRE, VIG; tocar num hexágono rola o teste), Vida, Esforço e Sanidade em barras com os símbolos (coração, raio e olho em hexágono), Defesa, carga, DT dos rituais, as 28
   perícias com graus de treinamento, armas e proteções com modificações, poderes, rituais, inventário por categoria,
   progressão de NEX (com as escolhas a fazer) e estágios do Sobrevivente. Depois de criada a ficha, **só o Mestre sobe
   ou desce o NEX** (na própria ficha ou em "+5% de NEX" na aba Mestre); o app recusa a mudança vinda do jogador.

@@ -555,7 +555,8 @@ function mount(root, api) {
   root.classList.add('rt');
 
   function renderTop() {
-    const c = T.myChar();
+    // o Mestre só mostra aqui o agente que marcou como "jogando"; os NPCs dele ficam fora da faixa
+    const c = T.isGm() ? T.myChars().find((x) => x.d.on) || null : T.myChar();
     const cp = S.cp ? T.cp() : null;
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
