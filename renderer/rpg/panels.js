@@ -96,10 +96,10 @@ export function installPanels(T) {
     if (!c || !(gm || c.uid === me.id)) c = T.myChar() || list[0] || null;
     S.cid = c?.id || '';
     const head = h('div', 'rt-fhead',
-      c && h('button', { class: 'rt-porbtn', title: c.uid === me.id ? 'Trocar ou ajustar a imagem' : '', disabled: c.uid !== me.id, onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
+      c && h('button', { class: 'rt-porbtn', title: c.uid === me.id && T.canEditChar(c) ? 'Trocar ou ajustar a imagem' : '', disabled: !(c.uid === me.id && T.canEditChar(c)), onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm && x.uid !== me.id ? ' — ' + T.userName(x.uid) : ''}${x.d.on ? ' ★' : ''}`)) : h('option', null, 'Nenhum personagem')),
       btn('rt-btn primary', 'plus', 'Novo personagem', () => wizard()),
-      c && c.uid === me.id && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do personagem' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição (vale para a ficha e para o token no mapa)'),
+      c && c.uid === me.id && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do personagem' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição (vale para a ficha e para o token no mapa)'),
       c && btn('rt-btn ghost', 'copy', 'Ficha em texto', () => sheetDialog(c), 'Copiar ou colar a ficha no modelo do Discord'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
       btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um personagem a partir de um arquivo de backup'),
@@ -253,7 +253,7 @@ export function installPanels(T) {
       },
     };
     F.refresh();
-    body.replaceChildren(h('div', 'rt-ficha', head, h('div', 'rt-fcols', h('div', 'rt-fcol', ident, stats, gear), h('div', 'rt-fcol', skills, profs), h('div', 'rt-fcol', abilities, tricks, notes))));
+    body.replaceChildren(h('div', 'rt-ficha', head, !can && !gm && c.uid === me.id && h('p', 'muted rt-lockmsg', ic('x'), ' O Mestre travou a edição das fichas nesta campanha. Peça a ele para alterar o que precisar.'), h('div', 'rt-fcols', h('div', 'rt-fcol', ident, stats, gear), h('div', 'rt-fcol', skills, profs), h('div', 'rt-fcol', abilities, tricks, notes))));
   };
 
   // criar personagem: raça, classe e perícias da classe

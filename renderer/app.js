@@ -580,7 +580,7 @@ const sfx = {
 //   grp  nome do grupo            ch  canal (texto/voz)       msg  mensagem
 //   q    música na fila de um canal de voz                   pb   o que está tocando num canal de voz
 //   snd  som do soundboard (o áudio em si vai pelo armazenamento de arquivos)
-const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd']);
+const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx']);
 const recs = new Map();
 let clock = 0;
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
@@ -806,6 +806,17 @@ const recVisibleTo = (r, uid) => {
 const canClaimOwner = (uid) => !all('msg').some((m) => !m.bot) || badgesOf(uid).some(([ic]) => ic === 'sprout');
 
 // pode aceitar este registro de quem assinou? (cur = a versão que tenho agora)
+// co-mestres: o Mestre (dono) declara quem pode mestrar (registro rpgx) e cada campanha diz quem a mestra (gm = quem criou, co = convidados)
+const isCoMestre = (uid) => !!uid && Array.isArray(recs.get('rpgx:co')?.cm) && !recs.get('rpgx:co').del && recs.get('rpgx:co').cm.includes(uid);
+const rpgsCp = (r) => (typeof r.id === 'string' && r.id.startsWith('rpgs:') ? r.id.slice(5) : undefined); // o estado da campanha 'rpgs:<id>'
+function campaignGm(uid, cp) {
+  if (uid === groupOwner()) return true;
+  const c = recs.get(cp || 'rpgm:main');
+  if (!c || c.k !== 'rpgm' || c.del || !isCoMestre(uid)) return false;
+  return c.gm === uid || (Array.isArray(c.co) && c.co.includes(uid));
+}
+// o Mestre da campanha do registro (a que ele já tinha; e, se mudar de campanha, também a nova)
+const gmOfRec = (by, r, cur) => campaignGm(by, cur?.cp ?? r.cp) && (!cur || !r.cp || r.cp === cur.cp || campaignGm(by, r.cp));
 function permitted(r, cur) {
   const by = r.by;
   if (r.k === 'grp') {
@@ -859,31 +870,59 @@ function permitted(r, cur) {
       return can(by, P.Connect);
     case 'rekey':
       return can(by, P.BanMembers);
-    // mesa de RPG: o Mestre (dono) mexe em tudo; cada um só na própria ficha, no próprio token e nas próprias rolagens
-    case 'rpgs':
-    case 'rpgm': // campanha
+    // mesa de RPG: o Mestre (dono) mexe em tudo; os co-mestres que ele declarou mexem nas campanhas que criaram ou
+    // em que ele os pôs; cada jogador só na própria ficha, no próprio token e nas próprias rolagens
+    case 'rpgx': // quem o Mestre declarou co-mestre
+      return by === groupOwner();
+    case 'rpgm': { // campanha
+      if (by === groupOwner()) return true;
+      if (!isCoMestre(by) || r.del && !cur) return false;
+      if (!cur) return r.gm === by && !r.del; // o co-mestre cria a própria campanha
+      if (cur.gm === by) return r.del || r.gm === by; // a que ele criou é dele
+      // co-mestre convidado para a campanha de outro: abre/fecha e edita a mesa, mas não apaga nem troca quem mestra
+      return (cur.co || []).includes(by) && !r.del && r.gm === cur.gm && r.sys === cur.sys && JSON.stringify(r.co || []) === JSON.stringify(cur.co || []);
+    }
+    case 'rpgs': { // estado da mesa: o id diz de qual campanha é ('rpgs' é a antiga, 'rpgs:<campanha>' as novas)
+      const of = rpgsCp(r) ?? 'rpgm:main';
+      return campaignGm(by, of) && (!r.cp || r.cp === of);
+    }
     case 'rpgn': // cena
     case 'rpgd': // diário e handouts
-      return by === groupOwner();
+      return gmOfRec(by, r, cur);
     case 'rpgc':
-      return by === groupOwner() || (cur ? cur.uid === by && r.uid === by : r.uid === by);
+      return gmOfRec(by, r, cur) || (cur ? cur.uid === by && r.uid === by : r.uid === by);
     case 'rpgk':
-      return by === groupOwner() || (!!r.uid && r.uid === by && (!cur || cur.uid === by) && !r.npc);
+      return gmOfRec(by, r, cur) || (!!r.uid && r.uid === by && (!cur || cur.uid === by) && !r.npc);
     case 'rpgr':
-      return cur ? r.uid === cur.uid || by === groupOwner() : r.uid === by;
+      return cur ? (r.uid === cur.uid && by === cur.uid) || campaignGm(by, cur.cp) : r.uid === by;
   }
   return true;
 }
 
 function merge(list, quiet) {
   const changed = [];
+  // registros da mesa de RPG que dependem de outro (a campanha do co-mestre vem antes das cenas dela) e chegaram
+  // fora de ordem: tentam de novo depois que o resto do lote entrou
+  for (let pass = 0; pass < 3; pass++) {
+    const before = changed.length;
+    const later = [];
+    mergePass(list, changed, later);
+    if (!later.length || changed.length === before) break;
+    list = later;
+  }
+  if (!changed.length) return;
+  persist(changed);
+  if (!quiet) onRecsChanged(changed);
+}
+function mergePass(list, changed, later) {
   for (const r of list) {
     if (!validRec(r)) continue;
     const cur = recs.get(r.id);
     if (!newer(r, cur)) continue;
     if (cur?.k === 'msg' && cur.uid !== r.uid) continue; // a mensagem continua sendo de quem escreveu
     if (r.by && !permitted(r, cur)) {
-      deniedRecs++;
+      if (r.k.startsWith('rpg') && !r.k.startsWith('rpgx')) later.push(r);
+      else deniedRecs++;
       continue;
     }
     if (cur?.k === 'msg' && !cur.del && plug('messageLogger')) logMessageChange(cur, r);
@@ -891,9 +930,6 @@ function merge(list, quiet) {
     clock = Math.max(clock, Math.min(r.v, Date.now() + 60_000));
     changed.push(r);
   }
-  if (!changed.length) return;
-  persist(changed);
-  if (!quiet) onRecsChanged(changed);
 }
 // Os registros de cada servidor ficam no IndexedDB, um por linha (o localStorage só aguentava uns poucos MB e
 // regravava tudo a cada mudança; com o histórico do Discord isso estourava). Só o que mudou é gravado.
@@ -1016,7 +1052,7 @@ function onRecsChanged(list) {
     if ($('#serverDlg').open) renderAdmin();
   }
   if (kinds.has('rekey')) onRekey(list.find((r) => r.k === 'rekey'));
-  if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('grp')) onRpgRecs(list);
+  if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('grp')) onRpgRecs(list);
   if (kinds.has('emo') || kinds.has('pin')) for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
   if (kinds.has('rx')) refreshReactions(new Set(list.filter((r) => r.k === 'rx').map((r) => r.msg)));
   if (kinds.has('msg')) {
@@ -10178,6 +10214,7 @@ const rpgApi = {
   // o Mestre está online agora? (para liberar a entrada nas campanhas)
   online: (uid) => uid === me.id || [...peers.values()].some((p) => p.user?.id === uid),
   gmOnline: () => groupOwner() === me.id || [...peers.values()].some((p) => p.user?.id === groupOwner()),
+  isCo: isCoMestre, // o Mestre declarou esta pessoa co-mestre?
   cp: () => RPG.cp || store.get('rpgCp', ''),
   setCp(id) {
     RPG.cp = id || '';

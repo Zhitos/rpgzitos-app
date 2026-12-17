@@ -75,8 +75,22 @@ function mount(root, api) {
   T.charById = (id) => T.chars().find((c) => c.id === id);
   T.myChars = () => T.chars().filter((c) => c.uid === me.id);
   T.myChar = () => T.myChars().find((c) => c.d.on) || T.myChars()[0] || null;
-  T.isGm = () => api.isGm();
-  T.canEditChar = (c) => !!c && (T.isGm() || c.uid === me.id);
+  // Quem mestra: o dono do servidor (sempre, em todas as campanhas) e os co-mestres que ele declarou, só nas campanhas
+  // que criaram ou em que o Mestre os pôs. T.isGm() vale para a campanha aberta; T.isGm(c) para a campanha c.
+  T.isOwner = () => api.isGm();
+  T.isCo = (uid) => api.isCo(uid);
+  T.canCreate = () => api.isGm() || api.isCo(me.id);
+  T.gmUids = (c) => [...new Set([api.gm(), c?.gm, ...(c?.co || [])].filter((u) => u && (u === api.gm() || api.isCo(u))))];
+  T.gmOf = (c) => !!c && !c.synthetic && T.gmUids(c).includes(me.id);
+  let gmMemo = null;
+  T.gmDirty = () => (gmMemo = null);
+  T.isGm = (c) => {
+    if (api.isGm()) return true;
+    if (c) return T.gmOf(c);
+    return (gmMemo ??= T.gmOf(S.cp ? T.cp() : null));
+  };
+  T.isGmUid = (uid) => !!uid && (uid === api.gm() || T.gmUids(T.cp()).includes(uid));
+  T.canEditChar = (c) => !!c && (T.isGm() || (c.uid === me.id && T.cp()?.lk !== true));
   T.putChar = (c, d) => {
     S.selfPut = true;
     try {
@@ -397,7 +411,7 @@ function mount(root, api) {
     for (const r of T.recs('rpgr')) {
       if (r.d?.t !== 'init' || r.ts < (c.ts || 0) || !r.d.tok || ord.some((o) => o.t === r.d.tok)) continue;
       const tok = api.get(r.d.tok);
-      if (!tok || (tok.uid !== r.uid && r.uid !== api.gm())) continue;
+      if (!tok || (tok.uid !== r.uid && !T.isGmUid(r.uid))) continue;
       const cur = ord[c.turn]?.t;
       const ini = R.int(r.d.total);
       const at = ord.findIndex((o) => o.i < ini); // entra no lugar da iniciativa dele, sem mexer na ordem que o Mestre arrumou
@@ -420,20 +434,43 @@ function mount(root, api) {
     const legacy = !real.some((c) => c.id === MAIN) && (api.get('rpgs') || ['rpgc', 'rpgk', 'rpgr'].some((k) => api.recs(k).some((r) => !r.cp)));
     return [...real, ...(legacy ? [{ k: 'rpgm', id: MAIN, name: 'Campanha principal', sys: 'd2t', desc: 'A mesa que já existia neste servidor.', pl: [], synthetic: true }] : [])];
   };
-  T.canSeeCp = (c) => T.isGm() || !(c.pl && c.pl.length) || c.pl.includes(me.id);
-  // Campanha aberta ou fechada: o Mestre libera para os jogadores (op) ou fecha para arrumar a mesa sozinho.
-  // O jogador só entra com a campanha liberada e o Mestre online. O Mestre entra sempre.
-  T.cpOpen = (c) => !!c && c.op === true;
-  T.cpWhyNot = (c) => (T.isGm() ? '' : !api.gmOnline() ? 'O Mestre não está online' : !T.cpOpen(c) ? 'Fechada pelo Mestre' : '');
+  T.canSeeCp = (c) => T.isGm(c) || !(c.pl && c.pl.length) || c.pl.includes(me.id);
+  // Acesso dos jogadores a cada campanha (o Mestre muda quando quiser):
+  //   0 fechada: só quem mestra entra (para organizar cenas e sessões sozinho)
+  //   1 só fichas: o jogador entra apenas para criar a ficha do personagem, sem ver mapa, livro nem diário
+  //   2 mesa aberta: o jogador joga normalmente
+  // E, à parte, "lk": os jogadores não podem alterar a ficha que já existe (criar, podem). Campanhas antigas usam "op".
+  T.access = (c) => {
+    const a = c?.ac ?? (c?.op === true ? 2 : 0);
+    return a === 1 || a === 2 ? a : 0;
+  };
+  T.cpOpen = (c) => T.access(c) > 0;
+  T.sheetsOnly = (c) => !!c && !T.isGm(c) && T.access(c) === 1;
+  T.gmOnline = (c) => T.gmUids(c).some((u) => u === me.id || api.online(u));
+  T.cpWhyNot = (c) => (T.isGm(c) ? '' : !T.gmOnline(c) ? 'O Mestre não está online' : !T.cpOpen(c) ? 'Fechada pelo Mestre' : '');
   T.canEnter = (c) => !!c && T.canSeeCp(c) && !T.cpWhyNot(c);
-  T.setOpen = (c, op) => {
-    if (!T.isGm() || !c) return;
-    api.put({ k: 'rpgm', id: c.id, name: c.name, sys: c.sys, desc: c.desc || '', pl: c.pl || [], ts: c.ts || Date.now(), op: !!op });
-    api.toast(op ? `"${c.name}" liberada para os jogadores` : `"${c.name}" fechada: só você entra`);
+  // o registro da campanha com o que mudar (sempre completo, para não perder nenhum campo)
+  T.cpRec = (c, patch = {}) => {
+    const o = { ...c, ...patch };
+    const r = { k: 'rpgm', id: o.id, name: o.name, sys: o.sys, desc: o.desc || '', pl: o.pl || [], ts: o.ts || Date.now(), ac: T.access(o) };
+    if (o.lk === true) r.lk = true;
+    if (o.gm) r.gm = o.gm;
+    if (o.co?.length) r.co = o.co;
+    return r;
+  };
+  const ACCESS_CHIP = { 0: 'Fechada', 1: 'Só fichas', 2: 'Aberta aos jogadores' };
+  const ACCESS_TXT = { 0: 'fechada: só quem mestra entra', 1: 'liberada só para os jogadores criarem a ficha', 2: 'aberta: os jogadores podem jogar' };
+  T.setAccess = (c, ac, patch = {}) => {
+    if (!c || !T.isGm(c) || (c.synthetic && !api.isGm())) return;
+    api.put(T.cpRec(c, { ac, ...patch }));
+    api.toast(`"${c.name}" ${ACCESS_TXT[ac]}`);
     renderTop();
     if (S.lobby) T.renderLobby(body);
   };
+  T.setOpen = (c, op) => T.setAccess(c, op ? 2 : 0);
   T.cp = () => T.campaigns().find((c) => c.id === S.cp) || null;
+  // o que muda a tela de quem está na mesa quando a campanha é editada
+  const cpSig = (c) => (c ? [T.access(c), c.lk === true, T.isGm(c), c.gm || '', (c.co || []).join()].join('|') : '');
   T.cpName = () => T.cp()?.name || 'Campanha';
 
   function resetSession() {
@@ -446,11 +483,13 @@ function mount(root, api) {
     const cp = T.campaigns().find((c) => c.id === id);
     if (!cp || !T.canSeeCp(cp)) return api.toast('Você não está nesta campanha');
     if (!T.canEnter(cp)) return api.toast(T.cpWhyNot(cp) || 'Você não está nesta campanha');
-    if (cp.synthetic && T.isGm()) api.put({ k: 'rpgm', id: MAIN, name: cp.name, sys: cp.sys, desc: cp.desc, pl: [], ts: Date.now() }); // vira uma campanha de verdade
+    if (cp.synthetic && api.isGm()) api.put({ k: 'rpgm', id: MAIN, name: cp.name, sys: cp.sys, desc: cp.desc, pl: [], ts: Date.now() }); // vira uma campanha de verdade
     resetSession();
     S.cp = id;
     S.lobby = false;
-    S.tab = 'mesa';
+    S.tab = T.sheetsOnly(cp) ? 'ficha' : 'mesa';
+    S.cpSig = cpSig(cp);
+    T.gmDirty();
     T.sys = systemOf(cp.sys);
     T.D = null;
     api.setCp(id);
@@ -469,6 +508,7 @@ function mount(root, api) {
     clearTimeout(memTimer);
     resetSession();
     S.cp = '';
+    T.gmDirty();
     S.lobby = true;
     S.picked = true; // quem abriu o lobo de propósito não volta sozinho para a última campanha
     T.sys = null;
@@ -479,7 +519,7 @@ function mount(root, api) {
   // Ao abrir a mesa o Mestre sempre vê a lista de campanhas para escolher. O jogador só entra sozinho
   // quando existe uma única campanha para ele (não há o que escolher).
   const autoEnter = () => {
-    if (!S.lobby || S.picked || T.isGm()) return;
+    if (!S.lobby || S.picked || T.canCreate()) return;
     const mine = T.campaigns().filter((c) => T.canSeeCp(c));
     if (mine.length === 1 && T.canEnter(mine[0])) T.enter(mine[0].id);
   };
@@ -503,11 +543,12 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm())).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label)))
+        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
-        T.isGm() && h('span', 'rt-badge gm', ic('crown'), 'Mestre'),
-        cp && T.isGm() && h('button', { class: 'rt-opchip' + (T.cpOpen(cp) ? ' open' : ''), title: T.cpOpen(cp) ? 'Os jogadores podem entrar. Clique para fechar a campanha e ficar sozinho na mesa.' : 'Fechada: só você está na mesa. Clique para liberar a entrada dos jogadores.', onclick: () => T.setOpen(cp, !T.cpOpen(cp)) }, ic(T.cpOpen(cp) ? 'eye' : 'eye-off'), T.cpOpen(cp) ? 'Aberta aos jogadores' : 'Fechada'),
+        T.isGm() && h('span', 'rt-badge gm', ic('crown'), api.isGm() ? 'Mestre' : 'Co-mestre'),
+        cp && T.isGm() && h('button', { class: 'rt-opchip' + (T.cpOpen(cp) ? ' open' : ''), title: 'Mudar quem pode entrar: fechada, só fichas ou mesa aberta', onclick: () => T.accessDialog(cp) }, ic(T.cpOpen(cp) ? 'eye' : 'eye-off'), ACCESS_CHIP[T.access(cp)]),
+        cp && !T.isGm() && T.sheetsOnly(cp) && h('span', 'rt-badge', ic('scroll'), 'Só fichas'),
         cp && h('button', { class: 'rt-cpchip', title: 'Trocar de campanha', onclick: T.openLobby }, ic('users'), h('b', null, cp.name), h('small', null, T.sys ? `${T.sys.name}` : '')),
         cp && c && h('button', { class: 'rt-mechip', title: 'Abrir a minha ficha', onclick: () => ((S.cid = c.id), T.go('ficha')) },
           h('b', null, c.d.name || 'Sem nome'),
@@ -528,6 +569,7 @@ function mount(root, api) {
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
     const ok = T.sys?.tabs || ['mesa'];
+    if (T.sheetsOnly(T.cp()) && S.tab !== 'ficha') return T.go('ficha'); // "só fichas": o jogador não vê mapa, livro nem diário
     if (S.tab !== 'mesa' && (!ok.includes(S.tab) || (S.tab === 'mestre' && !T.isGm()))) return T.go('mesa');
     if (S.tab === 'mesa') renderMesa();
     else if (S.tab === 'ficha') T.renderFicha(body);
@@ -1203,8 +1245,9 @@ function mount(root, api) {
     T,
     onRecs(kinds) {
       T.fogDirty();
+      if (kinds.has('rpgm') || kinds.has('rpgx')) T.gmDirty();
       if (kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgn')) trackMemory(); // vale em qualquer aba: o Mestre guarda o que os personagens já viram
-      if (kinds.has('rpgm')) {
+      if (kinds.has('rpgm') || kinds.has('rpgx')) {
         if (S.cp && !S.lobby) {
           const cp = T.cp();
           if (!cp || !T.canSeeCp(cp)) {
@@ -1215,10 +1258,18 @@ function mount(root, api) {
             api.toast('O Mestre fechou a campanha para organizar a mesa');
             return T.openLobby();
           }
+          const sig = cpSig(cp);
+          if (sig !== S.cpSig) {
+            // o Mestre mudou o acesso, a trava das fichas ou quem mestra: a tela se ajusta na hora
+            if (!T.isGm() && T.access(cp) === 1 && T.access(cp) !== +S.cpSig.split('|')[0]) api.toast('O Mestre liberou só as fichas por enquanto');
+            S.cpSig = sig;
+            renderTop();
+            return T.sheetsOnly(cp) && S.tab !== 'ficha' ? T.go('ficha') : renderTab();
+          }
           renderTop();
         } else autoEnter();
       }
-      if (S.lobby) return ['rpgm', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
+      if (S.lobby) return ['rpgm', 'rpgx', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
       if (kinds.has('rpgr')) collectInits();
       if (kinds.has('rpgc') || kinds.has('grp')) renderTop();
       if (S.tab === 'mesa' && M) {
@@ -1250,7 +1301,7 @@ function mount(root, api) {
     onNet(d, uid) {
       if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
       else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
-      else if (d?.t === 'handout' && uid === api.gm() && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
+      else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
     },
     destroy() {
       clearTimeout(memTimer);
@@ -1258,16 +1309,18 @@ function mount(root, api) {
       // o Mestre saiu da mesa: a campanha em que estava volta a ficar fechada
       if (T.isGm() && S.cp) {
         const c = T.cp();
-        if (c && T.cpOpen(c) && !c.synthetic) T.setOpen(c, false);
+        const others = c ? T.gmUids(c).filter((u) => u !== me.id && api.online(u)) : []; // se outro Mestre continua lá, a campanha segue aberta
+        if (c && T.cpOpen(c) && !c.synthetic && !others.length) T.setOpen(c, false);
       }
       root.classList.remove('rt');
       root.replaceChildren();
       M = null;
     },
   };
-  let gmSeen = api.gmOnline();
+  const presSig = () => T.campaigns().map((c) => (T.gmOnline(c) ? 1 : 0)).join('');
+  let gmSeen = presSig();
   const presTimer = setInterval(() => {
-    const now = api.gmOnline();
+    const now = presSig();
     if (now === gmSeen) return;
     gmSeen = now;
     if (S.lobby) T.renderLobby(body);

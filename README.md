@@ -71,10 +71,26 @@ Clique numa célula para ouvir. `ns-lab.html?variantes` compara ajustes do DeepF
 O dono do servidor é o Mestre. Ao abrir a mesa ele vê a lista de **campanhas**: cada uma tem o seu **sistema de RPG**,
 os jogadores que participam (ou todos do servidor), o mundo, as fichas, os mapas e o diário. Dá para mestrar quantas
 campanhas quiser, cada uma com um grupo diferente. Quem joga só vê as campanhas em que o Mestre o colocou. O Mestre
-sempre escolhe a campanha ao abrir a mesa. **Aberta ou fechada**: o Mestre libera a campanha para os jogadores ou a deixa
-fechada para organizar cenas e sessões sozinho (o botão fica na lista de campanhas e no topo da mesa). O jogador só entra
+sempre escolhe a campanha ao abrir a mesa.
+
+**Acesso dos jogadores** (botão **Acesso…** em cada campanha da lista e o botão no topo da mesa; vale na hora, mesmo para
+quem já está dentro):
+
+- **Fechada**: só quem mestra entra, para organizar cenas e sessões sozinho.
+- **Só fichas**: o jogador entra apenas para criar a ficha do personagem. Não vê mapa, livro de regras nem diário.
+- **Mesa aberta**: o jogador entra e joga.
+
+À parte, a opção **Os jogadores podem alterar a ficha deles** (marcada por padrão). Desmarcada, o jogador cria a ficha mas
+depois só o Mestre a altera (vida, mana e condições continuam mudando nas rolagens e no combate). O jogador só entra
 numa campanha liberada e com o Mestre online; se o Mestre fechar ou sair da mesa, a campanha volta a ficar fechada. Quem
 tem uma única campanha liberada entra direto nela.
+
+**Co-mestres**: na lista de campanhas, o dono do servidor usa **Co-mestres** para declarar quem pode ajudar a mestrar,
+sem precisar de outro servidor. O co-mestre pode **criar campanhas dele** (que só ele e o dono controlam) e **mestrar as
+campanhas do dono em que for incluído**, marcando-o em **Editar** na campanha (o mesmo vale para as campanhas do
+co-mestre: ele convida outros co-mestres). Dentro de uma campanha em que mestra, ele faz tudo o que o Mestre faz (mapa,
+cenas, névoa, criaturas, combate, diário, fichas e acesso); não apaga campanhas dos outros nem muda quem mestra a do dono.
+Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua sendo o Mestre de tudo.
 
 - **Cenas e mapas**: cada cena tem a própria imagem de fundo, tamanho de grade, tokens e névoa. O Mestre troca de cena
   num clique e leva os personagens junto (ou não). Ao escolher a imagem do mapa, o Mestre vê uma **prévia com a grade**

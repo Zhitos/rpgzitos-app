@@ -145,7 +145,7 @@ export function installExtras(T) {
     T.go('ficha');
   };
   async function importCampaignFile() {
-    if (!gm()) return;
+    if (!T.canCreate()) return;
     const data = await readBackup();
     if (!data) return;
     if (data.type !== 'campaign') return api.toast('Esse arquivo é de uma ficha. Importe pela aba Ficha de uma campanha.');
@@ -163,7 +163,7 @@ export function installExtras(T) {
         const imgs = await importImages(data.images);
         const fin = B.buildImport(data, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: (id) => typeof id === 'string' && Object.hasOwn(SYSTEMS, id), uidOk: (u) => users.some((x) => x.id === u), me: me.id, imgId: (k) => imgs.get(k) || '' });
         if (fin.err) return api.toast(fin.err);
-        for (const r of fin.recs) api.put(r);
+        for (const r of fin.recs) api.put(r.k === 'rpgm' && !api.isGm() ? { ...r, gm: me.id } : r); // co-mestre: a campanha importada é dele
         api.toast(`Campanha "${fin.cp.name}" importada`);
         T.renderTab();
       })));
@@ -176,35 +176,89 @@ export function installExtras(T) {
     const sessions = inCp('rpgd', c.id).filter((e) => e.t === 'sessao').length;
     const scenes = inCp('rpgn', c.id).length + 1;
     const who = c.pl?.length ? c.pl.map(userName).join(', ') : 'Todos do servidor';
+    const mine = T.isGm(c); // sou Mestre (ou co-mestre) desta campanha
+    const gms = T.gmUids(c).map(userName);
+    const ac = T.access(c);
+    const only = T.sheetsOnly(c);
     return h('div', 'rt-cpcard',
       h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
       c.desc && h('p', 'muted', c.desc),
-      h('div', 'rt-cpmeta', h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
-      gm() && h('div', 'rt-opline' + (T.cpOpen(c) ? ' open' : ''), ic(T.cpOpen(c) ? 'eye' : 'eye-off'),
-        h('span', null, T.cpOpen(c) ? 'Aberta: os jogadores podem entrar (se você estiver online)' : 'Fechada: só você entra, para organizar cenas e sessões'),
-        btn('rt-chip', T.cpOpen(c) ? 'x' : 'check', T.cpOpen(c) ? 'Fechar' : 'Liberar para os jogadores', () => T.setOpen(c, !T.cpOpen(c)))),
+      h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
+      mine && h('div', 'rt-opline' + (ac ? ' open' : ''), ic(ac ? 'eye' : 'eye-off'),
+        h('span', null, ac === 2 ? 'Aberta: os jogadores podem entrar (se algum Mestre estiver online)' : ac === 1 ? 'Só fichas: os jogadores entram apenas para criar o personagem' : 'Fechada: só quem mestra entra, para organizar cenas e sessões', c.lk ? ' · fichas travadas' : ''),
+        btn('rt-chip', 'pencil', 'Acesso…', () => T.accessDialog(c))),
       h('div', 'rt-row',
         T.canEnter(c)
-          ? btn('rt-btn primary', 'swords', 'Entrar', () => T.enter(c.id))
+          ? btn('rt-btn primary', only ? 'scroll' : 'swords', only ? 'Criar minha ficha' : 'Entrar', () => T.enter(c.id))
           : h('button', { class: 'rt-btn ghost', disabled: true, title: T.cpWhyNot(c) }, ic('x'), T.cpWhyNot(c) || 'Indisponível'),
-        gm() && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
-        gm() && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportCampaignDialog(c)),
-        gm() && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => deleteCampaign(c))));
+        mine && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
+        mine && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportCampaignDialog(c)),
+        (api.isGm() || c.gm === me.id) && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => deleteCampaign(c))));
   }
   T.renderLobby = (body) => {
     const list = T.campaigns().filter(T.canSeeCp).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const make = T.canCreate();
+    const owner = api.isGm();
     body.replaceChildren(h('div', 'rt-lobby',
       h('div', 'rt-lobby-h',
-        h('div', null, h('h2', null, 'Suas mesas'), h('p', 'muted', gm() ? 'Cada campanha tem o próprio sistema, jogadores, mapas, fichas e diário. Você pode mestrar quantas quiser.' : (api.gmOnline() ? 'Escolha a campanha em que você vai jogar. Só dá para entrar nas que o Mestre liberou.' : 'O Mestre não está online agora: ninguém entra nas campanhas até ele chegar e liberar a mesa.'))),
-        gm() && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Nova campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'upload', 'Importar campanha', importCampaignFile))),
+        h('div', null, h('h2', null, 'Suas mesas'), h('p', 'muted', owner ? 'Cada campanha tem o próprio sistema, jogadores, mapas, fichas e diário. Você pode mestrar quantas quiser e declarar co-mestres para dividir o trabalho.' : make ? 'Você é co-mestre: pode criar campanhas suas e mestrar as que o Mestre colocou você. Nas outras, você joga.' : (list.some((c) => T.gmOnline(c)) ? 'Escolha a campanha em que você vai jogar. Só dá para entrar nas que o Mestre liberou.' : 'O Mestre não está online agora: ninguém entra nas campanhas até ele chegar e liberar a mesa.'))),
+        make && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Nova campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'upload', 'Importar campanha', importCampaignFile), owner && btn('rt-btn ghost', 'crown', 'Co-mestres', () => T.coDialog(), 'Escolher quem pode ser co-mestre neste servidor'))),
       list.length
         ? h('div', 'rt-cards', list.map(campaignCard))
-        : h('div', 'rt-empty big', h('b', null, gm() ? 'Nenhuma campanha ainda.' : 'O Mestre ainda não te colocou em nenhuma campanha.'), h('span', null, gm() ? 'Crie a primeira: você escolhe o sistema de RPG, quem joga e a história do mundo.' : 'Quando ele criar uma campanha para você, ela aparece aqui.'), gm() && btn('rt-btn primary', 'plus', 'Criar campanha', () => T.campaignDialog()))));
+        : h('div', 'rt-empty big', h('b', null, make ? 'Nenhuma campanha ainda.' : 'O Mestre ainda não te colocou em nenhuma campanha.'), h('span', null, make ? 'Crie a primeira: você escolhe o sistema de RPG, quem joga e a história do mundo.' : 'Quando ele criar uma campanha para você, ela aparece aqui.'), make && btn('rt-btn primary', 'plus', 'Criar campanha', () => T.campaignDialog()))));
+  };
+  // ---- acesso dos jogadores a uma campanha
+  T.accessDialog = (c) => {
+    if (!c || !T.isGm(c)) return;
+    const st = { ac: T.access(c), lk: c.lk === true };
+    const box = h('div', 'rt-wiz');
+    const m = T.modal('Acesso dos jogadores', box);
+    const opt = (v, title, sub) =>
+      h('label', 'rt-acopt' + (st.ac === v ? ' on' : ''), h('input', { type: 'radio', name: 'acmode', checked: st.ac === v, onchange: () => { st.ac = v; draw(); } }), h('span', null, h('b', null, title), h('small', 'muted', sub)));
+    const draw = () =>
+      box.replaceChildren(
+        h('p', 'muted', `Campanha "${c.name}". Vale na hora para quem já está nela.`),
+        opt(0, 'Fechada', 'Só quem mestra entra. Use para organizar cenas, sessões e fichas sem ninguém na sala.'),
+        opt(1, 'Só fichas', 'Os jogadores entram só para criar a ficha do personagem. Não veem mapa, livro de regras nem diário.'),
+        opt(2, 'Mesa aberta', 'Os jogadores entram e jogam (o Mestre ou um co-mestre precisa estar online).'),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: !st.lk, onchange: (e) => (st.lk = !e.target.checked) }), 'Os jogadores podem alterar a ficha deles'),
+        note(st.lk ? 'Travadas: os jogadores só criam a ficha; depois, quem altera é o Mestre. Vida, mana e condições continuam mudando nas rolagens e no combate.' : 'Liberadas: cada jogador edita a própria ficha quando quiser.'),
+        btn('rt-btn primary', 'check', 'Salvar', () => {
+          m.close();
+          T.setAccess(c, st.ac, { lk: st.lk });
+        }),
+      );
+    draw();
+  };
+  // ---- o Mestre declara quem é co-mestre do servidor
+  T.coDialog = () => {
+    if (!api.isGm()) return;
+    const cur = new Set(api.get('rpgx:co')?.cm || []);
+    const users = api.users().filter((u) => u.id !== me.id);
+    const box = h('div', 'rt-wiz');
+    const m = T.modal('Co-mestres', box);
+    const draw = () =>
+      box.replaceChildren(
+        h('p', null, 'Um co-mestre pode criar campanhas dele neste mesmo servidor e mestrar as suas campanhas que você permitir (em "Editar" da campanha). Você continua sendo o Mestre de tudo.'),
+        users.length
+          ? h('div', 'rt-chips', users.map((u) => h('label', { class: 'rt-chip' + (cur.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: cur.has(u.id), onchange: (e) => { e.target.checked ? cur.add(u.id) : cur.delete(u.id); draw(); } }), u.name)))
+          : h('div', 'muted', 'Ninguém além de você apareceu neste servidor ainda.'),
+        note('Tirar alguém da lista tira também o poder dele sobre as campanhas. O que ele criou continua guardado e volta a valer se você o declarar de novo.'),
+        btn('rt-btn primary', 'check', 'Salvar', () => {
+          api.put({ k: 'rpgx', id: 'rpgx:co', cm: [...cur].slice(0, 60) });
+          m.close();
+          api.toast(cur.size ? `${cur.size} co-mestre(s) declarado(s)` : 'Nenhum co-mestre');
+          T.renderTab();
+        }),
+      );
+    draw();
   };
   T.campaignDialog = (cp) => {
-    if (!gm()) return;
-    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, all: !cp?.pl?.length, pl: new Set(cp?.pl || []) };
-    const users = api.users().filter((u) => u.id !== me.id);
+    if (cp ? !T.isGm(cp) : !T.canCreate()) return;
+    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []) };
+    const users = api.users().filter((u) => u.id !== me.id && u.id !== api.gm());
+    const cos = api.users().filter((u) => u.id !== me.id && api.isCo(u.id)); // co-mestres que o Mestre declarou
+    const mayInvite = !cp || api.isGm() || cp.gm === me.id; // quem criou (ou o Mestre) escolhe quem mais mestra
     const box = h('div', 'rt-wiz');
     const m = T.modal(cp ? 'Editar campanha' : 'Nova campanha', box);
     const draw = () => {
@@ -223,13 +277,19 @@ export function installExtras(T) {
             ? h('div', 'rt-chips', users.map((u) => h('label', { class: 'rt-chip' + (st.pl.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.pl.has(u.id), onchange: (e) => { e.target.checked ? st.pl.add(u.id) : st.pl.delete(u.id); draw(); } }), u.name)))
             : h('div', 'muted', 'Ninguém além de você apareceu neste servidor ainda.')),
           !st.all && note('Quem não está na lista não vê esta campanha. Outras pessoas podem ser incluídas depois.')),
+        mayInvite && h('div', 'rt-f', h('span', null, 'Co-mestres desta campanha'),
+          cos.length
+            ? h('div', 'rt-chips', cos.map((u) => h('label', { class: 'rt-chip' + (st.co.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.co.has(u.id), onchange: (e) => { e.target.checked ? st.co.add(u.id) : st.co.delete(u.id); draw(); } }), u.name)))
+            : h('div', 'muted', api.isGm() ? 'Você ainda não declarou nenhum co-mestre (botão "Co-mestres" na lista de campanhas).' : 'Nenhum outro co-mestre foi declarado neste servidor.'),
+          note('Quem estiver marcado pode mestrar esta campanha com você: mapa, cenas, fichas, diário e combate.')),
         btn('rt-btn primary', 'check', cp ? 'Salvar' : 'Criar campanha', () => {
           const name = st.name.trim().slice(0, 60);
           if (!name) return api.toast('Dê um nome à campanha');
           const pl = st.all ? [] : [...st.pl].slice(0, 60);
           if (!st.all && !pl.length) return api.toast('Escolha quem joga, ou marque "Todos do servidor"');
           const id = cp?.id || 'rpgm:' + R.rid(10);
-          api.put({ k: 'rpgm', id, name, sys: st.sys, desc: st.desc.trim().slice(0, 400), pl, ts: cp?.ts || Date.now(), op: cp?.op === true });
+          const base = cp || { gm: api.isGm() ? undefined : me.id }; // o co-mestre que cria fica registrado como o Mestre dela
+          api.put(T.cpRec({ ...base, id, ts: cp?.ts || Date.now() }, { name, sys: st.sys, desc: st.desc.trim().slice(0, 400), pl, co: mayInvite ? [...st.co] : cp.co }));
           m.close();
           api.toast(cp ? 'Campanha salva' : `Campanha "${name}" criada`);
           T.renderTab();
