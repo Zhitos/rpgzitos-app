@@ -6,6 +6,7 @@
 //   3. registre o sistema aqui: nome, arquivo de dados, abas e o que ele sabe fazer (features).
 // As abas "mesa" (mapa, cenas, névoa, dados) e "diario" (sessões e handouts) funcionam em qualquer sistema.
 import * as R from './rules.js';
+import * as OP from './op/rules.js';
 
 export const SYSTEMS = {
   d2t: {
@@ -17,6 +18,16 @@ export const SYSTEMS = {
     tabs: ['mesa', 'ficha', 'livro', 'diario', 'mestre'],
     features: { sheet: true, book: true, bestiary: true, encounters: true, combat: true },
     cleanChar: R.cleanChar, // limpa uma ficha vinda de fora (backup, colada, de outro servidor)
+  },
+  op: {
+    id: 'op',
+    name: 'Ordem Paranormal',
+    version: 'v1.3 + Sobrevivendo ao Horror',
+    desc: 'Ordem Paranormal RPG com o suplemento Sobrevivendo ao Horror: testes com d20, NEX, PV/PE/SAN, rituais, origens e classes, criação de ficha passo a passo, ameaças e criador de ameaças.',
+    data: 'rpg-op.json',
+    tabs: ['mesa', 'ficha', 'livro', 'diario', 'mestre'],
+    features: { sheet: true, book: true, bestiary: true, encounters: false, combat: true },
+    cleanChar: OP.cleanChar,
   },
 };
 

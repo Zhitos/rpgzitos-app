@@ -1,0 +1,351 @@
+// A ficha de Ordem Paranormal (aba Ficha): dossiê do agente, atributos no pentágono, perícias, combate,
+// habilidades, rituais, inventário e progressão de NEX.
+import * as O from './rules.js';
+
+export function installSheet(T, hooks, V, U) {
+  const { h, api, S, ic, btn, me, fill } = T;
+  const TABS = [
+    ['pericias', 'target', 'Perícias'],
+    ['combate', 'swords', 'Combate'],
+    ['habil', 'wand', 'Habilidades'],
+    ['rituais', 'sparkles', 'Rituais'],
+    ['inv', 'shirt', 'Inventário'],
+    ['pessoal', 'scroll', 'Pessoal'],
+  ];
+
+  hooks.renderFicha = (body) => {
+    const D = T.D;
+    const gm = T.isGm();
+    const mine = T.myChars();
+    const list = gm ? T.chars() : mine;
+    let c = T.charById(S.cid);
+    if (!c || !(gm || c.uid === me.id)) c = T.myChar() || list[0] || null;
+    S.cid = c?.id || '';
+    const head = h('div', 'rt-fhead',
+      c && h('button', { class: 'rt-porbtn', title: c.uid === me.id && T.canEditChar(c) ? 'Trocar ou ajustar a imagem' : '', disabled: !(c.uid === me.id && T.canEditChar(c)), onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
+      h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm && x.uid !== me.id ? ' — ' + T.userName(x.uid) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum agente)')]),
+      btn('rt-btn primary', 'plus', 'Novo agente', () => hooks.wizard()),
+      c && c.uid === me.id && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do agente' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição'),
+      c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
+      btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um agente a partir de um arquivo de backup'),
+      c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
+      c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => {
+        if (!(await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true }))) return;
+        for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ k: 'rpgk', id: t.id, del: true });
+        api.put({ k: 'rpgc', id: c.id, cp: S.cp, uid: c.uid, del: true });
+        S.cid = '';
+        T.renderTab();
+      }),
+    );
+    if (!c) {
+      return fill(body, h('div', 'rt-ficha op-ficha', head, h('div', 'op-empty-big',
+        h('div', 'op-seal', ic('sparkles', 'md')), h('b', null, 'Você ainda não tem um agente.'),
+        h('span', null, 'Crie o seu em poucos passos: conceito, origem, classe, atributos, perícias e equipamento. Tudo guiado, no estilo do livro.'),
+        btn('rt-btn primary big', 'plus', 'Criar agente', () => hooks.wizard()),
+        btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile()))));
+    }
+
+    const can = T.canEditChar(c);
+    const cur = () => T.charById(c.id)?.d || c.d;
+    const save = (patch) => T.putChar(c, { ...cur(), ...patch });
+    const full = (patch) => {
+      save(patch);
+      T.renderTab();
+    };
+    const d = c.d;
+    const der = O.derive(d);
+    const cls = D.classes.find((k) => O.norm(k.n) === O.norm(d.cls)) || D.classes[0];
+    const surv = cls.id === 'sobrevivente';
+    const pend = surv ? { at: 0, gr: 0, pod: 0 } : O.pending(d, cls);
+    const pendN = Math.max(0, pend.at) + Math.max(0, pend.gr) + Math.max(0, pend.pod);
+    const infOf = () => T.infos().find((i) => i.char?.id === c.id) || null;
+    const srcOf = () => infOf() || { char: c, at: d.at, der, id: '', name: d.name, conds: d.conds, x: 0, y: 0, npc: false };
+    const field = (label, node) => h('label', 'rt-f', h('span', null, label), node);
+    const inp = (key, props = {}) => h('input', { class: 'rt-in', value: d[key], disabled: !can, onchange: (e) => save({ [key]: props.type === 'number' ? O.int(e.target.value) : e.target.value }), ...props });
+
+    // ---------------------------------------------------------- dossiê (cabeçalho)
+    const trilhas = cls.trilhas || [];
+    const trilha = trilhas.find((t) => t.id === d.trilha || O.norm(t.n) === O.norm(d.trilha));
+    const trilhaOpen = surv ? d.est >= 2 : d.nex >= 10;
+    const dossie = h('section', 'op-dossie',
+      h('div', 'op-dos-top',
+        h('div', 'op-stamp', surv ? h('small', null, 'ESTÁGIO') : h('small', null, 'NEX'), h('b', null, surv ? d.est : d.nex + '%')),
+        h('div', 'op-dos-id',
+          h('input', { class: 'op-name', value: d.name, maxLength: 60, placeholder: 'Nome do agente', disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
+          h('div', 'op-dos-sub',
+            h('select', { class: 'rt-sel', title: 'Origem', disabled: !can, onchange: (e) => full({ race: e.target.value }) }, h('option', { value: '' }, 'Origem…'), D.origens.map((o) => h('option', { value: o.n, selected: o.n === d.race }, o.n)), d.race && !D.origens.some((o) => o.n === d.race) && h('option', { value: d.race, selected: true }, d.race)),
+            h('select', { class: 'rt-sel', title: 'Classe', disabled: !can, onchange: (e) => full({ cls: e.target.value, trilha: '' }) }, D.classes.map((k) => h('option', { value: k.n, selected: k.id === cls.id }, k.n))),
+            h('select', { class: 'rt-sel', title: trilhaOpen ? 'Trilha' : surv ? 'A trilha é escolhida no 2º estágio' : 'A trilha é escolhida em NEX 10%', disabled: !can || !trilhaOpen, onchange: (e) => full({ trilha: e.target.value }) }, h('option', { value: '' }, trilhaOpen ? 'Trilha…' : 'Trilha (NEX 10%)'), trilhas.map((t) => h('option', { value: t.id || O.norm(t.n), selected: t.id === d.trilha || O.norm(t.n) === O.norm(d.trilha) }, t.n))),
+            can && h('span', 'op-nex',
+              h('label', null, surv ? 'Estágio' : 'NEX'),
+              btn('rt-ib', 'minus', null, () => bump(-1), 'Descer um passo'),
+              btn('rt-ib', 'plus', null, () => bump(1), surv ? 'Subir um estágio' : 'Subir 5% de NEX'),
+            ))),
+        pendN > 0 && btn('rt-btn primary pulse', 'sparkles', `Escolhas de NEX (${pendN})`, () => levelDialog(), 'Há aumentos de atributo, graus de treinamento ou poderes para escolher'),
+        (!surv && can) && btn('rt-btn ghost', 'sparkles', 'Progressão', () => levelDialog()),
+      ),
+      h('div', 'op-dos-grid',
+        h('div', 'op-pentwrap', U.pentagon({ at: d.at, edit: can, onChange: (id, v) => full({ at: { ...d.at, [id]: O.clamp(v, 0, surv ? 3 : O.MAX_ATTR) } }), onRoll: (id) => hooks.testAttr(srcOf(), id) })),
+        h('div', 'op-vitals',
+          T.vital('PV', 'pv', d.pv, d.pvMax, (v) => { hooks.setVital({ char: c }, 'pv', v); T.renderTab(); }),
+          T.vital('PE', 'pm', d.pm, d.pmMax, (v) => { hooks.setVital({ char: c }, 'pm', v); T.renderTab(); }),
+          T.vital('SAN', 'san', d.san, d.sanMax, (v) => { hooks.setVital({ char: c }, 'san', v); T.renderTab(); }),
+          h('div', 'op-conds', d.conds.map((id) => h('span', { class: 'op-cond', title: (D.condicoes.find((x) => x.id === id)?.x || '').slice(0, 300) }, D.condicoes.find((x) => x.id === id)?.n || id)))),
+        h('div', 'op-stats',
+          stat('Defesa', der.def, `10 + Agi ${d.at.a}${der.dfProt ? ' + proteção ' + der.dfProt : ''}${d.bon.def ? ' + ' + d.bon.def : ''}${der.carga.over ? ' − 5 (carga)' : ''}`),
+          stat('Deslocamento', der.desl + ' m', `${der.cells} quadrados${der.carga.over ? ' (carga: −3 m)' : ''}`),
+          stat('Limite de PE', der.lim, 'PE que cabem em uma ação por turno'),
+          stat('DT dos rituais', der.dt, `10 + limite de PE (${der.lim}) + Presença (${d.at.p})`),
+          stat('Carga', `${der.carga.used}/${der.carga.max}`, der.carga.over ? 'Sobrecarregado: −5 Defesa e em perícias com carga, −3 m' : '5 x Força (Força 0: 2)', der.carga.over),
+          stat('Patente', der.patente.n, `${d.pp} PP · crédito ${d.cred || der.patente.cred}`),
+          der.rd ? stat('RD', der.rd, 'Redução de dano física da proteção') : null),
+      ),
+    );
+    function stat(label, val, tip, bad) {
+      return h('div', { class: 'op-stat' + (bad ? ' bad' : ''), title: tip }, h('small', null, label), h('b', null, val));
+    }
+
+    // subir / descer NEX (ou estágio): o que sobe de máximo também entra no valor atual
+    function bump(dir) {
+      const s = cur();
+      const k = O.CLS[O.clsId(s)];
+      const next = k.surv ? { est: O.clamp(s.est + dir, 1, 5) } : { nex: O.NEX_STEPS[O.clamp(O.nexIndex(s.nex) + dir, 0, 19)] };
+      if ((k.surv && next.est === s.est) || (!k.surv && next.nex === s.nex)) return;
+      const before = O.maxima(s);
+      const after = O.maxima({ ...s, ...next });
+      full({ ...next, pv: s.pv + Math.max(0, after.pv - before.pv), pm: s.pm + Math.max(0, after.pe - before.pe), san: s.san + Math.max(0, after.san - before.san) });
+      if (dir > 0) T.note(`${s.name || 'Agente'} avançou para ${k.surv ? 'o estágio ' + next.est : 'NEX ' + next.nex + '%'}!`, 'sys');
+    }
+
+    // ---------------------------------------------------------- perícias
+    function tabPericias() {
+      const rows = O.SK.map(([id, n, at, tr]) => {
+        const s = der.sk[id];
+        return h('div', { class: 'op-skill' + (s.grau ? ' trained' : '') + (!s.can ? ' locked' : ''), style: { '--c': O.AT_BY[at].c } },
+          h('span', 'op-sk-at', O.AT_BY[at].s),
+          h('b', 'op-sk-n', n, tr ? h('sup', { title: 'Só treinados' }, '★') : null, s.ca ? h('sup', { title: 'Sofre penalidade de carga' }, '▾') : null),
+          h('select', { class: 'op-grau', title: 'Grau de treinamento', disabled: !can, onchange: (e) => full({ sk: { ...cur().sk, [id]: O.int(e.target.value) } }) }, O.GRAUS.map((g, i) => h('option', { value: i, selected: s.grau === i }, i ? `${g} +${5 * i}` : 'Destreinado'))),
+          h('span', 'op-sk-v', `${s.dice < 1 ? '2' : s.dice}d20${s.dice < 1 ? '↓' : ''}${s.bonus ? (s.bonus > 0 ? '+' : '') + s.bonus : ''}`),
+          h('button', { class: 'op-roll', title: s.can ? `Rolar ${n}` : 'Só pode ser usada por quem é treinado', disabled: !s.can && !gm, onclick: () => hooks.testSkill(c, id, infOf()) }, ic('dices')));
+      });
+      return h('div', 'op-skills', rows, h('p', 'muted', '★ só treinados · ▾ sofre penalidade de carga · ↓ atributo 0: rola dois d20 e fica com o pior'));
+    }
+
+    // ---------------------------------------------------------- combate
+    function tabCombate() {
+      const target = T.infos().find((i) => i.id === S.target);
+      const ws = O.weaponsOf(d, der);
+      const weaponCards = ws.map((w) => {
+        const sk = der.sk[w.skill];
+        return h('div', 'op-weapon',
+          h('div', 'op-w-h', h('b', null, w.n), h('span', 'rt-tag', O.SK_BY[w.skill].n), !w.prof && h('span', 'rt-tag bad', 'sem proficiência')),
+          h('div', 'op-w-v', h('span', null, h('small', null, 'Ataque'), h('b', null, `${Math.max(1, w.dice)}d20${w.atk ? (w.atk > 0 ? '+' : '') + w.atk : ''}`)), h('span', null, h('small', null, 'Dano'), h('b', null, `${w.dmgText}${w.dd ? '+' + w.dd + ' dado' : ''}${w.dmgFlat ? (w.dmgFlat > 0 ? '+' : '') + w.dmgFlat : ''}`)), h('span', null, h('small', null, 'Crítico'), h('b', null, `${w.mg < 20 ? w.mg + '–20' : '20'} x${w.mult}`)), h('span', null, h('small', null, 'Tipo'), h('b', null, w.type || '—'))),
+          btn('rt-btn primary sm', 'dices', target ? `Atacar ${target.name}` : 'Rolar ataque', () => hooks.attack(srcOf(), w, target), sk.can ? '' : 'Sem treino'));
+      });
+      const conds = h('div', 'op-condgrid', D.condicoes.map((cd) => {
+        const on = d.conds.includes(cd.id);
+        return h('button', { class: 'rt-chip' + (on ? ' on' : ''), title: cd.x, disabled: !can, onclick: () => full({ conds: on ? d.conds.filter((x) => x !== cd.id) : [...d.conds, cd.id] }) }, cd.n);
+      }));
+      return h('div', 'op-combate',
+        h('div', 'op-row', btn('rt-btn primary', 'dices', 'Rolar iniciativa', () => hooks.rollInit(srcOf())), h('span', 'muted', `Defesa ${der.def} · Reflexos ${der.sk.reflexos.bonus >= 0 ? '+' : ''}${der.sk.reflexos.bonus} · Fortitude ${der.sk.fortitude.bonus >= 0 ? '+' : ''}${der.sk.fortitude.bonus}`)),
+        h('h4', null, 'Armas equipadas'), h('div', 'op-weapons', weaponCards),
+        h('p', 'muted', 'Equipe ou desequipe armas no Inventário. O alvo é o token que você marcou com o botão direito no mapa.'),
+        h('h4', null, 'Condições'), conds);
+    }
+
+    // ---------------------------------------------------------- habilidades e poderes
+    function tabHabil() {
+      const parts = [];
+      const origin = d.pod.find((p) => p.k === 'origem');
+      if (origin) parts.push(abil('Origem', origin.n, origin.x));
+      const have = (nex) => (surv ? nex <= d.est : nex <= d.nex);
+      if (surv) {
+        for (const [st, n, x] of cls.hab) if (have(+st)) parts.push(abil(`Estágio ${st}`, n, x));
+        if (trilha) for (const [st, n, x] of trilha.p) if (have(+st)) parts.push(abil(`Trilha ${trilha.n} · estágio ${st}`, n, x));
+      } else {
+        for (const a of cls.hab) if (have(a.nex)) parts.push(abil(`${cls.n} · NEX ${a.nex}%`, a.n, a.x));
+        for (const g of cls.gen || []) parts.push(abil(cls.n, g.n, g.x));
+        if (trilha) for (const p of trilha.p) if (have(p.nex)) parts.push(abil(`Trilha ${trilha.n} · NEX ${p.nex}%`, p.n, p.x));
+        const next = Object.keys(cls.nex).map(Number).find((n) => n > d.nex);
+        if (next) parts.push(h('p', 'muted', `Próximo ganho em NEX ${next}%: ${cls.nex[next].join(', ')}`));
+      }
+      const chosen = d.pod.filter((p) => p.k !== 'origem');
+      parts.push(h('h4', null, 'Poderes escolhidos'));
+      if (chosen.length) for (const p of chosen) parts.push(h('div', 'op-ab own', h('div', null, h('b', null, p.n), p.k && h('span', 'rt-tag', p.k)), h('span', null, p.x), can && btn('rt-ib', 'x', null, () => full({ pod: d.pod.filter((x) => x !== d.pod.find((y) => y.n === p.n && y.k === p.k)) }))));
+      else parts.push(h('p', 'muted', 'Nenhum poder escolhido ainda.'));
+      if (can) parts.push(h('div', 'op-row',
+        btn('rt-btn primary', 'plus', 'Adicionar poder', () => addPower()),
+        btn('rt-btn ghost', 'pencil', 'Poder livre', () => customPower())));
+      return h('div', 'op-habil', parts);
+    }
+    const abil = (src, name, text) => h('div', 'op-ab', h('div', null, h('b', null, name), h('small', null, src)), h('span', null, text));
+    function addPower() {
+      const items = [
+        ...(cls.pod || []).map((p) => ({ ...p, _k: 'classe', _g: `Poder de ${cls.n.toLowerCase()}` })),
+        ...D.poderesGerais.map((p) => ({ ...p, _k: 'geral', _g: 'Poder geral' })),
+        ...D.poderesParanormais.map((p) => ({ ...p, _k: 'paranormal', _g: `Paranormal · ${O.ELEM[p.el]?.n || 'Geral'}` })),
+      ];
+      U.picker({
+        title: 'Adicionar poder', items, label: (p) => p.n, sub: (p) => `${p._g}${p.req ? ' · ' + p.req : ''}`, view: (p) => V.poder({ ...p, el: p._k === 'paranormal' ? p.el : '' }),
+        filters: [['', 'Todos', null], ['classe', `De ${cls.n}`, (p) => p._k === 'classe'], ['geral', 'Gerais', (p) => p._k === 'geral'], ['paranormal', 'Paranormais', (p) => p._k === 'paranormal']],
+        onPick: (p) => {
+          const patch = { pod: [...cur().pod, { n: p.n, k: p._k, x: p.x || '' }] };
+          if (p._k === 'classe' && pend.pod > 0) patch.up = { ...cur().up, pod: cur().up.pod + 1 };
+          full(patch);
+          if (p._k === 'paranormal') T.note(`${d.name || 'Agente'} recebeu o poder paranormal ${p.n}: perde SAN conforme o Mestre decidir.`, 'sys');
+        },
+      });
+    }
+    function customPower() {
+      const v = { n: '', x: '' };
+      const m = T.modal('Poder livre', h('div', 'rt-wiz',
+        h('p', 'muted', 'Anote um poder que não está na lista (de item, ritual ou decisão da mesa).'),
+        h('input', { class: 'rt-in', placeholder: 'Nome', maxLength: 60, oninput: (e) => (v.n = e.target.value) }),
+        h('textarea', { class: 'rt-in', rows: 4, maxLength: 400, placeholder: 'O que ele faz', oninput: (e) => (v.x = e.target.value) }),
+        btn('rt-btn primary', 'check', 'Adicionar', () => { if (!v.n.trim()) return api.toast('Dê um nome ao poder'); m.close(); full({ pod: [...cur().pod, { n: v.n.trim(), k: 'livre', x: v.x.trim() }] }); })));
+    }
+
+    // ---------------------------------------------------------- rituais
+    function tabRituais() {
+      const known = d.rit.map((n) => D.rituais.find((r) => r.n === n)).filter(Boolean);
+      const entitle = O.ritualEntitle(d);
+      const maxC = O.maxCircle(d);
+      const cards = known.map((r) => {
+        const dt = O.ritualDt(d, der, r);
+        const warn = r.ci > maxC;
+        return h('div', { class: 'op-ritual', style: { '--c': O.ELEM[r.el[0]]?.c } },
+          h('div', 'op-r-h', h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), V.elems(r.el), warn && h('span', 'rt-tag bad', 'acima do seu círculo')),
+          h('div', 'op-r-m', [`${O.ritualCost(r)} PE`, `DT ${dt}`, r.ex, r.al, r.du, r.re && `Resistência: ${r.re}`].filter(Boolean).map((x) => h('span', null, x))),
+          h('p', null, r.x),
+          h('div', 'op-row',
+            btn('rt-btn primary sm', 'sparkles', `Conjurar (${O.ritualCost(r)} PE)`, () => hooks.cast(c, infOf(), r)),
+            r.dis ? btn('rt-chip', 'sparkles', `Discente (${O.ritualCost(r, 'dis')})`, () => hooks.cast(c, infOf(), r, 'dis'), 'Versão discente: mais PE, efeito maior (veja no livro)') : null,
+            r.ver ? btn('rt-chip', 'sparkles', `Verdadeiro (${O.ritualCost(r, 'ver')})`, () => hooks.cast(c, infOf(), r, 'ver'), 'Versão verdadeira: ainda mais PE (veja no livro)') : null,
+            can && btn('rt-chip danger', 'x', 'Esquecer', () => full({ rit: d.rit.filter((n) => n !== r.n) }))));
+      });
+      return h('div', 'op-rituais',
+        h('div', 'op-row', h('span', 'muted', `${known.length} ritual(is) · você lança até o ${maxC}º círculo · limite de ${der.lim} PE por turno${entitle ? ` · Escolhido pelo Outro Lado: ${Math.min(known.length, entitle)}/${entitle} da classe` : ''}`),
+          can && btn('rt-btn primary', 'plus', 'Aprender ritual', () => learnRitual())),
+        cards.length ? cards : h('div', 'rt-empty', 'Nenhum ritual conhecido. Ocultistas começam com 3; outras classes aprendem com poderes.'));
+    }
+    function learnRitual() {
+      U.picker({
+        title: 'Aprender ritual', items: D.rituais, label: (r) => r.n, sub: (r) => `${r.ci}º círculo · ${O.ritualElems(r)}`, view: (r) => V.ritual(r), pickLabel: 'Aprender',
+        filters: [['', 'Todos os círculos', null], ...[1, 2, 3, 4].map((n) => [String(n), `${n}º círculo`, (r) => r.ci === n]), ...Object.entries(O.ELEM).map(([k, v]) => [k, v.n, (r) => r.el.includes(k)])],
+        onPick: (r) => {
+          if (cur().rit.includes(r.n)) return api.toast('Você já conhece esse ritual');
+          if (r.ci > maxC && !gm) return api.toast(`Você ainda não lança rituais de ${r.ci}º círculo`);
+          full({ rit: [...cur().rit, r.n] });
+        }, keep: true,
+      });
+    }
+
+    // ---------------------------------------------------------- inventário
+    function tabInv() {
+      const cnt = U.catCount(d.inv);
+      const lim = der.patente.it;
+      const bar = h('div', 'op-carga' + (der.carga.over ? ' over' : ''), h('i', { style: { width: Math.min(100, (100 * der.carga.used) / Math.max(1, der.carga.max)) + '%' } }), h('em', null, `Carga ${der.carga.used}/${der.carga.max} espaços`));
+      const rows = d.inv.map((it, i) => {
+        const set = (patch) => full({ inv: d.inv.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+        const mods = it.k === 'a' ? O.MOD_WEAPON : it.k === 'p' ? O.MOD_PROT : null;
+        return h('div', 'op-item' + (it.eq ? ' eq' : ''),
+          it.k !== 'i' ? h('label', { class: 'op-eq', title: it.k === 'a' ? 'Empunhando' : 'Vestindo' }, h('input', { type: 'checkbox', checked: !!it.eq, disabled: !can, onchange: (e) => set({ eq: e.target.checked ? 1 : 0 }) }), it.k === 'a' ? 'Empunha' : 'Veste') : h('span', 'op-eq'),
+          h('div', 'op-item-n', h('b', null, it.n), h('small', null, [it.cat && it.cat !== '—' && `Cat. ${it.cat}`, it.k === 'a' && `${it.d} · crít. ${it.c}${it.t ? ' · ' + it.t : ''}`, it.k === 'p' && `Defesa +${it.df}`, ...(it.mods || [])].filter(Boolean).join(' · ')), it.x && h('em', null, it.x)),
+          T.stepper(it.q, (v) => set({ q: O.clamp(v, 1, 999) }), 'Quantidade'),
+          h('span', 'op-item-e', h('input', { class: 'rt-in sm', type: 'number', min: 0, step: 1, value: it.e, disabled: !can, title: 'Espaços', onchange: (e) => set({ e: O.clamp(+e.target.value || 0, 0, 20) }) }), h('small', null, 'esp.')),
+          mods && can && btn('rt-chip', 'wand', 'Modificar', () => modsDialog(i, mods)),
+          can && btn('rt-ib', 'x', null, () => full({ inv: d.inv.filter((_, j) => j !== i) }), 'Remover'));
+      });
+      return h('div', 'op-inv-tab',
+        h('div', 'op-lims', ['I', 'II', 'III', 'IV'].map((cc, i) => h('span', { class: 'op-lim' + (cnt[i] > lim[i] ? ' bad' : ''), title: 'Itens dessa categoria que a patente permite' }, `Cat. ${cc}: ${cnt[i]}/${lim[i]}`))),
+        bar,
+        h('div', 'op-row', can && btn('rt-btn primary', 'plus', 'Adicionar do livro', () => addItem()), can && btn('rt-btn ghost', 'pencil', 'Item livre', () => customItem())),
+        d.inv.length ? rows : h('div', 'rt-empty', 'Mochila vazia.'));
+    }
+    function addItem() {
+      const cat = U.catalog();
+      const groups = [...new Set(cat.map((x) => x.group))];
+      U.picker({
+        title: 'Adicionar item', items: cat, label: (x) => x.n, sub: (x) => `${x.group} · Cat. ${x.cat ?? '—'} · ${x.sub}`,
+        view: (x) => (x.kind === 'a' ? V.arma(x) : V.item(x)), keep: true,
+        filters: [['', 'Tudo', null], ...groups.map((g) => [g, g, (x) => x.group === g])],
+        onPick: (x) => {
+          const inv = cur().inv;
+          const ex = inv.find((i) => i.n === x.n && i.k === 'i');
+          full({ inv: ex ? inv.map((i) => (i === ex ? { ...i, q: i.q + 1 } : i)) : [...inv, U.toItem(x)] });
+          api.toast(`${x.n} na mochila`);
+        },
+      });
+    }
+    function customItem() {
+      const v = { n: '', e: 1, cat: '0' };
+      const m = T.modal('Item livre', h('div', 'rt-wiz',
+        h('input', { class: 'rt-in', placeholder: 'Nome do item', maxLength: 60, oninput: (e) => (v.n = e.target.value) }),
+        h('div', 'op-row', h('label', 'rt-f inline', h('span', null, 'Espaços'), h('input', { class: 'rt-in sm', type: 'number', min: 0, value: 1, oninput: (e) => (v.e = +e.target.value || 0) })),
+          h('select', { class: 'rt-sel', onchange: (e) => (v.cat = e.target.value) }, ['0', 'I', 'II', 'III', 'IV'].map((x) => h('option', { value: x }, `Categoria ${x}`)))),
+        btn('rt-btn primary', 'check', 'Adicionar', () => { if (!v.n.trim()) return api.toast('Dê um nome ao item'); m.close(); full({ inv: [...cur().inv, { n: v.n.trim(), q: 1, e: v.e, cat: v.cat, eq: 0, k: 'i' }] }); })));
+    }
+    function modsDialog(i, all) {
+      const it = cur().inv[i];
+      const have = new Set(it.mods || []);
+      const info = it.k === 'a' ? D.equip.modArmas : D.equip.modProt;
+      const m = T.modal(`Modificações de ${it.n}`, h('div', 'rt-wiz',
+        h('p', 'muted', 'Marque as modificações que o item recebeu (máximo de 6). Certeira, cruel, perigosa e outras já entram nas contas.'),
+        h('div', 'op-chips big', all.map((n) => h('button', { class: 'op-chip' + (have.has(n) ? ' on' : ''), title: info.find((x) => x.n === n)?.x || '', onclick: () => { have.has(n) ? have.delete(n) : have.size < 6 && have.add(n); m.close(); full({ inv: cur().inv.map((x, j) => (j === i ? { ...x, mods: [...have] } : x)) }); modsDialog(i, all); } }, n)))));
+    }
+
+    // ---------------------------------------------------------- pessoal
+    function tabPessoal() {
+      const ta = (key, label) => field(label, h('textarea', { class: 'rt-in', rows: 4, maxLength: 4000, value: d[key], disabled: !can, onchange: (e) => save({ [key]: e.target.value }) }));
+      const bon = (key, label) => h('label', 'rt-f inline', h('span', null, label), T.stepper(d.bon[key], (v) => full({ bon: { ...d.bon, [key]: O.clamp(v, -30, 60) } })));
+      return h('div', 'op-pessoal',
+        h('div', 'op-grid2', field('Jogador', inp('player', { maxLength: 60, placeholder: T.userName(c.uid) })), field('Crédito', inp('cred', { maxLength: 20, placeholder: der.patente.cred }))),
+        h('div', 'op-grid2', ta('apar', 'Aparência'), ta('pers', 'Personalidade'), ta('hist', 'Histórico'), ta('obj', 'Objetivo')),
+        ta('notes', 'Anotações'),
+        h('h4', null, 'Patente'),
+        h('div', 'op-row', h('label', 'rt-f inline', h('span', null, 'Pontos de prestígio (PP)'), T.stepper(d.pp, (v) => full({ pp: O.clamp(v, 0, 9999) }))), h('span', 'muted', `${der.patente.n}: ${der.patente.it.map((n, i) => `cat. ${['I', 'II', 'III', 'IV'][i]} ${n}`).join(' · ')}. Próxima: ${O.PATENTES.find((p) => p.pp > d.pp)?.n || '—'} (${O.PATENTES.find((p) => p.pp > d.pp)?.pp ?? ''} PP)`)),
+        h('h4', null, 'Ajustes manuais'),
+        h('p', 'muted', 'Para bônus de poderes e itens que a ficha não calcula sozinha.'),
+        h('div', 'op-row', bon('def', 'Defesa'), bon('pv', 'PV máx.'), bon('pe', 'PE máx.'), bon('san', 'SAN máx.'), bon('desl', 'Desloc. (m)')));
+    }
+
+    // ---------------------------------------------------------- progressão (NEX)
+    function levelDialog() {
+      const s = cur();
+      const k = D.classes.find((x) => O.norm(x.n) === O.norm(s.cls)) || cls;
+      const e = O.entitled(k, s.nex);
+      const pd = { at: e.at - s.up.at, gr: e.gr - s.up.gr, pod: e.pod - s.up.pod };
+      const next = Object.keys(k.nex).map(Number).find((n) => n > s.nex);
+      const box = h('div', 'rt-wiz op-level');
+      const m = T.modal('Progressão de NEX', box, { wide: true });
+      const redraw = () => { m.close(); levelDialog(); };
+      const parts = [];
+      parts.push(h('p', null, h('b', null, `NEX ${s.nex}%`), ` · limite de ${der.lim} PE por turno · ${s.nex < 99 ? 'cada missão bem-sucedida costuma render +5% de NEX' : 'NEX máximo'}`));
+      if (next) parts.push(h('p', 'muted', `Em NEX ${next}%: ${k.nex[next].join(', ')}.`));
+      // aumento de atributo
+      if (pd.at > 0) parts.push(h('div', 'op-lv', h('h4', null, `Aumento de atributo (${pd.at})`), h('div', 'op-chips big', O.AT.map((a) => h('button', { class: 'op-chip', style: { '--c': a.c }, disabled: s.at[a.id] >= O.MAX_ATTR, onclick: () => { full({ at: { ...cur().at, [a.id]: cur().at[a.id] + 1 }, up: { ...cur().up, at: cur().up.at + 1 } }); redraw(); } }, `${a.n} ${s.at[a.id]} → ${Math.min(5, s.at[a.id] + 1)}`)))));
+      // grau de treinamento
+      if (pd.gr > 0) {
+        const target = s.up.gr + 2; // 1º evento: treinado -> veterano; 2º: veterano -> expert
+        const qty = O.int(/escolha (\d+) \+ Int/i.exec((k.gen || []).find((g) => /Grau de Treinamento/i.test(g.n))?.x || '')?.[1], 2) + s.at.i;
+        const eligible = O.SK.filter(([id]) => (s.sk[id] || 0) === target - 1);
+        const pick = new Set();
+        parts.push(h('div', 'op-lv', h('h4', null, `Grau de treinamento: escolha até ${qty} perícia(s) para subir para ${O.GRAUS[target]}`),
+          eligible.length ? h('div', 'op-chips big', eligible.map(([id, n, at]) => h('button', { class: 'op-chip', style: { '--c': O.AT_BY[at].c }, onclick: (ev) => { pick.has(id) ? pick.delete(id) : pick.size < qty && pick.add(id); ev.currentTarget.classList.toggle('on', pick.has(id)); } }, n))) : h('p', 'muted', 'Nenhuma perícia no grau anterior.'),
+          btn('rt-btn primary', 'check', 'Aplicar', () => { const sk = { ...cur().sk }; for (const id of pick) sk[id] = target; full({ sk, up: { ...cur().up, gr: cur().up.gr + 1 } }); redraw(); })));
+      }
+      if (pd.pod > 0) parts.push(h('div', 'op-lv', h('h4', null, `Poder de ${k.n.toLowerCase()} (${pd.pod})`), btn('rt-btn primary', 'plus', 'Escolher poder', () => { m.close(); addPower(); })));
+      if (!(pd.at > 0 || pd.gr > 0 || pd.pod > 0)) parts.push(h('p', 'rt-empty', 'Nada a escolher agora. Os ganhos automáticos aparecem na aba Habilidades.'));
+      parts.push(h('div', 'op-row', btn('rt-btn ghost', 'plus', 'Subir 5% de NEX', () => { m.close(); bump(1); setTimeout(levelDialog, 50); }), btn('rt-btn ghost', 'x', 'Fechar', () => m.close())));
+      box.append(...parts);
+    }
+    hooks.levelDialog = levelDialog;
+
+    // ---------------------------------------------------------- montagem
+    const tabs = { pericias: tabPericias, combate: tabCombate, habil: tabHabil, rituais: tabRituais, inv: tabInv, pessoal: tabPessoal };
+    const cur2 = tabs[S.opTab] ? S.opTab : 'pericias';
+    const tabBar = h('div', 'op-tabs', TABS.map(([id, icn, label]) => h('button', { class: 'op-tab' + (id === cur2 ? ' on' : ''), onclick: () => { S.opTab = id; T.renderTab(); } }, ic(icn), label)));
+    fill(body, h('div', 'rt-ficha op-ficha', head, dossie, tabBar, h('div', 'op-pane', tabs[cur2]())));
+    if (!can) body.querySelector('.op-ficha')?.classList.add('readonly');
+  };
+}

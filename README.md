@@ -121,10 +121,37 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
 
 A mesa que já existia antes das campanhas vira a **Campanha principal** automaticamente, com tudo como estava.
 
+### Ordem Paranormal (Livro de Regras v1.3 + Sobrevivendo ao Horror)
+
+Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
+
+- **Criação de ficha** em 8 passos (conceito, origem, classe, atributos no pentágono, perícias, rituais, equipamento e
+  resumo) que seguem a ordem do livro. Combatente, Especialista, Ocultista e o Sobrevivente do suplemento (por estágios).
+- **Ficha** com o pentágono de atributos (AGI, FOR, INT, PRE, VIG), PV/PE/SAN, Defesa, carga, DT dos rituais, as 28
+  perícias com graus de treinamento, armas e proteções com modificações, poderes, rituais, inventário por categoria,
+  progressão de NEX (com as escolhas a fazer) e estágios do Sobrevivente.
+- **Mesa**: testes de d20 (atributo = quantidade de dados, fica o melhor; atributo 0 rola dois e fica o pior), ataque
+  contra a Defesa com crítico pela margem de ameaça e multiplicador, bônus e penalidades de situação (flanco,
+  cobertura, à distância contra adjacente), gasto de PE, conjurar rituais com a DT e o limite de PE por turno,
+  iniciativa, condições automáticas (Morrendo, Machucado, Enlouquecendo, Perturbado) e dano Mental na Sanidade.
+- **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
+  condições) com busca.
+- **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques), criador de ameaças a partir do VD,
+  montador de encontro com a conta de equilíbrio por VD, agentes da mesa (+5% de NEX, PP), efeito de insanidade,
+  interlúdio (dormir/relaxar) e gerador de missões que manda o resultado para o Diário.
+
+Os textos do compêndio (`renderer/rpg-op.json`) são **resumos escritos à parte**; os números (custos, DTs, dano, VD,
+PV, Defesa, pré-requisitos) acompanham o livro. As regras de cada habilidade continuam no livro, com a página indicada.
+Os dois livros têm direitos reservados: se você publica o aplicativo (instalador, repositório público), confira se
+o uso desse conteúdo é permitido para o seu caso.
+
+Testes: `npm run test:op`.
+
 ### Acrescentar outro sistema de RPG
 
-Os sistemas ficam registrados em [`renderer/rpg/systems.js`](renderer/rpg/systems.js). Hoje existe o **d2Trinities V1.2**
-(`renderer/rpg-data.json` e `renderer/rpg/rules.js`). Para trazer outro livro:
+Os sistemas ficam registrados em [`renderer/rpg/systems.js`](renderer/rpg/systems.js). Hoje existem o **d2Trinities V1.2**
+(`renderer/rpg-data.json` e `renderer/rpg/rules.js`) e a **Ordem Paranormal** (`renderer/rpg-op.json` e
+`renderer/rpg/op/`, veja abaixo). Para trazer outro livro:
 
 1. Ponha o compêndio dele em `renderer/rpg-<nome>.json` e liste o arquivo em `build.files` do `package.json`.
 2. Escreva as regras (rolagens, ficha, defesas) num módulo ao lado de `rules.js`, com uma função que limpa a ficha.

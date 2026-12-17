@@ -1,0 +1,93 @@
+// Como cada coisa do compêndio de Ordem Paranormal aparece na tela (origem, classe, ritual, item, ameaça…).
+// Os textos do compêndio são resumos escritos para o app; a página do livro aparece como referência quando existe.
+import * as O from './rules.js';
+
+export function makeViews(T) {
+  const { h } = T;
+  const meta = (list) => {
+    const a = list.filter(Boolean);
+    return a.length ? h('div', 'rt-meta', a.map((m) => h('span', null, m))) : null;
+  };
+  const text = (s) => (s ? T.prose(s) : null);
+  const elems = (els) =>
+    h('span', 'op-els', (Array.isArray(els) ? els : [els]).filter(Boolean).map((e) => h('span', { class: 'op-el', style: { '--c': O.ELEM[e]?.c || '#888' } }, O.ELEM[e]?.n || e)));
+  const skName = (id) => (id === '?' ? 'à escolha' : O.SK_BY[id]?.n || id);
+  const pgRef = (pg, src) => (pg ? h('small', 'muted', ` ${src === 'sh' ? 'Sobrevivendo ao Horror' : 'Livro de Regras'} p. ${pg}`) : null);
+  const V = {};
+
+  V.origem = (o) =>
+    h('div', 'rt-entry op-entry',
+      h('div', 'rt-entry-h', h('b', null, o.n), h('span', 'rt-tag', o.src === 'sh' ? 'Sobrevivendo ao Horror' : 'Origem')),
+      meta([`Perícias treinadas: ${o.sk.map(skName).join(' e ')}`, o.p && `Poder: ${o.p}`]),
+      o.d && h('p', 'op-lead', o.d),
+      o.x && h('div', 'op-power', h('b', null, o.p || 'Poder'), h('span', null, o.x)),
+    );
+
+  V.classe = (c) =>
+    h('div', 'rt-entry op-entry',
+      h('div', 'rt-entry-h', h('b', null, c.n), h('span', 'rt-tag', c.src === 'sh' ? 'Sobrevivendo ao Horror' : 'Classe')),
+      c.d && h('p', 'op-lead', c.d),
+      meta([`PV ${c.pv[0]} + Vig (+${c.pv[1]}${c.id === 'sobrevivente' ? '' : ' + Vig'} por avanço)`, `PE ${c.pe[0]} + Pre (+${c.pe[1]}${c.id === 'sobrevivente' ? '' : ' + Pre'} por avanço)`, `SAN ${c.san[0]} (+${c.san[1]} por avanço)`]),
+      c.prof && meta([`Proficiências: ${Array.isArray(c.prof) ? c.prof.join(', ') : c.prof}`]),
+      c.pl?.x && h('p', null, c.pl.x),
+      (c.hab || []).length ? h('div', 'op-abs', c.hab.map((a) => (Array.isArray(a) ? h('div', 'op-ab', h('b', null, `${a[0]}º estágio · ${a[1]}`), h('span', null, a[2])) : h('div', 'op-ab', h('b', null, `${a.n} · NEX ${a.nex}%`), h('span', null, a.x))))) : null,
+      c.treino && h('div', 'op-abs', h('h4', null, 'Ao se tornar combatente, especialista ou ocultista'), Object.entries(c.treino).map(([k, v]) => h('div', 'op-ab', h('b', null, k[0].toUpperCase() + k.slice(1)), h('span', null, v)))),
+      (c.gen || []).length ? h('div', 'op-abs', c.gen.map((a) => h('div', 'op-ab', h('b', null, a.n), h('span', null, a.x)))) : null,
+      (c.trilhas || []).length ? h('div', 'op-abs', h('h4', null, 'Trilhas'), c.trilhas.map((t) => V.trilha(t))) : null,
+    );
+
+  V.trilha = (t) =>
+    h('div', 'op-trilha',
+      h('b', null, t.n),
+      t.d && h('p', 'muted', t.d),
+      h('div', 'op-abs', (t.p || []).map((p) => (Array.isArray(p) ? h('div', 'op-ab', h('b', null, `${p[0]}º estágio · ${p[1]}`), h('span', null, p[2])) : h('div', 'op-ab', h('b', null, `NEX ${p.nex}% · ${p.n}`), h('span', null, p.x))))),
+    );
+
+  V.ritual = (r) =>
+    h('div', 'rt-entry op-entry',
+      h('div', 'rt-entry-h', h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), elems(r.el), pgRef(r.pg)),
+      meta([`Custo: ${O.CIRCLE_PE[r.ci]} PE`, r.dis && `Discente: +${r.dis} PE`, r.ver && `Verdadeiro: +${r.ver} PE`, r.ex && `Execução: ${r.ex}`, r.al && `Alcance: ${r.al}`, r.tg, r.du && `Duração: ${r.du}`, r.re && `Resistência: ${r.re}`]),
+      text(r.x),
+    );
+
+  V.poder = (p) =>
+    h('div', 'rt-entry op-entry',
+      h('div', 'rt-entry-h', h('b', null, p.n), p.el && p.el !== 'geral' && elems(p.el), p.req && h('span', 'rt-tag', p.req)),
+      text(p.x),
+      p.af && h('p', 'muted', `Afinidade: ${p.af}`),
+    );
+
+  V.arma = (w) =>
+    h('div', 'rt-entry op-entry',
+      h('div', 'rt-entry-h', h('b', null, w.n), h('span', 'rt-tag', `Cat. ${w.cat}`), h('span', 'muted', { cc: 'Corpo a corpo', disp: 'Disparo', fogo: 'Arma de fogo' }[w.g])),
+      meta([`Dano ${w.d}`, `Crítico ${w.c}`, w.a && w.a !== '—' && `Alcance ${w.a}`, `Tipo ${w.t}`, `${w.e} espaço(s)`, { s: 'Arma simples', t: 'Arma tática', p: 'Arma pesada' }[w.p], { L: 'Leve', 1: 'Uma mão', 2: 'Duas mãos' }[w.h]]),
+      text(w.x),
+    );
+
+  V.item = (it) =>
+    h('div', 'rt-entry op-entry',
+      h('div', 'rt-entry-h', h('b', null, it.n), it.cat != null && h('span', 'rt-tag', `Cat. ${it.cat}`)),
+      meta([it.e != null && `${it.e} espaço(s)`, it.df != null && `Defesa +${it.df}`]),
+      text(it.x),
+    );
+
+  V.cond = (c) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, c.n), c.k && h('span', 'rt-tag', c.k)), text(c.x));
+
+  const tc = (a) => `${a[0]}d20${a[1] >= 0 ? '+' : ''}${a[1]}`;
+  V.ameaca = (m, { full = true } = {}) =>
+    h('div', 'rt-entry op-entry op-threat',
+      h('div', 'rt-entry-h', h('b', null, m.n), h('span', 'rt-tag', `VD ${m.vd}`), m.el && elems(m.el), h('span', 'muted', [m.tam, m.pg && `p. ${m.pg}`, m.src === 'sh' && 'Sobrevivendo ao Horror'].filter(Boolean).join(' · '))),
+      h('div', 'op-statrow',
+        ...O.AT.map((a) => h('span', { class: 'op-st', style: { '--c': a.c } }, h('small', null, a.s), h('b', null, m.at?.[{ a: 'agi', f: 'for', i: 'int', p: 'pre', v: 'vig' }[a.id]] ?? '—')))),
+      meta([`Defesa ${m.def}`, `PV ${m.pv}`, m.mach && `Machucado ${m.mach}`, m.desl && `Desloc. ${m.desl}`, m.ini && `Iniciativa ${tc(m.ini)}`, m.perc && `Percepção ${tc(m.perc)}`, m.fort && `Fortitude ${tc(m.fort)}`, m.ref && `Reflexos ${tc(m.ref)}`, m.von && `Vontade ${tc(m.von)}`]),
+      meta([m.res && `Resistência: ${m.res}`, m.vul && `Vulnerabilidade: ${m.vul}`, m.imu && `Imunidade: ${m.imu}`, m.pp?.[0] && `Presença Perturbadora: DT ${m.pp[0]}, ${m.pp[1]} de dano mental`]),
+      m.atk?.length ? h('div', 'op-atks', m.atk.map((a) => h('div', 'op-atk', h('b', null, a.n), h('span', null, `${a.t === 'dist' ? 'Distância' : 'Corpo a corpo'} · ${tc(a.a)} · dano ${a.d}${a.tp ? ' ' + a.tp : ''} · margem ${a.cm}${a.cm < 20 ? '–20' : ''} x${a.m}`)))) : h('p', 'muted', 'Sem ataques diretos.'),
+      full && m.hab?.length ? h('div', 'op-habs', h('h4', null, 'Habilidades'), m.hab.map((a) => h('span', 'rt-chip', a.n, a.t && h('small', null, ' ' + a.t)))) : null,
+      full && h('p', 'muted', 'As regras completas das habilidades estão no livro (' + (m.pg ? `p. ${m.pg}` : 'bestiário') + ').'),
+    );
+
+  V.elems = elems;
+  V.meta = meta;
+  V.skName = skName;
+  return V;
+}

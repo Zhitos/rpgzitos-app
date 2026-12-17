@@ -16,6 +16,7 @@ import { spriteUrl } from './sprites.js';
 import { systemOf } from './systems.js';
 import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken } from './fog.js';
 import { installExtras } from './extras.js';
+import { installOp } from './op/index.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
 const MAIN = 'rpgm:main'; // campanha da mesa antiga
@@ -27,7 +28,7 @@ export function h(tag, props, ...kids) {
     for (const [k, v] of Object.entries(props)) {
       if (v == null || v === false) continue;
       if (k === 'class') e.className = v;
-      else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+      else if (k === 'style' && typeof v === 'object') { for (const [sk, sv] of Object.entries(v)) sk.startsWith('--') ? e.style.setProperty(sk, sv) : (e.style[sk] = sv); }
       else if (k === 'dataset') Object.assign(e.dataset, v);
       else if (k.startsWith('on') && typeof v === 'function') {
         // handler que devolve false cancelaria o clique/tecla (campo sem foco, letra que não digita): o retorno é ignorado
@@ -69,7 +70,7 @@ function mount(root, api) {
   T.chars = () =>
     T.recs('rpgc').map((r) => {
       let c = cache.get(r.id);
-      if (!c || c.v !== r.v) cache.set(r.id, (c = { v: r.v, d: R.cleanChar(r.d) }));
+      if (!c || c.v !== r.v) cache.set(r.id, (c = { v: r.v, d: (T.sys?.cleanChar || R.cleanChar)(r.d) }));
       return { id: r.id, uid: r.uid, d: c.d, rec: r };
     });
   T.charById = (id) => T.chars().find((c) => c.id === id);
@@ -184,6 +185,7 @@ function mount(root, api) {
   T.info = (t) => {
     if (!t) return null;
     const base = { id: t.id, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || 'e', hid: !!t.hid, tok: t };
+    if (T.sysx) return T.sysx.info(t, base);
     if (t.cid) {
       const c = T.charById(t.cid);
       if (!c) return { ...base, name: '(sem ficha)', color: '#666', conds: [], pv: 0, pvMax: 1, pm: 0, pmMax: 0, npc: true, def: 8, at: {}, down: false, desl: 6 };
@@ -199,6 +201,7 @@ function mount(root, api) {
     else T.putTok(inf.tok, { cond: conds });
   };
   T.setVital = (inf, key, val) => {
+    if (T.sysx) return T.sysx.setVital(inf, key, val);
     if (inf.char) {
       const d = { ...inf.char.d, [key]: R.clamp(val, 0, inf.char.d[key + 'Max']) };
       if (key === 'pv') d.conds = d.pv <= 0 ? [...new Set([...d.conds, 'por-um-fio'])] : d.conds.filter((x) => x !== 'por-um-fio');
@@ -346,6 +349,7 @@ function mount(root, api) {
     T.log(d, S.secret);
   };
   T.applyDamage = (entry) => {
+    if (T.sysx) return T.sysx.applyDamage(entry);
     const inf = T.info(api.get(entry.d.tgt));
     if (!inf) return api.toast('Esse alvo não está mais no mapa');
     T.setVital(inf, 'pv', inf.pv - entry.d.final);
@@ -358,6 +362,7 @@ function mount(root, api) {
   const combat = () => T.state().combat || { on: false, round: 1, turn: 0, order: [] };
   const order = () => combat().order.filter((o) => api.get(o.t));
   T.curTok = () => (combat().on ? order()[combat().turn]?.t : '');
+  T.combat = combat;
   function markUsed(tokId, what, meters) {
     if (!combat().on || T.curTok() !== tokId) return;
     if (S.turnUsed.tok !== tokId) S.turnUsed = { tok: tokId, std: false, mov: false, moved: 0 };
@@ -367,10 +372,15 @@ function mount(root, api) {
       S.turnUsed.moved += meters || 0;
     }
   }
+  T.markUsed = (id, what, meters) => markUsed(id, what, meters);
   T.startCombat = () => {
     const list = [];
     for (const inf of T.infos()) {
       if (inf.char || inf.down) continue; // criaturas do Mestre: 2d6 + Agilidade
+      if (T.sysx) {
+        list.push({ t: inf.id, i: T.sysx.npcInit(inf) });
+        continue;
+      }
       const dice = R.rollDice(2);
       list.push({ t: inf.id, i: dice[0] + dice[1] + (inf.at.a || 0) });
     }
@@ -391,14 +401,15 @@ function mount(root, api) {
       turn = 0;
       round++;
       // surpresa só vale na primeira rodada
-      for (const inf of T.infos()) if (inf.conds.includes('surpreso-desprevenido')) T.setConds(inf, inf.conds.filter((x) => x !== 'surpreso-desprevenido'));
+      const surp = T.sysx?.surprise || 'surpreso-desprevenido';
+      for (const inf of T.infos()) if (inf.conds.includes(surp)) T.setConds(inf, inf.conds.filter((x) => x !== surp));
     }
     T.putState({ combat: { ...c, order: ord, turn, round } });
     const inf = T.info(api.get(ord[turn].t));
     if (!inf) return;
-    const warn = [];
-    if (inf.conds.includes('flamejante')) warn.push('Flamejante: 1d6 de dano de fogo agora');
-    if (inf.conds.includes('sangrando')) warn.push('Sangrando: 1d6 de dano agora');
+    const warn = T.sysx ? T.sysx.turnWarn(inf) : [];
+    if (!T.sysx && inf.conds.includes('flamejante')) warn.push('Flamejante: 1d6 de dano de fogo agora');
+    if (!T.sysx && inf.conds.includes('sangrando')) warn.push('Sangrando: 1d6 de dano agora');
     if (inf.conds.includes('defesa-total')) T.setConds(inf, inf.conds.filter((x) => x !== 'defesa-total'));
     if (warn.length) T.note(`${inf.name}: ${warn.join('; ')}.`, 'sys');
   };
@@ -422,6 +433,7 @@ function mount(root, api) {
     if (changed) T.putState({ combat: { ...c, order: ord } });
   }
   T.rollInit = (inf) => {
+    if (T.sysx) return T.sysx.rollInit(inf);
     if (inf.char) return T.testSkill(inf.char, 'iniciativa', inf);
     const d = T.rollTest({ label: 'Iniciativa', n: 2, parts: [{ l: 'AGI', v: inf.at.a || 0 }], tok: inf, kind: 'init' });
     T.log(d);
@@ -491,6 +503,7 @@ function mount(root, api) {
     S.cpSig = cpSig(cp);
     T.gmDirty();
     T.sys = systemOf(cp.sys);
+    T.sysx = T.sys.id === 'op' ? opHooks : null;
     T.D = null;
     api.setCp(id);
     renderTop();
@@ -512,6 +525,7 @@ function mount(root, api) {
     S.lobby = true;
     S.picked = true; // quem abriu o lobo de propósito não volta sozinho para a última campanha
     T.sys = null;
+    T.sysx = null;
     T.D = null;
     renderTop();
     renderTab();
@@ -552,8 +566,7 @@ function mount(root, api) {
         cp && h('button', { class: 'rt-cpchip', title: 'Trocar de campanha', onclick: T.openLobby }, ic('users'), h('b', null, cp.name), h('small', null, T.sys ? `${T.sys.name}` : '')),
         cp && c && h('button', { class: 'rt-mechip', title: 'Abrir a minha ficha', onclick: () => ((S.cid = c.id), T.go('ficha')) },
           h('b', null, c.d.name || 'Sem nome'),
-          h('span', 'rt-bar pv', h('i', { style: { width: (100 * c.d.pv) / c.d.pvMax + '%' } }), h('em', null, `PV ${c.d.pv}/${c.d.pvMax}`)),
-          h('span', 'rt-bar pm', h('i', { style: { width: (100 * c.d.pm) / Math.max(1, c.d.pmMax) + '%' } }), h('em', null, `PM ${c.d.pm}/${c.d.pmMax}`)),
+          ...(T.sysx ? T.sysx.topBars(c) : [['pv', 'PV', c.d.pv, c.d.pvMax], ['pm', 'PM', c.d.pm, c.d.pmMax]]).map(([k, l, cur, max]) => h('span', 'rt-bar ' + k, h('i', { style: { width: (100 * cur) / Math.max(1, max) + '%' } }), h('em', null, `${l} ${cur}/${max}`))),
         ),
         btn('rt-btn ghost', 'x', 'Sair da mesa', () => api.close(), 'Voltar para o chat e a call'),
       ),
@@ -572,10 +585,10 @@ function mount(root, api) {
     if (T.sheetsOnly(T.cp()) && S.tab !== 'ficha') return T.go('ficha'); // "só fichas": o jogador não vê mapa, livro nem diário
     if (S.tab !== 'mesa' && (!ok.includes(S.tab) || (S.tab === 'mestre' && !T.isGm()))) return T.go('mesa');
     if (S.tab === 'mesa') renderMesa();
-    else if (S.tab === 'ficha') T.renderFicha(body);
-    else if (S.tab === 'livro') T.renderLivro(body);
+    else if (S.tab === 'ficha') (T.sysx || T).renderFicha(body);
+    else if (S.tab === 'livro') (T.sysx || T).renderLivro(body);
     else if (S.tab === 'diario') T.renderDiario(body);
-    else if (S.tab === 'mestre') T.renderMestre(body);
+    else if (S.tab === 'mestre') (T.sysx || T).renderMestre(body);
   }
   T.renderTab = renderTab;
 
@@ -977,7 +990,7 @@ function mount(root, api) {
       n.hp.className = inf.pv / inf.pvMax < 0.34 ? 'low' : inf.pv / inf.pvMax < 0.67 ? 'mid' : '';
       n.name.textContent = inf.name;
       n.conds.textContent = inf.conds.length ? '●'.repeat(Math.min(4, inf.conds.length)) : '';
-      n.el.title = inf.conds.map((id) => R.condList(T.D).find((c) => c.id === id)?.n || id).join(', ');
+      n.el.title = inf.conds.map((id) => T.condList().find((c) => c.id === id)?.n || id).join(', ');
     }
     for (const [id, n] of M.toks) if (!seen.has(id)) {
       n.el.remove();
@@ -1023,6 +1036,7 @@ function mount(root, api) {
     const done = fresh && T.recs('rpgr').some((r) => r.uid === me.id && r.d?.req === q.id);
     M.req.hidden = !fresh || T.isGm() || done;
     if (M.req.hidden) return;
+    if (T.sysx) return T.sysx.renderReq(M.req, q, c);
     const sk = T.D.skills.find((s) => s.id === q.sk);
     const name = sk ? sk.n : R.AT_BY[q.sk]?.n || 'Teste';
     M.req.replaceChildren(
@@ -1068,7 +1082,7 @@ function mount(root, api) {
     card.append(h('div', 'rt-card-h', h('b', null, d.who), h('span', null, d.label), d.sub && h('em', null, d.sub), r.secret && h('em', 'sec', 'secreta')));
     if (d.dice || d.total != null) {
       const row = h('div', 'rt-roll');
-      for (const v of d.dice || []) row.append(h('span', 'rt-die' + ((d.sides || 6) === 6 && v === 6 ? ' six' : v === 1 ? ' one' : ''), v));
+      (d.dice || []).forEach((v, i) => row.append(h('span', 'rt-die' + (v === (d.sides || 6) ? ' six' : v === 1 ? ' one' : '') + (d.sides === 20 ? ' d20' + (d.ki == null || d.ki === i ? '' : ' drop') : ''), v)));
       for (const p of d.parts || []) row.append(h('span', 'rt-part', (p.v >= 0 ? '+' : '−') + Math.abs(p.v), p.l && h('small', null, p.l)));
       row.append(h('span', 'rt-eq', '='), h('span', 'rt-total', d.total));
       if (d.crit === 'crit') row.append(h('span', 'rt-tag crit', 'Crítico!'));
@@ -1089,10 +1103,10 @@ function mount(root, api) {
       if (d.final > 0 && !d.ap && tgt && T.canCtl(tgt)) card.append(btn('rt-btn primary sm', 'heart', `Aplicar ${d.final} de dano em ${d.tgtName}`, () => T.applyDamage(r)));
       if (d.ap) card.append(h('div', 'rt-applied', ic('check'), 'Dano aplicado'));
     }
-    if (d.cost) card.append(h('div', 'rt-eff', `Gastou ${d.cost} de Mana`));
-    if (d.cost === 0 && d.df && !d.ok) card.append(h('div', 'rt-eff', 'A magia falhou: não gasta Mana'));
+    if (d.cost) card.append(h('div', 'rt-eff', `Gastou ${d.cost} de ${d.costL || (T.sysx ? 'PE' : 'Mana')}`));
+    if (!T.sysx && d.cost === 0 && d.df && !d.ok) card.append(h('div', 'rt-eff', 'A magia falhou: não gasta Mana'));
     if (d.text) card.append(h('div', 'rt-card-x', d.text));
-    for (const m of d.mods || []) card.append(h('div', 'rt-mod', `${m.l}: ${m.d > 0 ? '+' : '−'}${Math.abs(m.d)}d6`));
+    for (const m of d.mods || []) card.append(h('div', 'rt-mod', `${m.l}: ${m.d > 0 ? '+' : '−'}${Math.abs(m.d)}d${d.sides === 20 ? 20 : 6}`));
     for (const n of d.notes || []) card.append(h('div', 'rt-mod', n));
     return card;
   }
@@ -1109,8 +1123,9 @@ function mount(root, api) {
     h('span', { class: 'rt-step', title }, btn('rt-ib', 'minus', null, () => set(val - 1)), h('input', { type: 'number', value: val, onchange: (e) => set(R.int(e.target.value, val)) }), btn('rt-ib', 'plus', null, () => set(val + 1)));
   T.stepper = stepper;
   T.vital = (label, cls, cur, max, set) => h('div', 'rt-vital ' + cls, h('label', null, label), stepper(cur, set), h('span', 'rt-vmax', '/ ' + max));
+  T.condList = () => (T.sysx ? T.sysx.condList() : R.condList(T.D));
   function condPicker(inf) {
-    const all = R.condList(T.D);
+    const all = T.condList();
     const box = h('div', 'rt-pop');
     for (const c of all) {
       const on = inf.conds.includes(c.id);
@@ -1118,8 +1133,10 @@ function mount(root, api) {
     }
     return box;
   }
+  T.condPicker = condPicker;
   function renderDock() {
     if (!M) return;
+    if (T.sysx) return T.sysx.renderDock(M.dock);
     const infos = T.infos();
     const actor = infos.find((i) => i.id === S.actor);
     const target = infos.find((i) => i.id === S.target);
@@ -1219,7 +1236,7 @@ function mount(root, api) {
 
   // ficha da mesa antiga (2.9.1/2.9.2): vira um personagem, se a pessoa tinha mexido nela
   function migrateLegacy() {
-    if (S.cp !== MAIN || T.myChars().length) return;
+    if (S.cp !== MAIN || T.sysx || T.myChars().length) return;
     const o = api.legacy?.();
     if (!o || typeof o !== 'object') return;
     const sk = {};
@@ -1241,6 +1258,7 @@ function mount(root, api) {
   // ------------------------------------------------------------ ligações com o app
   installPanels(T);
   installExtras(T);
+  const opHooks = installOp(T);
   const ctl = {
     T,
     onRecs(kinds) {

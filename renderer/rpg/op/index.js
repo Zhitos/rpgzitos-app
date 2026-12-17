@@ -1,0 +1,21 @@
+// Ordem Paranormal: junta as peças (mesa, ficha, criação, livro e mestre) num conjunto de ganchos (T.sysx)
+// que o table.js usa quando a campanha é desse sistema.
+import { installMesa } from './mesa.js';
+import { makeViews } from './views.js';
+import { makeUtil } from './util.js';
+import { installSheet } from './sheet.js';
+import { installWizard } from './wizard.js';
+import { installBook } from './book.js';
+import { installMaster } from './master.js';
+
+export function installOp(T) {
+  const hooks = installMesa(T);
+  const V = makeViews(T);
+  const U = makeUtil(T);
+  installSheet(T, hooks, V, U);
+  installWizard(T, hooks, V, U);
+  installBook(T, hooks, V);
+  installMaster(T, hooks, V, U);
+  T.addThreat = hooks.addThreat;
+  return hooks;
+}

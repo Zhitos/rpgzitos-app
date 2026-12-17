@@ -1,0 +1,439 @@
+// Regras de Ordem Paranormal RPG (livro v1.3 + Sobrevivendo ao Horror v1.2), sem nada de tela:
+// ficha, valores derivados, testes com d20 (rola tantos d20 quanto o atributo e fica com o melhor), ataques, dano e rituais.
+// O compêndio (origens, classes, rituais, ameaças…) vem de rpg-op.json; aqui só entram as contas.
+// As regras do livro aparecem aqui como números e fórmulas; os textos do compêndio são resumos próprios.
+import { norm, clamp, int, rid, die, rollDice, cellDist, metersBetween, flankers, CELL_M } from '../rules.js';
+
+export { norm, clamp, int, rid, die, cellDist, metersBetween, flankers, CELL_M };
+
+// ---------------------------------------------------------------- constantes
+export const AT = [
+  { id: 'a', n: 'Agilidade', s: 'AGI', c: '#4fd18b' },
+  { id: 'f', n: 'Força', s: 'FOR', c: '#f05454' },
+  { id: 'i', n: 'Intelecto', s: 'INT', c: '#3aa8f0' },
+  { id: 'p', n: 'Presença', s: 'PRE', c: '#e6b84a' },
+  { id: 'v', n: 'Vigor', s: 'VIG', c: '#b07cff' },
+];
+export const AT_BY = Object.fromEntries(AT.map((a) => [a.id, a]));
+export const ELEM = {
+  sangue: { n: 'Sangue', c: '#d8434f' },
+  morte: { n: 'Morte', c: '#9aa0aa' },
+  conhecimento: { n: 'Conhecimento', c: '#e6b84a' },
+  energia: { n: 'Energia', c: '#b36cff' },
+  medo: { n: 'Medo', c: '#f2f2f2' },
+};
+// o elemento que oprime cada um (Sangue > Conhecimento > Energia > Morte > Sangue); Medo não tem relação
+export const OPRIME = { sangue: 'conhecimento', conhecimento: 'energia', energia: 'morte', morte: 'sangue' };
+
+// perícias: [id, nome, atributo, só treinados (1), sofre penalidade de carga (1)]
+export const SK = [
+  ['acrobacia', 'Acrobacia', 'a', 0, 1],
+  ['adestramento', 'Adestramento', 'p', 1, 0],
+  ['artes', 'Artes', 'p', 1, 0],
+  ['atletismo', 'Atletismo', 'f', 0, 0],
+  ['atualidades', 'Atualidades', 'i', 0, 0],
+  ['ciencias', 'Ciências', 'i', 1, 0],
+  ['crime', 'Crime', 'a', 1, 1],
+  ['diplomacia', 'Diplomacia', 'p', 0, 0],
+  ['enganacao', 'Enganação', 'p', 0, 0],
+  ['fortitude', 'Fortitude', 'v', 0, 0],
+  ['furtividade', 'Furtividade', 'a', 0, 1],
+  ['iniciativa', 'Iniciativa', 'a', 0, 0],
+  ['intimidacao', 'Intimidação', 'p', 0, 0],
+  ['intuicao', 'Intuição', 'p', 0, 0],
+  ['investigacao', 'Investigação', 'i', 0, 0],
+  ['luta', 'Luta', 'f', 0, 0],
+  ['medicina', 'Medicina', 'i', 0, 0],
+  ['ocultismo', 'Ocultismo', 'i', 1, 0],
+  ['percepcao', 'Percepção', 'p', 0, 0],
+  ['pilotagem', 'Pilotagem', 'a', 1, 0],
+  ['pontaria', 'Pontaria', 'a', 0, 0],
+  ['profissao', 'Profissão', 'i', 1, 0],
+  ['reflexos', 'Reflexos', 'a', 0, 0],
+  ['religiao', 'Religião', 'p', 1, 0],
+  ['sobrevivencia', 'Sobrevivência', 'i', 0, 0],
+  ['tatica', 'Tática', 'i', 1, 0],
+  ['tecnologia', 'Tecnologia', 'i', 1, 0],
+  ['vontade', 'Vontade', 'p', 0, 0],
+];
+export const SK_BY = Object.fromEntries(SK.map(([id, n, at, tr, ca]) => [id, { id, n, at, tr, ca }]));
+export const GRAUS = ['Destreinado', 'Treinado', 'Veterano', 'Expert']; // bônus +0, +5, +10, +15
+export const grauBonus = (g) => 5 * clamp(int(g), 0, 3);
+
+// pontos de vida, de esforço e de sanidade por classe: [inicial, por avanço de NEX (ou de estágio)]
+export const CLS = {
+  combatente: { n: 'Combatente', pv: [20, 4], pe: [2, 2], san: [12, 3], vigPv: 1, prePe: 1, prof: ['s', 't'], pl: ['l'] },
+  especialista: { n: 'Especialista', pv: [16, 3], pe: [3, 3], san: [16, 4], vigPv: 1, prePe: 1, prof: ['s'], pl: ['l'] },
+  ocultista: { n: 'Ocultista', pv: [12, 2], pe: [4, 4], san: [20, 5], vigPv: 1, prePe: 1, prof: ['s'], pl: ['l'] },
+  sobrevivente: { n: 'Sobrevivente', pv: [8, 2], pe: [2, 1], san: [8, 2], vigPv: 0, prePe: 0, prof: ['s'], pl: [], surv: true },
+};
+export const clsId = (d) => {
+  const k = norm(d?.cls).replace(/\s+/g, '');
+  return CLS[k] ? k : 'combatente';
+};
+export const NEX_STEPS = Array.from({ length: 20 }, (_, i) => (i === 19 ? 99 : 5 * (i + 1)));
+export const nexOk = (n) => NEX_STEPS.includes(int(n));
+export const nexIndex = (nex) => Math.max(0, NEX_STEPS.indexOf(clamp(int(nex, 5), 5, 99)));
+export const PATENTES = [
+  { n: 'Recruta', pp: 0, cred: 'Baixo', it: [2, 0, 0, 0] },
+  { n: 'Operador', pp: 20, cred: 'Médio', it: [3, 1, 0, 0] },
+  { n: 'Agente especial', pp: 50, cred: 'Médio', it: [3, 2, 1, 0] },
+  { n: 'Oficial de operações', pp: 100, cred: 'Alto', it: [3, 3, 2, 1] },
+  { n: 'Agente de elite', pp: 200, cred: 'Ilimitado', it: [3, 3, 3, 2] },
+];
+export const patenteOf = (pp) => [...PATENTES].reverse().find((p) => int(pp) >= p.pp) || PATENTES[0];
+export const CAT_ROMAN = ['0', 'I', 'II', 'III', 'IV'];
+export const CIRCLE_PE = [0, 1, 3, 6, 10]; // custo base por círculo
+export const MAX_ATTR = 5;
+export const PHYS = ['Balístico', 'Corte', 'Impacto', 'Perfuração'];
+
+// ---------------------------------------------------------------- dados
+// Teste: rola tantos d20 quanto o atributo e fica com o maior. Atributo 0 (ou dados a menos): rola 2 e fica com o menor;
+// cada dado a menos a partir daí soma mais um d20 à rolagem.
+export function pool(n) {
+  n = int(n);
+  const dice = rollDice(n >= 1 ? Math.min(n, 12) : Math.min(2 - n, 12), 20);
+  let idx = 0;
+  for (let i = 1; i < dice.length; i++) if (n >= 1 ? dice[i] > dice[idx] : dice[i] < dice[idx]) idx = i;
+  return { dice, idx, keep: dice[idx], worst: n < 1 };
+}
+// "2d6+3" -> { n, s, flat }
+export function parseDice(text) {
+  const src = String(text || '').replace(/\s+/g, '').toLowerCase();
+  const m = /^(\d*)d(\d+)([+-]\d+)?$/.exec(src);
+  if (m) return { n: clamp(int(m[1] || 1), 1, 40), s: clamp(int(m[2]), 2, 1000), flat: int(m[3]) };
+  const f = /^[+-]?\d+$/.exec(src);
+  return f ? { n: 0, s: 0, flat: int(src) } : null;
+}
+export const diceText = (p) => (p ? `${p.n ? p.n + 'd' + p.s : ''}${p.flat ? (p.n && p.flat > 0 ? '+' : '') + p.flat : ''}` || '0' : '0');
+// rola o dano: dados multiplicados pelo crítico (bônus fixos e dados extras não multiplicam)
+export function rollDamage(text, { mult = 1, flat = 0, extra = '', plusDice = 0 } = {}) {
+  const p = parseDice(text) || { n: 0, s: 0, flat: 0 };
+  const sides = p.s || 6;
+  const n = (p.n ? p.n + plusDice : 0) * Math.max(1, mult);
+  const rolls = rollDice(n, sides);
+  const ex = parseDice(extra);
+  const exRolls = ex?.n ? rollDice(ex.n, ex.s) : [];
+  const fix = p.flat + int(flat) + (ex?.flat || 0);
+  const total = Math.max(0, rolls.reduce((a, b) => a + b, 0) + exRolls.reduce((a, b) => a + b, 0) + fix);
+  return { rolls, extra: exRolls, flat: fix, total, mult, text: `${n ? n + 'd' + sides : ''}${ex?.n ? ' + ' + ex.n + 'd' + ex.s : ''}${fix ? (fix > 0 ? ' + ' : ' − ') + Math.abs(fix) : ''}`.trim() };
+}
+// "19/x3" -> { mg: 19, mult: 3 }; "x2" -> { mg: 20, mult: 2 }; "19" -> { mg: 19, mult: 2 }
+export function parseCrit(c) {
+  const s = String(c || '');
+  const mg = /(\d{2})/.exec(s);
+  const ml = /x(\d)/i.exec(s);
+  return { mg: clamp(int(mg?.[1], 20), 2, 20), mult: clamp(int(ml?.[1], 2), 2, 6) };
+}
+
+// ---------------------------------------------------------------- efeitos de modificações de armas, munição e proteções
+const MOD_FX = {
+  certeira: { atk: 2 },
+  alongada: { atk: 2 },
+  cruel: { dmg: 2 },
+  perigosa: { mg: 2 },
+  'mira laser': { mg: 2 },
+  'calibre grosso': { dd: 1 },
+  'dum dum': { mult: 1 },
+  explosiva: { xd: '2d6' },
+  reforcada: { df: 2 },
+  blindada: { rd: 5 },
+};
+export const modFx = (name) => MOD_FX[norm(name)] || null;
+export const MOD_WEAPON = ['Certeira', 'Cruel', 'Perigosa', 'Tática', 'Alongada', 'Calibre grosso', 'Compensador', 'Ferrolho automático', 'Mira laser', 'Mira telescópica', 'Silenciador', 'Visão de calor', 'Discreta', 'Dum dum', 'Explosiva'];
+export const MOD_PROT = ['Reforçada', 'Blindada', 'Antibombas', 'Discreta'];
+
+// ---------------------------------------------------------------- ficha
+const LIM = { name: 60, short: 80, text: 4000 };
+const cut = (v, n) => String(v ?? '').slice(0, n);
+const num = (v, a, b, def = 0) => clamp(int(v, def), a, b);
+
+export function newChar(name = '') {
+  return {
+    name, player: '', race: '', cls: 'Combatente', trilha: '', nex: 5, est: 1,
+    at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, bon: { def: 0, pv: 0, pe: 0, san: 0, desl: 0 }, prof: [],
+    pv: 1, pvMax: 1, pm: 1, pmMax: 1, san: 1, sanMax: 1, lv: 1,
+    afin: '', elem: '', rit: [], pod: [], inv: [], pp: 0, cred: '', up: { at: 0, gr: 0, pod: 0, rit: 0 },
+    apar: '', pers: '', hist: '', obj: '', notes: '', conds: [], on: false, wiz: 0,
+  };
+}
+
+const cleanItem = (it) => {
+  const o = { n: cut(it?.n, 60), q: num(it?.q, 1, 999, 1), e: Math.max(0, Math.min(20, Number.isFinite(+it?.e) ? +it.e : 1)), eq: it?.eq ? 1 : 0, k: ['a', 'p', 'i'].includes(it?.k) ? it.k : 'i' };
+  if (!o.n) return null;
+  if (it?.cat) o.cat = cut(it.cat, 4);
+  if (o.k === 'a') {
+    o.g = ['cc', 'disp', 'fogo'].includes(it.g) ? it.g : 'cc';
+    o.d = cut(it.d, 30);
+    o.dv = num(it.dv, 0, 3);
+    o.c = cut(it.c, 10);
+    o.al = cut(it.al, 12);
+    o.t = cut(it.t, 14);
+    o.pf = ['s', 't', 'p'].includes(it.pf) ? it.pf : 's';
+  }
+  if (o.k === 'p') {
+    o.df = num(it.df, 0, 30);
+    o.pesada = it.pesada ? 1 : 0;
+    o.esc = it.esc ? 1 : 0;
+  }
+  if (Array.isArray(it.mods)) o.mods = it.mods.slice(0, 6).map((m) => cut(m, 30)).filter(Boolean);
+  if (it?.x) o.x = cut(it.x, 160);
+  return o;
+};
+const cleanPod = (p) => (p && p.n ? { n: cut(p.n, 60), k: cut(p.k, 14), x: cut(p.x, 400) } : null);
+
+export function cleanChar(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const d = newChar();
+  d.name = cut(r.name, LIM.name);
+  d.player = cut(r.player, LIM.name);
+  d.race = cut(r.race, LIM.short);
+  d.cls = CLS[norm(r.cls).replace(/\s+/g, '')]?.n || 'Combatente';
+  d.trilha = /^[a-z0-9-]{0,30}$/.test(r.trilha || '') ? r.trilha || '' : '';
+  d.nex = nexOk(r.nex) ? int(r.nex) : 5;
+  d.est = num(r.est, 1, 5, 1);
+  for (const a of AT) d.at[a.id] = num(r.at?.[a.id], 0, MAX_ATTR, 1);
+  for (const [id] of SK) if (r.sk?.[id]) d.sk[id] = num(r.sk[id], 0, 3);
+  for (const k of ['def', 'pv', 'pe', 'san', 'desl']) d.bon[k] = num(r.bon?.[k], -30, 60);
+  d.prof = [...new Set((Array.isArray(r.prof) ? r.prof : []).filter((x) => ['s', 't', 'p', 'l', 'pe'].includes(x)))];
+  d.afin = ELEM[r.afin] ? r.afin : '';
+  d.elem = ELEM[r.elem] ? r.elem : '';
+  d.rit = (Array.isArray(r.rit) ? r.rit : []).map((x) => cut(x, 50)).filter(Boolean).slice(0, 60);
+  d.pod = (Array.isArray(r.pod) ? r.pod : []).map(cleanPod).filter(Boolean).slice(0, 60);
+  d.inv = (Array.isArray(r.inv) ? r.inv : []).map(cleanItem).filter(Boolean).slice(0, 90);
+  d.pp = num(r.pp, 0, 9999);
+  d.cred = cut(r.cred, 20);
+  d.up = { at: num(r.up?.at, 0, 30), gr: num(r.up?.gr, 0, 30), pod: num(r.up?.pod, 0, 30), rit: num(r.up?.rit, 0, 60) };
+  for (const k of ['apar', 'pers', 'hist', 'obj', 'notes']) d[k] = cut(r[k], LIM.text);
+  d.conds = [...new Set((Array.isArray(r.conds) ? r.conds : []).map((x) => cut(x, 24)))].slice(0, 20);
+  d.on = !!r.on;
+  d.wiz = r.wiz ? 1 : 0;
+  d.lv = Math.max(1, Math.round(d.nex / 5));
+  if (typeof r.img === 'string' && /^f:[a-z0-9]{6,40}$/i.test(r.img)) d.img = r.img;
+  if (d.img) Object.assign(d, { iz: num(r.iz, 100, 300, 100), ix: num(r.ix, 0, 100, 50), iy: num(r.iy, 0, 100, 50) });
+  // máximos vêm da conta; o valor atual fica entre 0 e o máximo (SAN e PE podem passar o máximo? não: ficam no máximo)
+  const m = maxima(d);
+  d.pvMax = m.pv;
+  d.pmMax = m.pe;
+  d.sanMax = m.san;
+  d.pv = num(r.pv ?? m.pv, 0, m.pv, m.pv);
+  d.pm = num(r.pm ?? m.pe, 0, m.pe, m.pe);
+  d.san = num(r.san ?? m.san, 0, m.san, m.san);
+  return d;
+}
+
+// ---------------------------------------------------------------- contas da ficha
+export const stepsOf = (d) => (CLS[clsId(d)].surv ? Math.max(0, d.est - 1) : nexIndex(d.nex));
+// NEX 5% -> 1 … 95% -> 19, 99% -> 20 (tabela do livro)
+export const peLimitByNex = (nex) => (nex >= 99 ? 20 : Math.max(1, Math.floor(nex / 5)));
+export function maxima(d) {
+  const k = CLS[clsId(d)];
+  const s = stepsOf(d);
+  let pv = k.pv[0] + k.pv[1] * s + (k.vigPv ? d.at.v * (s + 1) : d.at.v);
+  let pe = k.pe[0] + k.pe[1] * s + (k.prePe ? d.at.p * (s + 1) : d.at.p);
+  const san = k.san[0] + k.san[1] * s;
+  if (k.surv && d.trilha === 'durao') pv += d.est >= 3 ? 6 : d.est >= 2 ? 4 : 0;
+  pv += d.bon.pv;
+  pe += d.bon.pe;
+  return { pv: Math.max(1, pv), pe: Math.max(0, pe), san: Math.max(1, san + d.bon.san) };
+}
+
+export const CARGA_LIMIT = (f) => (f <= 0 ? 2 : 5 * f);
+export function derive(d) {
+  const k = CLS[clsId(d)];
+  const m = maxima(d);
+  const lim = k.surv ? 1 : peLimitByNex(d.nex);
+  const items = d.inv || [];
+  const used = items.reduce((s, it) => s + (it.e || 0) * (it.q || 1), 0);
+  const max = CARGA_LIMIT(d.at.f);
+  const over = used > max;
+  const prot = items.filter((i) => i.k === 'p' && i.eq);
+  const armor = prot.filter((p) => !p.esc);
+  let df = 0, rd = 0;
+  for (const p of prot) {
+    let v = p.df || 0;
+    for (const mod of p.mods || []) {
+      const fx = modFx(mod);
+      if (fx?.df) v += fx.df;
+      if (fx?.rd) rd = Math.max(rd, fx.rd);
+    }
+    df += v;
+  }
+  if (armor.some((p) => p.pesada)) rd = Math.max(rd, 2);
+  const def = 10 + d.at.a + df + d.bon.def - (over ? 5 : 0);
+  const desl = 9 + d.bon.desl - (over ? 3 : 0);
+  const heavyPen = armor.some((p) => p.pesada) ? 5 : 0; // proteção pesada: −5 em testes com penalidade de carga
+  const sk = {};
+  for (const [id, n, at, tr, ca] of SK) {
+    const g = d.sk[id] || 0;
+    const pen = ca ? (over ? 5 : 0) + heavyPen : 0;
+    sk[id] = { id, n, at, dice: d.at[at], grau: g, bonus: grauBonus(g) - pen, tr: !!tr, can: !tr || g > 0, ca: !!ca, pen };
+  }
+  const profs = [...new Set([...k.prof, ...(d.prof || [])])];
+  const dt = 10 + lim + d.at.p;
+  const patente = patenteOf(d.pp);
+  return { ...m, lim, def, desl, carga: { used, max, over }, sk, dt, rd, dfProt: df, patente, profs, steps: stepsOf(d), cells: Math.max(1, Math.round(desl / CELL_M)) };
+}
+export const dtOf = (der, attr) => 10 + der.lim + attr;
+// círculo máximo que a ficha lança
+export function maxCircle(d) {
+  const k = clsId(d);
+  if (k === 'ocultista') return d.nex >= 85 ? 4 : d.nex >= 55 ? 3 : d.nex >= 25 ? 2 : 1;
+  return d.nex >= 75 ? 3 : d.nex >= 45 ? 2 : 1;
+}
+export const ritualCost = (r, form = '') => (CIRCLE_PE[r?.ci] || 0) + (form === 'dis' ? r?.dis || 0 : form === 'ver' ? r?.ver || 0 : 0);
+export const ritualElems = (r) => (r?.el || []).map((e) => ELEM[e]?.n || e).join(' / ');
+// bônus de uma ficha quando o ritual é do elemento de afinidade (Especialista em Elemento, +2 DT)
+export const ritualDt = (d, der, r) => der.dt + ((d.elem && (r?.el || []).includes(d.elem) && d.nex >= 55 && clsId(d) === 'ocultista') ? 2 : 0);
+
+// ---------------------------------------------------------------- armas e ataques
+export const UNARMED = { n: 'Desarmado', k: 'a', g: 'cc', d: '1d3', c: 'x2', t: 'I', pf: 's', e: 0, eq: 1, q: 1 };
+const dmgVariant = (it) => String(it.d || '1d4').split('/')[Math.min(it.dv || 0, String(it.d || '').split('/').length - 1)];
+// tudo o que o ataque de uma arma da ficha precisa: perícia, dados, bônus, margem, multiplicador
+export function weaponInfo(d, der, it) {
+  const g = it.g || 'cc';
+  const skill = g === 'cc' ? 'luta' : 'pontaria';
+  const s = der.sk[skill];
+  const base = parseCrit(it.c);
+  let atk = s.bonus, dmg = 0, mg = base.mg, mult = base.mult, dd = 0, xd = '';
+  const notes = [];
+  for (const mod of it.mods || []) {
+    const fx = modFx(mod);
+    if (!fx) continue;
+    atk += fx.atk || 0;
+    dmg += fx.dmg || 0;
+    mg -= fx.mg || 0;
+    mult += fx.mult || 0;
+    dd += fx.dd || 0;
+    if (fx.xd) xd = fx.xd;
+  }
+  let dice = s.dice;
+  const prof = der.profs.includes(it.pf || 's');
+  if (!prof && it !== UNARMED) {
+    dice -= 2;
+    notes.push('Sem proficiência: −2 dados no ataque');
+  }
+  if (g === 'cc' || /soma for/i.test(it.x || '')) dmg += d.at.f; // corpo a corpo (e arco composto) somam a Força
+  return { n: it.n, item: it, g, skill, dice, atk, dmgFlat: dmg, dd, xd, mg: Math.max(2, mg), mult, dmgText: dmgVariant(it), type: it.t || '', notes, prof };
+}
+export function weaponsOf(d, der) {
+  const out = [UNARMED, ...(d.inv || []).filter((i) => i.k === 'a' && i.eq)].map((it) => weaponInfo(d, der, it));
+  return out;
+}
+// resolve um teste de ataque contra uma Defesa; crítico só se acertar e o dado escolhido bater na margem
+export function resolveAttack(roll, total, def, mg, { autoHitMiss = 0 } = {}) {
+  const hit = total >= def;
+  const crit = hit && roll.keep >= mg;
+  return { hit: hit && !autoHitMiss, crit: crit && !autoHitMiss };
+}
+// camuflagem: chance de errar (0, 20, 50)
+export const missChance = (conds = []) => (conds.includes('cego') ? 50 : 0);
+
+// ---------------------------------------------------------------- condições e estados
+export const PHYS_RE = /balíst|corte|impacto|perfura/i;
+// as condições que a mesa liga e desliga sozinha conforme PV e SAN
+export function autoConds(conds, { pv, pvMax, san, sanMax }) {
+  const set = new Set(conds);
+  const flip = (id, on) => (on ? set.add(id) : set.delete(id));
+  flip('morrendo', pv <= 0);
+  flip('machucado', pv > 0 && pv <= Math.floor(pvMax / 2));
+  flip('enlouquecendo', san <= 0);
+  flip('perturbado', san > 0 && san <= Math.floor(sanMax / 2));
+  return [...set];
+}
+export const dtMassivo = (dano) => 15 + 2 * Math.floor(dano / 10);
+
+// ---------------------------------------------------------------- progressão (NEX)
+// o que a classe dá a cada NEX; devolve quantas escolhas já valem e quantas já foram usadas
+export function entitled(cls, nex) {
+  const out = { at: 0, gr: 0, pod: 0, trilha: 0 };
+  for (const [k, list] of Object.entries(cls?.nex || {})) {
+    if (int(k) > nex) continue;
+    for (const g of list) {
+      if (/^Aumento de atributo/i.test(g)) out.at++;
+      else if (/^Grau de treinamento/i.test(g)) out.gr++;
+      else if (/^Poder de /i.test(g)) out.pod++;
+      else if (/^Habilidade de trilha/i.test(g)) out.trilha++;
+    }
+  }
+  return out;
+}
+export const pending = (d, cls) => {
+  const e = entitled(cls, d.nex);
+  return { at: e.at - d.up.at, gr: e.gr - d.up.gr, pod: e.pod - d.up.pod };
+};
+export const ritualEntitle = (d) => (clsId(d) === 'ocultista' ? 3 + stepsOf(d) : 0);
+
+// ---------------------------------------------------------------- criação de ficha
+export const POINTS_BASE = 4;
+export const attrBudget = (d) => {
+  const surv = CLS[clsId(d)].surv;
+  const start = surv ? 3 : POINTS_BASE;
+  const zeros = Object.values(d.at).filter((v) => v === 0).length;
+  const total = Object.values(d.at).reduce((s, v) => s + v, 0);
+  // todos começam em 1; zerar um atributo devolve 1 ponto (só um atributo pode ir a 0)
+  return { start, extra: Math.min(1, zeros), spent: total - 5 + zeros, left: start + Math.min(1, zeros) - (total - 5 + zeros), zeros };
+};
+
+// ---------------------------------------------------------------- ameaças (monstros)
+const parseMeters = (s) => int(/(\d+)/.exec(String(s || ''))?.[1], 9);
+const TAM_SZ = { minusculo: 1, pequeno: 1, medio: 1, grande: 2, enorme: 3, colossal: 4 };
+export const tokenSize = (m) => TAM_SZ[norm(m?.tam)] || 1;
+// ficha de ameaça do livro -> "npc" do token (guarda só o que a mesa usa)
+export function threatToNpc(m, name) {
+  const at = { a: m.at?.agi ?? 1, f: m.at?.for ?? 1, i: m.at?.int ?? 1, p: m.at?.pre ?? 1, v: m.at?.vig ?? 1 };
+  return {
+    n: name || m.n, src: m.n, op: 1, vd: m.vd, el: m.el || '', pg: m.pg || 0, at,
+    pv: m.pv, pvMax: m.pv, pm: 0, pmMax: 0, df: m.def, rd: 0, ds: parseMeters(m.desl),
+    mach: m.mach || 0, ini: m.ini || [at.a, 0], perc: m.perc || [at.p, 0], fort: m.fort || [at.v, 0], ref: m.ref || [at.a, 0], von: m.von || [at.p, 0],
+    res: String(m.res || '').slice(0, 80), vul: String(m.vul || '').slice(0, 60), imu: String(m.imu || '').slice(0, 60), pp: m.pp || [0, ''],
+    atk: (m.atk || []).slice(0, 6).map((a) => ({ n: String(a.n).slice(0, 40), t: a.t === 'dist' ? 'dist' : 'cc', m: a.m || 2, cm: a.cm || 20, a: a.a || [1, 0], d: String(a.d || '1d6').slice(0, 24), tp: String(a.tp || '').slice(0, 20) })),
+    ab: (m.hab || []).slice(0, 14).map((h) => String(h.n).slice(0, 40)),
+  };
+}
+const avgDmg = (text) => {
+  const p = parseDice(String(text || '').split('/')[0]);
+  return p ? p.n * ((p.s + 1) / 2) + p.flat : 0;
+};
+const toDmgExpr = (avg) => {
+  if (avg <= 0) return '1d4';
+  const n = Math.max(1, Math.floor(avg / 5));
+  const flat = Math.round(avg - n * 3.5);
+  return `${n}d6${flat > 0 ? '+' + flat : flat < 0 ? flat : ''}`;
+};
+// estatísticas sugeridas para um VD, interpolando as ameaças do livro mais próximas
+export function suggestThreat(list, vd) {
+  const pool = list.filter((m) => m.vd > 0 && m.pv > 0 && m.def > 0 && m.atk?.length);
+  const near = [...pool].sort((x, y) => Math.abs(x.vd - vd) - Math.abs(y.vd - vd)).slice(0, 6);
+  if (!near.length) return null;
+  let w = 0;
+  const acc = { def: 0, pv: 0, ab: 0, ad: 0, dmg: 0, fort: 0, ref: 0, von: 0 };
+  for (const m of near) {
+    const k = 1 / (1 + Math.abs(m.vd - vd) / 10);
+    w += k;
+    const a = m.atk[0];
+    // a escala do VD: o que sobra acima/abaixo do VD do exemplo é proporcional
+    const sc = vd / m.vd;
+    const f = Math.pow(sc, 0.6);
+    acc.def += k * (m.def + (vd - m.vd) * 0.1);
+    acc.pv += k * m.pv * Math.pow(sc, 0.9);
+    acc.ab += k * (a.a[1] + (vd - m.vd) * 0.2);
+    acc.ad += k * a.a[0];
+    acc.dmg += k * avgDmg(a.d) * f;
+    acc.fort += k * (m.fort?.[1] || 0);
+    acc.ref += k * (m.ref?.[1] || 0);
+    acc.von += k * (m.von?.[1] || 0);
+  }
+  const r = (x) => Math.round(x / w);
+  return { def: Math.max(5, r(acc.def)), pv: Math.max(1, r(acc.pv)), atkDice: Math.max(1, r(acc.ad)), atkBonus: Math.max(0, r(acc.ab)), dmg: toDmgExpr(acc.dmg / w), fort: r(acc.fort), ref: r(acc.ref), von: r(acc.von), refs: near.map((m) => m.n) };
+}
+// equilíbrio de um encontro: soma de VD das ameaças contra a soma de NEX do grupo
+export function balance(nexSum, vdSum, veterans = false) {
+  if (!nexSum || !vdSum) return { ratio: 0, label: '—', cls: '' };
+  const ratio = vdSum / nexSum;
+  const hard = veterans ? 2 : 1.5;
+  const label = ratio < 0.35 ? 'Trivial' : ratio < 0.75 ? 'Fácil' : ratio <= 1.25 ? 'Equilibrado' : ratio <= hard * 1.1 ? 'Difícil' : 'Mortal';
+  return { ratio, label, cls: label === 'Mortal' ? 'bad' : label === 'Difícil' ? 'mid' : 'ok' };
+}
+// ataque de uma ameaça: d20 x vezes, melhor resultado, mais o bônus
+export const npcAttack = (a) => ({ dice: Math.max(1, a.a?.[0] || 1), bonus: a.a?.[1] || 0, mg: a.cm || 20, mult: a.m || 2 });
