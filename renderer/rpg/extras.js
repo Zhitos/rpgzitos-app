@@ -180,8 +180,13 @@ export function installExtras(T) {
       h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
       c.desc && h('p', 'muted', c.desc),
       h('div', 'rt-cpmeta', h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
+      gm() && h('div', 'rt-opline' + (T.cpOpen(c) ? ' open' : ''), ic(T.cpOpen(c) ? 'eye' : 'eye-off'),
+        h('span', null, T.cpOpen(c) ? 'Aberta: os jogadores podem entrar (se você estiver online)' : 'Fechada: só você entra, para organizar cenas e sessões'),
+        btn('rt-chip', T.cpOpen(c) ? 'x' : 'check', T.cpOpen(c) ? 'Fechar' : 'Liberar para os jogadores', () => T.setOpen(c, !T.cpOpen(c)))),
       h('div', 'rt-row',
-        btn('rt-btn primary', 'swords', 'Entrar', () => T.enter(c.id)),
+        T.canEnter(c)
+          ? btn('rt-btn primary', 'swords', 'Entrar', () => T.enter(c.id))
+          : h('button', { class: 'rt-btn ghost', disabled: true, title: T.cpWhyNot(c) }, ic('x'), T.cpWhyNot(c) || 'Indisponível'),
         gm() && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
         gm() && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportCampaignDialog(c)),
         gm() && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => deleteCampaign(c))));
@@ -190,7 +195,7 @@ export function installExtras(T) {
     const list = T.campaigns().filter(T.canSeeCp).sort((a, b) => (a.ts || 0) - (b.ts || 0));
     body.replaceChildren(h('div', 'rt-lobby',
       h('div', 'rt-lobby-h',
-        h('div', null, h('h2', null, 'Suas mesas'), h('p', 'muted', gm() ? 'Cada campanha tem o próprio sistema, jogadores, mapas, fichas e diário. Você pode mestrar quantas quiser.' : 'Escolha a campanha em que você vai jogar.')),
+        h('div', null, h('h2', null, 'Suas mesas'), h('p', 'muted', gm() ? 'Cada campanha tem o próprio sistema, jogadores, mapas, fichas e diário. Você pode mestrar quantas quiser.' : (api.gmOnline() ? 'Escolha a campanha em que você vai jogar. Só dá para entrar nas que o Mestre liberou.' : 'O Mestre não está online agora: ninguém entra nas campanhas até ele chegar e liberar a mesa.'))),
         gm() && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Nova campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'upload', 'Importar campanha', importCampaignFile))),
       list.length
         ? h('div', 'rt-cards', list.map(campaignCard))
@@ -224,7 +229,7 @@ export function installExtras(T) {
           const pl = st.all ? [] : [...st.pl].slice(0, 60);
           if (!st.all && !pl.length) return api.toast('Escolha quem joga, ou marque "Todos do servidor"');
           const id = cp?.id || 'rpgm:' + R.rid(10);
-          api.put({ k: 'rpgm', id, name, sys: st.sys, desc: st.desc.trim().slice(0, 400), pl, ts: cp?.ts || Date.now() });
+          api.put({ k: 'rpgm', id, name, sys: st.sys, desc: st.desc.trim().slice(0, 400), pl, ts: cp?.ts || Date.now(), op: cp?.op === true });
           m.close();
           api.toast(cp ? 'Campanha salva' : `Campanha "${name}" criada`);
           T.renderTab();
@@ -256,7 +261,19 @@ export function installExtras(T) {
     }
     const m = (target ? target.map : T.state().map) || {};
     const cols = m.cols || 30, rows = m.rows || 20;
-    if (S.bring !== false) for (const t of T.tokRaw().filter((x) => x.cid)) api.put({ ...t, sc: id, x: R.clamp(t.x, 0, cols - (t.sz || 1)), y: R.clamp(t.y, 0, rows - (t.sz || 1)) });
+    if (S.bring !== false) {
+      const dest = T.recs('rpgk').filter((x) => (x.sc || 'main') === id);
+      for (const t of T.tokRaw().filter((x) => x.cid)) {
+        // o personagem já está na cena de destino: fica o que já estava lá, não cria outro
+        if (dest.some((x) => x.cid === t.cid)) {
+          api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true });
+          continue;
+        }
+        const sz = t.sz || 1;
+        const spot = T.findFree(R.clamp(t.x, 0, cols - sz), R.clamp(t.y, 0, rows - sz), sz, t.id, id) || { x: 0, y: 0 };
+        api.put({ ...t, sc: id, ...spot });
+      }
+    }
     T.putState({ sc: id });
     api.toast('Cena: ' + (target?.name || T.state().sceneName || 'Cena inicial'));
   };
@@ -267,6 +284,52 @@ export function installExtras(T) {
     api.put({ k: 'rpgn', id: sc.id, del: true });
     T.renderTab();
   }
+  // ------------------------------------------------------------ ordem da iniciativa (Mestre)
+  T.orderDialog = () => {
+    if (!gm() || !T.state().combat?.on) return;
+    const m = T.modal('Ordem da iniciativa', h('div', 'rt-wiz'));
+    const box = m.el.querySelector('.rt-wiz');
+    const load = () => {
+      const c = T.state().combat;
+      const ord = c.order.filter((o) => api.get(o.t));
+      return { c, ord, cur: ord[c.turn]?.t };
+    };
+    const save = (ord, curTok, extra = {}) => {
+      const c = T.state().combat;
+      const turn = Math.max(0, ord.findIndex((o) => o.t === curTok));
+      T.putState({ combat: { ...c, ...extra, order: ord, turn } });
+      draw();
+    };
+    const nameOf = (id) => T.info(api.get(id))?.name || 'Criatura';
+    const draw = () => {
+      const { ord, cur } = load();
+      const inOrd = new Set(ord.map((o) => o.t));
+      const addable = T.tokRaw().map((t) => T.info(t)).filter((i) => i && !inOrd.has(i.id));
+      let addSel, addIni;
+      box.replaceChildren(
+        h('p', 'muted', 'A vez passa de cima para baixo. Os jogadores só movem o personagem na vez dele; você pode mover qualquer um. Use as setas para mudar a ordem, clique no nome para dar a vez a alguém.'),
+        ord.length ? h('div', 'rt-ordlist', ord.map((o, i) => h('div', 'rt-ordrow' + (o.t === cur ? ' cur' : ''),
+          h('button', { class: 'rt-ordname', title: 'Dar a vez a este', onclick: () => save(ord, o.t) }, o.t === cur && ic('play'), h('b', null, nameOf(o.t))),
+          h('input', { class: 'rt-in sm', type: 'number', title: 'Iniciativa', value: o.i, onchange: (e) => { o.i = R.clamp(R.int(e.target.value, o.i), -99, 99); save(ord, cur); } }),
+          btn('rt-chip', null, '↑', () => { if (i > 0) { [ord[i - 1], ord[i]] = [ord[i], ord[i - 1]]; save(ord, cur); } }, 'Subir'),
+          btn('rt-chip', null, '↓', () => { if (i < ord.length - 1) { [ord[i + 1], ord[i]] = [ord[i], ord[i + 1]]; save(ord, cur); } }, 'Descer'),
+          btn('rt-chip danger', 'x', null, () => { const rest = ord.filter((x) => x !== o); save(rest, o.t === cur ? rest[Math.min(i, rest.length - 1)]?.t : cur); }, 'Tirar da ordem')))) : h('div', 'rt-empty', 'Ninguém na ordem.'),
+        addable.length ? h('div', 'rt-row',
+          (addSel = h('select', { class: 'rt-sel' }, addable.map((i) => h('option', { value: i.id }, i.name)))),
+          (addIni = h('input', { class: 'rt-in sm', type: 'number', value: 10, title: 'Iniciativa' })),
+          btn('rt-btn primary', 'plus', 'Incluir na ordem', () => {
+            const id = addSel.value;
+            if (!id) return;
+            const ini = R.clamp(R.int(addIni.value, 10), -99, 99);
+            const at = ord.findIndex((o) => o.i < ini);
+            ord.splice(at < 0 ? ord.length : at, 0, { t: id, i: ini });
+            save(ord, cur || id);
+          })) : note('Todos os personagens e criaturas do mapa já estão na ordem.'),
+        btn('rt-btn ghost', 'check', 'Fechar', () => m.close()));
+    };
+    draw();
+  };
+
   // ------------------------------------------------------------ imagem do personagem
   // O mesmo ajuste (zoom e ponto de foco) vale para o retrato da ficha, a lista do Mestre e o token no mapa.
   const MAX_CHAR_IMG = 3 * 1024 * 1024;

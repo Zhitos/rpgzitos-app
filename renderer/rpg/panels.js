@@ -104,7 +104,7 @@ export function installPanels(T) {
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
       btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um personagem a partir de um arquivo de backup'),
       c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
-      c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true })) { for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ k: 'rpgk', id: t.id, del: true }); api.put({ k: 'rpgc', id: c.id, cp: S.cp, uid: c.uid, del: true }); S.cid = ''; T.renderTab(); } }),
+      c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true })) { for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true }); api.put({ k: 'rpgc', id: c.id, cp: S.cp, uid: c.uid, del: true }); S.cid = ''; T.renderTab(); } }),
     );
     if (!c) {
       F = null;
@@ -416,28 +416,23 @@ export function installPanels(T) {
   };
 
   // ------------------------------------------------------------ aba Mestre
-  const freeCell = (i = 0) => {
+  // quadrado livre perto do centro do mapa (respeita o tamanho do token)
+  const freeCell = (sz = 1) => {
     const m = T.map();
-    const cols = m.cols || 30, rows = m.rows || 20;
-    const used = new Set(T.tokRaw().map((t) => t.x + ',' + t.y));
-    for (let n = 0; n < cols * rows; n++) {
-      const x = (Math.floor(cols / 2) + i + n) % cols, y = (Math.floor(rows / 2) + Math.floor((i + n) / cols)) % rows;
-      if (!used.has(x + ',' + y)) return { x, y };
-    }
-    return { x: 0, y: 0 };
+    return T.findFree((m.cols || 30) / 2, (m.rows || 20) / 2, sz) || { x: 0, y: 0 };
   };
   T.addMonster = (m, count = 1, hidden = false) => {
     const same = T.tokRaw().filter((t) => t.npc?.src === m.n).length;
     for (let i = 0; i < count; i++) {
       const num = same + i + 1;
       const big = /gigante/i.test(m.n) ? 3 : /grande/i.test(m.n) ? 2 : 1;
-      api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc: T.scId(), uid: '', ...freeCell(i), sz: big, side: 'e', hid: hidden, cond: [],
+      api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc: T.scId(), uid: '', ...freeCell(big), sz: big, side: 'e', hid: hidden, cond: [],
         npc: { n: same + count > 1 ? `${m.n} ${num}` : m.n, src: m.n, at: m.at, pv: m.pv, pvMax: m.pv, pm: m.pm, pmMax: m.pm, df: m.df, ds: m.ds || 6, rd: 0, atk: m.atk, ab: m.ab } });
     }
   };
   T.placeChar = (c) => {
-    if (T.tokRaw().some((t) => t.cid === c.id)) return;
-    api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc: T.scId(), uid: c.uid, cid: c.id, ...freeCell(), sz: 1, side: 'a' });
+    if (T.tokRaw().some((t) => t.cid === c.id)) return; // um personagem só aparece uma vez por cena
+    api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc: T.scId(), uid: c.uid, cid: c.id, ...freeCell(1), sz: 1, side: 'a' });
   };
   T.renderMestre = (body) => {
     const D = T.D;

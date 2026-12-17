@@ -10175,6 +10175,9 @@ const rpgApi = {
     return (RPG.data[file] ||= fetch(file).then((r) => r.json()));
   },
   users: () => knownUsers(),
+  // o Mestre está online agora? (para liberar a entrada nas campanhas)
+  online: (uid) => uid === me.id || [...peers.values()].some((p) => p.user?.id === uid),
+  gmOnline: () => groupOwner() === me.id || [...peers.values()].some((p) => p.user?.id === groupOwner()),
   cp: () => RPG.cp || store.get('rpgCp', ''),
   setCp(id) {
     RPG.cp = id || '';
@@ -10224,6 +10227,7 @@ async function openRpgSession() {
   view.hidden = false;
   RPG.open = true;
   document.body.classList.add('rpg-open');
+  renderRpgCall(true);
   for (const b of $$('[data-rpg-session], #ctlRpg')) b.classList.add('on');
   if (!isRpgEnabled()) {
     // mesa desligada: só o dono chega aqui, e vê o convite para abrir
@@ -10254,12 +10258,84 @@ async function openRpgSession() {
     view.replaceChildren(el('div', 'rpg-start', 'Não consegui abrir a mesa de RPG: ' + (err?.message || err)));
   }
 }
+// ----- a call dentro da mesa de RPG: quem está na call (com câmera) e os botões principais -----
+let rpgCallSig = '';
+function renderRpgCall(force) {
+  const box = $('#rpgCall');
+  if (!box) return;
+  if (!RPG.open) {
+    box.hidden = true;
+    rpgCallSig = '';
+    return;
+  }
+  box.hidden = false;
+  const members = C.ch ? voiceMembers(C.ch).filter((m) => m.key !== 'dj') : [];
+  const folded = !!store.get('rpgCallFold', false);
+  const sig = [C.ch || '', C.muted, C.deafened, !!C.cam, folded, members.map((m) => `${m.key}:${m.voice?.muted ? 1 : 0}${m.voice?.deafened ? 1 : 0}${camOf(m)?.id || ''}`).join(',')].join('|');
+  if (!force && sig === rpgCallSig) return;
+  rpgCallSig = sig;
+  const ib = (name, title, on, fn) => {
+    const b = el('button', 'icon-btn' + (on ? ' on' : ''));
+    b.type = 'button';
+    b.title = title;
+    b.append(icon(name));
+    b.onclick = fn;
+    return b;
+  };
+  const head = el('div', 'rc-head');
+  head.append(icon('phone', 'sm'), el('b', '', C.ch ? `Call · ${members.length}` : 'Call'));
+  const fold = ib(folded ? 'maximize-2' : 'minimize-2', folded ? 'Mostrar quem está na call' : 'Esconder a call', false, () => {
+    store.set('rpgCallFold', !folded);
+    renderRpgCall(true);
+  });
+  if (!C.ch) {
+    const chans = channels('voice');
+    const row = el('div', 'rc-join');
+    if (!chans.length) row.append(el('span', 'muted', 'Este servidor não tem canal de voz.'));
+    else {
+      const sel = el('select', 'rt-sel');
+      for (const c of chans) sel.append(Object.assign(el('option'), { value: c.id, textContent: `${c.name} (${voiceMembers(c.id).length})` }));
+      const go = el('button', 'primary sm');
+      go.type = 'button';
+      go.append(icon('phone', 'sm'), document.createTextNode('Entrar na call'));
+      go.onclick = () => joinVoice(sel.value);
+      row.append(sel, go);
+    }
+    box.replaceChildren(head, row);
+    return;
+  }
+  const ctl = el('div', 'rc-ctl');
+  ctl.append(
+    ib(C.muted || !C.mic ? 'mic-off' : 'mic', C.muted ? 'Ligar o microfone' : 'Mutar o microfone', C.muted || !C.mic, toggleMute),
+    ib(C.deafened ? 'headphone-off' : 'headphones', C.deafened ? 'Ouvir a call' : 'Parar de ouvir a call', C.deafened, toggleDeafen),
+    ib(C.cam ? 'video' : 'video-off', C.cam ? 'Desligar a câmera' : 'Ligar a câmera', !!C.cam, toggleCam),
+    ib('phone-off', 'Sair da call', false, () => leaveVoice()),
+    fold,
+  );
+  const strip = el('div', 'strip');
+  if (!folded)
+    for (const m of members) {
+      const t = memberThumb(m);
+      t.onclick = null; // aqui não maximiza a câmera: isso é da tela da call
+      t.querySelector('.cam-max')?.remove();
+      if (m.voice?.deafened || m.voice?.muted) {
+        const off = icon(m.voice.deafened ? 'headphone-off' : 'mic-off', 'sm');
+        off.classList.add('rc-off-i');
+        t.append(off);
+      }
+      strip.append(t);
+    }
+  box.replaceChildren(head, strip, ctl);
+  for (const v of strip.querySelectorAll('video')) v.play().catch(() => {});
+}
+setInterval(() => RPG.open && renderRpgCall(), 1000);
 function closeRpgSession(back = true) {
   if (!RPG.open) return;
   RPG.open = false;
   RPG.ctl?.destroy();
   RPG.ctl = null;
   document.body.classList.remove('rpg-open');
+  renderRpgCall(true);
   $('#rpgSessionView').hidden = true;
   $('#viewHead').hidden = false;
   for (const b of $$('[data-rpg-session], #ctlRpg')) b.classList.toggle('on', isRpgEnabled());

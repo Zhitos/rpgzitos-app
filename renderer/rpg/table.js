@@ -127,8 +127,31 @@ function mount(root, api) {
   // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
   T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
   T.tokVisible = (t) => (T.isGm() && !T.viewAsPlayer()) || (!t.hid && !fogHidesToken(T.fogCtx(), t));
-  T.tokens = () => T.tokRaw().filter(T.tokVisible);
+  // personagem sem ficha (a ficha foi apagada) não aparece nem ocupa quadrado
+  const orphan = (t) => !!t.cid && !T.charById(t.cid);
+  T.tokens = () => T.tokRaw().filter((t) => !orphan(t) && T.tokVisible(t));
+  // ---- ocupação do mapa: duas criaturas não dividem o mesmo quadrado (o token pode ocupar vários: sz x sz)
+  T.tokensIn = (sc = T.scId()) => T.recs('rpgk').filter((t) => (t.sc || 'main') === sc && !orphan(t));
+  T.mapOf = (sc = T.scId()) => (sc === 'main' ? T.state().map : api.get(sc)?.map) || {};
+  T.isFree = (x, y, sz = 1, ignoreId = '', sc = T.scId()) => {
+    const m = T.mapOf(sc);
+    if (x < 0 || y < 0 || x + sz > (m.cols || 30) || y + sz > (m.rows || 20)) return false;
+    return !T.tokensIn(sc).some((t) => t.id !== ignoreId && x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz);
+  };
+  // o quadrado livre mais perto de (x, y); null se o mapa estiver cheio
+  T.findFree = (x, y, sz = 1, ignoreId = '', sc = T.scId()) => {
+    const m = T.mapOf(sc);
+    const cols = m.cols || 30, rows = m.rows || 20;
+    x = R.clamp(Math.round(x), 0, Math.max(0, cols - sz));
+    y = R.clamp(Math.round(y), 0, Math.max(0, rows - sz));
+    for (let r = 0; r <= Math.max(cols, rows); r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && T.isFree(x + dx, y + dy, sz, ignoreId, sc)) return { x: x + dx, y: y + dy };
+    return null;
+  };
   T.canCtl = (t) => !!t && (T.isGm() || (t.uid && t.uid === me.id));
+  // mover: o Mestre sempre; o jogador só no próprio token e, em combate, só na vez dele na iniciativa
+  T.canMove = (t) => !!t && (T.isGm() || (T.canCtl(t) && (!combat().on || T.curTok() === t.id)));
   T.putTok = (t, patch) => api.put({ ...t, ...patch });
   // escolher uma imagem do PC (sprite de token); guarda no grupo e devolve o id
   T.pickImage = (cb, maxMb = 2) => {
@@ -376,8 +399,9 @@ function mount(root, api) {
       const tok = api.get(r.d.tok);
       if (!tok || (tok.uid !== r.uid && r.uid !== api.gm())) continue;
       const cur = ord[c.turn]?.t;
-      ord.push({ t: r.d.tok, i: R.int(r.d.total) });
-      ord.sort((a, b) => b.i - a.i);
+      const ini = R.int(r.d.total);
+      const at = ord.findIndex((o) => o.i < ini); // entra no lugar da iniciativa dele, sem mexer na ordem que o Mestre arrumou
+      ord.splice(at < 0 ? ord.length : at, 0, { t: r.d.tok, i: ini });
       c.turn = Math.max(0, ord.findIndex((o) => o.t === cur));
       changed = true;
     }
@@ -397,6 +421,18 @@ function mount(root, api) {
     return [...real, ...(legacy ? [{ k: 'rpgm', id: MAIN, name: 'Campanha principal', sys: 'd2t', desc: 'A mesa que já existia neste servidor.', pl: [], synthetic: true }] : [])];
   };
   T.canSeeCp = (c) => T.isGm() || !(c.pl && c.pl.length) || c.pl.includes(me.id);
+  // Campanha aberta ou fechada: o Mestre libera para os jogadores (op) ou fecha para arrumar a mesa sozinho.
+  // O jogador só entra com a campanha liberada e o Mestre online. O Mestre entra sempre.
+  T.cpOpen = (c) => !!c && c.op === true;
+  T.cpWhyNot = (c) => (T.isGm() ? '' : !api.gmOnline() ? 'O Mestre não está online' : !T.cpOpen(c) ? 'Fechada pelo Mestre' : '');
+  T.canEnter = (c) => !!c && T.canSeeCp(c) && !T.cpWhyNot(c);
+  T.setOpen = (c, op) => {
+    if (!T.isGm() || !c) return;
+    api.put({ k: 'rpgm', id: c.id, name: c.name, sys: c.sys, desc: c.desc || '', pl: c.pl || [], ts: c.ts || Date.now(), op: !!op });
+    api.toast(op ? `"${c.name}" liberada para os jogadores` : `"${c.name}" fechada: só você entra`);
+    renderTop();
+    if (S.lobby) T.renderLobby(body);
+  };
   T.cp = () => T.campaigns().find((c) => c.id === S.cp) || null;
   T.cpName = () => T.cp()?.name || 'Campanha';
 
@@ -409,6 +445,7 @@ function mount(root, api) {
   T.enter = (id) => {
     const cp = T.campaigns().find((c) => c.id === id);
     if (!cp || !T.canSeeCp(cp)) return api.toast('Você não está nesta campanha');
+    if (!T.canEnter(cp)) return api.toast(T.cpWhyNot(cp) || 'Você não está nesta campanha');
     if (cp.synthetic && T.isGm()) api.put({ k: 'rpgm', id: MAIN, name: cp.name, sys: cp.sys, desc: cp.desc, pl: [], ts: Date.now() }); // vira uma campanha de verdade
     resetSession();
     S.cp = id;
@@ -444,7 +481,7 @@ function mount(root, api) {
   const autoEnter = () => {
     if (!S.lobby || S.picked || T.isGm()) return;
     const mine = T.campaigns().filter((c) => T.canSeeCp(c));
-    if (mine.length === 1) T.enter(mine[0].id);
+    if (mine.length === 1 && T.canEnter(mine[0])) T.enter(mine[0].id);
   };
 
   // ------------------------------------------------------------ tela
@@ -470,6 +507,7 @@ function mount(root, api) {
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.isGm() && h('span', 'rt-badge gm', ic('crown'), 'Mestre'),
+        cp && T.isGm() && h('button', { class: 'rt-opchip' + (T.cpOpen(cp) ? ' open' : ''), title: T.cpOpen(cp) ? 'Os jogadores podem entrar. Clique para fechar a campanha e ficar sozinho na mesa.' : 'Fechada: só você está na mesa. Clique para liberar a entrada dos jogadores.', onclick: () => T.setOpen(cp, !T.cpOpen(cp)) }, ic(T.cpOpen(cp) ? 'eye' : 'eye-off'), T.cpOpen(cp) ? 'Aberta aos jogadores' : 'Fechada'),
         cp && h('button', { class: 'rt-cpchip', title: 'Trocar de campanha', onclick: T.openLobby }, ic('users'), h('b', null, cp.name), h('small', null, T.sys ? `${T.sys.name}` : '')),
         cp && c && h('button', { class: 'rt-mechip', title: 'Abrir a minha ficha', onclick: () => ((S.cid = c.id), T.go('ficha')) },
           h('b', null, c.d.name || 'Sem nome'),
@@ -776,7 +814,9 @@ function mount(root, api) {
       return refreshSel();
     }
     e.preventDefault();
-    const can = T.canCtl(tok);
+    const own = T.canCtl(tok);
+    const can = T.canMove(tok);
+    let warned = false;
     const start = toMap(e);
     const off = { x: start.x - tok.x, y: start.y - tok.y };
     let dragging = false;
@@ -788,14 +828,21 @@ function mount(root, api) {
       return { x: R.clamp(Math.round(p.x - off.x), 0, (m.cols || 30) - sz), y: R.clamp(Math.round(p.y - off.y), 0, (m.rows || 20) - sz) };
     };
     const move = (ev) => {
-      if (!can) return;
       const p = toMap(ev);
+      if (!can) {
+        if (own && !warned && Math.hypot(p.x - start.x, p.y - start.y) >= 0.2) {
+          warned = true;
+          api.toast(combat().on ? 'Em combate cada um se move na sua vez da iniciativa' : 'Você não pode mover este token');
+        }
+        return;
+      }
       if (!dragging && Math.hypot(p.x - start.x, p.y - start.y) < 0.2) return;
       dragging = true;
       tokEl.classList.add('drag');
       const c = cellOf(ev);
       tokEl.style.left = c.x * CELL + 'px';
       tokEl.style.top = c.y * CELL + 'px';
+      tokEl.classList.toggle('blocked', !T.isFree(c.x, c.y, tok.sz || 1, tok.id));
       const cells = Math.max(Math.abs(c.x - tok.x), Math.abs(c.y - tok.y));
       const sz = (tok.sz || 1) / 2;
       const inf = T.info(tok);
@@ -806,17 +853,20 @@ function mount(root, api) {
     const up = (ev) => {
       tokEl.removeEventListener('pointermove', move);
       tokEl.removeEventListener('pointerup', up);
-      tokEl.classList.remove('drag');
+      tokEl.classList.remove('drag', 'blocked');
       M.ruler.hidden = true;
       if (dragging) {
         const c = cellOf(ev);
-        if (c.x !== tok.x || c.y !== tok.y) {
+        if ((c.x !== tok.x || c.y !== tok.y) && !T.isFree(c.x, c.y, tok.sz || 1, tok.id)) {
+          api.toast('Esse quadrado já está ocupado');
+          syncTokens();
+        } else if (c.x !== tok.x || c.y !== tok.y) {
           markUsed(tok.id, 'mov', Math.max(Math.abs(c.x - tok.x), Math.abs(c.y - tok.y)) * R.CELL_M);
           T.putTok(tok, c);
         } else syncTokens();
         return;
       }
-      if (ev.shiftKey || !can) S.target = S.target === tok.id ? '' : tok.id;
+      if (ev.shiftKey || !own) S.target = S.target === tok.id ? '' : tok.id;
       else S.actor = tok.id;
       if (S.target === S.actor) S.target = '';
       refreshSel();
@@ -854,7 +904,7 @@ function mount(root, api) {
         M.toks.set(inf.id, n);
       }
       if (!n.el.classList.contains('drag')) Object.assign(n.el.style, { left: inf.x * CELL + 'px', top: inf.y * CELL + 'px', width: inf.sz * CELL + 'px', height: inf.sz * CELL + 'px' });
-      n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canCtl(inf.tok) && 'mine'].filter(Boolean).join(' ');
+      n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canMove(inf.tok) && 'mine'].filter(Boolean).join(' ');
       // sprite: a imagem enviada (ficha ou token) ou o desenho do tipo da criatura
       const custom = inf.char ? inf.char.d.img : inf.tok.img;
       const want = custom || spriteUrl(inf.mon?.src || inf.name, { hero: !!inf.char, color: inf.color });
@@ -917,7 +967,7 @@ function mount(root, api) {
       for (const inf of mine) if (!ord.some((o) => o.t === inf.id)) kids.push(btn('rt-btn primary pulse', 'dices', 'Rolar iniciativa', () => T.rollInit(inf)));
       const curInf = T.info(api.get(T.curTok()));
       if (curInf && !gm && T.canCtl(curInf.tok)) kids.push(btn('rt-btn primary', 'check', 'Encerrar meu turno', () => api.send({ t: 'endturn', tok: curInf.id })));
-      if (gm) kids.push(btn('rt-btn primary', 'skip-forward', 'Próximo turno', T.nextTurn), btn('rt-btn ghost', 'x', 'Encerrar', T.endCombat));
+      if (gm) kids.push(btn('rt-btn ghost', 'pencil', 'Ordem', T.orderDialog, 'Mudar a ordem da iniciativa, incluir ou tirar alguém'), btn('rt-btn primary', 'skip-forward', 'Próximo turno', T.nextTurn), btn('rt-btn ghost', 'x', 'Encerrar', T.endCombat));
     }
     M.init.replaceChildren(...kids);
   }
@@ -1161,6 +1211,10 @@ function mount(root, api) {
             api.toast(cp ? 'O Mestre tirou você desta campanha' : 'Esta campanha foi apagada');
             return T.openLobby();
           }
+          if (!T.isGm() && !T.cpOpen(cp)) {
+            api.toast('O Mestre fechou a campanha para organizar a mesa');
+            return T.openLobby();
+          }
           renderTop();
         } else autoEnter();
       }
@@ -1200,11 +1254,24 @@ function mount(root, api) {
     },
     destroy() {
       clearTimeout(memTimer);
+      clearInterval(presTimer);
+      // o Mestre saiu da mesa: a campanha em que estava volta a ficar fechada
+      if (T.isGm() && S.cp) {
+        const c = T.cp();
+        if (c && T.cpOpen(c) && !c.synthetic) T.setOpen(c, false);
+      }
       root.classList.remove('rt');
       root.replaceChildren();
       M = null;
     },
   };
+  let gmSeen = api.gmOnline();
+  const presTimer = setInterval(() => {
+    const now = api.gmOnline();
+    if (now === gmSeen) return;
+    gmSeen = now;
+    if (S.lobby) T.renderLobby(body);
+  }, 2500);
   root.addEventListener('focusout', () => setTimeout(() => S.dirty && !root.contains(document.activeElement) && renderTab(), 50));
   renderTop();
   renderTab();

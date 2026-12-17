@@ -1890,3 +1890,34 @@ html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !i
 .rt-tok-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
 .rt-tok-body[data-n]:not([data-n=""])::after { z-index: 1; }
 .rt-prow .rt-inv-n { flex: 1 1 220px; min-width: 0; }
+
+/* call dentro da mesa de RPG */
+#rpgCall { flex: none; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); --thumb-h: 62px; min-height: 46px; }
+#rpgCall[hidden] { display: none; }
+body.rpg-open #rpgCall:not([hidden]) { display: flex; }
+#rpgCall .rc-head { flex: none; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+#rpgCall .strip { flex: 1; min-width: 0; align-items: center; padding-bottom: 0; }
+#rpgCall .rc-ctl { flex: none; display: flex; align-items: center; gap: 2px; }
+#rpgCall .rc-join { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+#rpgCall .rc-join select { min-width: 0; max-width: 220px; }
+#rpgCall .icon-btn.on { color: var(--danger, #f05454); }
+#rpgCall .thumb { cursor: default; background: var(--panel-2); align-items: start; padding-top: 6px; box-sizing: border-box; }
+#rpgCall .thumb.cam { padding-top: 0; }
+#rpgCall .thumb .avatar { width: 28px; height: 28px; font-size: 13px; }
+#rpgCall .thumb .tag { font-size: 10.5px; left: 4px; bottom: 4px; padding: 1px 6px; max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
+.thumb .rc-off-i { position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: #000b; color: #ff6b6b; }
+html.mobile #rpgCall { --thumb-h: 52px; padding: 4px 8px; gap: 6px; }
+html.mobile #rpgCall .rc-head b { display: none; }
+
+/* campanha aberta ou fechada, ordem da iniciativa e quadrado ocupado */
+.rt-opchip { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--danger, #f05454) 22%, var(--panel-2)); color: var(--text); font-weight: 600; font-size: 12.5px; }
+.rt-opchip.open { background: color-mix(in srgb, #3fbf7f 24%, var(--panel-2)); }
+.rt-opline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--danger, #f05454) 14%, var(--panel-2)); font-size: 12.5px; }
+.rt-opline.open { background: color-mix(in srgb, #3fbf7f 16%, var(--panel-2)); }
+.rt-opline span { flex: 1; min-width: 160px; }
+.rt-ordlist { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.rt-ordrow { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 10px; background: var(--panel-2); }
+.rt-ordrow.cur { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
+.rt-ordname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 0; background: none; text-align: left; color: var(--text); padding: 4px 2px; }
+.rt-ordname b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-tok.blocked .rt-tok-body { box-shadow: 0 0 0 3px #ff4d4d, 0 0 14px #ff4d4d; opacity: .65; }

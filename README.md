@@ -71,7 +71,10 @@ Clique numa célula para ouvir. `ns-lab.html?variantes` compara ajustes do DeepF
 O dono do servidor é o Mestre. Ao abrir a mesa ele vê a lista de **campanhas**: cada uma tem o seu **sistema de RPG**,
 os jogadores que participam (ou todos do servidor), o mundo, as fichas, os mapas e o diário. Dá para mestrar quantas
 campanhas quiser, cada uma com um grupo diferente. Quem joga só vê as campanhas em que o Mestre o colocou. O Mestre
-sempre escolhe a campanha ao abrir a mesa; o jogador só entra direto quando tem uma única campanha.
+sempre escolhe a campanha ao abrir a mesa. **Aberta ou fechada**: o Mestre libera a campanha para os jogadores ou a deixa
+fechada para organizar cenas e sessões sozinho (o botão fica na lista de campanhas e no topo da mesa). O jogador só entra
+numa campanha liberada e com o Mestre online; se o Mestre fechar ou sair da mesa, a campanha volta a ficar fechada. Quem
+tem uma única campanha liberada entra direto nela.
 
 - **Cenas e mapas**: cada cena tem a própria imagem de fundo, tamanho de grade, tokens e névoa. O Mestre troca de cena
   num clique e leva os personagens junto (ou não). Ao escolher a imagem do mapa, o Mestre vê uma **prévia com a grade**
@@ -80,6 +83,12 @@ sempre escolhe a campanha ao abrir a mesa; o jogador só entra direto quando tem
   enxergam em volta (raio em quadrados) e o mapa lembra o que já foi visto. Monstros em área coberta ficam fora da
   tela dos jogadores. O botão de pessoas na barra do mapa mostra ao Mestre **como os jogadores estão vendo** (névoa
   inteira e sem os monstros escondidos).
+- **Mapa e combate**: duas criaturas nunca dividem o mesmo quadrado (o token pode ocupar vários, conforme o tamanho). Ao
+  trocar de cena, o personagem que já está na cena nova não é duplicado. Apagar a ficha tira o token do mapa. Em combate
+  o jogador só move o personagem na vez dele na iniciativa; o Mestre move qualquer um e, em **Ordem**, muda a ordem,
+  dá a vez a alguém e inclui ou tira personagens e criaturas.
+- **Call na mesa**: a faixa no alto da mesa mostra quem está na call (com câmera), com os botões de microfone, áudio,
+  câmera e sair, e deixa entrar na call sem sair da mesa.
 - **Imagem do personagem**: o jogador escolhe a imagem, vê a prévia e ajusta zoom e posição. Ela aparece na ficha, no
   token do mapa e na lista de personagens da tela do Mestre.
 - **Gerador de encontros e tesouro** (aba Mestre): escolha jogadores, nível e dificuldade; o app sorteia criaturas do
