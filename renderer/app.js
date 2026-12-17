@@ -102,6 +102,7 @@ import {
   Flame,
   Wand2,
   Trophy,
+  CloudFog,
 } from 'lucide';
 
 // ============================================================ utilidades
@@ -224,6 +225,7 @@ const ICONS = {
   drum: Drum,
   eye: Eye,
   'eye-off': EyeOff,
+  'cloud-fog': CloudFog,
   file: FileIcon,
   loader: LoaderCircle,
   paperclip: Paperclip,
@@ -588,7 +590,7 @@ const newer = (a, b) => !b || a.v > b.v || (a.v === b.v && String(a.by) > String
 
 function validRec(r) {
   if (!r || typeof r !== 'object' || !KINDS.has(r.k) || typeof r.id !== 'string' || r.id.length > 80 || !Number.isFinite(r.v)) return false;
-  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgk' || r.k === 'rpgn' ? 16000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
+  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgn' ? 24000 : r.k === 'rpgk' ? 16000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
 }
 function seed() {
   merge(

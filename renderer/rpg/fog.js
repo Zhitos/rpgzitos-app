@@ -84,3 +84,34 @@ export function fogHidesToken(fc, tok) {
     }
   return true;
 }
+
+// Neblina paranormal: uma máscara só ("n"), na mesma forma das da névoa de guerra.
+// Guardada em cena.mist = { on, tint, dens, area, n, c, rit, val }
+export const mistPack = (base, cols, n) => ({ ...(base || {}), c: cols, n: fogEncode(n) });
+export const mistLoad = (mist, cols, rows) => fogLoad(mist, cols, rows, 'n');
+export const MIST_TINTS = { cinza: 'Cinza', sangue: 'Vermelha', energia: 'Roxa', morte: 'Esverdeada' };
+export const MIST_DENS = { 1: 'Leve', 2: 'Média', 3: 'Densa' };
+export const MIST_RIT = { none: 'Não muda nada', pe: 'Gasta mais PE', dt: 'Aumenta a DT', block: 'Impede conjurar' };
+export const mistClean = (m) => ({
+  on: !!m?.on,
+  tint: MIST_TINTS[m?.tint] ? m.tint : 'cinza',
+  dens: [1, 2, 3].includes(m?.dens | 0) ? m.dens | 0 : 2,
+  area: m?.area === 'paint' ? 'paint' : 'all',
+  rit: MIST_RIT[m?.rit] ? m.rit : 'none',
+  val: Math.max(1, Math.min(6, (m?.val | 0) || 2)),
+  c: Math.max(1, Math.min(200, (m?.c | 0) || 30)),
+  n: typeof m?.n === 'string' ? m.n : '',
+});
+// o token (quadrado x,y e tamanho sz) está dentro da neblina? Cena toda: sim. Pintada: algum quadrado dele está pintado.
+export function mistCovers(mc, tok) {
+  if (!mc?.on) return false;
+  if (mc.area !== 'paint') return true;
+  const sz = tok?.sz || 1;
+  for (let dy = 0; dy < sz; dy++)
+    for (let dx = 0; dx < sz; dx++) {
+      const x = (tok?.x | 0) + dx;
+      const y = (tok?.y | 0) + dy;
+      if (x >= 0 && y >= 0 && x < mc.cols && y < mc.rows && mc.n[y * mc.cols + x]) return true;
+    }
+  return false;
+}

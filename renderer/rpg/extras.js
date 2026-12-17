@@ -616,19 +616,54 @@ export function installExtras(T) {
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.on, onchange: (e) => set({ on: e.target.checked }) }), 'Névoa ligada nesta cena'),
       f.on && h('div', 'rt-row', h('label', null, 'Visão dos personagens (quadrados)'), T.stepper(fc.radius, (v) => set({ vis: R.clamp(v, 0, 12) }), '0 = só enxergam o que você revelar')),
       f.on && h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.mem, onchange: (e) => set({ mem: e.target.checked }) }), 'Lembrar o que já foi visto (fica escurecido)'),
-      f.on && compact && h('div', 'rt-row', seg([['reveal', 'Revelar'], ['cover', 'Cobrir']], S.fogMode, (v) => { S.fogMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      f.on && compact && note('Arraste no mapa para pintar. O pincel é em quadrados.'),
+      f.on && compact && S.tool !== 'fog' && btn('rt-chip', 'brush', 'Pintar a névoa no mapa', () => { S.tool = 'fog'; T.renderFogPanel(); }),
+      f.on && compact && S.tool === 'fog' && h('div', 'rt-row', seg([['reveal', 'Revelar'], ['cover', 'Cobrir']], S.fogMode, (v) => { S.fogMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
+      f.on && compact && S.tool === 'fog' && note('Arraste no mapa para pintar. O pincel é em quadrados.'),
       f.on && h('div', 'rt-row',
         btn('rt-chip', 'eye', 'Revelar tudo', () => T.putMasks(all(1), fc.m)),
         btn('rt-chip', 'eye-off', 'Cobrir tudo', () => T.putMasks(all(0), all(0))),
         f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0)))));
   };
+  // ------------------------------------------------------------ neblina paranormal
+  const TINT_SW = { cinza: '#c4c9d0', sangue: '#b2343c', energia: '#9660d6', morte: '#60aa80' };
+  T.mistControls = (compact) => {
+    const mc = T.mistCtx();
+    const set = (patch) => T.putMist({ ...T.mistRaw(), ...patch });
+    const seg = (items, cur, pick, cls = '') => h('div', 'rt-seg ' + cls, items.map(([v, l, extra]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v), title: extra?.title }, extra?.sw ? h('i', { class: 'rt-sw', style: { background: extra.sw } }) : null, l)));
+    const all = (v) => new Uint8Array(mc.cols * mc.rows).fill(v);
+    const ritNote = {
+      none: 'Os rituais funcionam como sempre. A neblina é só clima.',
+      pe: `Quem estiver na neblina gasta ${mc.val} PE a mais para conjurar. O Mestre pode conjurar do mesmo jeito.`,
+      dt: `Rituais conjurados de dentro da neblina ficam com +${mc.val} na DT: o paranormal está mais forte ali.`,
+      block: 'Ninguém consegue conjurar de dentro da neblina (o Mestre ainda pode, se precisar).',
+    }[mc.rit];
+    return h('div', 'rt-fogctl rt-mistctl',
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), 'Neblina ligada nesta cena'),
+      mc.on && h('div', 'rt-fld', h('label', null, 'Tom'), seg(Object.entries({ cinza: 'Cinza', sangue: 'Vermelha', energia: 'Roxa', morte: 'Esverdeada' }).map(([k, l]) => [k, l, { sw: TINT_SW[k] }]), mc.tint, (v) => set({ tint: v }), 'tints')),
+      mc.on && h('div', 'rt-fld', h('label', null, 'Densidade'), seg([[1, 'Leve'], [2, 'Média'], [3, 'Densa']], mc.dens, (v) => set({ dens: v }))),
+      mc.on && h('div', 'rt-fld', h('label', null, 'Onde fica'), seg([['all', 'Cena toda'], ['paint', 'Só onde eu pintar']], mc.area, (v) => { set({ area: v }); if (v === 'paint') T.openEnv?.('mist'); })),
+      mc.on && mc.area === 'paint' && compact && S.tool !== 'mist' && btn('rt-chip', 'brush', 'Pintar a neblina no mapa', () => { S.tool = 'mist'; T.renderFogPanel(); }),
+      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && h('div', 'rt-row', seg([['add', 'Adicionar'], ['erase', 'Apagar']], S.mistMode || 'add', (v) => { S.mistMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
+      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde a neblina fica.'),
+      mc.on && mc.area === 'paint' && h('div', 'rt-row', btn('rt-chip', 'cloud-fog', 'Cobrir o mapa todo', () => T.putMistMask(all(1))), btn('rt-chip', 'x', 'Limpar tudo', () => T.putMistMask(all(0)))),
+      mc.on && T.sysx && h('div', 'rt-fld rt-mist-rit',
+        h('label', null, 'Rituais dentro da neblina'),
+        seg(Object.entries({ none: 'Não muda', pe: 'Mais PE', dt: 'DT maior', block: 'Impede' }), mc.rit, (v) => set({ rit: v })),
+        (mc.rit === 'pe' || mc.rit === 'dt') && h('div', 'rt-row', h('span', 'muted', mc.rit === 'pe' ? 'PE a mais' : 'Bônus na DT'), T.stepper(mc.val, (v) => set({ val: R.clamp(v, 1, 6) }))),
+        note(ritNote)),
+      note('Todos veem a neblina. Ela só mexe nos rituais se você escolher acima.'));
+  };
   T.fogSection = () =>
-    h('section', 'rt-sec', h('h3', null, 'Névoa de guerra'),
-      note('Cobre o mapa da cena ativa. Você enxerga tudo (a névoa aparece fraca para você). Os jogadores só veem o que você revelar ou o que os personagens enxergam. Monstros em área coberta ficam fora da tela dos jogadores.'),
-      T.fogControls(false),
-      btn('rt-btn ghost', 'brush', 'Pintar a névoa no mapa', () => { S.tool = 'fog'; T.go('mesa'); }),
-      note('Escondido é só na tela: o RPGzitos não tem servidor, então os dados passam entre os apps. Serve para a mesa de amigos, não para impedir quem queira fuçar.'));
+    h('div', 'rt-envsecs',
+      h('section', 'rt-sec', h('h3', null, 'Névoa de guerra'),
+        note('Cobre o mapa da cena ativa. Você enxerga tudo (a névoa aparece fraca para você). Os jogadores só veem o que você revelar ou o que os personagens enxergam. Monstros em área coberta ficam fora da tela dos jogadores.'),
+        T.fogControls(false),
+        btn('rt-btn ghost', 'brush', 'Pintar a névoa no mapa', () => { T.openEnv?.('fog'); S.tool = 'fog'; T.go('mesa'); }),
+        note('Escondido é só na tela: o RPGzitos não tem servidor, então os dados passam entre os apps. Serve para a mesa de amigos, não para impedir quem queira fuçar.')),
+      h('section', 'rt-sec', h('h3', null, 'Neblina paranormal'),
+        note('Uma camada de neblina animada sobre o mapa, que todos veem. Pode ficar junto com a névoa de guerra. É um clima da cena: o Mestre escolhe se ela também mexe nos rituais.'),
+        T.mistControls(false),
+        btn('rt-btn ghost', 'cloud-fog', 'Abrir o menu do mapa', () => { T.openEnv?.(T.mistCtx().on && T.mistCtx().area === 'paint' ? 'mist' : ''); T.go('mesa'); })));
 
   // ------------------------------------------------------------ gerador de encontros e tesouro
   T.genSection = () => {

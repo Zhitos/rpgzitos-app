@@ -106,5 +106,23 @@ ok(B.buildImport({ ...parsed.data, sys: 'dnd' }, { rid: R.rid, cleanChar: sys.cl
 const one = B.packCharacter({ sys: 'd2t', d: c, imgKey: 'img:1' });
 const ci = B.buildCharacterImport(one, { cleanChar: sys.cleanChar, imgId: () => 'f:novoaaaaaaaaaaaaaaaaaaaa' });
 ok(ci.name === 'Aria' && ci.img === 'f:novoaaaaaaaaaaaaaaaaaaaa' && ci.on === false, 'ficha avulsa volta igual, sem estar "em uso"');
+
+// --- neblina paranormal
+const FG = await import(P + 'fog.js');
+{
+  const cols = 10, rows = 6;
+  const mc0 = FG.mistClean({ on: 1, tint: 'xx', dens: 9, area: 'zz', rit: 'nada', val: 99, n: 5 });
+  ok(mc0.on === true && mc0.tint === 'cinza' && mc0.dens === 2 && mc0.area === 'all' && mc0.rit === 'none' && mc0.val === 6 && mc0.n === '', 'neblina: valores inválidos voltam ao padrão');
+  const n = new Uint8Array(cols * rows);
+  n[2 * cols + 3] = 1;
+  const packed = FG.mistPack({ on: true }, cols, n);
+  const mc = { ...FG.mistClean({ ...packed, area: 'paint' }), cols, rows };
+  mc.n = FG.mistLoad(packed, cols, rows);
+  ok(mc.n[2 * cols + 3] === 1 && mc.n.reduce((a, b) => a + b, 0) === 1, 'neblina: máscara vai e volta');
+  ok(FG.mistCovers(mc, { x: 3, y: 2, sz: 1 }) && !FG.mistCovers(mc, { x: 4, y: 2, sz: 1 }), 'neblina pintada cobre só o quadrado pintado');
+  ok(FG.mistCovers(mc, { x: 2, y: 1, sz: 2 }), 'token grande cobre se algum quadrado dele está na neblina');
+  ok(FG.mistCovers({ ...mc, area: 'all' }, { x: 9, y: 5, sz: 1 }), 'neblina da cena toda cobre qualquer token');
+  ok(!FG.mistCovers({ ...mc, on: false, area: 'all' }, { x: 1, y: 1, sz: 1 }), 'neblina desligada não cobre');
+}
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);

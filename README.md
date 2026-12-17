@@ -99,6 +99,12 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   enxergam em volta (raio em quadrados) e o mapa lembra o que já foi visto. Monstros em área coberta ficam fora da
   tela dos jogadores. O botão de pessoas na barra do mapa mostra ao Mestre **como os jogadores estão vendo** (névoa
   inteira e sem os monstros escondidos).
+- **Neblina paranormal**: uma camada de neblina animada sobre o mapa da cena, que todos veem, para o clima de uma cena
+  paranormal. O Mestre escolhe o tom (cinza, vermelha, roxa ou esverdeada), a densidade (leve, média ou densa) e onde ela
+  fica: a cena toda ou só onde pintar. Ela pode ficar ligada **junto com a névoa de guerra**. No sistema Ordem Paranormal
+  o Mestre também decide se ela muda os rituais de quem está dentro dela: nada, gasta mais PE, aumenta a DT ou impede de
+  conjurar (o Mestre sempre pode). Tudo isso fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba
+  Mestre.
 - **Mapa e combate**: duas criaturas nunca dividem o mesmo quadrado (o token pode ocupar vários, conforme o tamanho). Ao
   trocar de cena, o personagem que já está na cena nova não é duplicado. Apagar a ficha tira o token do mapa. Em combate
   o jogador só move o personagem na vez dele na iniciativa; o Mestre move qualquer um e, em **Ordem**, muda a ordem,
