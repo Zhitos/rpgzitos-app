@@ -127,22 +127,36 @@ export function installRolls(T, hooks, V, U) {
   };
 
   // ------------------------------------------------------------ conjurar
+  // estado da membrana do lugar de quem conjura: o que ele permite, o custo certo e o que impede
+  const membRit = (inf, r, form) => {
+    const mem = T.mistFx?.(inf) || null;
+    const out = { mem, cost: O.ritualCost(r, form), problems: [], notes: [], verOk: !!r.ver };
+    if (!mem) return out;
+    if (mem.block) out.problems.push(`Membrana ${mem.n}: não dá para usar rituais aqui`);
+    if (mem.maxCirc && r.ci > mem.maxCirc) out.problems.push(`Membrana ${mem.n}: só rituais até o ${mem.maxCirc}º círculo`);
+    if (mem.noForms && form) out.problems.push(`Membrana ${mem.n}: sem as formas discente e verdadeira`);
+    if (mem.verFree) {
+      out.verOk = true;
+      if (form === 'ver') { out.cost = O.ritualCost(r, ''); out.notes.push('Membrana Arruinada: forma verdadeira sem PE adicional e sem requisitos'); }
+    }
+    return out;
+  };
   hooks.cast = (c, inf, r, form = '') => {
     const cur = T.charById(c.id)?.d || c.d;
     const der = O.derive(cur);
-    const mist = T.mistFx?.(inf);
-    if (mist?.mode === 'block' && !gm()) return api.toast(mist.msg);
-    const cost = O.ritualCost(r, form) + (mist?.mode === 'pe' ? mist.val : 0);
+    const mr = membRit(inf, r, form);
+    if (mr.problems.length && !gm()) return api.toast(mr.problems[0]);
+    const cost = mr.cost;
     if (cost > cur.pm) return api.toast(`PE insuficiente: ${r.n} custa ${cost} e você tem ${cur.pm}`);
     if (cost > der.lim && !gm()) return api.toast(`${r.n} custa ${cost} PE, mas o seu limite por turno é ${der.lim}`);
-    const dt = O.ritualDt(cur, der, r) + (mist?.mode === 'dt' ? mist.val : 0);
+    const dt = O.ritualDt(cur, der, r);
     const form2 = form === 'dis' ? 'Discente' : form === 'ver' ? 'Verdadeiro' : 'Padrão';
     const left = cur.pm - cost;
     const d = {
       t: 'abil', who: inf?.name || cur.name, tok: inf?.id, label: r.n, sub: `Ritual · ${r.ci}º círculo · ${O.ritualElems(r)}${form ? ' · ' + form2 : ''}`, cost, costL: 'PE',
       rit: { ci: r.ci, el: (r.el || []).slice(0, 4), form, dt, left, sk: resistOf(r.re), ...ritualSymSrc(r) },
     };
-    d.text = [`DT ${dt}${r.re ? ' · ' + r.re : ''}`, mist && mist.mode !== 'block' ? mist.msg : '', [r.ex, r.al, r.tg, r.du].filter(Boolean).join(' · '), r.x].filter(Boolean).join('\n').slice(0, 900);
+    d.text = [`DT ${dt}${r.re ? ' · ' + r.re : ''}`, mr.notes[0] || (mr.mem && !mr.mem.lawless ? `Membrana ${mr.mem.n}` : ''), [r.ex, r.al, r.tg, r.du].filter(Boolean).join(' · '), r.x].filter(Boolean).join('\n').slice(0, 900);
     T.putChar(c, { ...cur, pm: left });
     if (inf) T.markUsed?.(inf.id, 'std');
     T.log(d, S.secret);
@@ -158,33 +172,34 @@ export function installRolls(T, hooks, V, U) {
     const draw = () => {
       const cur = T.charById(c.id)?.d || c.d;
       const der = O.derive(cur);
-      const mist = T.mistFx?.(inf);
-      const cost = O.ritualCost(r, form) + (mist?.mode === 'pe' ? mist.val : 0);
-      const dt = O.ritualDt(cur, der, r) + (mist?.mode === 'dt' ? mist.val : 0);
+      const mr = membRit(inf, r, form);
+      const mist = mr.mem;
+      const cost = mr.cost;
+      const dt = O.ritualDt(cur, der, r);
       const left = cur.pm - cost;
       const maxC = O.maxCircle(cur);
       const problems = [];
       if (cost > cur.pm) problems.push(`PE insuficiente: faltam ${cost - cur.pm}`);
       if (cost > der.lim && !gm()) problems.push(`Passa do seu limite de ${der.lim} PE por turno`);
-      if (mist?.mode === 'block' && !gm()) problems.push(mist.msg);
       const warns = [];
-      if (mist?.mode === 'block' && gm()) warns.push('Neblina paranormal: os jogadores não conseguiriam conjurar aqui, mas o Mestre pode');
-      if (r.ci > maxC) warns.push(`Círculo acima do que você lança (${maxC}º)`);
-      const forms = [['', 'Padrão'], r.dis ? ['dis', 'Discente'] : null, r.ver ? ['ver', 'Verdadeiro'] : null].filter(Boolean);
+      if (gm()) warns.push(...mr.problems.map((p) => p + ' (o Mestre pode, se precisar)'));
+      else problems.push(...mr.problems);
+      if (r.ci > maxC && !(mist?.verFree && form === 'ver')) warns.push(`Círculo acima do que você lança (${maxC}º)`);
+      const forms = [['', 'Padrão'], r.dis ? ['dis', 'Discente'] : null, r.ver || mist?.verFree ? ['ver', 'Verdadeiro'] : null].filter(Boolean);
       const pct = (n) => Math.max(0, Math.min(100, (100 * n) / Math.max(1, cur.pmMax)));
       put(box,
         h('div', { class: 'op-cast-top', style: { '--c': O.ELEM[r.el?.[0]]?.c || '#6e0a0f' } },
           h('div', 'op-cast-sym', symNode(ritualSymSrc(r).sym, r.symu, r.el?.[0], r.n)),
           h('div', 'op-cast-id', h('b', null, r.n), h('div', 'op-rit-tags', h('span', 'op-circ', `${ROMAN[r.ci]}º círculo`), V.elems(r.el || []), V.srcTag(r)))),
-        h('div', 'op-cast-forms', forms.map(([id, l]) => h('button', { type: 'button', class: 'op-cf' + (form === id ? ' on' : ''), onclick: () => { form = id; draw(); } }, h('b', null, l), h('small', null, `${O.ritualCost(r, id) + (mist?.mode === 'pe' ? mist.val : 0)} PE`)))),
+        h('div', 'op-cast-forms', forms.map(([id, l]) => h('button', { type: 'button', class: 'op-cf' + (form === id ? ' on' : ''), onclick: () => { form = id; draw(); } }, h('b', null, l), h('small', null, `${membRit(inf, r, id).cost} PE`)))),
         h('div', 'op-cast-nums',
-          h('div', 'op-cast-dt', h('small', null, 'DT'), h('b', null, dt), mist?.mode === 'dt' ? h('em', null, `neblina +${mist.val}`) : dt !== der.dt ? h('em', null, 'afinidade +2') : null),
+          h('div', 'op-cast-dt', h('small', null, 'DT'), h('b', null, dt), dt !== der.dt ? h('em', null, 'afinidade +2') : null),
           h('div', 'op-cast-pe',
             h('div', 'op-cast-pe-t', h('span', null, 'Esforço'), h('b', null, `${cur.pm} → ${Math.max(0, left)}`), h('small', null, ` de ${cur.pmMax}`)),
             h('div', { class: 'op-cast-bar' + (problems.length ? ' bad' : '') }, h('i', { class: 'keep', style: { width: pct(Math.max(0, left)) + '%' } }), h('i', { class: 'spend', style: { left: pct(Math.max(0, left)) + '%', width: pct(Math.min(cost, cur.pm) ) + '%' } })),
             h('small', 'muted', `Limite de ${der.lim} PE por turno`))),
         h('div', 'op-cast-meta', [r.ex && `Execução: ${r.ex}`, r.al && `Alcance: ${r.al}`, r.tg, r.du && `Duração: ${r.du}`, r.re && `Resistência: ${r.re}`].filter(Boolean).map((t) => h('span', null, t))),
-        mist && mist.mode !== 'block' ? h('div', 'op-cast-mist', ic('cloud-fog'), mist.msg) : null,
+        mist && !mist.lawless ? h('div', 'op-cast-mist', ic('cloud-fog'), h('b', null, `Membrana ${mist.n}`), h('span', null, mr.notes[0] || mist.short)) : mist ? h('div', 'op-cast-mist', ic('cloud-fog'), h('b', null, 'Membrana Rompida'), h('span', null, 'Sem regras aqui: o Mestre decide o que acontece com o ritual.')) : null,
         h('div', 'op-cast-x', T.prose(r.x || '')),
         problems.map((p) => h('div', 'op-cast-bad', ic('x'), p)),
         warns.map((p) => h('div', 'op-cast-warn', p)),

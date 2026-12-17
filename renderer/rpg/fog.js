@@ -85,23 +85,31 @@ export function fogHidesToken(fc, tok) {
   return true;
 }
 
-// Neblina paranormal: uma máscara só ("n"), na mesma forma das da névoa de guerra.
-// Guardada em cena.mist = { on, tint, dens, area, n, c, rit, val }
+// Neblina paranormal = estado da membrana. Uma cena guarda cena.mist = { on, lvl, area, rules, n, c }
+//   lvl 0..4: Intacta (sem neblina), Estável, Danificada, Arruinada, Rompida; quanto pior, mais neblina cinza
+//   area "all": a cena toda; "paint": só os quadrados da máscara "n" (mesma forma das máscaras da névoa de guerra)
+//   rules: o estado muda os rituais e as criaturas de quem está dentro (só no sistema com regras)
+export const MEMB = [
+  { n: 'Intacta', mo: 0, short: 'Sem neblina. Nenhuma criatura paranormal invade e não dá para usar rituais.', block: true },
+  { n: 'Estável', mo: 0.3, short: 'Só criaturas fracas (como Zumbi de Sangue). Rituais até o 3º círculo, sem as formas discente e verdadeira.', maxCirc: 3, noForms: true },
+  { n: 'Danificada', mo: 0.52, short: 'Qualquer criatura e qualquer ritual, de qualquer círculo, com as formas discente e verdadeira.' },
+  { n: 'Arruinada', mo: 0.74, short: 'Criaturas ganham +10 nos testes de ataque e +2 dados de dano do mesmo tipo. Todos os rituais saem na forma verdadeira, sem PE adicional e sem requisitos.', verFree: true, buff: true },
+  { n: 'Rompida', mo: 0.92, short: 'Estado hipotético: no local tocado direto pelo Outro Lado não existem regras. O Mestre decide tudo.', lawless: true },
+];
 export const mistPack = (base, cols, n) => ({ ...(base || {}), c: cols, n: fogEncode(n) });
 export const mistLoad = (mist, cols, rows) => fogLoad(mist, cols, rows, 'n');
-export const MIST_TINTS = { cinza: 'Cinza', sangue: 'Vermelha', energia: 'Roxa', morte: 'Esverdeada' };
-export const MIST_DENS = { 1: 'Leve', 2: 'Média', 3: 'Densa' };
-export const MIST_RIT = { none: 'Não muda nada', pe: 'Gasta mais PE', dt: 'Aumenta a DT', block: 'Impede conjurar' };
-export const mistClean = (m) => ({
-  on: !!m?.on,
-  tint: MIST_TINTS[m?.tint] ? m.tint : 'cinza',
-  dens: [1, 2, 3].includes(m?.dens | 0) ? m.dens | 0 : 2,
-  area: m?.area === 'paint' ? 'paint' : 'all',
-  rit: MIST_RIT[m?.rit] ? m.rit : 'none',
-  val: Math.max(1, Math.min(6, (m?.val | 0) || 2)),
-  c: Math.max(1, Math.min(200, (m?.c | 0) || 30)),
-  n: typeof m?.n === 'string' ? m.n : '',
-});
+export const mistClean = (m) => {
+  const old = [1, 2, 3].includes(m?.dens | 0) ? m.dens | 0 : 1; // a 1.3.3 guardava "densidade"
+  const lvl = m?.lvl != null ? Math.max(0, Math.min(4, m.lvl | 0)) : old;
+  return {
+    on: !!m?.on,
+    lvl,
+    area: m?.area === 'paint' ? 'paint' : 'all',
+    rules: m?.rules != null ? !!m.rules : m?.rit ? m.rit !== 'none' : true,
+    c: Math.max(1, Math.min(200, (m?.c | 0) || 30)),
+    n: typeof m?.n === 'string' ? m.n : '',
+  };
+};
 // o token (quadrado x,y e tamanho sz) está dentro da neblina? Cena toda: sim. Pintada: algum quadrado dele está pintado.
 export function mistCovers(mc, tok) {
   if (!mc?.on) return false;

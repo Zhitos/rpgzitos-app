@@ -14,7 +14,7 @@ import * as R from './rules.js';
 import { installPanels } from './panels.js';
 import { spriteUrl } from './sprites.js';
 import { systemOf } from './systems.js';
-import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, mistPack, mistLoad, mistClean, mistCovers } from './fog.js';
+import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, mistPack, mistLoad, mistClean, mistCovers, MEMB } from './fog.js';
 import { installExtras } from './extras.js';
 import { installOp } from './op/index.js';
 
@@ -154,15 +154,14 @@ function mount(root, api) {
     return (mcCache = { ...f, cols, rows, n: mistLoad(f, cols, rows) });
   };
   T.putMistMask = (n) => T.putMist(mistPack(T.mistRaw(), T.mistCtx().cols, n));
-  // a neblina muda o ritual de quem está dentro dela? (só campanhas com sistema, e só se o Mestre escolheu)
+  // regras do estado da membrana para quem está dentro dela (só campanhas com sistema, e só se o Mestre deixou as regras ligadas)
   T.mistFx = (inf) => {
     const mc = T.mistCtx();
-    if (!T.sysx || !mc.on || mc.rit === 'none') return null;
+    if (!T.sysx || !mc.on || !mc.rules) return null;
     if (!mistCovers(mc, inf?.tok || inf)) return null;
-    const msg = { pe: `Neblina paranormal: +${mc.val} PE`, dt: `Neblina paranormal: +${mc.val} na DT`, block: 'Neblina paranormal: não dá para conjurar aqui' }[mc.rit];
-    return { mode: mc.rit, val: mc.val, msg };
+    return { lvl: mc.lvl, ...MEMB[mc.lvl] };
   };
-  T.mistIn = (tok) => mistCovers(T.mistCtx(), tok);
+  T.mistIn = (tok) => T.mistCtx().lvl > 0 && mistCovers(T.mistCtx(), tok);
   T.putMasks = (b, m) => T.putFog(fogPack(T.fogRaw(), T.fogCtx().cols, b, m));
   // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
   T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
@@ -727,15 +726,16 @@ function mount(root, api) {
     syncTokens();
   }
   // neblina paranormal: uma camada animada, recortada pela máscara pintada (ou inteira, se vale a cena toda)
-  const MIST_RGB = { cinza: '196,201,208', sangue: '178,52,60', energia: '150,96,214', morte: '96,170,128' };
   function drawMist(draft) {
     if (!M?.mist) return;
     const mc = draft ? { ...T.mistCtx(), n: draft.n } : T.mistCtx();
-    M.mist.hidden = !mc.on;
-    if (!mc.on) return;
+    // Intacta não tem neblina; enquanto o Mestre pinta, ele vê uma prévia fraca de onde fica
+    const preview = mc.lvl === 0 && S.tool === 'mist' && T.isGm() && !T.viewAsPlayer();
+    M.mist.hidden = !mc.on || (mc.lvl === 0 && !preview);
+    if (M.mist.hidden) return;
     const { cols, rows } = mc;
-    Object.assign(M.mist.style, { width: cols * CELL + 'px', height: rows * CELL + 'px', '--mist': MIST_RGB[mc.tint] || MIST_RGB.cinza });
-    M.mist.className = `rt-mist d${mc.dens} t-${mc.tint}`;
+    Object.assign(M.mist.style, { width: cols * CELL + 'px', height: rows * CELL + 'px' });
+    M.mist.className = `rt-mist l${preview ? 1 : mc.lvl}${preview ? ' preview' : ''}`;
     if (mc.area !== 'paint') {
       M.mist.style.webkitMaskImage = M.mist.style.maskImage = 'none';
       return;
@@ -763,7 +763,7 @@ function mount(root, api) {
   T.drawMist = drawMist;
   function mistDown(e) {
     const mc = T.mistCtx();
-    if (!mc.on || mc.area !== 'paint') return api.toast('Ligue a neblina e escolha "Só onde eu pintar" no menu do mapa');
+    if (!mc.on || mc.area !== 'paint') return api.toast('Ligue o estado da membrana e escolha "Só onde eu pintar" no menu do mapa');
     const draft = { cols: mc.cols, rows: mc.rows, n: Uint8Array.from(mc.n) };
     const add = S.mistMode !== 'erase';
     const brush = (ev) => {

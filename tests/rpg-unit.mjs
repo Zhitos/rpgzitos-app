@@ -111,8 +111,13 @@ ok(ci.name === 'Aria' && ci.img === 'f:novoaaaaaaaaaaaaaaaaaaaa' && ci.on === fa
 const FG = await import(P + 'fog.js');
 {
   const cols = 10, rows = 6;
-  const mc0 = FG.mistClean({ on: 1, tint: 'xx', dens: 9, area: 'zz', rit: 'nada', val: 99, n: 5 });
-  ok(mc0.on === true && mc0.tint === 'cinza' && mc0.dens === 2 && mc0.area === 'all' && mc0.rit === 'none' && mc0.val === 6 && mc0.n === '', 'neblina: valores inválidos voltam ao padrão');
+  const mc0 = FG.mistClean({ on: 1, lvl: 9, area: 'zz', rules: 0, n: 5 });
+  ok(mc0.on === true && mc0.lvl === 4 && mc0.area === 'all' && mc0.rules === false && mc0.n === '', 'membrana: valores inválidos voltam ao padrão');
+  ok(FG.mistClean({}).lvl === 1 && FG.mistClean({}).rules === true && FG.mistClean({ lvl: -3 }).lvl === 0, 'membrana: padrão é Estável com regras ligadas; nível limitado de 0 a 4');
+  ok(FG.mistClean({ dens: 3, rit: 'none' }).lvl === 3 && FG.mistClean({ dens: 3, rit: 'none' }).rules === false, 'membrana: dados da 1.3.3 (densidade e regra) viram nível e regras');
+  ok(FG.MEMB.length === 5 && FG.MEMB.map((m) => m.n).join() === 'Intacta,Estável,Danificada,Arruinada,Rompida', 'membrana: cinco estados, da Intacta à Rompida');
+  ok(FG.MEMB[0].mo === 0 && FG.MEMB.every((m, i) => i === 0 || m.mo > FG.MEMB[i - 1].mo), 'membrana: Intacta sem neblina e a densidade só aumenta');
+  ok(FG.MEMB[0].block && FG.MEMB[1].maxCirc === 3 && FG.MEMB[1].noForms && FG.MEMB[3].verFree && FG.MEMB[3].buff && FG.MEMB[4].lawless, 'membrana: regras de cada estado');
   const n = new Uint8Array(cols * rows);
   n[2 * cols + 3] = 1;
   const packed = FG.mistPack({ on: true }, cols, n);

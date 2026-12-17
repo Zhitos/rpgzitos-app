@@ -65,11 +65,9 @@ const cleanMap = (m, imgId) => {
 };
 const cleanMist = (m) => ({
   on: !!m?.on,
-  tint: ['cinza', 'sangue', 'energia', 'morte'].includes(m?.tint) ? m.tint : 'cinza',
-  dens: num(m?.dens, 1, 3, 2),
+  lvl: num(m?.lvl, 0, 4, 1),
   area: m?.area === 'paint' ? 'paint' : 'all',
-  rit: ['none', 'pe', 'dt', 'block'].includes(m?.rit) ? m.rit : 'none',
-  val: num(m?.val, 1, 6, 2),
+  rules: m?.rules == null ? true : !!m.rules,
   c: num(m?.c, 1, 200, 30),
   n: b64(m?.n),
 });

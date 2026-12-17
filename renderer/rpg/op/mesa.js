@@ -190,6 +190,13 @@ export function installMesa(T) {
       type = w.tp;
       const pre = w.t === 'dist' ? 'Distância' : 'Corpo a corpo'; sub = (p) => `${pre} · ${p.dice.length}d20${p.worst ? ' (pior)' : ''}`;
     }
+    // membrana Arruinada: as criaturas de dentro dela ficam mais fortes
+    const mem = !att.char ? T.mistFx?.(att) : null;
+    if (mem?.buff) {
+      parts.push({ l: 'Membrana', v: 10 });
+      dd += 2;
+      notes.push('Membrana Arruinada: +10 no ataque e +2 dados de dano');
+    }
     const sit = tgt ? situation(att, tgt, all, { g: att.char ? w.g : w.t === 'dist' ? 'disp' : 'cc' }) : { dice: 0, def: 0, notes: [], miss: 0 };
     notes.push(...sit.notes);
     // gastos de PE e bônus escolhidos no painel (Ataque Especial e afins)

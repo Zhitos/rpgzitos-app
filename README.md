@@ -99,12 +99,15 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   enxergam em volta (raio em quadrados) e o mapa lembra o que já foi visto. Monstros em área coberta ficam fora da
   tela dos jogadores. O botão de pessoas na barra do mapa mostra ao Mestre **como os jogadores estão vendo** (névoa
   inteira e sem os monstros escondidos).
-- **Neblina paranormal**: uma camada de neblina animada sobre o mapa da cena, que todos veem, para o clima de uma cena
-  paranormal. O Mestre escolhe o tom (cinza, vermelha, roxa ou esverdeada), a densidade (leve, média ou densa) e onde ela
-  fica: a cena toda ou só onde pintar. Ela pode ficar ligada **junto com a névoa de guerra**. No sistema Ordem Paranormal
-  o Mestre também decide se ela muda os rituais de quem está dentro dela: nada, gasta mais PE, aumenta a DT ou impede de
-  conjurar (o Mestre sempre pode). Tudo isso fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba
-  Mestre.
+- **Neblina paranormal (estados da membrana)**: o estado da membrana da cena aparece como uma neblina cinza animada sobre
+  o mapa, que todos veem, e quanto pior o estado, mais densa ela fica: **Intacta** (sem neblina; nenhuma criatura
+  paranormal invade e não dá para usar rituais), **Estável** (só criaturas fracas; rituais até o 3º círculo, sem as formas
+  discente e verdadeira), **Danificada** (qualquer criatura e qualquer ritual, com todas as formas), **Arruinada**
+  (criaturas com +10 nos ataques e +2 dados de dano do mesmo tipo; todos os rituais saem na forma verdadeira, sem PE
+  adicional e sem requisitos) e **Rompida** (sem regras: o Mestre decide). O estado vale para a cena toda ou só onde o
+  Mestre pintar, e pode ficar ligado **junto com a névoa de guerra**. No sistema Ordem Paranormal as regras do estado são
+  aplicadas sozinhas nos rituais e nas criaturas de dentro dele (o Mestre sempre pode conjurar), e há uma chave para
+  deixar a neblina só como clima. Fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba Mestre.
 - **Mapa e combate**: duas criaturas nunca dividem o mesmo quadrado (o token pode ocupar vários, conforme o tamanho). Ao
   trocar de cena, o personagem que já está na cena nova não é duplicado. Apagar a ficha tira o token do mapa. Em combate
   o jogador só move o personagem na vez dele na iniciativa; o Mestre move qualquer um e, em **Ordem**, muda a ordem,

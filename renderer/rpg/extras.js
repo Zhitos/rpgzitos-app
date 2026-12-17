@@ -3,6 +3,7 @@
 import * as R from './rules.js';
 import * as B from './backup.js';
 import * as G from './gen.js';
+import { MEMB } from './fog.js';
 import { SYSTEMS, DEFAULT_SYSTEM, systemList, systemOf, systemTitle } from './systems.js';
 
 const MAX_IMG = 8 * 1024 * 1024;
@@ -624,34 +625,25 @@ export function installExtras(T) {
         btn('rt-chip', 'eye-off', 'Cobrir tudo', () => T.putMasks(all(0), all(0))),
         f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0)))));
   };
-  // ------------------------------------------------------------ neblina paranormal
-  const TINT_SW = { cinza: '#c4c9d0', sangue: '#b2343c', energia: '#9660d6', morte: '#60aa80' };
+  // ------------------------------------------------------------ neblina paranormal = estado da membrana
   T.mistControls = (compact) => {
     const mc = T.mistCtx();
     const set = (patch) => T.putMist({ ...T.mistRaw(), ...patch });
-    const seg = (items, cur, pick, cls = '') => h('div', 'rt-seg ' + cls, items.map(([v, l, extra]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v), title: extra?.title }, extra?.sw ? h('i', { class: 'rt-sw', style: { background: extra.sw } }) : null, l)));
+    const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
     const all = (v) => new Uint8Array(mc.cols * mc.rows).fill(v);
-    const ritNote = {
-      none: 'Os rituais funcionam como sempre. A neblina é só clima.',
-      pe: `Quem estiver na neblina gasta ${mc.val} PE a mais para conjurar. O Mestre pode conjurar do mesmo jeito.`,
-      dt: `Rituais conjurados de dentro da neblina ficam com +${mc.val} na DT: o paranormal está mais forte ali.`,
-      block: 'Ninguém consegue conjurar de dentro da neblina (o Mestre ainda pode, se precisar).',
-    }[mc.rit];
     return h('div', 'rt-fogctl rt-mistctl',
-      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), 'Neblina ligada nesta cena'),
-      mc.on && h('div', 'rt-fld', h('label', null, 'Tom'), seg(Object.entries({ cinza: 'Cinza', sangue: 'Vermelha', energia: 'Roxa', morte: 'Esverdeada' }).map(([k, l]) => [k, l, { sw: TINT_SW[k] }]), mc.tint, (v) => set({ tint: v }), 'tints')),
-      mc.on && h('div', 'rt-fld', h('label', null, 'Densidade'), seg([[1, 'Leve'], [2, 'Média'], [3, 'Densa']], mc.dens, (v) => set({ dens: v }))),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), 'Estado da membrana ligado nesta cena'),
+      mc.on && h('div', 'rt-fld', h('label', null, 'Estado da membrana'),
+        h('div', 'rt-memb', MEMB.map((m, i) => h('button', { type: 'button', class: 'rt-memb-b' + (mc.lvl === i ? ' on' : ''), onclick: () => set({ lvl: i }) },
+          h('i', { class: 'rt-memb-sw', style: { '--o': m.mo } }), h('b', null, m.n), h('small', null, m.short))))),
       mc.on && h('div', 'rt-fld', h('label', null, 'Onde fica'), seg([['all', 'Cena toda'], ['paint', 'Só onde eu pintar']], mc.area, (v) => { set({ area: v }); if (v === 'paint') T.openEnv?.('mist'); })),
-      mc.on && mc.area === 'paint' && compact && S.tool !== 'mist' && btn('rt-chip', 'brush', 'Pintar a neblina no mapa', () => { S.tool = 'mist'; T.renderFogPanel(); }),
+      mc.on && mc.area === 'paint' && compact && S.tool !== 'mist' && btn('rt-chip', 'brush', 'Pintar a membrana no mapa', () => { S.tool = 'mist'; T.renderFogPanel(); T.drawMist?.(); }),
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && h('div', 'rt-row', seg([['add', 'Adicionar'], ['erase', 'Apagar']], S.mistMode || 'add', (v) => { S.mistMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde a neblina fica.'),
+      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde o estado vale.'),
       mc.on && mc.area === 'paint' && h('div', 'rt-row', btn('rt-chip', 'cloud-fog', 'Cobrir o mapa todo', () => T.putMistMask(all(1))), btn('rt-chip', 'x', 'Limpar tudo', () => T.putMistMask(all(0)))),
-      mc.on && T.sysx && h('div', 'rt-fld rt-mist-rit',
-        h('label', null, 'Rituais dentro da neblina'),
-        seg(Object.entries({ none: 'Não muda', pe: 'Mais PE', dt: 'DT maior', block: 'Impede' }), mc.rit, (v) => set({ rit: v })),
-        (mc.rit === 'pe' || mc.rit === 'dt') && h('div', 'rt-row', h('span', 'muted', mc.rit === 'pe' ? 'PE a mais' : 'Bônus na DT'), T.stepper(mc.val, (v) => set({ val: R.clamp(v, 1, 6) }))),
-        note(ritNote)),
-      note('Todos veem a neblina. Ela só mexe nos rituais se você escolher acima.'));
+      mc.on && T.sysx && h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.rules, onchange: (e) => set({ rules: e.target.checked }) }), 'Aplicar as regras do estado (rituais e criaturas)'),
+      mc.on && T.sysx && note(mc.rules ? `${MEMB[mc.lvl].n}: ${MEMB[mc.lvl].short}` : 'As regras estão desligadas: a neblina é só clima, nada muda nos rituais nem nas criaturas.'),
+      note('Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
   };
   T.fogSection = () =>
     h('div', 'rt-envsecs',
@@ -660,8 +652,8 @@ export function installExtras(T) {
         T.fogControls(false),
         btn('rt-btn ghost', 'brush', 'Pintar a névoa no mapa', () => { T.openEnv?.('fog'); S.tool = 'fog'; T.go('mesa'); }),
         note('Escondido é só na tela: o RPGzitos não tem servidor, então os dados passam entre os apps. Serve para a mesa de amigos, não para impedir quem queira fuçar.')),
-      h('section', 'rt-sec', h('h3', null, 'Neblina paranormal'),
-        note('Uma camada de neblina animada sobre o mapa, que todos veem. Pode ficar junto com a névoa de guerra. É um clima da cena: o Mestre escolhe se ela também mexe nos rituais.'),
+      h('section', 'rt-sec', h('h3', null, 'Neblina paranormal (membrana)'),
+        note('O estado da membrana da cena aparece como neblina cinza sobre o mapa: Intacta (sem neblina), Estável, Danificada, Arruinada e Rompida, cada vez mais densa. Pode ficar junto com a névoa de guerra.'),
         T.mistControls(false),
         btn('rt-btn ghost', 'cloud-fog', 'Abrir o menu do mapa', () => { T.openEnv?.(T.mistCtx().on && T.mistCtx().area === 'paint' ? 'mist' : ''); T.go('mesa'); })));
 
