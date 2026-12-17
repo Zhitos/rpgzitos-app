@@ -28,7 +28,6 @@
     <button type="button" class="tool" id="tbAway" title="Ficar ausente"><i data-icon="moon"></i><span>Ausente</span></button>
     <span class="grow"></span>
     <button type="button" class="tool" id="tbRpg" data-rpg-session title="Mesa de RPG" hidden><i data-icon="dices"></i><span>Mesa RPG</span></button>
-    <button type="button" class="tool" id="tbBolao" title="Bolão do The Game Awards" hidden><i data-icon="trophy"></i><span>Bolão TGA</span></button>
     <button type="button" class="tool" id="tbFriends" title="Amigos e mensagens privadas"><i data-icon="users"></i><span>Amigos</span><span class="badge" data-friends-badge hidden></span></button>
     <button type="button" class="tool" id="tbInvite" title="Convidar amigos"><i data-icon="user-plus"></i><span>Convidar</span></button>
     <button type="button" class="tool" id="tbServer" title="Perfil do servidor"><i data-icon="server"></i><span>Servidor</span></button>
@@ -53,11 +52,12 @@
           <div class="group-sub" id="groupSub">1 online</div>
           <div class="group-desc" id="groupDesc" hidden></div>
         </div>
+        <div class="group-actions">
         <button class="icon-btn" id="btnRpg" data-rpg-session title="Mesa de RPG" hidden><i data-icon="dices"></i></button>
-        <button class="icon-btn" id="btnBolao" title="Bolão do The Game Awards" hidden><i data-icon="trophy"></i></button>
         <button class="icon-btn" id="btnFriends" title="Amigos e mensagens privadas"><i data-icon="users"></i><span class="badge dot-badge" data-friends-badge hidden></span></button>
         <button class="icon-btn" id="btnServer" title="Perfil do servidor"><i data-icon="settings"></i></button>
         <button class="icon-btn" id="btnInvite" title="Convidar amigos"><i data-icon="user-plus"></i></button>
+        </div>
       </div>
 
       <nav id="channels">
@@ -154,7 +154,6 @@
         <button class="tab" data-tab="chat"><i data-icon="message-square"></i>Chat<span class="badge" id="callBadge" hidden></span></button>
         <button class="tab" data-tab="music"><i data-icon="list-music"></i>Música</button>
         <button class="tab" data-tab="sounds"><i data-icon="drum"></i>Sons</button>
-        <button class="tab" data-tab="bolao" hidden><i data-icon="trophy"></i>TGA</button>
         <span class="tab-ink" id="tabInk"></span>
       </nav>
 
@@ -211,19 +210,6 @@
           <ul id="queue"></ul>
           <p class="hint" id="queueEmpty">A fila está vazia.</p>
         </div>
-      </section>
-
-      <section class="pane bol-pane" id="paneBolao" hidden>
-        <div class="bol-top">
-          <div class="bol-title"><b>Bolão · The Game Awards 2026</b><small class="muted" id="bolClock"></small></div>
-          <div class="bol-rank" id="bolRank"></div>
-          <div class="bol-bar">
-            <div class="bol-mode" role="group" aria-label="Modo"><button type="button" data-mode="vote">Votar</button><button type="button" data-mode="mark">Marcar vencedor</button></div>
-            <span class="muted small" id="bolInfo"></span>
-          </div>
-          <p class="muted small bol-hint" id="bolHint"></p>
-        </div>
-        <div class="bol-list" id="bolList"></div>
       </section>
 
       <section class="pane" id="paneSounds" hidden>
@@ -372,12 +358,6 @@
     </form>
   </dialog>
 
-  <dialog id="bolCall" class="bol-call">
-    <div class="bol-call-icon"><i data-icon="trophy"></i></div>
-    <h2>VOTE NO TGA</h2>
-    <p class="muted" id="bolCallSub"></p>
-    <menu><button class="ghost" data-later>Depois</button><button class="primary" data-go>Votar agora</button></menu>
-  </dialog>
   <dialog id="inviteDlg">
     <h2>Convidar amigos</h2>
     <p class="muted">Mande o app RPGzitos e este código. Quem tiver o código entra no grupo, então mande só para quem você confia.</p>

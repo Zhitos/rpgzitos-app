@@ -24,7 +24,7 @@ export function installPanels(T) {
   // ------------------------------------------------------------ janela por cima da mesa
   function modal(title, content, { wide } = {}) {
     const close = () => ov.remove();
-    const ov = h('div', { class: 'rt-ov', onpointerdown: (e) => e.target === ov && close() },
+    const ov = h('div', { class: 'rt-ov', onpointerdown: (e) => { if (e.target === ov) close(); } },
       h('div', 'rt-modal' + (wide ? ' wide' : ''), h('div', 'rt-modal-h', h('b', null, title), btn('rt-ib', 'x', null, close, 'Fechar')), content));
     T.root.append(ov);
     return { close, el: ov };
@@ -96,9 +96,10 @@ export function installPanels(T) {
     if (!c || !(gm || c.uid === me.id)) c = T.myChar() || list[0] || null;
     S.cid = c?.id || '';
     const head = h('div', 'rt-fhead',
+      c && h('button', { class: 'rt-porbtn', title: c.uid === me.id ? 'Trocar ou ajustar a imagem' : '', disabled: c.uid !== me.id, onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm && x.uid !== me.id ? ' — ' + T.userName(x.uid) : ''}${x.d.on ? ' ★' : ''}`)) : h('option', null, 'Nenhum personagem')),
       btn('rt-btn primary', 'plus', 'Novo personagem', () => wizard()),
-      c && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Trocar sprite' : 'Sprite do token', () => T.pickImage((id) => { T.putChar(c, { ...T.charById(c.id).d, img: id }); api.toast('Sprite trocado: veja no mapa'); T.renderTab(); }), 'Imagem que aparece no seu token no mapa'),
+      c && c.uid === me.id && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do personagem' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição (vale para a ficha e para o token no mapa)'),
       c && btn('rt-btn ghost', 'copy', 'Ficha em texto', () => sheetDialog(c), 'Copiar ou colar a ficha no modelo do Discord'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
       btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um personagem a partir de um arquivo de backup'),
@@ -258,7 +259,7 @@ export function installPanels(T) {
   // criar personagem: raça, classe e perícias da classe
   function wizard() {
     const D = T.D;
-    const st = { name: '', race: D.races.find((r) => r.n === 'Humano') || D.races[0], cls: D.classes[0], opt: 0, sk: ['', ''], free: { f: 3, a: 3, i: 3, v: 4 } };
+    const st = { name: '', race: D.races.find((r) => r.n === 'Humano') || D.races[0], cls: D.classes[0], opt: 0, sk: ['', ''], free: { f: 3, a: 3, i: 3, v: 4 }, pic: null };
     const box = h('div', 'rt-wiz');
     const classSkills = (cl) => {
       const out = [];
@@ -284,7 +285,22 @@ export function installPanels(T) {
       const freeMax = Object.values(st.free).some((v) => v >= 5) ? 12 : 13;
       const freeOk = !st.race.free || (freeSum === freeMax && Object.values(st.free).every((v) => v >= 2));
       box.replaceChildren(
-        h('label', 'rt-f', h('span', null, 'Nome do personagem'), h('input', { class: 'rt-in', value: st.name, maxLength: 60, oninput: (e) => (st.name = e.target.value) })),
+        h('div', 'rt-row',
+          h('label', 'rt-f grow', h('span', null, 'Nome do personagem'), h('input', { class: 'rt-in', value: st.name, maxLength: 60, oninput: (e) => (st.name = e.target.value) })),
+          h('div', 'rt-picpick',
+            (() => {
+              const box = h('div', 'rt-por md' + (st.pic ? '' : ' empty'));
+              if (st.pic) { const i = h('img', { alt: '', draggable: false, src: st.pic.url }); T.applyAdj(i, st.pic); box.append(i); } else box.append(h('span', null, (st.name.trim()[0] || '?').toUpperCase()));
+              return box;
+            })(),
+            btn('rt-btn ghost', 'image', st.pic ? 'Mudar imagem' : 'Imagem (opcional)', () => T.imageEditor({
+              title: 'Imagem do personagem', src: st.pic?.url || null, adj: st.pic, canRemove: !!st.pic,
+              onSave: (r) => new Promise((ok) => {
+                if (r.remove || (!r.file && !st.pic)) { st.pic = null; draw(); return ok(); }
+                const done = (url) => { st.pic = { file: r.file || st.pic.file, url, iz: r.iz, ix: r.ix, iy: r.iy }; draw(); ok(); };
+                if (r.file) { const rd = new FileReader(); rd.onload = () => done(rd.result); rd.readAsDataURL(r.file); } else done(st.pic.url);
+              }),
+            })))),
         h('div', 'rt-wiz-2',
           h('div', null, h('h4', null, '1. Raça'), h('div', 'rt-wiz-list', D.races.map((r) => h('button', { class: 'rt-pick-i' + (r === st.race ? ' on' : ''), onclick: () => { st.race = r; draw(); } }, h('b', null, r.n), h('small', null, r.free ? '13 pontos para distribuir' : R.AT.map((a) => `${a.s} ${r.at[a.id]}`).join(' · ')))))),
           h('div', null, h('h4', null, '2. Classe'), h('div', 'rt-wiz-list', D.classes.map((cl) => h('button', { class: 'rt-pick-i' + (cl === st.cls ? ' on' : ''), onclick: () => { st.cls = cl; st.opt = 0; st.sk = ['', '']; draw(); } }, h('b', null, cl.n), h('small', null, cl.op.map((o) => Object.entries(o).map(([k, v]) => `${R.AT_BY[k].s} +${v}`).join(' e ')).join(' ou ')))))),
@@ -294,13 +310,14 @@ export function installPanels(T) {
         h('div', 'rt-row', h('span', null, `3. Perícias da classe (escolha ${st.cls.pick}):`), [0, 1].map((i) => h('select', { class: 'rt-sel', onchange: (e) => (st.sk[i] = e.target.value) }, h('option', { value: '' }, '—'), opts.map((s) => h('option', { value: s.id, selected: st.sk[i] === s.id }, s.n))))),
         h('div', 'rt-wiz-sum', h('b', null, 'Resultado: '), R.AT.map((a) => h('span', { class: 'rt-tag', style: { color: a.c } }, `${a.n} ${fin[a.id]}`)), h('span', 'rt-tag', 'PV 60 · PM 60'), h('span', 'rt-tag', `${D.money[1] || 400} moedas`), autoAb && h('span', 'rt-tag ok', 'Habilidade da raça: ' + autoAb.n)),
         h('p', 'muted', 'Depois, na ficha: distribua 25 pontos de perícia, escolha 4 habilidades e compre o equipamento.'),
-        btn('rt-btn primary', 'check', 'Criar personagem', () => {
+        btn('rt-btn primary', 'check', 'Criar personagem', async () => {
           if (!st.name.trim()) return api.toast('Dê um nome ao personagem');
           if (!freeOk) return api.toast(`Distribua exatamente ${freeMax} pontos, com 2 ou mais em cada atributo`);
           const d = R.newChar(st.name.trim());
           Object.assign(d, { player: me.name, race: st.race.n, cls: st.cls.n, opt: st.opt, at: fin, money: D.money[1] || 400, on: !T.myChars().some((x) => x.d.on), ab: autoAb ? [autoAb.n] : [] });
           for (const id of st.sk) if (id) d.sk[id] = (d.sk[id] || 0) + 1;
           const id = 'rpgc:' + R.rid(12);
+          if (st.pic) Object.assign(d, { img: await api.addFile(st.pic.file), iz: st.pic.iz, ix: st.pic.ix, iy: st.pic.iy });
           api.put({ k: 'rpgc', id, cp: S.cp, uid: me.id, d: R.cleanChar(d) });
           S.cid = id;
           m.close();
@@ -468,11 +485,12 @@ export function installPanels(T) {
           T.renderTab();
         };
         const m = T.modal(`Dar ${label} para ${c.d.name}`, h('div', 'rt-wiz', h('p', 'muted', 'Use um número negativo para tirar.'), input, btn('rt-btn primary', 'check', 'Confirmar', go)));
-        input.onkeydown = (e) => e.key === 'Enter' && go();
+        input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
         input.focus();
       };
       const der = R.derive(c.d, D);
       return h('div', 'rt-prow',
+        T.portrait(c, 'sm'),
         h('button', { class: 'rt-inv-n', onclick: () => { S.cid = c.id; T.go('ficha'); } }, h('b', null, c.d.name || 'Sem nome'), h('small', null, `${T.userName(c.uid)} · ${c.d.race} ${c.d.cls} nv. ${c.d.lv} · Esq ${der.esq} Blq ${der.blq} Det ${der.det} RD ${der.rd} · XP ${c.d.xp} · ${c.d.money} moedas`)),
         T.vital('PV', 'pv', c.d.pv, c.d.pvMax, (v) => { T.setVital({ char: T.charById(c.id) }, 'pv', v); T.renderTab(); }), T.vital('PM', 'pm', c.d.pm, c.d.pmMax, (v) => { T.setVital({ char: T.charById(c.id) }, 'pm', v); T.renderTab(); }),
         btn('rt-chip', 'sparkles', 'XP', () => give('xp', 'XP')), btn('rt-chip', 'plus', 'Moedas', () => give('money', 'moedas')),

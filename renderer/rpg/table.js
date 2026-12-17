@@ -29,7 +29,10 @@ export function h(tag, props, ...kids) {
       if (k === 'class') e.className = v;
       else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
       else if (k === 'dataset') Object.assign(e.dataset, v);
-      else if (k.startsWith('on') || k in e) e[k] = v;
+      else if (k.startsWith('on') && typeof v === 'function') {
+        // handler que devolve false cancelaria o clique/tecla (campo sem foco, letra que não digita): o retorno é ignorado
+        e[k] = function (ev) { v.call(this, ev); };
+      } else if (k.startsWith('on') || k in e) e[k] = v;
       else e.setAttribute(k, v === true ? '' : v);
     }
   for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) e.append(kid);
@@ -121,7 +124,9 @@ function mount(root, api) {
     return (fcCache = fc);
   };
   T.putMasks = (b, m) => T.putFog(fogPack(T.fogRaw(), T.fogCtx().cols, b, m));
-  T.tokVisible = (t) => T.isGm() || (!t.hid && !fogHidesToken(T.fogCtx(), t));
+  // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
+  T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
+  T.tokVisible = (t) => (T.isGm() && !T.viewAsPlayer()) || (!t.hid && !fogHidesToken(T.fogCtx(), t));
   T.tokens = () => T.tokRaw().filter(T.tokVisible);
   T.canCtl = (t) => !!t && (T.isGm() || (t.uid && t.uid === me.id));
   T.putTok = (t, patch) => api.put({ ...t, ...patch });
@@ -396,7 +401,7 @@ function mount(root, api) {
   T.cpName = () => T.cp()?.name || 'Campanha';
 
   function resetSession() {
-    Object.assign(S, { actor: '', target: '', cid: '', local: [], fitted: false, view: { x: 20, y: 20, z: 1 }, turnUsed: { tok: '', std: false, mov: false, moved: 0 }, livro: { cat: 'regras', q: '', src: '', sel: null }, gmQ: '', tool: '', secret: false, man: '', called: '', dirty: false });
+    Object.assign(S, { actor: '', target: '', cid: '', local: [], fitted: false, view: { x: 20, y: 20, z: 1 }, turnUsed: { tok: '', std: false, mov: false, moved: 0 }, livro: { cat: 'regras', q: '', src: '', sel: null }, gmQ: '', tool: '', secret: false, asPlayer: false, man: '', called: '', dirty: false });
     cache.clear();
     M = null;
     T.fogDirty();
@@ -434,10 +439,12 @@ function mount(root, api) {
     renderTop();
     renderTab();
   };
+  // Ao abrir a mesa o Mestre sempre vê a lista de campanhas para escolher. O jogador só entra sozinho
+  // quando existe uma única campanha para ele (não há o que escolher).
   const autoEnter = () => {
-    if (!S.lobby || S.picked) return;
-    const last = api.cp();
-    if (last && T.campaigns().some((c) => c.id === last && T.canSeeCp(c))) T.enter(last);
+    if (!S.lobby || S.picked || T.isGm()) return;
+    const mine = T.campaigns().filter((c) => T.canSeeCp(c));
+    if (mine.length === 1) T.enter(mine[0].id);
   };
 
   // ------------------------------------------------------------ tela
@@ -510,11 +517,13 @@ function mount(root, api) {
       btn('rt-ib', 'minus', null, () => zoomBy(1 / 1.2), 'Afastar'),
       btn('rt-ib', 'maximize', null, fitMap, 'Ver o mapa inteiro'),
       (M.rulerBtn = btn('rt-ib', 'ruler', null, () => { S.tool = S.tool === 'ruler' ? '' : 'ruler'; M.rulerBtn.classList.toggle('on', S.tool === 'ruler'); M.fogBtn?.classList.remove('on'); renderFogPanel(); }, 'Régua: arraste no mapa para medir em metros')),
-      T.isGm() && btn('rt-ib', 'image', null, () => T.pickImage((id) => { T.putMap({ img: id }); api.toast('Imagem de fundo trocada'); }, 8), 'Mestre: colocar uma imagem de fundo neste mapa'),
-      T.isGm() && (M.fogBtn = btn('rt-ib' + (S.tool === 'fog' ? ' on' : ''), 'eye-off', null, () => { S.tool = S.tool === 'fog' ? '' : 'fog'; M.rulerBtn.classList.remove('on'); M.fogBtn.classList.toggle('on', S.tool === 'fog'); renderFogPanel(); }, 'Névoa de guerra: revelar e cobrir partes do mapa')),
+      T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
+      T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
+      T.isGm() && (M.fogBtn = btn('rt-ib' + (S.tool === 'fog' ? ' on' : ''), 'eye-off', null, () => { if (S.asPlayer) return api.toast('Saia da visão dos jogadores para mexer na névoa'); S.tool = S.tool === 'fog' ? '' : 'fog'; M.rulerBtn.classList.remove('on'); M.fogBtn.classList.toggle('on', S.tool === 'fog'); renderFogPanel(); }, 'Névoa de guerra: revelar e cobrir partes do mapa')),
     );
     M.fogPanel = h('div', { class: 'rt-fogpanel', hidden: true });
     M.sceneTag = h('div', 'rt-scenetag');
+    M.pv = h('div', { class: 'rt-viewtag', hidden: true });
     M.hint = h('div', 'rt-maphint');
     M.req = h('div', { class: 'rt-req', hidden: true });
     M.log = h('div', 'rt-log');
@@ -528,7 +537,7 @@ function mount(root, api) {
       h('div', 'rt-mesa',
         M.init,
         h('div', 'rt-main',
-          h('div', 'rt-mapcol', h('div', 'rt-mapbox', M.wrap, M.tools, M.fogPanel, M.sceneTag, M.hint, M.req), M.dock),
+          h('div', 'rt-mapcol', h('div', 'rt-mapbox', M.wrap, M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req), M.dock),
           h('div', 'rt-side', h('div', 'rt-side-h', ic('dices'), 'Rolagens da mesa', T.isGm() && btn('rt-link', null, 'Limpar', clearLog)), M.log, M.dice),
         ),
       ),
@@ -536,6 +545,7 @@ function mount(root, api) {
     bindMap();
     syncMap();
     renderScene();
+    syncPlayerView();
     renderFogPanel();
     drawFog();
     trackMemory();
@@ -564,6 +574,28 @@ function mount(root, api) {
     } else M.sceneTag.replaceChildren(ic('image'), h('span', null, T.sceneName()));
     M.sceneTag.hidden = !gm && !list.length && cur === 'main' && !T.state().sceneName;
   }
+  function syncPlayerView() {
+    if (!M) return;
+    const on = T.viewAsPlayer();
+    M.pvBtn?.classList.toggle('on', on);
+    M.pv.hidden = !on;
+    if (on) {
+      M.pv.replaceChildren(ic('users'), h('span', null, T.fogCtx().on ? 'Visão dos jogadores: é assim que eles veem o mapa agora' : 'Visão dos jogadores: a névoa está desligada nesta cena, eles veem tudo'), btn('rt-link', null, 'Voltar', togglePlayerView));
+    }
+  }
+  function togglePlayerView() {
+    if (!T.isGm() || !M) return;
+    S.asPlayer = !S.asPlayer;
+    if (S.asPlayer) {
+      S.tool = '';
+      M.rulerBtn?.classList.remove('on');
+      M.fogBtn?.classList.remove('on');
+    }
+    syncPlayerView();
+    renderFogPanel();
+    drawFog();
+    syncTokens();
+  }
   function drawFog(draft) {
     if (!M) return;
     const fc = draft ? { ...T.fogCtx(), b: draft.b, m: draft.m } : T.fogCtx();
@@ -577,7 +609,7 @@ function mount(root, api) {
     }
     M.fog.style.width = cols * CELL + 'px';
     M.fog.style.height = rows * CELL + 'px';
-    const gm = T.isGm();
+    const gm = T.isGm() && !T.viewAsPlayer();
     const ctx = M.fog.getContext('2d');
     const img = ctx.createImageData(cols, rows);
     for (let i = 0; i < cols * rows; i++) {
@@ -826,11 +858,27 @@ function mount(root, api) {
       // sprite: a imagem enviada (ficha ou token) ou o desenho do tipo da criatura
       const custom = inf.char ? inf.char.d.img : inf.tok.img;
       const want = custom || spriteUrl(inf.mon?.src || inf.name, { hero: !!inf.char, color: inf.color });
-      if (n.img !== want) {
+      const adj = inf.char && custom ? T.adjOf(inf.char.d) : null;
+      const adjKey = adj ? `${adj.iz}|${adj.ix}|${adj.iy}` : '';
+      if (n.img !== want || n.adj !== adjKey) {
+        const fresh = n.img !== want;
         n.img = want;
+        n.adj = adjKey;
         n.body.classList.toggle('photo', !!custom);
-        n.body.style.backgroundImage = custom ? '' : `url(${want})`;
-        if (custom) api.fileUrl(custom, inf.char ? inf.char.uid : api.gm()).then((u) => u && n.img === custom && (n.body.style.backgroundImage = `url(${u})`));
+        if (!custom) {
+          n.clip?.remove();
+          n.clip = n.photo = null;
+          n.body.style.backgroundImage = `url(${want})`;
+        } else {
+          n.body.style.backgroundImage = '';
+          if (!n.photo) n.body.prepend((n.clip = h('div', 'rt-tok-clip', (n.photo = h('img', { class: 'rt-tok-photo', alt: '', draggable: false })))));
+          if (adj) T.applyAdj(n.photo, adj);
+          else { n.photo.style.objectPosition = ''; n.photo.style.transform = ''; }
+          if (fresh) {
+            n.photo.removeAttribute('src');
+            api.fileUrl(custom, inf.char ? inf.char.uid : api.gm()).then((u) => u && n.img === custom && n.photo && (n.photo.src = u));
+          }
+        }
       }
       n.body.dataset.n = /\s(\d+)$/.exec(inf.name)?.[1] || '';
       n.hp.style.width = R.clamp((100 * inf.pv) / inf.pvMax, 0, 100) + '%';

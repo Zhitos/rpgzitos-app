@@ -119,7 +119,12 @@ export function cleanChar(raw) {
   c.conds = Array.isArray(r.conds) ? r.conds.map((x) => str(x, 40)).filter(Boolean).slice(0, 20) : [];
   c.trk = clamp(int(r.trk), 0, 5);
   c.on = !!r.on;
-  if (typeof r.img === 'string' && /^f:[a-z0-9]{6,40}$/i.test(r.img)) c.img = r.img; // sprite do token
+  if (typeof r.img === 'string' && /^f:[a-z0-9]{6,40}$/i.test(r.img)) {
+    c.img = r.img; // imagem do personagem (retrato na ficha e sprite do token)
+    c.iz = clamp(int(r.iz, 100), 100, 300); // zoom (%)
+    c.ix = clamp(int(r.ix, 50), 0, 100); // ponto de foco, em % da largura e da altura
+    c.iy = clamp(int(r.iy, 50), 0, 100);
+  }
   return c;
 }
 

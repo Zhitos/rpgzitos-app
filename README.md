@@ -70,13 +70,18 @@ Clique numa célula para ouvir. `ns-lab.html?variantes` compara ajustes do DeepF
 
 O dono do servidor é o Mestre. Ao abrir a mesa ele vê a lista de **campanhas**: cada uma tem o seu **sistema de RPG**,
 os jogadores que participam (ou todos do servidor), o mundo, as fichas, os mapas e o diário. Dá para mestrar quantas
-campanhas quiser, cada uma com um grupo diferente. Quem joga só vê as campanhas em que o Mestre o colocou.
+campanhas quiser, cada uma com um grupo diferente. Quem joga só vê as campanhas em que o Mestre o colocou. O Mestre
+sempre escolhe a campanha ao abrir a mesa; o jogador só entra direto quando tem uma única campanha.
 
 - **Cenas e mapas**: cada cena tem a própria imagem de fundo, tamanho de grade, tokens e névoa. O Mestre troca de cena
-  num clique e leva os personagens junto (ou não).
+  num clique e leva os personagens junto (ou não). Ao escolher a imagem do mapa, o Mestre vê uma **prévia com a grade**
+  e só depois de confirmar ela vai para os jogadores.
 - **Névoa de guerra**: o Mestre pinta o que revela ou cobre (pincel 1, 3 ou 5 quadrados). Opcionalmente os personagens
   enxergam em volta (raio em quadrados) e o mapa lembra o que já foi visto. Monstros em área coberta ficam fora da
-  tela dos jogadores.
+  tela dos jogadores. O botão de pessoas na barra do mapa mostra ao Mestre **como os jogadores estão vendo** (névoa
+  inteira e sem os monstros escondidos).
+- **Imagem do personagem**: o jogador escolhe a imagem, vê a prévia e ajusta zoom e posição. Ela aparece na ficha, no
+  token do mapa e na lista de personagens da tela do Mestre.
 - **Gerador de encontros e tesouro** (aba Mestre): escolha jogadores, nível e dificuldade; o app sorteia criaturas do
   bestiário dentro de um orçamento de "poder" (uma estimativa do app, não uma regra do livro) e já coloca no mapa. O
   tesouro (moedas e itens do livro) pode ser anunciado na mesa ou entregue direto na ficha.

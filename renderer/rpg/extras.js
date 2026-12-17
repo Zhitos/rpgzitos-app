@@ -267,6 +267,166 @@ export function installExtras(T) {
     api.put({ k: 'rpgn', id: sc.id, del: true });
     T.renderTab();
   }
+  // ------------------------------------------------------------ imagem do personagem
+  // O mesmo ajuste (zoom e ponto de foco) vale para o retrato da ficha, a lista do Mestre e o token no mapa.
+  const MAX_CHAR_IMG = 3 * 1024 * 1024;
+  T.adjOf = (d) => ({ iz: R.clamp(R.int(d?.iz, 100), 100, 300), ix: R.clamp(R.int(d?.ix, 50), 0, 100), iy: R.clamp(R.int(d?.iy, 50), 0, 100) });
+  T.applyAdj = (img, adj) => {
+    img.style.objectPosition = `${adj.ix}% ${adj.iy}%`;
+    img.style.transformOrigin = `${adj.ix}% ${adj.iy}%`;
+    img.style.transform = adj.iz > 100 ? `scale(${adj.iz / 100})` : '';
+  };
+  // retrato de um personagem (c = registro rpgc); sem imagem mostra a inicial do nome
+  T.portrait = (c, cls = '') => {
+    const d = c.d || {};
+    const box = h('div', 'rt-por ' + cls);
+    if (!d.img) {
+      box.classList.add('empty');
+      box.append(h('span', null, (d.name || '?').trim().slice(0, 1).toUpperCase() || '?'));
+      return box;
+    }
+    const img = h('img', { alt: d.name || '', draggable: false });
+    T.applyAdj(img, T.adjOf(d));
+    box.append(img);
+    api.fileUrl(d.img, c.uid).then((u) => u && (img.src = u));
+    return box;
+  };
+  // janela de prévia e ajuste. onSave recebe { file, remove, iz, ix, iy }; nada vai para o grupo antes de salvar
+  T.imageEditor = ({ title, src, adj, canRemove, onSave }) => {
+    const st = { ...T.adjOf(adj), file: null, remove: false };
+    const imgs = [h('img', { alt: '', draggable: false }), h('img', { alt: '', draggable: false })];
+    const round = h('div', 'rt-por big round', imgs[0]);
+    const square = h('div', 'rt-por big', imgs[1]);
+    const empty = h('div', { class: 'rt-empty', hidden: true }, 'Sem imagem. Escolha uma para ver a prévia.');
+    let hasImg = false;
+    const paint = () => {
+      for (const i of imgs) T.applyAdj(i, st);
+      round.hidden = square.hidden = !hasImg;
+      empty.hidden = hasImg;
+    };
+    const setSrc = (u) => {
+      hasImg = !!u;
+      for (const i of imgs) u ? (i.src = u) : i.removeAttribute('src');
+      paint();
+    };
+    Promise.resolve(src).then((u) => setSrc(u || ''));
+    const slider = (key, label, min, max) => h('label', 'rt-f', h('span', null, label), h('input', { type: 'range', min, max, value: st[key], oninput: (e) => { st[key] = R.int(e.target.value, st[key]); paint(); } }));
+    const sliders = [slider('iz', 'Zoom', 100, 300), slider('ix', 'Posição na horizontal', 0, 100), slider('iy', 'Posição na vertical', 0, 100)];
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+    file.onchange = () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      if (!/^image\/(png|jpe?g|webp|gif)$/i.test(f.type)) return api.toast('Use uma imagem PNG, JPG, WEBP ou GIF');
+      if (f.size > MAX_CHAR_IMG) return api.toast('A imagem passa de 3 MB');
+      const rd = new FileReader();
+      rd.onload = () => {
+        st.file = f;
+        st.remove = false;
+        Object.assign(st, { iz: 100, ix: 50, iy: 50 });
+        sliders.forEach((l, i) => (l.querySelector('input').value = [100, 50, 50][i]));
+        setSrc(rd.result);
+      };
+      rd.readAsDataURL(f);
+    };
+    let busy = false;
+    const save = btn('rt-btn primary', 'check', 'Salvar', async () => {
+      if (busy) return;
+      if (!hasImg && !st.remove) return m.close();
+      busy = true;
+      save.disabled = true;
+      try {
+        await onSave({ file: st.file, remove: st.remove, iz: st.iz, ix: st.ix, iy: st.iy });
+        m.close();
+      } catch {
+        busy = false;
+        save.disabled = false;
+        api.toast('Não consegui salvar a imagem');
+      }
+    });
+    const m = T.modal(title, h('div', 'rt-wiz',
+      h('div', 'rt-pv-row', h('div', 'rt-pv-col', round, h('small', 'muted', 'No mapa')), h('div', 'rt-pv-col', square, h('small', 'muted', 'Na ficha')), empty),
+      sliders,
+      h('div', 'rt-row', file, btn('rt-btn ghost', 'image', 'Escolher imagem', () => file.click()),
+        btn('rt-btn ghost', 'refresh-ccw', 'Centralizar', () => { Object.assign(st, { iz: 100, ix: 50, iy: 50 }); sliders.forEach((l, i) => (l.querySelector('input').value = [100, 50, 50][i])); paint(); }),
+        canRemove && btn('rt-btn ghost danger', 'x', 'Tirar imagem', () => { st.remove = true; st.file = null; setSrc(''); })),
+      note('Arraste os controles até o rosto ficar bom nas duas formas. Só os outros jogadores veem depois que você salvar.'),
+      h('div', 'rt-row', save, btn('rt-btn ghost', 'x', 'Cancelar', () => m.close()))));
+    return m;
+  };
+  T.charImageDialog = (c) => {
+    if (!c || c.uid !== me.id) return; // o arquivo fica com quem enviou: só o dono da ficha troca a imagem
+    T.imageEditor({
+      title: 'Imagem de ' + (c.d.name || 'personagem'),
+      src: c.d.img ? api.fileUrl(c.d.img, c.uid) : null,
+      adj: c.d,
+      canRemove: !!c.d.img,
+      onSave: async (r) => {
+        const cur = T.charById(c.id) || c;
+        const d = { ...cur.d };
+        if (r.remove) {
+          delete d.img;
+          delete d.iz; delete d.ix; delete d.iy;
+        } else {
+          if (r.file) d.img = await api.addFile(r.file);
+          Object.assign(d, { iz: r.iz, ix: r.ix, iy: r.iy });
+        }
+        T.putChar(cur, d);
+        api.toast('Imagem do personagem salva');
+        T.renderTab();
+      },
+    });
+  };
+
+  // escolher a imagem do mapa: o Mestre vê uma prévia (com a grade) e só depois a imagem vai para o grupo
+  T.pickMapImage = () => {
+    if (!gm()) return;
+    const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
+    f.onchange = () => f.files[0] && T.mapPreview(f.files[0]);
+    f.click();
+  };
+  T.mapPreview = (file) => {
+    if (!gm()) return;
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) return api.toast('Use uma imagem PNG, JPG, WEBP ou GIF');
+    if (file.size > MAX_IMG) return api.toast('A imagem passa de 8 MB');
+    const cur = T.map();
+    const st = { cols: R.clamp(R.int(cur.cols, 30), 5, 80), rows: R.clamp(R.int(cur.rows, 20), 5, 80), grid: !cur.nogrid };
+    const img = h('img', { class: 'rt-pv-img', draggable: false, alt: 'Prévia do mapa' });
+    const grid = h('div', 'rt-pv-grid');
+    const stage = h('div', 'rt-pv-stage', img, grid);
+    const info = h('small', 'muted');
+    const paint = () => {
+      stage.style.aspectRatio = `${st.cols} / ${st.rows}`;
+      stage.style.width = `min(100%, ${(52 * st.cols / st.rows).toFixed(1)}vh)`;
+      grid.style.backgroundSize = `${100 / st.cols}% ${100 / st.rows}%`;
+      grid.hidden = !st.grid;
+      info.textContent = `${st.cols} × ${st.rows} quadrados · ${st.cols * 1.5} m × ${st.rows * 1.5} m` + (img.naturalWidth ? ` · imagem ${img.naturalWidth}×${img.naturalHeight}` : '');
+    };
+    const rd = new FileReader();
+    rd.onload = () => { img.onload = paint; img.src = rd.result; };
+    rd.readAsDataURL(file);
+    const num = (key, label) => h('label', 'rt-f inline', h('span', null, label), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: st[key], oninput: (e) => { st[key] = R.clamp(R.int(e.target.value, st[key]), 5, 80); paint(); } }));
+    let busy = false;
+    const go = btn('rt-btn primary', 'check', 'Mostrar para os jogadores', () => {
+      if (busy) return;
+      busy = true;
+      go.disabled = true;
+      api.addFile(file).then((id) => {
+        T.putMap({ img: id, cols: st.cols, rows: st.rows, nogrid: !st.grid });
+        api.toast('Mapa trocado');
+        m.close();
+        T.renderTab();
+      }, () => { busy = false; go.disabled = false; api.toast('Não consegui enviar a imagem'); });
+    });
+    const m = T.modal('Prévia do mapa', h('div', 'rt-wiz',
+      stage,
+      h('div', 'rt-row', num('cols', 'Colunas'), num('rows', 'Linhas'),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: st.grid, onchange: (e) => { st.grid = e.target.checked; paint(); } }), 'Mostrar a grade')),
+      info,
+      note('Os jogadores ainda não veem esta imagem. Confira como ficou, ajuste a grade e só então mostre. Cada quadrado vale 1,5 m.'),
+      h('div', 'rt-row', go, btn('rt-btn ghost', 'x', 'Cancelar', () => m.close()))), { wide: false });
+    paint();
+  };
   T.sceneSection = () => {
     const cur = T.scId();
     const st = T.state();
@@ -283,7 +443,7 @@ export function installExtras(T) {
         T.renderTab();
       };
       const mm = T.modal('Renomear cena', h('div', 'rt-wiz', input, btn('rt-btn primary', 'check', 'Salvar', go)));
-      input.onkeydown = (e) => e.key === 'Enter' && go();
+      input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
       input.focus();
     };
     const row = (id, name, onRename, onDelete) =>
@@ -300,18 +460,6 @@ export function installExtras(T) {
       if (open) T.switchScene(id);
       T.renderTab();
     };
-    const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
-    file.onchange = () => {
-      const f = file.files[0];
-      file.value = '';
-      if (!f) return;
-      if (f.size > MAX_IMG) return api.toast('A imagem passa de 8 MB');
-      api.addFile(f).then((id) => {
-        T.putMap({ img: id });
-        api.toast('Mapa trocado');
-        T.renderTab();
-      });
-    };
     return h('section', 'rt-sec', h('h3', null, 'Cenas e mapa'),
       h('div', 'rt-sclist',
         row('main', st.sceneName || 'Cena inicial', () => rename(st.sceneName || 'Cena inicial', (v) => T.putState({ sceneName: v }))),
@@ -321,7 +469,7 @@ export function installExtras(T) {
         btn('rt-btn primary', 'plus', 'Criar e abrir', () => create(true)), btn('rt-btn ghost', 'plus', 'Só criar', () => create(false))),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: S.bring !== false, onchange: (e) => (S.bring = e.target.checked) }), 'Ao trocar de cena, levar os personagens dos jogadores junto'),
       h('h4', null, 'Mapa da cena ativa'),
-      h('div', 'rt-row', file, btn('rt-btn primary', 'image', map.img ? 'Trocar imagem do mapa' : 'Escolher imagem do mapa', () => file.click()), map.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { T.putMap({ img: '' }); T.renderTab(); })),
+      h('div', 'rt-row', btn('rt-btn primary', 'image', map.img ? 'Trocar imagem do mapa' : 'Escolher imagem do mapa', () => T.pickMapImage()), map.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { T.putMap({ img: '' }); T.renderTab(); })),
       h('div', 'rt-row',
         h('label', 'rt-f inline', h('span', null, 'Colunas'), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: map.cols || 30, onchange: (e) => T.putMap({ cols: R.clamp(R.int(e.target.value, 30), 5, 80) }) })),
         h('label', 'rt-f inline', h('span', null, 'Linhas'), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: map.rows || 20, onchange: (e) => T.putMap({ rows: R.clamp(R.int(e.target.value, 20), 5, 80) }) })),
