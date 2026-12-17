@@ -1,5 +1,7 @@
 # Publica uma versão nova quando chega uma tag "v*" (o `npm run release` cria e envia a tag).
-# Monta o instalador do Windows e o APK do Android; os apps instalados veem a Release nova sozinhos.
+# Monta o instalador do Windows; os apps instalados veem a Release nova sozinhos.
+# O APK do Android está DESATIVADO (job "android" abaixo, com `if: false`): para voltar a publicar o APK, apague essa linha
+# e cadastre os secrets ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD.
 name: Release
 
 on:
@@ -64,7 +66,9 @@ jobs:
   # Cada tag publica o APK junto com o instalador do Windows. Rodar à mão (aba Actions) monta só o APK de teste.
   android:
     needs: release
-    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    # DESATIVADO: o APK não é montado nem publicado. Para ligar de novo, troque a linha abaixo por:
+    #   if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

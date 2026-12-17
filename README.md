@@ -13,7 +13,10 @@ Na primeira vez, um cria o grupo e manda o código `RPGZITOS-…` para os outros
 
 ### Android
 
-Baixe o `RPGzitos-x.y.z.apk` da [última Release](https://github.com/Zhitos/rpgzitos-app/releases/latest) no
+> O APK está **temporariamente fora da Release** (o job do Android do GitHub Actions está desativado). Quem já
+> instalou continua usando o app; versões novas só saem para o Windows por enquanto.
+
+Se houver um `RPGzitos-x.y.z.apk` na [Release](https://github.com/Zhitos/rpgzitos-app/releases/latest), baixe no
 celular e abra. O Android pede para permitir instalar apps do navegador: permita só para essa instalação.
 É o mesmo app do PC (call, chat, música, DJ, soundboard, perfil), com telas de celular. Não dá para transmitir a tela
 do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a call continua (aparece a notificação
@@ -293,8 +296,8 @@ Para testar dois "amigos" no mesmo PC, abra um segundo terminal com `$env:RPGZIT
 ### App Android
 
 O app Android usa a mesma interface (`renderer/`) dentro do Capacitor. `mobile/bridge.js` faz no celular o papel do
-`main.js`/`preload.js` (busca no YouTube, atualização, convite por link, serviço "Na call"). O APK é montado pelo
-GitHub Actions junto com o instalador do Windows. Para montar localmente precisa do Android Studio:
+`main.js`/`preload.js` (busca no YouTube, atualização, convite por link, serviço "Na call"). O APK **não** é mais montado
+na Release (job `android` desativado em `.github/workflows/release.yml`, com `if: false`). Para montar localmente precisa do Android Studio:
 
 ```bash
 npm run build:mobile

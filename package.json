@@ -1,7 +1,7 @@
 {
   "name": "rpgzitos",
   "productName": "RPGzitos",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "description": "Call, stream e música P2P para você e seus amigos.",
   "main": "main.js",
   "private": true,
@@ -14,6 +14,7 @@
     "build:lab": "node scripts/copy-vendor.mjs && esbuild renderer/ns-lab.js --bundle --format=iife --target=chrome120 --define:import.meta.url=location.href --outfile=renderer/ns-lab.bundle.js",
     "test:rpg": "node tests/rpg-unit.mjs",
     "test:op": "node tests/op-unit.mjs",
+    "test:assets": "node tests/assets-unit.mjs",
     "build:sysaudio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sysaudio.ps1"
   },
   "build": {
