@@ -41,7 +41,7 @@ export function installGrimorio(T, hooks, V, U) {
     if (!D) return;
     const B = (D._b ||= { arm: D.equip.armas, prot: D.equip.protecoes, eqg: D.equip.geral, rituais: D.rituais, ger: D.poderesGerais, par: D.poderesParanormais, cls: Object.fromEntries(D.classes.map((c) => [c.id, c.pod || []])), hab: Object.fromEntries(D.classes.map((c) => [c.id, c.hab || []])), gen: Object.fromEntries(D.classes.map((c) => [c.id, c.gen || []])) });
     const ok = approved().sort((a, b) => (a.ts || 0) - (b.ts || 0));
-    O.registerElements([...ok.filter((r) => r.t === 'elem').map((r) => ({ id: O.elemId(r.d.n), n: r.d.n, c: r.d.c, img: elImg(r.d.sym, r.d.symu || r.uid) })), ...ok.map(elOf).filter(Boolean)]);
+    O.registerElements([...ok.filter((r) => r.t === 'elem').map((r) => ({ id: O.elemId(r.d.n), n: r.d.n, c: r.d.c, img: elImg(r.d.sym, r.d.symu || r.uid), ban: elImg(r.d.ban, r.d.banu || r.d.symu || r.uid) })), ...ok.map(elOf).filter(Boolean)]);
     const author = (r) => T.userName(r.uid);
     // homebrew do grupo: rituais e poderes entram nas listas da ficha, com a marca Homebrew
     const HB = hooks.homebrew?.() || {};
@@ -95,7 +95,7 @@ export function installGrimorio(T, hooks, V, U) {
   ];
   const ITEM_KINDS = [['i', 'Equipamento'], ['a', 'Arma'], ['p', 'Proteção']];
   const CATS_IT = ['0', 'I', 'II', 'III', 'IV'];
-  const EL_TYPE = ['elem', 'Elemento', 'palette', 'Nome, cor e imagem'];
+  const EL_TYPE = ['elem', 'Elemento', 'palette', 'Nome, cor, imagem e banner'];
   const POWER_CATS = [['geral', 'Geral'], ['paranormal', 'Paranormal'], ['combatente', 'Combatente'], ['especialista', 'Especialista'], ['ocultista', 'Ocultista']];
   const EL_COLORS = ['#2f8f6b', '#3a6fb0', '#c2571a', '#7a4a2a', '#a01870', '#5b5b5b'];
   function form(rec) {
@@ -105,7 +105,7 @@ export function installGrimorio(T, hooks, V, U) {
       t: rec?.t || S.opgNewType || 'ritual', n: d0.n || '', ci: d0.ci || 1, el: [...(d0.el || [])], nel: d0.nel ? { ...d0.nel } : null, newOpen: !!d0.nel,
       ex: d0.ex || 'padrão', al: d0.al || '', tg: d0.tg || '', du: d0.du || '', re: d0.re || '', x: d0.x || '', dis: d0.dis || 0, ver: d0.ver || 0,
       it: { k: d0.k || 'i', cat: d0.cat && CATS_IT.includes(String(d0.cat)) ? String(d0.cat) : '0', e: d0.e ?? 1, d: d0.d || '1d6', c: d0.c || 'x2', a: d0.a || '—', t: d0.t || 'C', g: d0.g || 'cc', p: d0.p || 's', h: d0.h || '1', df: d0.df ?? 2 },
-      cat: (rec?.t === 'item' ? '' : d0.cat) || 'geral', req: d0.req || '', cls: d0.cls || 'combatente', nex: d0.nex ?? 5, u: d0.u || '', sym: /^f:[a-z0-9]{6,40}$/i.test(d0.sym || '') ? d0.sym : '', symu: d0.symu || rec?.uid || me.id, c: d0.c || d0.nel?.c || EL_COLORS[0],
+      cat: (rec?.t === 'item' ? '' : d0.cat) || 'geral', req: d0.req || '', cls: d0.cls || 'combatente', nex: d0.nex ?? 5, u: d0.u || '', sym: /^f:[a-z0-9]{6,40}$/i.test(d0.sym || '') ? d0.sym : '', symu: d0.symu || rec?.uid || me.id, ban: /^f:[a-z0-9]{6,40}$/i.test(d0.ban || '') ? d0.ban : '', banu: d0.banu || rec?.uid || me.id, c: d0.c || d0.nel?.c || EL_COLORS[0],
     };
     const box = h('div', 'op-hbform');
     const m = T.modal(rec ? 'Editar proposta' : 'Nova criação', box, { wide: true });
@@ -145,6 +145,15 @@ export function installGrimorio(T, hooks, V, U) {
           btn('rt-btn primary sm', 'image', v.sym ? 'Trocar imagem' : 'Adicionar imagem', () => T.pickImage((id) => { v.sym = id; v.symu = me.id; draw(); }, 2), 'PNG, JPG ou WebP de até 2 MB; fundo transparente fica melhor'),
           v.sym && btn('rt-chip', 'x', 'Tirar', () => { v.sym = ''; draw(); }),
           h('small', 'muted', isEl() ? 'Aparece nas etiquetas e símbolos desse elemento em toda a mesa.' : 'Quem aprovar o ritual aprova também a imagem. Aparece na ficha, no grimório e quando alguém conjura.'))));
+    // banner do elemento: faixa de fundo do cartão das ameaças desse elemento
+    const banBox = () => h('div', 'op-fld op-symbox',
+      h('span', null, 'Banner das ameaças (opcional)'),
+      h('div', 'op-symrow',
+        h('div', { class: 'op-banprev' + (v.ban ? '' : ' none'), style: { '--bc': v.c } }, v.ban ? V.fileImg(v.ban, v.banu || rec?.uid || me.id, 'op-banimg', 'Banner') : h('span', 'op-symnone', 'sem banner')),
+        h('div', 'op-symact',
+          btn('rt-btn primary sm', 'image', v.ban ? 'Trocar banner' : 'Adicionar banner', () => T.pickImage((id) => { v.ban = id; v.banu = me.id; draw(); }, 2), 'Imagem larga, tipo 1200x300, PNG, JPG ou WebP de até 2 MB'),
+          v.ban && btn('rt-chip', 'x', 'Tirar', () => { v.ban = ''; draw(); }),
+          h('small', 'muted', 'Fica no fundo do cartão das ameaças desse elemento. Sem banner, o cartão usa o fundo neutro com a cor do elemento.'))));
     const seg = (items, cur, on) => h('div', 'op-seg', items.map(([id, l]) => h('button', { type: 'button', class: 'op-segb' + (cur === id ? ' on' : ''), onclick: () => on(id) }, l)));
     const draw = () => {
       const cls = D().classes.find((c) => c.id === v.cls) || D().classes[0];
@@ -160,6 +169,7 @@ export function installGrimorio(T, hooks, V, U) {
               h('div', 'op-swatches', EL_COLORS.map((c) => h('button', { type: 'button', class: 'op-sw' + (v.c === c ? ' on' : ''), style: { background: c }, title: 'Cor do elemento', onclick: () => { v.c = c; draw(); } })),
                 h('input', { type: 'color', class: 'op-sw', value: v.c, title: 'Outra cor', onchange: (e) => { v.c = e.target.value; draw(); } }))),
             symBox(),
+            banBox(),
           ]
           : v.t === 'ritual'
           ? [
@@ -238,6 +248,7 @@ export function installGrimorio(T, hooks, V, U) {
       if (O.ELEM[id] && !(rec && O.elemId(rec.d.n) === id)) return api.toast('Já existe um elemento com esse nome');
       const d = { n, c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : EL_COLORS[0] };
       if (v.sym) { d.sym = v.sym; d.symu = v.symu || rec?.uid || me.id; }
+      if (v.ban) { d.ban = v.ban; d.banu = v.banu || rec?.uid || me.id; }
       const mine = rec && !rec.virtual;
       api.put({ k: 'rpgh', id: mine ? rec.id : 'rpgh:' + O.rid(12), cp: S.cp, uid: mine ? rec.uid : me.id, t: 'elem', st: 'ok', d, ts: mine ? rec.ts || Date.now() : Date.now() });
       m.close();
@@ -282,7 +293,8 @@ export function installGrimorio(T, hooks, V, U) {
   const habWhen = (d) => (!(d.nex > 0) ? 'sempre' : d.cls === 'sobrevivente' ? `${d.nex}º estágio` : `NEX ${d.nex}%`);
   const elCard = (d, uid) => h('div', 'rt-entry op-entry op-elcard',
     h('div', 'op-elbig', /^f:[a-z0-9]{6,40}$/i.test(d.sym || '') ? V.fileImg(d.sym, d.symu || uid, 'op-rsym', d.n) : h('span', { class: 'op-elsym glyph', style: { background: d.c, color: O.textOn(d.c) } }, String(d.n).slice(0, 1).toUpperCase())),
-    h('div', 'op-elinfo', h('b', null, d.n), h('span', { class: 'op-el', style: { background: d.c, color: O.textOn(d.c) } }, d.n), h('small', 'muted', 'Elemento da mesa')));
+    h('div', 'op-elinfo', h('b', null, d.n), h('span', { class: 'op-el', style: { background: d.c, color: O.textOn(d.c) } }, d.n), h('small', 'muted', 'Elemento da mesa')),
+    /^f:[a-z0-9]{6,40}$/i.test(d.ban || '') && h('div', { class: 'op-banprev wide', style: { '--bc': d.c } }, V.fileImg(d.ban, d.banu || d.symu || uid, 'op-banimg', 'Banner')));
   const preview = (r) => (r.t === 'ritual' ? V.ritual({ ...r.d, img: [], hb: 1, el: r.d.el || [], symf: /^f:[a-z0-9]{6,40}$/i.test(r.d.sym || '') ? r.d.sym : '', symu: r.d.symu || r.uid })
     : r.t === 'elem' ? elCard(r.d, r.uid)
     : r.t === 'item' ? (r.d.k === 'a' ? V.arma({ ...r.d, hb: 1 }) : V.item({ ...r.d, hb: 1, tipo: r.d.k === 'p' ? 'Proteção' : 'Equipamento' }))
@@ -348,11 +360,11 @@ export function installGrimorio(T, hooks, V, U) {
   // o Mestre vê tudo o que a mesa criou (inclusive o que os jogadores propuseram e ele aprovou); o jogador só o que é dele
   const mineList = () => (T.isGm() ? [...recs(), ...derivedEls()] : recs().filter((r) => r.uid === me.id)).sort((a, b) => TYPE_ORDER[a.t] - TYPE_ORDER[b.t] || (a.ts || 0) - (b.ts || 0));
   // imagem rápida direto do cartão (ritual ou elemento), sem abrir o formulário
-  const quickImg = (r) => T.pickImage((id) => {
-    const d = { ...r.d, sym: id, symu: me.id };
+  const quickImg = (r, ban = false) => T.pickImage((id) => {
+    const d = { ...r.d, ...(ban ? { ban: id, banu: me.id } : { sym: id, symu: me.id }) };
     if (r.virtual) api.put({ k: 'rpgh', id: 'rpgh:' + O.rid(12), cp: S.cp, uid: me.id, t: 'elem', st: 'ok', d, ts: Date.now() });
     else api.put({ ...r, d });
-    api.toast('Imagem salva');
+    api.toast(ban ? 'Banner salvo' : 'Imagem salva');
   }, 2);
   const myCard = (r) => {
     const gm = T.isGm();
@@ -368,6 +380,7 @@ export function installGrimorio(T, hooks, V, U) {
       h('div', 'rt-row',
         canEdit && btn('rt-chip', 'pencil', 'Editar', () => form(r)),
         canImg && btn('rt-chip', 'image', r.d.sym ? 'Trocar imagem' : 'Adicionar imagem', () => quickImg(r)),
+        canEdit && r.t === 'elem' && btn('rt-chip', 'image', r.d.ban ? 'Trocar banner' : 'Adicionar banner', () => quickImg(r, true)),
         !r.virtual && btn('rt-chip danger', 'trash-2', 'Apagar', () => delRec(r))));
   };
 

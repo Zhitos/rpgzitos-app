@@ -52,7 +52,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     tokens: tokens.map((t) => ({
       id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, sc: t.sc || 'main',
     })),
-    hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined } })),
+    hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined, ban: e.d?.ban ? key(e.d.ban) : undefined } })),
     diary: diary.map((e) => ({ id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
   };
 }
@@ -201,7 +201,8 @@ export function buildImport(data, ctx) {
     }
     if (e?.t === 'elem' && d && typeof d === 'object' && str(d.n, 20)) {
       const sym = typeof d.sym === 'string' && d.sym ? imgId(d.sym) || undefined : undefined;
-      recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: sym ? me : '', t: 'elem', st: 'ok', d: { n: str(d.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#777777', sym }, ts: now });
+      const ban = typeof d.ban === 'string' && d.ban ? imgId(d.ban) || undefined : undefined;
+      recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: sym || ban ? me : '', t: 'elem', st: 'ok', d: { n: str(d.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#777777', sym, ban }, ts: now });
       return;
     }
     // imagem escolhida para uma ameaça (vira o token dela)

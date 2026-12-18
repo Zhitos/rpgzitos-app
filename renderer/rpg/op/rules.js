@@ -28,6 +28,9 @@ export const ELEM = {
 export const BANNERS = { sangue: '#B12122', morte: '#000000', conhecimento: '#BE7D00', energia: '#A347FF', degolificada: '#0D00A6', medo: '#0D00A6', realidade: '#696969', diabo: '#B12122', deus: '#000000', magistrada: '#BE7D00', anfitriao: '#A347FF' };
 export function threatBanner(m) {
   const key = BANNERS[m?.bn] ? m.bn : m?.el === 'medo' ? 'degolificada' : BANNERS[m?.el] ? m.el : 'realidade';
+  // elemento criado na mesa: usa o banner enviado por quem criou (e a cor do elemento); sem banner, o neutro com a cor dele
+  const ex = !BANNERS[m?.bn] && ELEM[m?.el]?.extra ? ELEM[m.el] : null;
+  if (ex) return { key: m.el, img: ex.ban || `rpg-op/ameacas/banner/realidade.webp`, c: ex.c, custom: !!ex.ban };
   return { key, img: `rpg-op/ameacas/banner/${key}.webp`, c: BANNERS[key] };
 }
 // imagem guardada no pacote (só caminhos do próprio app)
@@ -46,7 +49,7 @@ export function registerElements(extra = []) {
   for (const e of extra) {
     const id = e.id || elemId(e.n);
     if (!id || ELEM[id]) continue;
-    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: /^(blob:|rpg-op\/)/.test(e.img || '') ? e.img : '', extra: 1 };
+    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: /^(blob:|rpg-op\/)/.test(e.img || '') ? e.img : '', ban: /^(blob:|rpg-op\/)/.test(e.ban || '') ? e.ban : '', extra: 1 };
   }
 }
 // o elemento que oprime cada um (Sangue > Conhecimento > Energia > Morte > Sangue); Medo não tem relação

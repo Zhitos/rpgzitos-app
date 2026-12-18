@@ -126,6 +126,13 @@ ok(D.elementos.length === 5 && D.elementos.every((e) => e.img && e.c), 'cinco el
 O.registerElements([{ n: 'Natureza', c: '#2f8f6b' }, { n: 'Sangue', c: '#000000' }]);
 ok(O.ELEM.natureza?.n === 'Natureza' && O.ELEM.natureza.c === '#2f8f6b' && O.ELEM.sangue.c === '#b5121b', 'elemento novo entra e os do livro não são trocados');
 ok(O.ritualElems({ el: ['energia', 'natureza'] }) === 'Energia / Natureza', 'ritual mostra o nome do elemento novo');
+// banner da ameaça: elemento da mesa usa o banner enviado (e a cor dele); sem banner, o neutro com a cor; os do livro não mudam
+O.registerElements([{ n: 'Natureza', c: '#2f8f6b', ban: 'blob:x/1' }, { n: 'Raiz', c: '#123456' }]);
+ok(O.threatBanner({ el: 'natureza' }).img === 'blob:x/1' && O.threatBanner({ el: 'natureza' }).c === '#2f8f6b', 'banner enviado do elemento da mesa');
+ok(O.threatBanner({ el: 'raiz' }).img.endsWith('realidade.webp') && O.threatBanner({ el: 'raiz' }).c === '#123456', 'sem banner: neutro com a cor do elemento');
+ok(O.threatBanner({ el: 'sangue' }).img.endsWith('banner/sangue.webp') && O.threatBanner({ el: 'natureza', bn: 'diabo' }).img.endsWith('banner/diabo.webp'), 'banner do livro e o especial continuam');
+O.registerElements([{ n: 'Natureza', c: '#2f8f6b', ban: 'https://x/y.png' }]);
+ok(O.ELEM.natureza.ban === '', 'só blob: ou caminho do pacote vale como banner');
 O.registerElements([]);
 ok(!O.ELEM.natureza && Object.keys(O.ELEM).length === 5, 'sem aprovados, só os cinco do livro');
 ok(O.textOn('#f1f1f1') === '#1a1414' && O.textOn('#9b2fc4') === '#fff', 'cor do texto sobre a etiqueta');
