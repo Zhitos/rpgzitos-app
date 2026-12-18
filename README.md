@@ -98,6 +98,19 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
 - **Cenas e mapas**: cada cena tem a própria imagem de fundo, tamanho de grade, tokens e névoa. O Mestre troca de cena
   num clique e leva os personagens junto (ou não). Ao escolher a imagem do mapa, o Mestre vê uma **prévia com a grade**
   e só depois de confirmar ela vai para os jogadores.
+- **Paredes e objetos** (botão de tijolos na barra do mapa, só o Mestre): pinte quadrados de **parede**, **objeto** ou **apague**, com
+  pincel de 1, 3 ou 5. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam por eles nem param em cima (o arraste
+  do jogador é barrado se o caminho cruzar um deles). A **parede** também bloqueia a visão e a luz: quando é revelada ou iluminada
+  ela aparece, mas não mostra o que tem atrás, mesmo dentro do raio de visão dos personagens. O **objeto** só bloqueia a passagem:
+  a visão e a luz passam por cima.
+- **Escuridão e luz** (menu do ambiente, ao lado da névoa): o Mestre escurece a **cena toda** ou **só onde pintar** (pincel
+  Iluminar/Escurecer). É um preto mais claro que a névoa: o mapa e os tokens continuam aparecendo, com dificuldade. A **luz em volta
+  dos personagens** (raio em quadrados, como a visão da névoa) clareia por onde eles passam; quando se afastam, o lugar volta a escurecer
+  (sem memória). Paredes bloqueiam a luz, objetos não. Pode ficar junto com a névoa de guerra.
+- **Uma cena para cada jogador**: em Mestre > Cenas, o botão **Quem vê** escolhe quais jogadores veem cada cena (o personagem deles
+  vai junto). Quem não foi separado vê a **cena ativa**. O Mestre escolhe a cena que está vendo e editando (seletor na mesa e no menu
+  do ambiente, "Cena que recebe as mudanças"): névoa, escuridão, paredes, neblina e mapa valem para ela, sem mudar o que os outros veem.
+  **Mostrar para todos** (ou Ativar) torna a cena ativa para quem não foi separado.
 - **Névoa de guerra**: igual à membrana, o Mestre escolhe **"Mapa todo"** (tudo coberto, ele revela) ou **"Só onde eu pintar"** (mapa limpo, ele cobre com o pincel só onde quiser). Pincel de 1, 3 ou 5 quadrados; ao ligar a névoa o pincel já fica ativo. Opcionalmente os personagens
   enxergam em volta (raio em quadrados) e o mapa lembra o que já foi visto. Monstros em área coberta ficam fora da
   tela dos jogadores. O botão de pessoas na barra do mapa mostra ao Mestre **como os jogadores estão vendo** (névoa

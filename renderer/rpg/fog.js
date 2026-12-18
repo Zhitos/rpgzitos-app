@@ -42,10 +42,12 @@ export const fogPack = (base, cols, b, m, k) => ({ ...(base || {}), c: cols, b: 
 // area "paint": só os quadrados pintados em k têm névoa, e a visão dos personagens ainda limpa o que estiver pintado
 export const fogClear = (fc, i) => (fc.area === 'paint' ? !fc.k?.[i] || !!(fc.vis && fc.vis[i]) : !!(fc.b[i] || (fc.vis && fc.vis[i])));
 
-// quadrados enxergados agora: dentro de "r" quadrados de cada fonte de visão ({ x, y, sz }: canto e tamanho)
-export function fogVisible(sources, cols, rows, r) {
+// quadrados enxergados agora: dentro de "r" quadrados de cada fonte de visão ({ x, y, sz }: canto e tamanho).
+// opaque (opcional): máscara das paredes. Uma parede aparece, mas não deixa ver o que tem atrás dela.
+export function fogVisible(sources, cols, rows, r, opaque = null) {
   const out = new Uint8Array(cols * rows);
   if (!(r > 0)) return out;
+  const hasWall = !!opaque && opaque.some((v) => v);
   for (const s of sources) {
     const sz = s.sz || 1;
     const cx = s.x + sz / 2;
@@ -55,9 +57,48 @@ export function fogVisible(sources, cols, rows, r) {
     const x1 = Math.min(cols - 1, Math.ceil(cx + reach));
     const y0 = Math.max(0, Math.floor(cy - reach));
     const y1 = Math.min(rows - 1, Math.ceil(cy + reach));
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= reach) out[y * cols + x] = 1;
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > reach) continue;
+        if (hasWall && !losClear(opaque, cols, rows, cx, cy, x, y)) continue;
+        out[y * cols + x] = 1;
+      }
   }
   return out;
+}
+
+// há linha de visão do ponto (sx, sy) até o centro do quadrado (tx, ty)? Paredes no meio do caminho bloqueiam;
+// o quadrado de destino em si (a própria parede) continua visível. Dois cantos de parede encostados também fecham a passagem.
+export function losClear(opaque, cols, rows, sx, sy, tx, ty) {
+  const ex = tx + 0.5, ey = ty + 0.5;
+  let x = Math.floor(sx), y = Math.floor(sy);
+  if (x === tx && y === ty) return true;
+  const dx = ex - sx, dy = ey - sy;
+  const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
+  const tDeltaX = dx === 0 ? Infinity : Math.abs(1 / dx);
+  const tDeltaY = dy === 0 ? Infinity : Math.abs(1 / dy);
+  let tMaxX = dx === 0 ? Infinity : ((dx > 0 ? x + 1 - sx : sx - x) * tDeltaX);
+  let tMaxY = dy === 0 ? Infinity : ((dy > 0 ? y + 1 - sy : sy - y) * tDeltaY);
+  const solid = (a, b) => a >= 0 && b >= 0 && a < cols && b < rows && !!opaque[b * cols + a];
+  for (let guard = 0; guard < cols + rows + 4; guard++) {
+    if (Math.abs(tMaxX - tMaxY) < 1e-9) {
+      if (solid(x + stepX, y) && solid(x, y + stepY)) return false; // a linha passa pelo canto entre duas paredes
+      x += stepX;
+      y += stepY;
+      tMaxX += tDeltaX;
+      tMaxY += tDeltaY;
+    } else if (tMaxX < tMaxY) {
+      x += stepX;
+      tMaxX += tDeltaX;
+    } else {
+      y += stepY;
+      tMaxY += tDeltaY;
+    }
+    if (x === tx && y === ty) return true;
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return true;
+    if (solid(x, y)) return false;
+  }
+  return true;
 }
 
 // pinta um bloco "size" x "size" em volta do quadrado (x, y). reveal: revela; senão cobre (apaga também a memória)
@@ -138,3 +179,48 @@ export function mistCovers(mc, tok) {
     }
   return false;
 }
+
+// ------------------------------------------------------------ paredes e objetos
+// Uma cena guarda cena.blk = { c, w, o }: w = paredes, o = objetos (máscaras como as da névoa).
+//   parede: ocupa o quadrado, ninguém passa e bloqueia a visão e a luz (aparece, mas não mostra o que tem atrás)
+//   objeto: ocupa o quadrado e ninguém passa, mas a visão e a luz passam por cima
+export const blkLoad = (blk, cols, rows) => ({ cols, rows, w: fogLoad(blk, cols, rows, 'w'), o: fogLoad(blk, cols, rows, 'o') });
+export const blkPack = (base, cols, w, o) => ({ ...(base || {}), c: cols, w: fogEncode(w), o: fogEncode(o) });
+// algum quadrado do retângulo (x, y, sz x sz) está ocupado por parede ou objeto? Fora do mapa não conta (isso é de quem pergunta)
+export function blkCovers(bc, x, y, sz = 1) {
+  if (!bc) return false;
+  for (let dy = 0; dy < sz; dy++)
+    for (let dx = 0; dx < sz; dx++) {
+      const cx = x + dx, cy = y + dy;
+      if (cx < 0 || cy < 0 || cx >= bc.cols || cy >= bc.rows) continue;
+      const i = cy * bc.cols + cx;
+      if (bc.w[i] || bc.o[i]) return true;
+    }
+  return false;
+}
+// o caminho reto de (x0, y0) a (x1, y1) cruza parede ou objeto? Vale para o jogador (o Mestre move por cima).
+// Anda quadrado a quadrado; um passo na diagonal não passa pelo canto entre dois bloqueios.
+export function blkPathBlocked(bc, x0, y0, x1, y1, sz = 1) {
+  if (!bc) return false;
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  let px = x0, py = y0;
+  for (let i = 1; i <= n; i++) {
+    const cx = Math.round(x0 + ((x1 - x0) * i) / n);
+    const cy = Math.round(y0 + ((y1 - y0) * i) / n);
+    if (blkCovers(bc, cx, cy, sz)) return true;
+    if (cx !== px && cy !== py && blkCovers(bc, cx, py, sz) && blkCovers(bc, px, cy, sz)) return true;
+    px = cx;
+    py = cy;
+  }
+  return false;
+}
+
+// ------------------------------------------------------------ escuridão e luz
+// Uma cena guarda cena.dark = { on, area, light, c, b, k }. Mesmo molde da névoa de guerra:
+//   area "all": a cena toda fica escura e só b (iluminado pelo Mestre) ou a luz dos personagens clareiam
+//   area "paint": só os quadrados pintados em k ficam escuros
+//   light: raio de luz em volta de cada personagem (0 = sem luz). Não tem memória: a luz passa e o lugar volta a escurecer.
+export const darkClean = (d) => ({ on: !!d?.on, area: d?.area === 'paint' ? 'paint' : 'all', light: Math.max(0, Math.min(20, (d?.light | 0) || 0)), c: Math.max(1, Math.min(200, (d?.c | 0) || 30)) });
+export const darkPack = (base, cols, b, k) => ({ ...(base || {}), c: cols, b: fogEncode(b), k: fogEncode(k) });
+// este quadrado está escuro agora? dc.lit: máscara do que a luz dos personagens alcança
+export const darkIs = (dc, i) => !!dc.on && (dc.area === 'paint' ? !!dc.k?.[i] : !dc.b[i]) && !(dc.lit && dc.lit[i]);

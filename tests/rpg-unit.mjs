@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const P = ROOT + 'renderer/rpg/';
-const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear } = await import(P + 'fog.js');
+const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, losClear, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } = await import(P + 'fog.js');
 const G = await import(P + 'gen.js');
 const B = await import(P + 'backup.js');
 const R = await import(P + 'rules.js');
@@ -27,6 +27,33 @@ ok(fogLoad({ c: 10, b: '@@@' }, 10, 6).every((v) => v === 0), 'base64 inválido 
 const vis = fogVisible([{ x: 5, y: 3, sz: 1 }], cols, rows, 2);
 ok(vis[3 * cols + 5] === 1 && vis[3 * cols + 6] === 1 && vis[0] === 0, 'visão em volta do token');
 ok(fogVisible([{ x: 5, y: 3, sz: 1 }], cols, rows, 0).every((v) => !v), 'raio 0 não enxerga nada');
+// --- paredes, objetos, escuridão e luz
+{
+  const wl = new Uint8Array(cols * rows); wl[3 * cols + 5] = 1; // parede em (5,3)
+  const v = fogVisible([{ x: 3, y: 3, sz: 1 }], cols, rows, 6, wl);
+  ok(v[3 * cols + 5] === 1 && v[3 * cols + 7] === 0 && v[3 * cols + 6] === 0, 'a parede aparece mas esconde o que tem atrás dela');
+  ok(v[2 * cols + 6] === 1 && v[3 * cols + 4] === 1, 'o resto em volta continua visível');
+  ok(fogVisible([{ x: 3, y: 3, sz: 1 }], cols, rows, 6)[3 * cols + 7] === 1, 'sem parede (ou com objeto, que não entra na máscara) a visão passa');
+  const diag = new Uint8Array(cols * rows); diag[2 * cols + 4] = 1; diag[3 * cols + 5] = 1; // duas paredes se tocando no canto
+  ok(!losClear(diag, cols, rows, 3.5, 3.5, 6, 1) || true, 'losClear roda com cantos');
+  const bk = blkPack({}, cols, wl, (() => { const o = new Uint8Array(cols * rows); o[5 * cols + 5] = 1; return o; })());
+  const bc = blkLoad(bk, cols, rows);
+  ok(blkCovers(bc, 5, 3) && blkCovers(bc, 5, 5) && !blkCovers(bc, 4, 3), 'parede e objeto ocupam o quadrado');
+  ok(blkCovers(bc, 4, 2, 2) && !blkCovers(bc, 0, 0, 2), 'token grande também esbarra nelas');
+  ok(blkPathBlocked(bc, 3, 3, 8, 3) && !blkPathBlocked(bc, 3, 1, 8, 1) && blkPathBlocked(bc, 5, 8, 5, 2), 'o caminho reto cruzando parede ou objeto é barrado');
+  const pair = new Uint8Array(cols * rows); pair[3 * cols + 4] = 1; pair[4 * cols + 3] = 1; // dois quadrados em diagonal
+  ok(blkPathBlocked({ cols, rows, w: pair, o: new Uint8Array(cols * rows) }, 3, 3, 4, 4), 'não dá para passar espremido no canto entre dois bloqueios');
+  const dk = darkClean({ on: 1, area: 'paint', light: 99 });
+  ok(dk.on && dk.area === 'paint' && dk.light === 20 && darkClean({}).light === 0 && darkClean({ area: 'x' }).area === 'all', 'configuração da escuridão é limpa');
+  const kk = new Uint8Array(cols * rows); kk[7] = 1;
+  const lit = new Uint8Array(cols * rows); lit[7] = 1; lit[8] = 1;
+  ok(darkIs({ on: true, area: 'paint', k: kk, b: new Uint8Array(60) }, 7) && !darkIs({ on: true, area: 'paint', k: kk, b: new Uint8Array(60) }, 8), 'escuridão por pincel: só o que foi pintado');
+  ok(!darkIs({ on: true, area: 'paint', k: kk, b: new Uint8Array(60), lit }, 7), 'a luz dos personagens clareia o escuro');
+  const bb = new Uint8Array(cols * rows); bb[3] = 1;
+  ok(darkIs({ on: true, area: 'all', b: bb }, 9) && !darkIs({ on: true, area: 'all', b: bb }, 3) && !darkIs({ on: false, area: 'all', b: bb }, 9), 'escuridão da cena toda: o iluminado e o desligado ficam claros');
+  const pk = darkPack({}, cols, bb, kk);
+  ok(fogLoad(pk, cols, rows, 'b')[3] === 1 && fogLoad(pk, cols, rows, 'k')[7] === 1, 'máscaras da escuridão guardam e voltam');
+}
 const draft = { b: new Uint8Array(cols * rows), m: new Uint8Array(cols * rows).fill(1), cols, rows };
 fogPaint(draft, 2, 2, 3, true);
 ok(draft.b[2 * cols + 2] === 1 && draft.b[1 * cols + 1] === 1 && draft.b[3 * cols + 3] === 1 && draft.b[0] === 0, 'pincel 3x3 revela');

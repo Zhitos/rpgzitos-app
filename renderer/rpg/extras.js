@@ -326,16 +326,22 @@ export function installExtras(T) {
     if (!gm()) return;
     const target = id === 'main' ? null : api.get(id);
     if (id !== 'main' && !(target && target.k === 'rpgn' && T.cpOf(target) === S.cp)) return;
-    if (id === T.scId()) return;
+    const from = T.activeId();
+    if (id === from) {
+      if (S.gmSc) { S.gmSc = ''; T.refreshScene?.(); }
+      return;
+    }
     if (T.state().combat?.on) {
       api.toast('Encerre o combate antes de trocar de cena');
       return T.renderTab();
     }
     const m = (target ? target.map : T.state().map) || {};
     const cols = m.cols || 30, rows = m.rows || 20;
+    const sees = T.state().sees || {};
     if (S.bring !== false) {
       const dest = T.recs('rpgk').filter((x) => (x.sc || 'main') === id);
-      for (const t of T.tokRaw().filter((x) => x.cid)) {
+      // leva os personagens de quem segue a cena ativa; quem o Mestre separou fica na cena dele
+      for (const t of T.tokensIn(from).filter((x) => x.cid && !(x.uid && sees[x.uid]))) {
         // o personagem já está na cena de destino: fica o que já estava lá, não cria outro
         if (dest.some((x) => x.cid === t.cid)) {
           api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true });
@@ -346,12 +352,68 @@ export function installExtras(T) {
         api.put({ ...t, sc: id, ...spot });
       }
     }
-    T.putState({ sc: id });
+    S.gmSc = '';
+    const keep = Object.fromEntries(Object.entries(sees).filter(([, v]) => v !== id));
+    T.putState({ sc: id, sees: keep });
+    T.refreshScene?.();
     api.toast('Cena: ' + (target?.name || T.state().sceneName || 'Cena inicial'));
+  };
+  // jogadores da campanha (um por usuário, com o nome do personagem)
+  T.playerList = () => {
+    const seen = new Map();
+    for (const c of T.chars()) if (c.uid && !T.isGmUid(c.uid) && !seen.has(c.uid)) seen.set(c.uid, `${c.d.name || 'Agente'} · ${T.userName(c.uid)}`);
+    return [...seen].map(([uid, label]) => ({ uid, label }));
+  };
+  // põe os jogadores "uids" para ver a cena "id" (quem sai dela volta para a cena ativa) e leva os tokens deles junto
+  T.setViewers = (id, uids) => {
+    if (!gm()) return;
+    const act = T.activeId();
+    const sees = { ...(T.state().sees || {}) };
+    const where = (u) => (sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act);
+    const changed = [];
+    for (const p of T.playerList()) {
+      const was = where(p.uid) === id;
+      const now = uids.includes(p.uid);
+      if (now === was) continue;
+      if (now) { if (id === act) delete sees[p.uid]; else sees[p.uid] = id; changed.push(p.uid); }
+      else if (id !== act) { delete sees[p.uid]; changed.push(p.uid); }
+    }
+    if (!changed.length) return;
+    T.putState({ sees });
+    for (const u of changed) {
+      const dest = sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act;
+      const m = (dest === 'main' ? T.state().map : api.get(dest)?.map) || {};
+      const cols = m.cols || 30, rows = m.rows || 20;
+      const there = T.recs('rpgk').filter((x) => (x.sc || 'main') === dest);
+      for (const t of T.recs('rpgk').filter((x) => x.uid === u && x.cid && (x.sc || 'main') !== dest)) {
+        if (there.some((x) => x.cid === t.cid)) { api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true }); continue; }
+        const sz = t.sz || 1;
+        const spot = T.findFree(R.clamp(t.x, 0, cols - sz), R.clamp(t.y, 0, rows - sz), sz, t.id, dest) || { x: 0, y: 0 };
+        api.put({ ...t, sc: dest, ...spot });
+      }
+    }
+    T.refreshScene?.();
+  };
+  T.viewersDialog = (id) => {
+    const name = id === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(id)?.name || 'Cena';
+    const act = T.activeId();
+    const pl = T.playerList();
+    const sees = T.state().sees || {};
+    const here = (u) => (sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act) === id;
+    const pick = new Set(pl.filter((p) => here(p.uid)).map((p) => p.uid));
+    const sceneOf = (u) => { const w = sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act; return w === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(w)?.name || 'Cena'; };
+    const box = h('div', 'rt-wiz rt-viewers',
+      note(id === act ? 'Esta é a cena ativa: todo mundo que você não separou vê ela. Marque para trazer um jogador de volta.' : 'Quem estiver marcado vê só esta cena, e o personagem dele vai para ela. Quem você desmarcar volta para a cena ativa.'),
+      pl.length ? h('div', 'rt-viewlist', pl.map((p) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: pick.has(p.uid), onchange: (e) => (e.target.checked ? pick.add(p.uid) : pick.delete(p.uid)) }), h('span', null, p.label), !here(p.uid) && h('small', 'muted', ` (agora em ${sceneOf(p.uid)})`)))) : h('p', 'muted', 'Nenhum jogador com ficha nesta campanha ainda.'),
+      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => { T.setViewers(id, [...pick]); m.close(); T.renderTab(); }), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close())));
+    const m = T.modal(`Quem vê: ${name}`, box);
   };
   async function deleteScene(sc) {
     if (!(await window.askConfirm(`Apagar a cena "${sc.name}"?\n\nOs monstros e tokens dela também somem.`, { ok: 'Apagar', danger: true }))) return;
-    if (T.scId() === sc.id) T.putState({ sc: 'main' });
+    if (S.gmSc === sc.id) S.gmSc = '';
+    const sees = Object.fromEntries(Object.entries(T.state().sees || {}).filter(([, v]) => v !== sc.id));
+    if (T.activeId() === sc.id) T.putState({ sc: 'main', sees });
+    else if (Object.keys(sees).length !== Object.keys(T.state().sees || {}).length) T.putState({ sees });
     for (const t of T.recs('rpgk')) if (t.sc === sc.id) api.put({ k: 'rpgk', id: t.id, del: true });
     api.put({ k: 'rpgn', id: sc.id, del: true });
     T.renderTab();
@@ -563,7 +625,7 @@ export function installExtras(T) {
     paint();
   };
   T.sceneSection = () => {
-    const cur = T.scId();
+    const cur = T.activeId();
     const st = T.state();
     const map = T.map();
     const scenes = T.scenes();
@@ -583,8 +645,11 @@ export function installExtras(T) {
     };
     const row = (id, name, onRename, onDelete) =>
       h('div', 'rt-scrow' + (id === cur ? ' on' : ''),
-        h('b', null, name), id === cur && h('span', 'rt-tag ok', 'ativa'),
+        h('b', null, name), id === cur && h('span', 'rt-tag ok', 'ativa'), id === T.scId() && h('span', 'rt-tag', 'você vê'),
+        T.viewersOf(id).length ? h('span', 'muted', T.viewersOf(id).map(T.userName).join(', ')) : null,
         h('span', 'grow'),
+        btn('rt-chip', 'users', 'Quem vê', () => T.viewersDialog(id), 'Escolher quais jogadores veem esta cena (os outros seguem a cena ativa)'),
+        id !== T.scId() && btn('rt-chip', 'eye', 'Ver', () => { T.viewScene(id); T.renderTab(); }, 'Olhar e editar esta cena sem mudar o que os jogadores veem'),
         id !== cur && btn('rt-chip', 'play', 'Ativar', () => T.switchScene(id), 'Mostrar esta cena para todos'),
         btn('rt-chip', 'pencil', null, onRename, 'Renomear'),
         onDelete && btn('rt-chip danger', 'x', null, onDelete, 'Apagar a cena'));
@@ -603,7 +668,8 @@ export function installExtras(T) {
         h('input', { class: 'rt-in grow', placeholder: 'Nova cena (ex.: Taverna, Masmorra)', maxLength: 60, oninput: (e) => (newName = e.target.value), onkeydown: (e) => e.key === 'Enter' && create(true) }),
         btn('rt-btn primary', 'plus', 'Criar e abrir', () => create(true)), btn('rt-btn ghost', 'plus', 'Só criar', () => create(false))),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: S.bring !== false, onchange: (e) => (S.bring = e.target.checked) }), 'Ao trocar de cena, levar os personagens dos jogadores junto'),
-      h('h4', null, 'Mapa da cena ativa'),
+      note('Quem não foi separado vê a cena ativa. Com "Quem vê" você coloca jogadores em outra cena ao mesmo tempo, por exemplo quando o grupo se divide. "Ver" só muda o que você está olhando e editando.'),
+      h('h4', null, T.scId() === T.activeId() ? 'Mapa da cena ativa' : 'Mapa da cena que você está vendo'),
       h('div', 'rt-row', btn('rt-btn primary', 'image', map.img ? 'Trocar imagem do mapa' : 'Escolher imagem do mapa', () => T.pickMapImage()), map.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { T.putMap({ img: '' }); T.renderTab(); })),
       h('div', 'rt-row',
         h('label', 'rt-f inline', h('span', null, 'Colunas'), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: map.cols || 30, onchange: (e) => T.putMap({ cols: R.clamp(R.int(e.target.value, 30), 5, 80) }) })),
@@ -635,6 +701,38 @@ export function installExtras(T) {
         btn('rt-chip', 'eye', fc.area === 'paint' ? 'Limpar toda a névoa' : 'Revelar tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, fc.m, all(0)) : T.putMasks(all(1), fc.m))),
         btn('rt-chip', 'eye-off', fc.area === 'paint' ? 'Cobrir o mapa todo' : 'Cobrir tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, all(0), all(1)) : T.putMasks(all(0), all(0)))),
         f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0)))));
+  };
+  // ------------------------------------------------------------ escuridão e luz
+  T.darkControls = (compact) => {
+    const raw = T.darkRaw();
+    const dc = T.darkCtx();
+    const set = (patch) => T.putDark({ ...T.darkRaw(), ...patch });
+    const all = (v) => new Uint8Array(dc.cols * dc.rows).fill(v);
+    const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
+    return h('div', 'rt-fogctl rt-darkctl',
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!raw.on, onchange: (e) => { if (compact) S.tool = e.target.checked ? 'dark' : S.tool === 'dark' ? '' : S.tool; set({ on: e.target.checked }); if (compact) T.renderFogPanel(); } }), 'Escuridão ligada nesta cena'),
+      raw.on && h('div', 'rt-fld', h('label', null, 'Onde fica escuro'), seg([['all', 'Mapa todo'], ['paint', 'Só onde eu pintar']], dc.area, (v) => { set({ area: v }); if (compact) { S.tool = 'dark'; if (v === 'paint') S.darkMode = 'cover'; } })),
+      raw.on && h('div', 'rt-row', h('label', null, 'Luz em volta dos personagens (quadrados)'), T.stepper(dc.light, (v) => set({ light: R.clamp(v, 0, 20) }), '0 = os personagens não iluminam; só o que você iluminar')),
+      raw.on && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['dark', 'Pintar a escuridão'], ['', 'Só mover o mapa']], S.tool === 'dark' ? 'dark' : '', (v) => T.setEnvTool(v))),
+      raw.on && compact && S.tool === 'dark' && h('div', 'rt-row', seg([['reveal', 'Iluminar'], ['cover', 'Escurecer']], S.darkMode || 'reveal', (v) => { S.darkMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
+      raw.on && compact && S.tool === 'dark' && note('Arraste no mapa: Escurecer põe escuridão, Iluminar tira. O pincel é em quadrados.'),
+      raw.on && h('div', 'rt-row',
+        btn('rt-chip', 'eye', dc.area === 'paint' ? 'Limpar toda a escuridão' : 'Iluminar tudo', () => (dc.area === 'paint' ? T.putDarkMasks(dc.b, all(0)) : T.putDarkMasks(all(1), null))),
+        btn('rt-chip', 'moon', dc.area === 'paint' ? 'Escurecer o mapa todo' : 'Escurecer tudo', () => (dc.area === 'paint' ? T.putDarkMasks(dc.b, all(1)) : T.putDarkMasks(all(0), null)))),
+      note('A escuridão deixa o mapa e os tokens escuros, mas ainda dá para ver, com dificuldade. A luz dos personagens clareia por onde eles passam e, quando se afastam, o lugar volta a ficar escuro. Paredes bloqueiam a luz; objetos não.'));
+  };
+  // ------------------------------------------------------------ paredes e objetos
+  T.buildControls = (compact) => {
+    const bc = T.blkCtx();
+    const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
+    const count = (m) => m.reduce((n, v) => n + (v ? 1 : 0), 0);
+    return h('div', 'rt-fogctl rt-buildctl',
+      h('div', 'rt-fld', h('label', null, 'O que pôr'), seg([['w', 'Parede'], ['o', 'Objeto'], ['erase', 'Apagar']], S.blkMode || 'w', (v) => { S.blkMode = v; S.tool = 'wall'; T.renderFogPanel(); })),
+      h('div', 'rt-row', h('label', null, 'Pincel (quadrados)'), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
+      note('Arraste no mapa para pôr. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam nem param nele.'),
+      note({ w: 'Parede: bloqueia a passagem, a visão e a luz. Quando é revelada ou iluminada, ela aparece, mas não mostra o que tem atrás, mesmo dentro do raio de visão dos personagens.', o: 'Objeto: bloqueia a passagem, mas a visão e a luz passam por cima dele.', erase: 'Apagar: tira a parede ou o objeto dos quadrados que você pintar.' }[S.blkMode || 'w']),
+      h('div', 'rt-row', h('span', 'muted', `${count(bc.w)} parede(s) · ${count(bc.o)} objeto(s) nesta cena`),
+        (bc.any) && btn('rt-chip danger', 'trash-2', 'Apagar tudo', async () => { if (await window.askConfirm('Apagar todas as paredes e objetos desta cena?', { ok: 'Apagar tudo', danger: true })) T.putBlk(new Uint8Array(bc.cols * bc.rows), new Uint8Array(bc.cols * bc.rows)); })));
   };
   // ------------------------------------------------------------ neblina paranormal = estado da membrana
   T.mistControls = (compact) => {
@@ -732,11 +830,20 @@ export function installExtras(T) {
   };
   T.fogSection = () =>
     h('div', 'rt-envsecs',
+      T.sceneSelect(),
       h('section', 'rt-sec', h('h3', null, 'Névoa de guerra'),
         note('Cobre o mapa da cena ativa. Você enxerga tudo (a névoa aparece fraca para você). Os jogadores só veem o que você revelar ou o que os personagens enxergam. Monstros em área coberta ficam fora da tela dos jogadores.'),
         T.fogControls(false),
         btn('rt-btn ghost', 'brush', 'Pintar a névoa no mapa', () => { T.openEnv?.('fog'); S.tool = 'fog'; T.go('mesa'); }),
         note('Escondido é só na tela: o RPGzitos não tem servidor, então os dados passam entre os apps. Serve para a mesa de amigos, não para impedir quem queira fuçar.')),
+      h('section', 'rt-sec', h('h3', null, 'Escuridão e luz'),
+        note('Escurece a cena (toda ou só onde você pintar), mas ainda dá para ver o mapa com dificuldade. A luz em volta dos personagens clareia onde eles passam. Pode ficar junto com a névoa de guerra.'),
+        T.darkControls(false),
+        btn('rt-btn ghost', 'brush', 'Pintar a escuridão no mapa', () => { T.openEnv?.('dark'); S.tool = 'dark'; T.go('mesa'); })),
+      h('section', 'rt-sec', h('h3', null, 'Paredes e objetos'),
+        note('Peças da cena: parede bloqueia passagem, visão e luz; objeto bloqueia só a passagem.'),
+        T.buildControls(false),
+        btn('rt-btn ghost', 'brick-wall', 'Pôr no mapa', () => { S.gmPanel = 'build'; S.env = false; S.tool = 'wall'; T.go('mesa'); })),
       T.mistOk() && h('section', 'rt-sec', h('h3', null, 'Neblina paranormal (membrana)'),
         note('O estado da membrana da cena aparece como neblina cinza sobre o mapa: Intacta (sem neblina), Estável, Danificada, Arruinada e Rompida, cada vez mais densa. Pode ficar junto com a névoa de guerra.'),
         T.mistControls(false),

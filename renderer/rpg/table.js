@@ -14,7 +14,7 @@ import * as R from './rules.js';
 import { installPanels } from './panels.js';
 import { spriteUrl } from './sprites.js';
 import { systemOf } from './systems.js';
-import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB } from './fog.js';
+import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
 import { installExtras } from './extras.js';
 import { installOp } from './op/index.js';
 
@@ -121,12 +121,26 @@ function mount(root, api) {
   T.putState = (patch) => api.put({ ...T.state(), k: 'rpgs', id: T.stateId(), cp: S.cp, ...patch });
   // cenas: 'main' é o mapa da própria mesa (state.map); as outras são registros rpgn
   T.scenes = () => T.recs('rpgn').sort((a, b) => (a.ord || 0) - (b.ord || 0) || String(a.id).localeCompare(b.id));
-  T.scene = () => {
-    const id = T.state().sc;
-    const r = id && id !== 'main' ? api.get(id) : null;
-    return r && r.k === 'rpgn' && cpOf(r) === S.cp ? r : null;
+  // cena que cada um vê: o Mestre, a que ele escolheu olhar/editar (S.gmSc; sem escolha, a ativa); o jogador, a que o Mestre
+  // reservou para ele (state.sees[uid]; sem reserva, a ativa). A "ativa" (state.sc) é a cena de quem não foi separado.
+  const scOk = (id) => {
+    if (id === 'main') return true;
+    const r = id ? api.get(id) : null;
+    return !!r && r.k === 'rpgn' && !r.del && cpOf(r) === S.cp;
   };
-  T.scId = () => T.scene()?.id || 'main';
+  T.activeId = () => {
+    const id = T.state().sc;
+    return id && id !== 'main' && scOk(id) ? id : 'main';
+  };
+  T.scId = () => {
+    if (!S.cp) return 'main';
+    const mine = T.isGm() ? S.gmSc : T.state().sees?.[me.id];
+    return mine && scOk(mine) ? mine : T.activeId();
+  };
+  T.scene = () => {
+    const id = T.scId();
+    return id !== 'main' ? api.get(id) : null;
+  };
   T.sceneName = () => T.scene()?.name || T.state().sceneName || 'Cena inicial';
   T.map = () => (T.scene() ? T.scene().map : T.state().map) || {};
   T.fogRaw = () => (T.scene() ? T.scene().fog : T.state().fog) || {};
@@ -147,19 +161,58 @@ function mount(root, api) {
     if (sc) api.put({ ...sc, fog });
     else T.putState({ fog });
   };
+  // paredes e objetos da cena (máscaras): parede bloqueia passagem e visão, objeto só a passagem
+  const bkCache = new Map();
+  T.blkRawOf = (sc) => (sc === 'main' ? T.state().blk : api.get(sc)?.blk) || {};
+  T.blkCtx = (sc = T.scId()) => {
+    const m = T.mapOf(sc);
+    const cols = m.cols || 30, rows = m.rows || 20;
+    const raw = T.blkRawOf(sc);
+    const key = `${cols}x${rows}|${raw.c}|${raw.w || ''}|${raw.o || ''}`;
+    const hit = bkCache.get(sc);
+    if (hit && hit.key === key) return hit.ctx;
+    const ctx = { ...blkLoad(raw, cols, rows), any: !!(raw.w || raw.o) };
+    bkCache.set(sc, { key, ctx });
+    return ctx;
+  };
+  T.putBlk = (w, o) => {
+    const bc = T.blkCtx();
+    const blk = blkPack(T.blkRawOf(T.scId()), bc.cols, w, o);
+    const sc = T.scene();
+    if (sc) api.put({ ...sc, blk });
+    else T.putState({ blk });
+  };
+  // escuridão e luz da cena (mesmo molde da névoa de guerra)
+  T.darkRaw = () => (T.scene() ? T.scene().dark : T.state().dark) || {};
+  T.putDark = (dark) => {
+    const sc = T.scene();
+    if (sc) api.put({ ...sc, dark });
+    else T.putState({ dark });
+  };
   T.tokRaw = () => T.recs('rpgk').filter((t) => (t.sc || 'main') === T.scId()); // tokens da cena ativa, sem filtro de visão
   // névoa de guerra da cena ativa: máscaras já em arrays, e o que cada personagem enxerga agora
   let fcCache = null;
   let mcCache = null;
-  T.fogDirty = () => ((fcCache = null), (mcCache = null));
+  let dcCache = null;
+  T.fogDirty = () => ((fcCache = null), (mcCache = null), (dcCache = null));
   T.fogCtx = () => {
     if (fcCache) return fcCache;
     const m = T.map();
     const f = T.fogRaw();
     const cols = m.cols || 30, rows = m.rows || 20;
     const fc = { on: !!f.on, area: f.area === 'paint' ? 'paint' : 'all', k: f.area === 'paint' ? fogLoad(f, cols, rows, 'k') : null, cols, rows, radius: R.clamp(R.int(f.vis), 0, 12), mem: !!f.mem, b: fogLoad(f, cols, rows, 'b'), m: fogLoad(f, cols, rows, 'm'), vis: null };
-    if (fc.on && fc.radius > 0) fc.vis = fogVisible(T.tokRaw().filter((t) => t.cid), cols, rows, fc.radius);
+    if (fc.on && fc.radius > 0) fc.vis = fogVisible(T.tokRaw().filter((t) => t.cid), cols, rows, fc.radius, T.blkCtx().w); // a parede aparece mas esconde o que tem atrás
     return (fcCache = fc);
+  };
+  T.darkCtx = () => {
+    if (dcCache) return dcCache;
+    const m = T.map();
+    const raw = T.darkRaw();
+    const cols = m.cols || 30, rows = m.rows || 20;
+    const d = darkClean(raw);
+    const dc = { ...d, cols, rows, b: fogLoad(raw, cols, rows, 'b'), k: d.area === 'paint' ? fogLoad(raw, cols, rows, 'k') : null, lit: null };
+    if (dc.on && dc.light > 0) dc.lit = fogVisible(T.tokRaw().filter((t) => t.cid), cols, rows, dc.light, T.blkCtx().w);
+    return (dcCache = dc);
   };
   T.mistCtx = () => {
     if (mcCache) return mcCache;
@@ -194,6 +247,7 @@ function mount(root, api) {
   T.isFree = (x, y, sz = 1, ignoreId = '', sc = T.scId()) => {
     const m = T.mapOf(sc);
     if (x < 0 || y < 0 || x + sz > (m.cols || 30) || y + sz > (m.rows || 20)) return false;
+    if (blkCovers(T.blkCtx(sc), x, y, sz)) return false; // parede e objeto ocupam o quadrado como uma criatura
     return !T.tokensIn(sc).some((t) => t.id !== ignoreId && x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz);
   };
   // o quadrado livre mais perto de (x, y); null se o mapa estiver cheio
@@ -680,7 +734,10 @@ function mount(root, api) {
     M.ruler = h('div', { class: 'rt-ruler', hidden: true });
     M.fog = h('canvas', { class: 'rt-fog', hidden: true });
     M.mist = h('div', { class: 'rt-mist', hidden: true }, h('i', 'rt-mist-a'), h('i', 'rt-mist-b'));
-    M.map.append(M.bg, M.grid, M.mist, M.fog, M.layer, M.ruler);
+    M.blk = h('div', { class: 'rt-blk' }); // paredes e objetos: ficam sob a névoa (somem onde ela cobre) e sob os tokens
+    M.blkEls = new Map();
+    M.dark = h('canvas', { class: 'rt-dark', hidden: true }); // escuridão: por cima de tudo, para escurecer também os tokens
+    M.map.append(M.bg, M.grid, M.mist, M.blk, M.fog, M.layer, M.dark, M.ruler);
     M.wrap = h('div', { class: 'rt-mapwrap', oncontextmenu: (e) => e.preventDefault() }, M.map);
     M.tools = h('div', 'rt-maptools',
       btn('rt-ib', 'plus', null, () => zoomBy(1.2), 'Aproximar'),
@@ -690,6 +747,7 @@ function mount(root, api) {
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
       T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
+      T.isGm() && (M.buildBtn = btn('rt-ib' + (S.gmPanel === 'build' ? ' on' : ''), 'brick-wall', null, () => toggleGmPanel('build'), 'Mestre: pôr parede e objeto na cena (bloqueiam a passagem; a parede também bloqueia a visão e a luz)')),
       T.isGm() && (M.reqBtn = btn('rt-ib' + (S.gmPanel === 'req' ? ' on' : ''), 'crown', null, () => toggleGmPanel('req'), 'Pedir um teste: a todos, a um jogador ou a vários')),
       T.isGm() && T.sysx?.restControls && (M.sanBtn = btn('rt-ib' + (S.gmPanel === 'san' ? ' on' : ''), 'moon', null, () => toggleGmPanel('san'), 'Sanidade e interlúdio: efeito de insanidade, dormir e relaxar')),
     );
@@ -721,6 +779,8 @@ function mount(root, api) {
     renderFogPanel();
     drawFog();
     drawMist();
+    drawBlk();
+    drawDark();
     trackMemory();
     syncTokens();
     renderInit();
@@ -740,13 +800,54 @@ function mount(root, api) {
       requestAnimationFrame(fitMap);
     }
     if (gm && list.length) {
-      const sel = h('select', { class: 'rt-sel', title: 'Trocar a cena do mapa', onchange: (e) => T.switchScene(e.target.value) },
-        h('option', { value: 'main', selected: cur === 'main' }, T.state().sceneName || 'Cena inicial'),
-        list.map((x) => h('option', { value: x.id, selected: x.id === cur }, x.name)));
-      M.sceneTag.replaceChildren(ic('image'), sel);
+      const sel = h('select', { class: 'rt-sel', title: 'Escolher a cena que você está vendo e editando (não muda o que os jogadores veem)', onchange: (e) => T.viewScene(e.target.value) },
+        ['main', ...list.map((x) => x.id)].map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id))));
+      M.sceneTag.replaceChildren(ic('image'), sel, cur !== T.activeId() && btn('rt-link', null, 'Mostrar para todos', () => T.switchScene(cur), 'Torna esta a cena ativa: quem não foi separado passa a vê-la'));
     } else M.sceneTag.replaceChildren(ic('image'), h('span', null, T.sceneName()));
     M.sceneTag.hidden = !gm && !list.length && cur === 'main' && !T.state().sceneName;
   }
+  // o Mestre escolhe a cena que está vendo e editando (névoa, escuridão, paredes, neblina, mapa). Não muda o que os jogadores veem.
+  T.viewScene = (id) => {
+    if (!T.isGm()) return;
+    S.gmSc = id && id !== T.activeId() ? id : '';
+    hideQuick();
+    S.actor = S.target = '';
+    T.refreshScene();
+  };
+  T.refreshScene = () => {
+    T.fogDirty();
+    if (!M) return;
+    syncMap();
+    renderScene();
+    renderFogPanel();
+    drawFog();
+    drawMist();
+    drawBlk();
+    drawDark();
+    syncTokens();
+    renderInit();
+    renderDock();
+  };
+  // quem está em cada cena: { cenaId: [uids] } (jogadores que o Mestre separou; os outros seguem a cena ativa)
+  T.viewersOf = (sc) => Object.entries(T.state().sees || {}).filter(([, v]) => v === sc && scOk(v)).map(([u]) => u);
+  T.sceneLabel = (id) => {
+    const nm = id === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(id)?.name || 'Cena';
+    const n = T.viewersOf(id).length;
+    return nm + (id === T.activeId() ? ' · ativa' : '') + (n ? ` · ${n} jogador${n > 1 ? 'es' : ''}` : '');
+  };
+  // seletor da cena que recebe as mudanças do menu (vale para tudo o que se aplica à cena inteira)
+  T.sceneSelect = () => {
+    const list = T.scenes();
+    const cur = T.scId();
+    const ids = ['main', ...list.map((x) => x.id)];
+    return h('div', 'rt-scsel',
+      h('label', null, 'Cena que recebe as mudanças'),
+      h('div', 'rt-row',
+        h('select', { class: 'rt-sel', title: 'Escolha em qual cena as mudanças valem', onchange: (e) => T.viewScene(e.target.value) },
+          ids.map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id)))),
+        cur !== T.activeId() && btn('rt-chip', 'play', 'Mostrar para todos', () => T.switchScene(cur), 'Torna esta a cena ativa: quem não foi separado passa a vê-la')),
+      cur !== T.activeId() && h('small', 'muted', 'Você está vendo uma cena que nem todos veem.'));
+  };
   function syncPlayerView() {
     if (!M) return;
     const on = T.viewAsPlayer();
@@ -769,6 +870,7 @@ function mount(root, api) {
     renderFogPanel();
     drawFog();
     drawMist();
+    drawDark();
     syncTokens();
   }
   // neblina paranormal: uma camada animada, recortada pela máscara pintada (ou inteira, se vale a cena toda)
@@ -856,19 +958,115 @@ function mount(root, api) {
     ctx.putImageData(img, 0, 0);
   }
   T.drawFog = drawFog;
+  // escuridão: um pixel por quadrado, esticado (a borda fica suave). Escuro = preto mais claro que a névoa: o mapa e os tokens
+  // ainda aparecem, com dificuldade. A luz dos personagens clareia onde passa e, quando sai, o lugar volta a escurecer.
+  function drawDark(draft) {
+    if (!M?.dark) return;
+    const dc0 = T.darkCtx();
+    const dc = draft ? { ...dc0, b: draft.b, k: draft.k } : dc0;
+    M.dark.hidden = !dc.on;
+    if (!dc.on) return;
+    const { cols, rows } = dc;
+    if (M.dark.width !== cols || M.dark.height !== rows) {
+      M.dark.width = cols;
+      M.dark.height = rows;
+    }
+    M.dark.style.width = cols * CELL + 'px';
+    M.dark.style.height = rows * CELL + 'px';
+    const gm = T.isGm() && !T.viewAsPlayer();
+    const ctx = M.dark.getContext('2d');
+    const img = ctx.createImageData(cols, rows);
+    const a = gm ? 95 : 170;
+    for (let i = 0; i < cols * rows; i++) img.data.set([2, 3, 8, darkIs(dc, i) ? a : 0], i * 4);
+    ctx.putImageData(img, 0, 0);
+  }
+  T.drawDark = drawDark;
+  // paredes e objetos: um quadrado de cada
+  function drawBlk(draft) {
+    if (!M?.blk) return;
+    const bc = draft ? { ...T.blkCtx(), w: draft.w, o: draft.o } : T.blkCtx();
+    Object.assign(M.blk.style, { width: bc.cols * CELL + 'px', height: bc.rows * CELL + 'px' });
+    const want = new Map();
+    for (let i = 0; i < bc.cols * bc.rows; i++) if (bc.w[i] || bc.o[i]) want.set(i, bc.w[i] ? 'w' : 'o');
+    for (const [i, el] of M.blkEls) if (want.get(i) !== el.dataset.t) { el.remove(); M.blkEls.delete(i); }
+    for (const [i, t] of want) {
+      if (M.blkEls.has(i)) continue;
+      const el = h('i', { class: 'rt-bc ' + t, dataset: { t } });
+      Object.assign(el.style, { left: (i % bc.cols) * CELL + 'px', top: Math.floor(i / bc.cols) * CELL + 'px', width: CELL + 'px', height: CELL + 'px' });
+      M.blk.append(el);
+      M.blkEls.set(i, el);
+    }
+  }
+  T.drawBlk = drawBlk;
+  // pincel de parede, objeto ou borracha: grava ao soltar
+  function blkDown(e) {
+    const bc = T.blkCtx();
+    const draft = { w: Uint8Array.from(bc.w), o: Uint8Array.from(bc.o) };
+    const mode = S.blkMode || 'w';
+    const taken = (x, y) => T.tokensIn().some((t) => x >= t.x && x < t.x + (t.sz || 1) && y >= t.y && y < t.y + (t.sz || 1));
+    const brush = (ev) => {
+      const p = toMap(ev);
+      const half = S.fogBrush >> 1;
+      for (let dy = -half; dy < S.fogBrush - half; dy++)
+        for (let dx = -half; dx < S.fogBrush - half; dx++) {
+          const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + dy;
+          if (x < 0 || y < 0 || x >= bc.cols || y >= bc.rows) continue;
+          const i = y * bc.cols + x;
+          if (mode === 'erase') { draft.w[i] = 0; draft.o[i] = 0; continue; }
+          if (taken(x, y)) continue; // não põe parede em cima de quem está no quadrado
+          draft.w[i] = mode === 'w' ? 1 : 0;
+          draft.o[i] = mode === 'o' ? 1 : 0;
+        }
+      drawBlk(draft);
+    };
+    M.wrap.setPointerCapture(e.pointerId);
+    brush(e);
+    const up = () => {
+      M.wrap.removeEventListener('pointermove', brush);
+      M.wrap.removeEventListener('pointerup', up);
+      T.putBlk(draft.w, draft.o);
+    };
+    M.wrap.addEventListener('pointermove', brush);
+    M.wrap.addEventListener('pointerup', up);
+  }
+  // pincel da escuridão: Iluminar tira, Escurecer põe (mesma ideia do pincel da névoa)
+  function darkDown(e) {
+    const dc = T.darkCtx();
+    if (!dc.on) return api.toast('Ligue a escuridão no menu do mapa primeiro');
+    const draft = { cols: dc.cols, rows: dc.rows, area: dc.area, b: Uint8Array.from(dc.b), m: new Uint8Array(dc.cols * dc.rows), k: dc.k ? Uint8Array.from(dc.k) : null };
+    const reveal = S.darkMode !== 'cover';
+    const brush = (ev) => {
+      const p = toMap(ev);
+      fogPaint(draft, Math.floor(p.x), Math.floor(p.y), S.fogBrush, reveal);
+      drawDark(draft);
+    };
+    M.wrap.setPointerCapture(e.pointerId);
+    brush(e);
+    const up = () => {
+      M.wrap.removeEventListener('pointermove', brush);
+      M.wrap.removeEventListener('pointerup', up);
+      T.putDark(darkPack(T.darkRaw(), dc.cols, draft.b, draft.k || (dc.area === 'paint' ? dc.k : null)));
+    };
+    M.wrap.addEventListener('pointermove', brush);
+    M.wrap.addEventListener('pointerup', up);
+  }
+  T.putDarkMasks = (b, k) => { const dc = T.darkCtx(); T.putDark(darkPack(T.darkRaw(), dc.cols, b, k || (dc.area === 'paint' ? dc.k : null))); };
   // menu do ambiente: névoa de guerra e neblina paranormal, juntas ou separadas; "S.tool" diz qual delas está sendo pintada
   // painéis do Mestre no mesmo lugar do menu do ambiente: 'req' (pedir teste) e 'san' (sanidade e interlúdio)
+  const PAINT = ['fog', 'mist', 'dark', 'wall'];
   function toggleGmPanel(k) {
     S.gmPanel = S.gmPanel === k ? '' : k;
     if (S.gmPanel) {
       S.env = false;
-      if (S.tool === 'fog' || S.tool === 'mist') S.tool = '';
+      if (PAINT.includes(S.tool)) S.tool = '';
       M.fogBtn?.classList.remove('on');
     }
+    if (S.gmPanel === 'build') S.tool = 'wall';
     syncGmBtns();
     renderFogPanel();
   }
   function syncGmBtns() {
+    M?.buildBtn?.classList.toggle('on', S.gmPanel === 'build');
     M?.reqBtn?.classList.toggle('on', S.gmPanel === 'req');
     M?.sanBtn?.classList.toggle('on', S.gmPanel === 'san');
   }
@@ -877,14 +1075,14 @@ function mount(root, api) {
     S.env = !S.env;
     if (S.env) { S.gmPanel = ''; syncGmBtns(); }
     if (S.env) {
-      if (S.tool !== 'fog' && S.tool !== 'mist') S.tool = T.fogCtx().on ? 'fog' : T.mistCtx().on ? 'mist' : '';
+      if (S.tool !== 'fog' && S.tool !== 'mist' && S.tool !== 'dark') S.tool = T.fogCtx().on ? 'fog' : T.darkCtx().on ? 'dark' : T.mistCtx().on ? 'mist' : '';
       if (S.tool === 'mist' && !T.mistOk()) S.tool = '';
       M.rulerBtn.classList.remove('on');
-    } else if (S.tool === 'fog' || S.tool === 'mist') S.tool = '';
+    } else if (PAINT.includes(S.tool)) S.tool = '';
     M.fogBtn.classList.toggle('on', !!S.env);
     renderFogPanel();
   }
-  // escolhe o pincel do ambiente: 'fog' (névoa de guerra), 'mist' (membrana) ou '' (só mover o mapa)
+  // escolhe o pincel do ambiente: 'fog' (névoa de guerra), 'dark' (escuridão), 'mist' (membrana) ou '' (só mover o mapa)
   T.setEnvTool = (tool) => {
     S.tool = tool;
     if (tool) { S.env = true; S.gmPanel = ''; syncGmBtns(); M?.fogBtn?.classList.add('on'); M?.rulerBtn?.classList.remove('on'); }
@@ -901,7 +1099,7 @@ function mount(root, api) {
   // cartão do menu: o título abre e fecha o conteúdo (o menu cabe melhor em telas baixas)
   function envCard(key, icon, title, on, body) {
     const shut = !!(S.envShut ||= {})[key];
-    return h('section', { class: 'rt-envcard' + (key === 'mist' ? ' mist' : '') + (on ? ' on' : '') + (shut ? ' shut' : '') },
+    return h('section', { class: 'rt-envcard' + (key === 'mist' ? ' mist' : key === 'dark' ? ' dark' : '') + (on ? ' on' : '') + (shut ? ' shut' : '') },
       h('h4', { onclick: () => { S.envShut[key] = !shut; renderFogPanel(); }, title: shut ? 'Abrir' : 'Recolher' }, ic(icon), title, h('span', 'rt-env-ch', shut ? '▸' : '▾')),
       shut ? null : body());
   }
@@ -911,22 +1109,24 @@ function mount(root, api) {
     if (M.fogPanel.hidden) return;
     const keep = M.fogPanel.scrollTop;
     if (!S.env && S.gmPanel) {
-      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : [ic('moon'), 'Sanidade e interlúdio'];
+      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : [ic('moon'), 'Sanidade e interlúdio'];
       M.fogPanel.classList.remove('min');
       M.fogPanel.replaceChildren(
         h('div', 'rt-env-h', h('b', null, ...title), h('span', 'grow'), btn('rt-link', null, 'Fechar', () => toggleGmPanel(S.gmPanel))),
-        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
+        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'build' ? [T.sceneSelect(), T.buildControls(true)] : S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
       M.fogPanel.scrollTop = keep;
       return;
     }
-    const painting = S.tool === 'fog' ? 'pintando a névoa' : S.tool === 'mist' ? 'pintando a neblina' : '';
+    const painting = S.tool === 'fog' ? 'pintando a névoa' : S.tool === 'mist' ? 'pintando a neblina' : S.tool === 'dark' ? 'pintando a escuridão' : '';
     M.fogPanel.classList.toggle('min', !!S.envMin);
     M.fogPanel.replaceChildren(
       h('div', 'rt-env-h', h('b', null, ic('cloud-fog'), 'Ambiente do mapa'), h('span', 'grow'), btn('rt-link', null, S.envMin ? 'Abrir' : 'Recolher', () => { S.envMin = !S.envMin; renderFogPanel(); }), btn('rt-link', null, 'Fechar', toggleEnv)),
       ...(S.envMin
-        ? [h('div', 'rt-env-sum', h('span', { class: 'rt-tag' + (T.fogCtx().on ? ' ok' : '') }, T.fogCtx().on ? 'Névoa ligada' : 'Névoa desligada'), T.mistOk() && h('span', { class: 'rt-tag' + (T.mistCtx().on ? ' ok' : '') }, T.mistCtx().on ? 'Neblina ligada' : 'Neblina desligada'), painting && h('span', 'muted', painting))]
+        ? [h('div', 'rt-env-sum', h('span', { class: 'rt-tag' + (T.fogCtx().on ? ' ok' : '') }, T.fogCtx().on ? 'Névoa ligada' : 'Névoa desligada'), h('span', { class: 'rt-tag' + (T.darkCtx().on ? ' ok' : '') }, T.darkCtx().on ? 'Escuridão ligada' : 'Escuridão desligada'), T.mistOk() && h('span', { class: 'rt-tag' + (T.mistCtx().on ? ' ok' : '') }, T.mistCtx().on ? 'Neblina ligada' : 'Neblina desligada'), painting && h('span', 'muted', painting))]
         : [
+          T.sceneSelect(),
           envCard('fog', 'eye-off', 'Névoa de guerra', T.fogCtx().on, () => T.fogControls(true)),
+          envCard('dark', 'moon', 'Escuridão e luz', T.darkCtx().on, () => T.darkControls(true)),
           T.mistOk() && envCard('mist', 'cloud-fog', 'Neblina paranormal', T.mistCtx().on, () => T.mistControls(true))]));
     M.fogPanel.scrollTop = keep;
   }
@@ -1035,6 +1235,8 @@ function mount(root, api) {
       }
       if (S.tool === 'fog' && T.isGm() && e.button === 0) return fogDown(e);
       if (S.tool === 'mist' && T.isGm() && e.button === 0) return mistDown(e);
+      if (S.tool === 'dark' && T.isGm() && e.button === 0) return darkDown(e);
+      if (S.tool === 'wall' && T.isGm() && e.button === 0) return blkDown(e);
       M.wrap.setPointerCapture(e.pointerId);
       const start = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y, p: toMap(e) };
       const ruler = S.tool === 'ruler' || e.shiftKey;
@@ -1112,7 +1314,7 @@ function mount(root, api) {
       const c = cellOf(ev);
       tokEl.style.left = c.x * CELL + 'px';
       tokEl.style.top = c.y * CELL + 'px';
-      tokEl.classList.toggle('blocked', !T.isFree(c.x, c.y, tok.sz || 1, tok.id));
+      tokEl.classList.toggle('blocked', !T.isFree(c.x, c.y, tok.sz || 1, tok.id) || (!T.isGm() && blkPathBlocked(T.blkCtx(), tok.x, tok.y, c.x, c.y, tok.sz || 1)));
       const cells = Math.max(Math.abs(c.x - tok.x), Math.abs(c.y - tok.y));
       const sz = (tok.sz || 1) / 2;
       const inf = T.info(tok);
@@ -1129,6 +1331,9 @@ function mount(root, api) {
         const c = cellOf(ev);
         if ((c.x !== tok.x || c.y !== tok.y) && !T.isFree(c.x, c.y, tok.sz || 1, tok.id)) {
           api.toast('Esse quadrado já está ocupado');
+          syncTokens();
+        } else if ((c.x !== tok.x || c.y !== tok.y) && !T.isGm() && blkPathBlocked(T.blkCtx(), tok.x, tok.y, c.x, c.y, tok.sz || 1)) {
+          api.toast('Tem uma parede ou um objeto no caminho');
           syncTokens();
         } else if (c.x !== tok.x || c.y !== tok.y) {
           markUsed(tok.id, 'mov', Math.max(Math.abs(c.x - tok.x), Math.abs(c.y - tok.y)) * R.CELL_M);
@@ -1563,7 +1768,7 @@ function mount(root, api) {
           renderInit();
           renderReq();
         }
-        if (kinds.has('rpgs') || kinds.has('rpgn') || kinds.has('rpgk')) (drawFog(), drawMist());
+        if (kinds.has('rpgs') || kinds.has('rpgn') || kinds.has('rpgk')) (drawFog(), drawMist(), drawBlk(), drawDark());
         if (kinds.has('rpgk') || kinds.has('rpgc') || kinds.has('rpgs') || kinds.has('rpgn')) {
           syncTokens();
           renderInit();
