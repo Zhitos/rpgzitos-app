@@ -120,9 +120,6 @@ export function installMaster(T, hooks, V, U) {
     drawM();
     drawEnc();
 
-    // ---------------------------------------------------------- pedir um teste (a todos ou a alguns)
-    const req = h('section', 'rt-sec', h('h3', null, ic('crown'), 'Pedir teste'), T.reqControls(false));
-
     // ---------------------------------------------------------- agentes do grupo
     const advance = (c) => {
       const d = T.charById(c.id).d;
@@ -194,6 +191,6 @@ export function installMaster(T, hooks, V, U) {
     const gen = h('section', 'rt-sec', h('h3', null, ic('scroll'), 'Gerador de missões'), genBox, h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Sortear missão', roll)));
 
     const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
-    fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', partyBox, req)));
+    fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', partyBox)));
   };
 }

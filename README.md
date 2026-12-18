@@ -170,11 +170,11 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   **imagem da criatura** (relíquias e a Degolificada têm banner próprio; o da Degolificada vale para criaturas de Medo).
   A imagem vira o **token** no mapa; para as que não têm, o Mestre escolhe uma ("Imagem") e, até lá, o token é o desenho
   de sempre. Imagens e banners vêm do pacote em `tools/threats_art.py`. "Nova ameaça" cria ou ajusta,
-  montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário,
-  agentes da mesa (+5% de NEX, PP) e **Pedir teste** (a todos, a um jogador ou a vários).
+  montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário
+  e agentes da mesa (+5% de NEX, PP).
 - **Menu flutuante da mesa (Mestre)**: além do ambiente (névoa de guerra e membrana, que agora ficam só aqui), tem
-  **Pedir teste** e **Sanidade e interlúdio** (efeito de insanidade, dormir e relaxar), para todos ou para os agentes
-  escolhidos.
+  **Pedir teste** (a todos, a um jogador ou a vários; fica só aqui, em todos os sistemas) e **Sanidade e interlúdio**
+  (efeito de insanidade, dormir e relaxar), para todos ou para os agentes escolhidos.
 - **Rolagens de tinta**: o registro da mesa mostra cada teste e ataque como uma ficha do livro: d20 em hexágono, o dado
   que valeu em destaque, total em círculo e carimbo (Sucesso, Falha, Acertou, Errou, Crítico), com botão de aplicar dano.
 - **Conjurar**: janela com símbolo, DT, formas (Padrão, Discente, Verdadeiro), custo em PE com barra do que sobra, limite

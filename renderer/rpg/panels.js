@@ -457,9 +457,6 @@ export function installPanels(T) {
     );
     drawM();
 
-    // pedir teste (a todos ou a alguns); também fica no menu flutuante da mesa
-    const req = h('section', 'rt-sec', h('h3', null, 'Pedir teste'), T.reqControls(false));
-
     // grupo
     const party = h('section', 'rt-sec', h('h3', null, 'Personagens da mesa'), T.chars().length ? T.chars().map((c) => {
       const onMap = T.tokRaw().some((t) => t.cid === c.id);
@@ -487,6 +484,6 @@ export function installPanels(T) {
     }) : h('div', 'rt-empty', 'Ninguém criou personagem ainda.'));
     const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
     const gen = T.sys?.features?.encounters ? T.genSection() : null;
-    body.replaceChildren(h('div', 'rt-mestre', h('div', 'rt-fcol', scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', party, req)));
+    body.replaceChildren(h('div', 'rt-mestre', h('div', 'rt-fcol', scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', party)));
   };
 }
