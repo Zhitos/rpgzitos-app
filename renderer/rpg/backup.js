@@ -166,7 +166,7 @@ export function buildImport(data, ctx) {
       const im = imgId(t.img);
       if (im) base.img = im;
     }
-    if (typeof t?.simg === 'string' && /^rpg-op\/ameacas\/[a-z0-9-]+\.webp$/.test(t.simg)) base.simg = t.simg; // imagem do pacote (ameaça do livro)
+    if (typeof t?.simg === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(t.simg)) base.simg = t.simg; // imagem do pacote (ameaça do livro)
     if (t?.cid) {
       const cid = charIds.get(String(t.cid));
       if (!cid) continue;

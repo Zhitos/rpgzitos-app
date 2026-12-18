@@ -1,7 +1,7 @@
 {
   "name": "rpgzitos",
   "productName": "RPGzitos",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Call, stream e música P2P para você e seus amigos.",
   "main": "main.js",
   "private": true,
@@ -35,6 +35,7 @@
       "renderer/rpg.bundle.js",
       "renderer/rpg-data.json",
       "renderer/rpg-op.json",
+      "renderer/rpg-op-homebrew.json",
       "renderer/rpg-op/**",
       "renderer/gate-worklet.js",
       "renderer/pcm-worklet.js",

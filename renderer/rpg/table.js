@@ -546,8 +546,14 @@ function mount(root, api) {
     api.setCp(id);
     renderTop();
     renderTab();
-    api.loadData(T.sys.data).then((D) => {
+    Promise.all([api.loadData(T.sys.data), T.sys.homebrew ? api.loadData(T.sys.homebrew).catch(() => null) : null]).then(([D, HB]) => {
       if (S.cp !== id) return;
+      // homebrew (comunidade): as ameaças entram junto das do livro, marcadas com hbw e a fonte
+      if (HB && !D._hbw) {
+        D._hbw = true;
+        D.homebrew = HB;
+        if (Array.isArray(HB.ameacas)) D.ameacas = [...D.ameacas, ...HB.ameacas.filter((m) => m && m.n && m.id).map((m) => ({ ...m, hbw: 1, src: 'hbw' }))];
+      }
       D.gearBy = new Map((D.gear || []).map((g) => [R.norm(g.n), g]));
       T.D = D;
       migrateLegacy();
@@ -584,6 +590,7 @@ function mount(root, api) {
     ['ficha', 'scroll', 'Ficha'],
     ['grimorio', 'sparkles', 'Grimório'],
     ['livro', 'book', 'Livro'],
+    ['homebrew', 'puzzle', 'Homebrew'],
     ['diario', 'pencil', 'Diário'],
     ['invest', 'search', 'Investigação'],
     ['mestre', 'crown', 'Mestre'],
@@ -633,6 +640,7 @@ function mount(root, api) {
     else if (S.tab === 'ficha') (T.sysx || T).renderFicha(body);
     else if (S.tab === 'grimorio') T.sysx?.renderGrimorio?.(body);
     else if (S.tab === 'livro') (T.sysx || T).renderLivro(body);
+    else if (S.tab === 'homebrew') T.sysx?.renderHomebrew?.(body);
     else if (S.tab === 'diario') T.renderDiario(body);
     else if (S.tab === 'invest') T.sysx?.renderInvest?.(body);
     else if (S.tab === 'mestre') (T.sysx || T).renderMestre(body);
@@ -1146,7 +1154,7 @@ function mount(root, api) {
       n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', T.mistIn(inf) && 'inmist', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canMove(inf.tok) && 'mine'].filter(Boolean).join(' ');
       // sprite: a imagem enviada (ficha ou token) ou o desenho do tipo da criatura
       // imagem do pacote (ameaças do livro): caminho do próprio app, vira foto como as enviadas
-      const asset = !inf.char && !inf.tok.img && typeof inf.tok.simg === 'string' && /^rpg-op\/ameacas\/[a-z0-9-]+\.webp$/.test(inf.tok.simg) ? inf.tok.simg : '';
+      const asset = !inf.char && !inf.tok.img && typeof inf.tok.simg === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(inf.tok.simg) ? inf.tok.simg : '';
       const custom = (inf.char ? inf.char.d.img : inf.tok.img) || asset;
       const want = custom || spriteUrl(inf.mon?.src || inf.name, { hero: !!inf.char, color: inf.color });
       const adj = inf.char && custom ? T.adjOf(inf.char.d) : null;

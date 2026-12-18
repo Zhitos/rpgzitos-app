@@ -32,5 +32,13 @@ const data = JSON.parse(fs.readFileSync(ROOT + 'renderer/rpg-op.json', 'utf8'));
 const missing = [];
 for (const r of data.rituais || data.rituals || []) for (const f of r.img || []) if (!fs.existsSync(ROOT + 'renderer/rpg-op/rituais/' + f)) missing.push(f);
 ok(!missing.length, 'todas as imagens de rituais citadas no livro existem' + (missing.length ? ': ' + missing.slice(0, 5).join(', ') : ''));
+// imagens e banners das ameaças (livro e homebrew)
+const hbw = JSON.parse(fs.readFileSync(ROOT + 'renderer/rpg-op-homebrew.json', 'utf8'));
+const pics = [...data.ameacas, ...hbw.ameacas].flatMap((m) => [m.img, m.art]).filter(Boolean);
+const lost = pics.filter((p) => !fs.existsSync(ROOT + 'renderer/' + p));
+ok(!lost.length, `as ${pics.length} imagens de ameaças existem` + (lost.length ? ': ' + lost.slice(0, 5).join(', ') : ''));
+const bns = ['sangue', 'morte', 'conhecimento', 'energia', 'medo', 'realidade', 'degolificada', 'diabo', 'deus', 'magistrada', 'anfitriao'].filter((b) => !fs.existsSync(ROOT + `renderer/rpg-op/ameacas/banner/${b}.webp`));
+ok(!bns.length, 'todos os banners existem' + (bns.length ? ': ' + bns.join(', ') : ''));
+ok(hbw.ameacas.every((m) => /^hw-/.test(m.id) && m.fonte) && new Set(hbw.ameacas.map((m) => m.id)).size === hbw.ameacas.length, 'homebrew: ids únicos começando em hw- e com fonte');
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);

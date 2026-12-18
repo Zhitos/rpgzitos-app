@@ -31,7 +31,7 @@ export function threatBanner(m) {
   return { key, img: `rpg-op/ameacas/banner/${key}.webp`, c: BANNERS[key] };
 }
 // imagem guardada no pacote (só caminhos do próprio app)
-export const assetImg = (p) => (typeof p === 'string' && /^rpg-op\/ameacas\/[a-z0-9-]+\.webp$/.test(p) ? p : '');
+export const assetImg = (p) => (typeof p === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(p) ? p : '');
 export const elemId = (n) => norm(String(n || '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
 // cor legível sobre a etiqueta (preto ou branco)
 export const textOn = (hex) => {

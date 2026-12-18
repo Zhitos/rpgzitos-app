@@ -3161,3 +3161,12 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .rt .op-thc .op-thc-info b { overflow-wrap: normal; word-break: normal; white-space: normal; font-size: 16px; }
 .rt .op-thc .op-thc-info small { white-space: normal; overflow: visible; text-overflow: clip; }
 .rt .op-thc .rt-chip { padding: 2px 8px; font-size: 12px; min-height: 0; }
+/* ======================================================================== 1.4.3: homebrew (comunidade) */
+.op-thc-tags em.hbw, .rt-tag.hbw { background: #2f7d5b; color: #fff; }
+.op-thc-tags em.src { background: #ffffff26; }
+.op-credit { margin: 2px 0 6px; font-size: 13px; color: var(--tinta2); }
+.op-credit a { color: var(--sangue, #b5121b); font-weight: 700; }
+.op-threat .op-ab span { white-space: pre-line; }
+.op-hbfontes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.op-hbfontes h4 { flex-basis: 100%; margin: 6px 0 0; }
+.op-hbfontes .rt-chip em { margin-left: 5px; font-style: normal; opacity: .7; }

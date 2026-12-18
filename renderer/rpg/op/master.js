@@ -89,7 +89,7 @@ export function installMaster(T, hooks, V, U) {
     };
     const drawM = () => {
       const q = norm(M.q);
-      const res = D.ameacas.filter((m) => (!q || norm(m.n).includes(q)) && (!M.el || m.el === M.el) && (!M.src || (M.src === 'hb' ? !!m.hb : M.src === 'sh' ? m.src === 'sh' : !m.hb && m.src !== 'sh')) && m.vd >= M.vdMin && m.vd <= M.vdMax).sort((a, b) => a.vd - b.vd || a.n.localeCompare(b.n));
+      const res = D.ameacas.filter((m) => (!q || norm(m.n).includes(q)) && (!M.el || m.el === M.el) && (!M.src || (M.src === 'hb' ? !!m.hb : M.src === 'hbw' ? !!m.hbw : M.src === 'sh' ? m.src === 'sh' : !m.hb && !m.hbw && m.src !== 'sh')) && m.vd >= M.vdMin && m.vd <= M.vdMax).sort((a, b) => a.vd - b.vd || a.n.localeCompare(b.n));
       const card = (m) => {
         const b = O.threatBanner(m);
         const pic = hooks.threatImg?.(m);
@@ -98,7 +98,7 @@ export function installMaster(T, hooks, V, U) {
           h('button', { class: 'rt-inv-n op-thc-info', onclick: () => T.modal(m.n, V.ameaca(m), { wide: true }) },
             h('b', null, m.n),
             h('small', null, `VD ${m.vd} · PV ${m.pv} · Def ${m.def}${m.atk[0] ? ' · ' + m.atk[0].n + ' ' + m.atk[0].d : ''}`),
-            h('span', 'op-thc-tags', m.rel ? h('em', null, 'Relíquia') : null, m.hb ? h('em', null, 'da mesa') : null, O.ELEM[m.el] ? h('em', null, O.ELEM[m.el].n) : null)),
+            h('span', 'op-thc-tags', m.rel ? h('em', null, 'Relíquia') : null, m.hb ? h('em', null, 'da mesa') : null, m.hbw ? h('em', { class: 'hbw', title: m.fonte ? 'Homebrew · ' + m.fonte : 'Homebrew' }, 'Homebrew') : h('em', { class: 'src' }, m.hb ? 'Mesa' : m.src === 'sh' ? 'Sobrevivendo' : 'Livro'), O.ELEM[m.el] ? h('em', null, O.ELEM[m.el].n) : null)),
           h('div', 'op-thc-act',
             !pic?.src && btn('rt-chip', 'image', pic?.file ? null : 'Imagem', () => hooks.setThreatImg(m, () => T.renderTab()), pic?.file ? 'Trocar a imagem (vira o token no mapa)' : 'Escolher uma imagem para esta criatura: ela vira o token no mapa'),
             pic?.file && btn('rt-chip', 'x', null, () => hooks.clearThreatImg(m, () => T.renderTab()), 'Tirar a imagem escolhida'),
@@ -109,12 +109,12 @@ export function installMaster(T, hooks, V, U) {
       fill(mlist, ...res.slice(0, 80).map(card), res.length > 80 ? h('div', 'muted', `Mais ${res.length - 80} ameaças: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nenhuma ameaça com esse filtro.') : null);
     };
     const best = h('section', 'rt-sec', h('h3', null, ic('flame'), 'Ameaças'),
-      note(`${D.ameacas.length} ameaças (${D.ameacas.filter((m) => m.hb).length} da mesa), do VD ${Math.min(...D.ameacas.map((m) => m.vd))} ao ${Math.max(...D.ameacas.map((m) => m.vd))}. Os números do livro ficam como estão: o lápis copia a ameaça para a mesa, onde você muda PV, Defesa, ataques e habilidades.`),
+      note(`${D.ameacas.length} ameaças (${D.ameacas.filter((m) => m.hbw).length} homebrew, ${D.ameacas.filter((m) => m.hb).length} da mesa), do VD ${Math.min(...D.ameacas.map((m) => m.vd))} ao ${Math.max(...D.ameacas.map((m) => m.vd))}. Os números do livro ficam como estão: o lápis copia a ameaça para a mesa, onde você muda PV, Defesa, ataques e habilidades.`),
       h('div', 'rt-row', btn('rt-btn primary sm', 'plus', 'Nova ameaça', () => hooks.editThreat(null), 'Montar uma criatura do zero ou a partir de uma do livro')),
       h('div', 'rt-row', h('input', { class: 'rt-in grow', placeholder: 'Buscar ameaça…', value: M.q, oninput: (e) => { M.q = e.target.value; drawM(); } }),
         h('select', { class: 'rt-sel', onchange: (e) => { M.el = e.target.value; drawM(); } }, h('option', { value: '' }, 'Elemento'), Object.entries(O.ELEM).map(([k, v]) => h('option', { value: k, selected: M.el === k }, v.n))),
         h('select', { class: 'rt-sel', onchange: (e) => { [M.vdMin, M.vdMax] = e.target.value.split(',').map(Number); drawM(); } }, [['0,999', 'Qualquer VD'], ['0,20', 'VD até 20'], ['21,40', 'VD 21–40'], ['41,60', 'VD 41–60'], ['61,100', 'VD 61–100'], ['101,999', 'VD 101+']].map(([v, l]) => h('option', { value: v, selected: v === `${M.vdMin},${M.vdMax}` }, l)))),
-      h('div', 'rt-row', h('select', { class: 'rt-sel', onchange: (e) => { M.src = e.target.value; drawM(); } }, [['', 'Todas as ameaças'], ['base', 'Livro de Regras'], ['sh', 'Sobrevivendo ao Horror'], ['hb', 'Criadas na mesa']].map(([v, l]) => h('option', { value: v, selected: M.src === v }, l))),
+      h('div', 'rt-row', h('select', { class: 'rt-sel', onchange: (e) => { M.src = e.target.value; drawM(); } }, [['', 'Todas as ameaças'], ['base', 'Livro de Regras'], ['sh', 'Sobrevivendo ao Horror'], ['hbw', 'Homebrew (comunidade)'], ['hb', 'Criadas na mesa']].map(([v, l]) => h('option', { value: v, selected: M.src === v }, l))),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: M.hidden, onchange: (e) => (M.hidden = e.target.checked) }), 'Entrar escondido')),
       mlist, encBox);
     drawM();

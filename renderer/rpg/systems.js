@@ -25,7 +25,8 @@ export const SYSTEMS = {
     version: 'v1.3 + Sobrevivendo ao Horror',
     desc: 'Ordem Paranormal RPG com o suplemento Sobrevivendo ao Horror: testes com d20, NEX, PV/PE/SAN, rituais, origens e classes, criação de ficha passo a passo, ameaças e criador de ameaças.',
     data: 'rpg-op.json',
-    tabs: ['mesa', 'ficha', 'grimorio', 'livro', 'diario', 'invest', 'mestre'],
+    homebrew: 'rpg-op-homebrew.json', // conteúdo da comunidade (aba Homebrew); formato no README
+    tabs: ['mesa', 'ficha', 'grimorio', 'livro', 'homebrew', 'diario', 'invest', 'mestre'],
     features: { sheet: true, book: true, bestiary: true, encounters: false, combat: true },
     cleanChar: OP.cleanChar,
   },

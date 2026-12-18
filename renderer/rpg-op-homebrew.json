@@ -1,0 +1,3724 @@
+{
+ "_sobre": "Conteúdo homebrew (feito pela comunidade) para Ordem Paranormal. Cada item traz \"fonte\" e, quando houver, \"autor\". Formato descrito no README.",
+ "fontes": {
+  "Ordem Paranormal (extra)": {},
+  "Toca dos Monstros": {},
+  "Culto da Criação": {},
+  "Marcas Fragmentadas": {},
+  "Comunidade": {}
+ },
+ "ameacas": [
+  {
+   "id": "hw-abocanhador",
+   "n": "Abocanhador",
+   "el": "sangue",
+   "vd": 120,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 18,
+   "pv": 350,
+   "desl": "3m, Nado 3m, Escalada 3m",
+   "at": {
+    "agi": 2,
+    "for": 2,
+    "int": 0,
+    "pre": 1,
+    "vig": 4
+   },
+   "perc": [
+    1,
+    0
+   ],
+   "ini": [
+    2,
+    5
+   ],
+   "fort": [
+    4,
+    15
+   ],
+   "ref": [
+    4,
+    10
+   ],
+   "von": [
+    1,
+    0
+   ],
+   "res": "Químico 20, Sangue 20",
+   "vul": "Morte",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Mordida ácida (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      15
+     ],
+     "d": "2d8+8 + 2d12",
+     "tp": "Perfuração + Químico"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Violência",
+     "x": "As mordidas do abocanhador são normalmente muito violentas, que enfraquecem e desequilibram o alvo. Se o abocanhador acertar um ataque em um ser Médio ou menor, pode tentar derrubar o alvo (teste 2d20+15)."
+    },
+    {
+     "t": "padrão",
+     "n": "Cuspe Cegante",
+     "x": "Ele cospe uma gosma que brilha em verde em um ponto em alcance curto. Seres em até 4,5m deste ponto sofrem 3d10+5 pontos de dano químico; seres adjacentes a este ponto ficam cegos até o início do próximo turno do abocanhador (Reflexos DT 23 reduz dano pela metade e evita condição)."
+    },
+    {
+     "t": "",
+     "n": "Área Gosmenta",
+     "x": "Uma área de 3m do abocanhador é cercada por seu sangue gosmento e viscoso que tenta prender pessoas que pisam nele. Se um ser iniciar seu turno dentro desta área, o ser deve rolar um teste de Reflexos com o atributo base Força (DT 22); caso falhe, o ser fica imóvel até o início da próxima rodada."
+    },
+    {
+     "t": "",
+     "n": "Balbuciadas Impregnante",
+     "x": "O abocanhador emite urros e grunhidos horrorosos com suas bocas. Uma pessoa que inicia seu turno em alcance curto do abocanhador e que consegue ouvi-lo deve rolar um teste de Vontade (DT 20); caso falhe, deve rolar 1d6. Um resultado de 1 a 3, nada acontece; se o resultado for 4, a pessoa não pode realizar reações até o início de seu próximo turno; se o resultado for 5, a pessoa só pode realizar uma ação padrão ou de movimento (não ambas) até o início da próxima rodada; se o resultado for 6, a pessoa perde uma ação de movimento e uma padrão até o início da próxima rodada."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 175,
+   "pp": [
+    24,
+    "4d8"
+   ],
+   "ppnex": 50,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "energia"
+   ],
+   "per": [],
+   "x": "Observar um abocanhador é, provavelmente, uma das piores visões que alguém poderia ter. Ele é uma mistura de um monte de carne com tentáculos e bocas medonhas que ficam murmurando e grunhindo incessantemente.\n\nO abocanhador é, na verdade, uma história contada por múltiplos cultistas de diferentes seitas em reuniões descontraídas. Eles contam que um abocanhador é a junção de diferentes vítimas do próprio abocanhador. Essa história gera uma dúvida sobre sua verdadeira origem. Ele realmente é a junção de vários corpos que ele mesmo assassinou ou é a manifestação do medo da existência dele?\n\nA resposta desta questão não se sabe ao certo, porém suas histórias comentam sobre seu comportamento impulsivo e insistente, pois fugir dele normalmente é a alternativa mais segura, porém ele sempre estará lhe seguindo, não importa o quanto tempo passe...",
+   "img": "rpg-op/homebrew/abocanhador.webp",
+   "art": "rpg-op/homebrew/abocanhador-arte.webp"
+  },
+  {
+   "id": "hw-anamnese",
+   "n": "Anamnese",
+   "el": "morte",
+   "vd": 200,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 35,
+   "pv": 360,
+   "desl": "6m",
+   "at": {
+    "agi": 3,
+    "for": 4,
+    "int": 3,
+    "pre": 3,
+    "vig": 4
+   },
+   "perc": [
+    3,
+    15
+   ],
+   "ini": [
+    3,
+    15
+   ],
+   "fort": [
+    4,
+    15
+   ],
+   "ref": [
+    3,
+    15
+   ],
+   "von": [
+    3,
+    15
+   ],
+   "res": "Corte 10, Impacto 10, Perfuração 10, Morte 15",
+   "vul": "Energia, Fogo",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Tapa de fita (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      25
+     ],
+     "d": "4d10+10",
+     "tp": "Impacto"
+    }
+   ],
+   "hab": [
+    {
+     "t": "padrão",
+     "n": "Drenar",
+     "x": "A Anamnese aproxima a câmera do rosto do alvo e começa a gravá-lo, necessitando de um teste de Vontade (DT 30) do alvo, em caso de falha, o alvo tem que rolar 1d6 e pegar um dos efeitos abaixo, além disso recebe 3d12+15 de dano de Morte.\n\n1 - O alvo fica Fatigado por 3 turnos. 2 - O alvo fica Enredado por 3 turnos. 3 - O alvo fica Alquebrado por 3 turnos. 4 - O alvo fica permanentemente 5 anos mais velho. 5 - O alvo fica Confuso por 3 turnos. 6 - O alvo perde 2d10+3 pontos de sanidade."
+    },
+    {
+     "t": "movimento",
+     "n": "Puxão",
+     "x": "A Anamnese arremessa suas fitas a alcance curto em um alvo, esse que deve realizar um teste de Reflexos (DT 25), caso falhe, ele é puxado para um espaço adjacente ao Anamnese e fica Caído."
+    },
+    {
+     "t": "",
+     "n": "Rebobinar",
+     "x": "Ao chegar a 0 pontos de vida, as fitas da Anamnese se dissipam e a câmera que compõe seu corpo cai no chão, voltando a vida após o fim da próxima cena da sessão. Após voltar a vida, a Anamnese fugirá, procurando uma nova oportunidade de matar seus alvos."
+    }
+   ],
+   "fonte": "Marcas Fragmentadas",
+   "mach": 180,
+   "pp": [
+    30,
+    "6d6"
+   ],
+   "ppnex": 65,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "energia",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      3,
+      15
+     ]
+    }
+   ],
+   "x": "Constantemente filmando o sofrimento alheio, as lentes dessa câmera já foram, muitas vezes, a última coisa que uma pessoa já viu. Se camuflando como uma simples câmera, o Anamnese ronda os locais em que opera, sempre em busca de novas vítimas para gravar e criar memórias. Suas gravações podem se transformar em fitas ou rolos de filme que servem para manter aqueles momentos de sofrimento intactos. Essa criatura, em sua forma original, só se move quando ninguém a observa.\n\nCaso seja atacada ou perceba que nada está ocorrendo no momento, a criatura decide tomar ação e cumprir sua função, abrindo seu compartimento e com uma fita de filme começa a se mover até criar um redemoinho mimicando uma estrutura corporal, criando mãos e levantando a câmera para filmar o que está prestes a acontecer. O Anamnese irá fazer você sofrer e tornará o seu grito apenas mais um dos que ele toca quando se transforma.\n\nCaso o Anamnese seja derrotado, ele volta a sua função de câmera e some quando ninguém o observa, voltando em outro momento oportuno para atacar.",
+   "enig": "A criação da Anamnese está diretamente ligada as fitas que ela gravou no passado, tendo a necessidade que as memórias que nelas estão se mantenham inteiras. Quando todas as fitas gravadas pela câmera da Anamnese forem destruídas, ela perde a habilidade Rebobinar, porém, ela vai necessitar achar um novo alvo de dependência, procurando um corpo para possuir, caso consiga, ela se tornará o Senhor das Recordações Sombrias.",
+   "img": "rpg-op/homebrew/anamnese.webp",
+   "art": "rpg-op/homebrew/anamnese-arte.webp"
+  },
+  {
+   "id": "hw-anomalia-do-mundo-invertido",
+   "n": "Anomalia do Mundo Invertido",
+   "el": "energia",
+   "vd": 140,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 32,
+   "pv": 280,
+   "desl": "12m",
+   "at": {
+    "agi": 3,
+    "for": 4,
+    "int": 2,
+    "pre": 3,
+    "vig": 3
+   },
+   "perc": [
+    3,
+    10
+   ],
+   "ini": [
+    3,
+    15
+   ],
+   "fort": [
+    3,
+    15
+   ],
+   "ref": [
+    3,
+    10
+   ],
+   "von": [
+    3,
+    10
+   ],
+   "res": "Perfuração 10, Energia 10, Balístico 10, Corte 10, Impacto 10, Químico 5",
+   "vul": "Conhecimento",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Tentáculos",
+     "t": "cc",
+     "m": 2,
+     "cm": 19,
+     "a": [
+      4,
+      15
+     ],
+     "d": "3d12+10",
+     "tp": "Impacto"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Completa - Mundo Invertido",
+     "x": "Se no turno passado o alvo deste poder foi atacado pela criatura e sofreu dano, o Dementador ergue sua mão e o personagem é consumido por fagulhas caoticas multicoloridas. O personagem é enviado até o Mundo Invertido, uma dimensão de bolso. Para se libertar do Mundo Invertido, os personagens que estão na cena precisam atacar a criatura e causar dano, e ao fazer isso, devem rolar 1d4, e se tirar 1 , libera o personagem do Mundo Invertido. A cada turno preso nessa dimensão, um ser sofre 2d8+5 pontos de dano de Energia e 1d10+4 de dano mental. Só um personagem por vez pode ser preso no Mundo Invertido, e poderes de teletransporte ou rituais não removem um personagem de dentro dessa dimensão, mas aumentam o bonus para ser solto em +1d4 para cada poder desse tipo utilizado. Se um personagem morrer ou enlouquecer dentro do Mundo Invertido, se torna um Anárquico e é \"cuspido\" da dimensão."
+    },
+    {
+     "t": "",
+     "n": "Viagem pelo Mundo Invertido",
+     "x": "A criatura pode atravessar obstruções fisicas não-paranormais, como paredes, objetos ou pessoas. Uma pessoa em que o Dementador atravessou fica Ofuscado por um turno, um personagem só pode sofrer esse efeito uma vez por cena pela criatura."
+    },
+    {
+     "t": "",
+     "n": "Coexistir entre dimensões",
+     "x": "Ao sofrer dano, e uma vez por turno, a criatura pode se tornar virtualmente \"intangivel\", existindo com a Realidade e com o Mundo Invertido ao mesmo tempo, dobrando todas as suas resistencias."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 140,
+   "pp": [
+    25,
+    "4d8"
+   ],
+   "ppnex": 55,
+   "sent": "Visão no escuro",
+   "el2": [
+    "sangue"
+   ],
+   "per": [],
+   "x": "O Lorde Demônio do Abismo, um ser macabro que possui torso curvado e marcado por cavidades ocas, tentáculos em seus braços e duas cabeças que se desenrolam em carne como uma flor desabrochando, revelando pétalas forradas com dentes pontudos. Consegue exonerar seres através de portais, os enlouquecendo em algum tipo de dimensão de bolso criada pela própria Entidade, conhecida como \"O Mundo Invertido\".",
+   "autor": {
+    "n": "Xdvitorlol",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-assimilacao",
+   "n": "Assimilação",
+   "el": "conhecimento",
+   "vd": 80,
+   "tipo": "Criatura",
+   "tam": "Minúsculo",
+   "def": 20,
+   "pv": 80,
+   "desl": "12m, Escalada 9m",
+   "at": {
+    "agi": 4,
+    "for": 3,
+    "int": 2,
+    "pre": 4,
+    "vig": 2
+   },
+   "perc": [
+    4,
+    5
+   ],
+   "ini": [
+    4,
+    10
+   ],
+   "fort": [
+    2,
+    5
+   ],
+   "ref": [
+    4,
+    10
+   ],
+   "von": [
+    4,
+    5
+   ],
+   "res": "Frio 10, Balístico 10, Corte 10, Impacto 10",
+   "vul": "Sangue, Químico",
+   "imu": "Conhecimento",
+   "atk": [
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      10
+     ],
+     "d": "1d6",
+     "tp": "Corte"
+    },
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 3,
+     "cm": 20,
+     "a": [
+      3,
+      10
+     ],
+     "d": "2d10",
+     "tp": "Perfuração"
+    },
+    {
+     "n": "Atira corpos",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      15
+     ],
+     "d": "2d6 + 6d6",
+     "tp": "Químico + Impacto"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Memetizar",
+     "x": "Nos últimos estágios. A ASSIMILAÇÃO consegue de forma quase perfeitamente indistíguivel imitar as características de seu hospedeiro. Consegue também se clonar após um dia em que a criatura já atingiu seu estado final em um hospedeiro.\n\nPra determinar se o alvo é um hospedeiro, um teste de Intuição DT 30, de Medicina DT 25 ou de Ciências DT 20 pode ajudar a revelar se a criatura é uma ASSIMILAÇÃO. Mas não pode ajudar a determinar se não é. O que implica na possibilidade de ser, em caso de falha ou mesmo em caso de sucesso. (A depender do mestre a DT desse teste pode mudar.)"
+    },
+    {
+     "t": "",
+     "n": "Entidade inteligente",
+     "x": "No estágio final de seu desenvolvimento. A ASSIMILAÇÃO consegue facilmente imitar os padrões de comportamento da sociedade a qual ela observa, aprender novos idiomas além dos de seus usuários e também consegue treinar e melhorar em perícias das quais ela não é naturalmente treinada, como pontaria por exemplo. Ela ganha uma versão enfraquecida (Com metade da vida) de seu hospedeiro em seu estado mímico, mas consegue utilizar todas as habilidades e perícias como se fosse ele. A ASSIMILAÇÃO, também consegue recordar das memórias de seu hospedeiro, compreender-las como se fosse ele, e soltar um pouco das emoções de seu hospedeiro caso necessário. O Hospedeiro, afetado, pode nem mesmo saber, que está sendo manipulado pela ASSIMILAÇÃO, por acreditar que todas suas decisões e sentimentos foram naturais e ele teve o livre árbitrio de decidir tudo. Quando na verdade, foi a ASSIMILAÇÃO que controlou seus pensamentos e suas decisões de maneira discreta."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 40,
+   "pp": [
+    20,
+    "3d6"
+   ],
+   "ppnex": 40,
+   "sent": "Visão No Escuro.",
+   "el2": [
+    "sangue",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Enganação",
+     "a": [
+      4,
+      10
+     ]
+    },
+    {
+     "n": "Ciências",
+     "a": [
+      2,
+      10
+     ]
+    },
+    {
+     "n": "Atualidades",
+     "a": [
+      2,
+      5
+     ]
+    },
+    {
+     "n": "Diplomacia",
+     "a": [
+      4,
+      5
+     ]
+    }
+   ],
+   "x": "O PARASITA MENOR QUE UM TENAZE.\n\nTudo começa com um acaso desconhecido. Criaturas se comportam de maneira estranha na floresta, animais fogem de suas casas, e pessoas começam a agir de forma agressiva ao redor da cidade. De repente, aqui estamos, em um quarto de quarentena, isolados e nos perguntando em quem podemos confiar.\n\nA paranoia e a agonia causadas pela assimilação invadem nossas mentes, fazendo-nos questionar nossa própria identidade. O horror de perder quem somos e lentamente nos tornarmos parte dos planos de um parasita insaciável, que fará de tudo para utilizar nossas memórias e as dos seres ao nosso redor para crescer e se espalhar.\n\nA assimilação é uma entidade minúscula que se infiltra no corpo e na mente de suas vítimas os Hospedeiros que irão sofrer perante a comunhão consigo mesmos. O Parasita não só consome a carne e o sangue, mas também devora pensamentos e lembranças, deixando apenas uma casca da personalidade do que era a pessoa, mas por dentro temos uma versão obediente e tormentosa do que a vítima era. A cidade inteira está à beira do caos, com vizinhos desconfiando uns dos outros, amigos virando inimigos, e familiares se tornando estranhos.\n\nVocê tem se perguntado pra si mesmo também. Se algo mudou em você, mas você não conseguiu perceber ainda.\n\nA QuarentenaNo quarto de quarentena, os sobreviventes se reúnem, tentando entender o que está acontecendo. A tensão é palpável, e cada gesto ou olhar suspeito pode ser o prenúncio de uma traição. Eles sabem que o parasita pode estar entre eles, escondido sob a aparência familiar de um amigo ou ente querido.",
+   "enig": "Um antígeno pode ser preparado a partir de informações sobre a funcionalidade da criatura. Mas o medicamento só pode ser preparado, após descobrir a origem e a verdadeira natureza e intenção da ASSIMILAÇÃO.\n\nDepois de resolver o enigma do medo da ASSIMILAÇÃO, a critério do mestre, um teste de medicina ou ciências desenvolve um antigeno contra a ASSIMILAÇÃO, que protege seres de serem contaminados pelo parasita.",
+   "autor": {
+    "n": "Solurio",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-avarento",
+   "n": "Avarento",
+   "el": "energia",
+   "vd": 220,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 34,
+   "pv": 420,
+   "desl": "12m",
+   "at": {
+    "agi": 4,
+    "for": 3,
+    "int": 2,
+    "pre": 2,
+    "vig": 4
+   },
+   "perc": [
+    2,
+    10
+   ],
+   "ini": [
+    4,
+    15
+   ],
+   "fort": [
+    4,
+    15
+   ],
+   "ref": [
+    4,
+    15
+   ],
+   "von": [
+    2,
+    10
+   ],
+   "res": "Balístico 10, Corte 10, Perfuração 10, Energia 20",
+   "vul": "Conhecimento",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Soco (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      15
+     ],
+     "d": "2d8+10",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Bicada",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      15
+     ],
+     "d": "3d12+10",
+     "tp": "Perfuração"
+    }
+   ],
+   "hab": [
+    {
+     "t": "padrão",
+     "n": "Proteger patrimônio",
+     "x": "Dentro de seu corpo, os itens engolidos se dispõem para proteger seu corpo, o Avarento ganha 1 de RD a balístico, corte, impacto e perfuração para cada 1 item ou modificação engolidos, este efeito dura até o início do próximo turno."
+    },
+    {
+     "t": "reação",
+     "n": "O que é seu é meu também",
+     "x": "Ao acertar um soco, o Avarento pode fazer um teste de Crime oposto a um teste de Luta de seu alvo, caso passe pode engolir uma melhoria da arma do alvo."
+    },
+    {
+     "t": "movimento",
+     "n": "A mão invisível",
+     "x": "O Avarento pode fazer um teste de Crime oposto a um teste de Luta de um alvo adjacente, ao falhar, o alvo perde um item que não esteja empunhando no momento, no qual é engolido pelo Avarento."
+    },
+    {
+     "t": "completa",
+     "n": "Encerrar o papo",
+     "x": "O Avarento vomita todas as melhorias ou itens que ele engoliu nessa cena em uma linha em alcance curto, ele causa 2d6+d6 de dano químico para cada item ou melhoria engolido nessa cena, essa contagem recomeça após usar essa habilidade. É possível realizar um teste de Reflexos (DT 25) para reduzir o dano a metade. Todos itens e melhorias vomitadas ficam juntas no alcance máximo deste ataque, ainda utilizáveis, para reequipar uma melhoria é necessário uma ação de movimento."
+    },
+    {
+     "t": "",
+     "n": "Espólios de batalha",
+     "x": "Após o Avarento morrer, todos os itens ou melhorias engolidos são vomitados no chão e ele irá gerar 1d3 itens amaldiçoados a critério do mestre."
+    },
+    {
+     "t": "",
+     "n": "O que é meu é meu",
+     "x": "A cada 30 de vida que o Avarento perder, ele vai soltar um item que está em seu ninho, este item caíra logo abaixo dele, role 1d8 na tabela abaixo:\n\n1 / 2 - Uma granada de fragmentação cai ativada no chão, explodindo, é necessário um teste de Reflexos (DT 23) para receber metade do dano. 3 - Uma granada de atordoamento cai ativada no chão, é necessário um teste de Reflexos (DT 23) para receber o efeito parcialmente. 4 - Uma corda. 5 - Um cicatrizante. 6 - Uma arma de fogo de uma mão de no máximo categoria I, escolhida pelo último jogador que deu dano na criatura. 7 - Uma corpo a corpo de no máximo categoria I, escolhida pelo último jogador que deu dano na criatura. 8 - Um escudo."
+    }
+   ],
+   "fonte": "Marcas Fragmentadas",
+   "mach": 210,
+   "pp": [
+    30,
+    "6d6"
+   ],
+   "ppnex": 65,
+   "sent": "Visão no escuro",
+   "el2": [
+    "morte"
+   ],
+   "per": [],
+   "x": "O Avarento não possui descrição oficial.",
+   "img": "rpg-op/homebrew/avarento.webp",
+   "art": "rpg-op/homebrew/avarento-arte.webp"
+  },
+  {
+   "id": "hw-barata",
+   "n": "Barata",
+   "el": "",
+   "vd": 5,
+   "tipo": "Animal",
+   "tam": "Minúsculo",
+   "def": 18,
+   "pv": 10,
+   "desl": "9m, Vôo 9m, Escalada 9m",
+   "at": {
+    "agi": 1,
+    "for": 0,
+    "int": 0,
+    "pre": 2,
+    "vig": 2
+   },
+   "perc": [
+    2,
+    2
+   ],
+   "ini": [
+    1,
+    0
+   ],
+   "fort": [
+    2,
+    5
+   ],
+   "ref": [
+    1,
+    5
+   ],
+   "von": [
+    2,
+    0
+   ],
+   "res": "Dano 2, Químico 2",
+   "vul": "",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      1,
+      0
+     ],
+     "d": "1d3",
+     "tp": "Perfuração"
+    }
+   ],
+   "hab": [
+    {
+     "t": "completa",
+     "n": "Demônia com asas",
+     "x": "A barata voa para uma direção realizando uma investida de 9m. Ela para no primeiro personagem que falhar em um teste de reflexos DT 16, escalando o corpo do ser."
+    },
+    {
+     "t": "",
+     "n": "A desgraçada não morre!",
+     "x": "Sempre que a barata chegar a 0 PV, ela pode fazer um teste de fortitude DT 10 +5 para cada vez que usar essa habilidade. Caso passe no teste, ela não morre e retorna com metade de seus PV."
+    },
+    {
+     "t": "",
+     "n": "Uma barata!!",
+     "x": "Na primeira rodada quando uma barata surge na cena, todos os personagens devem fazer um teste de vontade DT 20, e caso falhem, eles são obrigados a usar sua ação de movimento tentando se afastar o máximo possível da barata."
+    },
+    {
+     "t": "",
+     "n": "Tira ela de mim!",
+     "x": "Sempre que ocupar o mesmo espaço que um ser, ela pode escalar o personagem e realizar sua ação agredir. Além disso, o ser perde 1 ponto de sanidade por rodada em que eles estiverem no mesmo espaço e precisa fazer um teste de luta contra DT 15 para tirar a barata de seu corpo e deixá-la caída adjacente a ele."
+    },
+    {
+     "t": "",
+     "n": "Taca veneno",
+     "x": "Se for atingida por um pesticida ou veneno para insetos similar, a defesa da barata é reduzida para 10, seu deslocamento normal passa a ser 3m e ela não pode mais voar ou escalar até o fim da cena. Se for atingida 3 rodadas seguidas por veneno, ela fica inconsciente por uma rodada e tem seus PV reduzidos a 1."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 5,
+   "pp": [
+    0,
+    ""
+   ],
+   "per": [],
+   "x": "",
+   "autor": {
+    "n": "Cebolinha1501",
+    "link": "https://www.reddit.com/r/OrdemParanormalRPG/comments/1eza4zv/uma_barata/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button"
+   },
+   "img": "rpg-op/homebrew/barata.webp",
+   "art": "rpg-op/homebrew/barata-arte.webp"
+  },
+  {
+   "id": "hw-capanga",
+   "n": "Capanga",
+   "el": "",
+   "vd": 20,
+   "tipo": "Pessoa",
+   "tam": "Médio",
+   "def": 13,
+   "pv": 17,
+   "desl": "9m",
+   "at": {
+    "agi": 1,
+    "for": 2,
+    "int": 1,
+    "pre": 1,
+    "vig": 2
+   },
+   "perc": [
+    1,
+    5
+   ],
+   "ini": [
+    1,
+    5
+   ],
+   "fort": [
+    2,
+    5
+   ],
+   "ref": [
+    1,
+    5
+   ],
+   "von": [
+    1,
+    0
+   ],
+   "res": "",
+   "vul": "",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Bastão",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      5
+     ],
+     "d": "1d8 + 7",
+     "tp": "Impacto + Impacto"
+    },
+    {
+     "n": "Revólver",
+     "t": "dist",
+     "m": 3,
+     "cm": 19,
+     "a": [
+      1,
+      5
+     ],
+     "d": "2d6 + 5",
+     "tp": "Balístico + Balístico"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Ataque Furtivo",
+     "x": "Uma vez por rodada, o capanga causa +2d6 pontos de dano com ataques corpo a corpo, ou à distância em alcance curto, contra alvos desprevenidos ou que esteja flanqueando."
+    }
+   ],
+   "fonte": "Ordem Paranormal (extra)",
+   "mach": 8,
+   "pp": [
+    0,
+    ""
+   ],
+   "per": [
+    {
+     "n": "Intimidação",
+     "a": [
+      1,
+      5
+     ]
+    }
+   ],
+   "x": "Pessoas embrutecidas, que vivem pela violência. Esta ficha pode representar membros de gangue a executores da máfia e leões de chácara de boates."
+  },
+  {
+   "id": "hw-combustao-carnifice",
+   "n": "Combustão Carnífice",
+   "el": "energia",
+   "vd": 380,
+   "tipo": "Criatura",
+   "tam": "Colossal",
+   "def": 45,
+   "pv": 1400,
+   "desl": "6m",
+   "at": {
+    "agi": 4,
+    "for": 5,
+    "int": 1,
+    "pre": 3,
+    "vig": 5
+   },
+   "perc": [
+    3,
+    25
+   ],
+   "ini": [
+    4,
+    20
+   ],
+   "fort": [
+    5,
+    35
+   ],
+   "ref": [
+    4,
+    20
+   ],
+   "von": [
+    3,
+    30
+   ],
+   "res": "Balístico 50, Corte 50, Perfuração 50, Energia 50",
+   "vul": "Conhecimento",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Mãos conturbadas (x3)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      30
+     ],
+     "d": "3d10+20",
+     "tp": "Energia"
+    },
+    {
+     "n": "Cinturão flamejante",
+     "t": "dist",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      25
+     ],
+     "d": "7d10+20",
+     "tp": "Energia"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Raiz Contaminada",
+     "x": "Um ser que sofra dano das mãos conturbadas fica contaminado com as raízes da combustão carnífice (Fortitude DT 30 evita). Um ser que passe no teste de resistência fica imune a essa doença até final da cena, porém, fica em chamas."
+    },
+    {
+     "t": "completa",
+     "n": "Queimadura de 3º grau",
+     "x": "A combustão lança sua chamas em uma linha reta em até 18m, todo ser atingido fica em chamas, porém, sofre 6d8 pontos de dano de fogo no início de todo turno (Reflexos DT 25 evita), e em toda a área de chamas se cria uma enorme cortina de fumaça de mais de 24m de altura."
+    },
+    {
+     "t": "livre",
+     "n": "Raízes Errantes",
+     "x": "A combustão carnífice movimenta as suas raízes feitas de partes humanas, contaminando tudo ao redor, se proliferando 3m por rodada na fase de Nascimento, 6m na de Crescimento e 12m na de Reprodução."
+    },
+    {
+     "t": "movimento",
+     "n": "Vinhas Caóticas",
+     "x": "Qualquer ser que esteja a alcance médio das raízes errantes poderá ser agarrado pela combustão carnífice (teste 5d20 +20). Em todo início de turno, o combustão pode gastar uma reação para causar um efeito aleatório no ser agarrado, role 1d6 para decidir. O combustão pode manter até 4 seres agarrados simultaneamente.\n\n1 - Incontáveis mãos começam a subir sobre o alvo, apertando e causando choques musculares, o ser sofre 4d12 +10 pontos de dano de Energia e fica Abalado (Fortitude DT 30 reduz à metade e evita a condição).\n\n2 - Todos os corpos estão em chamas e em eterna agonia, e irão tentar causar isso em tudo e todos. O alvo deverá passar em um teste de Reflexos (DT 30), se não será acertado por partes do corpo desta criatura, sofrendo 8d6 +10 pontos de dano de Energia e ficando em chamas.\n\n3 - Um dos braços começa a esquentar, queimar e então, explodir, gerando uma nuvem de uma fumaça roxa em uma área de 6m ao redor do alvo, o ser deve passar em um teste de Fortitude (DT 20 +5 por teste anterior). Se falhar, perde o turno inalando e tossindo por causa da fumaça, sem conseguir realizar nenhuma ação. Caso falhe por 5 ou mais, sofre 10d6 +10 Pontos de dano de Energia e fica Alquebrado e Fraco.\n\n4 - Todo o corpo do ser é coberto pela criatura, que então emana uma forte luz, numa mistura de roxo e vermelho, o ser dentro desse casulo fica imune a dano e ficará preso por 1d3 rodadas, tem acerto automático em teste de ataques contra a criatura dessa maneira, porém se acertar, ficará em chamas. O ser fica confuso no final das rodadas preso. Seres que observam esse casulo brilhando deverão passar num teste de Fortitude (DT 25), se não, ficam cegas por uma rodada e ficam imunes a isso até o fim da cena.\n\n5 - Todas as mãos e pernas começam a golpear o ser com toda a violência que eles conseguirem, o alvo sofre 10d8 +20 Pontos de dano de Sangue (Reflexos DT 25 reduz à metade).\n\n6 - A Energia do carnífice eletrifica o alvo, alterando as suas células, deixando os totalmente aleatórias; primeiro, role 1d6, sendo 1 Agilidade, 2 Força, 3 Intelecto, 4 Presença, 5 Vigor e 6 nada acontece; segundo, caso o resultado seja um Atributo, role 1d6, o resultado será o valor que você terá nesse Atributo, permanentemente, em resultado 6, o alvo é reduzido a 1 Ponto de Sanidade. A combustão carnífice só pode usar essa habilidade uma vez por ser."
+    },
+    {
+     "t": "reação",
+     "n": "Folhas Secas",
+     "x": "Se a combustão carnífice sofrer 100 ou mais pontos de dano em um único ataque, ele poderá gastar uma reação para despejar cadáveres em chamas do topo de seu corpo, todos em alcance longo deverão passar em um teste de Reflexos (DT 30), se não, sofreram 8d10 +10 Pontos de dano de Impacto e ficaram caídas Se falharem por 5 ou mais, além do normal, ficaram em chamas."
+    },
+    {
+     "t": "completa",
+     "n": "Formar Vínculo",
+     "x": "Ao chegar na condição machucado, a combustão carnífice começa a aumentar a sua temperatura ainda mais, toda a área de sua raízes é considerada terreno difícil e um lugar quente, ultrapassando os 60°C, e nesta rodada, as suas raízes avançam 36m (24□) ao invés de 12m. Após usar esta habilidade, a combustão carnífice se torna imóvel e só poderá utilizará a ação mãos conturbadas e raiz contaminada até ser morta."
+    },
+    {
+     "t": "",
+     "n": "Inúmeros Corpos",
+     "x": "A combustão carnífice conta como uma horda formada por cadáveres humanos contaminados por um vírus de Energia, espalhando suas raízes e infectando tudo que toca por meio do Sangue. Ele sofre apenas metade do dano de ataques e habilidades que afetem apenas um ser, mas sofre o dobro do dano de efeitos de área. Além disso, enquanto a criatura não chegar na condição Machucado, sempre que ela erra um ataque, causa metade do dano (exceto se o defensor usou uma reação para se esquivar)."
+    },
+    {
+     "t": "",
+     "n": "Entranhas Plasmáticas",
+     "x": "Qualquer ser que comece seu turno na área das raízes da combustão carnífice sofre 2d10 pontos de dano, metade Energia e metade Sanidade (Vontade DT 30 evita)."
+    },
+    {
+     "t": "",
+     "n": "Nascimento",
+     "x": "No momento que a combustão carnífice for trazida para a realidade, ela será imóvel, imune a dano e só poderá utilizar Vinhas Caóticas e Raízes Errantes. Ela passará para a próxima etapa, o Crescimento, quando a área das suas raízes chegarem a 9m (6□)."
+    },
+    {
+     "t": "",
+     "n": "Crescimento",
+     "x": "Após as suas raízes já se instalarem no solo, a combustão carnífice revelará sua forma, ativando a sua presença perturbadora, pode agora, se movimentar e usar todas as ações de sua ficha, exceto o Formar Vínculo. Ela passará para a próxima etapa, a Reprodução, quando a área das suas raízes chegarem a 18m (12□)."
+    },
+    {
+     "t": "",
+     "n": "Reprodução",
+     "x": "Com suas raízes ainda mais fortes e o caos instaurado, a combustão carnífice pode usar o Formar Vínculo e terá uma ação de movimento adicional e recupera 30 PV em todo início de turno."
+    },
+    {
+     "t": "",
+     "n": "Raízes Carnífices",
+     "x": "Contaminação por contato, Fortidude DT 35. As raízes da combustão carnífice são extremamente resistentes, e só podem ser destruídas contra temperaturas muito baixas ou na presença de água, também em uma temperatura baixa. Teste de resistência só podem ser feitos em ambientes com temperatura abaixo de 0°C ou em submerso em água gelada. As raízes nasceram de um acidente envolvendo fogo onde inúmeras pessoas morreram queimadas, o sangue delas circula pela terra, contaminando toda a flora e até fauna, de maneira inofensiva diretamente, mas matando tudo que entra em contato, a sua verdadeira forma devastadora só pode ser trazida para a Realidade por meio de um ritual macabro feito por ocultistas que dizem que a combustão carnífice irá mudar o mundo e torná-lo um lugar livre do Conhecimento e das mentiras ditas por ele e também do fim da vida que a Morte traz consigo.\n\nAs raízes da combustão carnífice é mortal, porém age de maneira lenta, como se experimentasse a dor e agonia de quem ele contamina. Quando um personagem entra em contato com a Raiz desta criatura, deve fazer um teste de resistência (Fortitude). Se passar, resistiu à contaminação. Caso contrário, fica contaminado no estágio I. Ao final de cada semana, o personagem deve repetir esse teste. Se falhar, a contaminação avança um estágio. Caso contrário, não avança. Se o personagem passar em dois testes seguidos, se cura da doença. Penalidades e condições causadas por uma contaminação terminam quando o personagem se cura.\n\n^Estágio I. Os pontos de vida máximos do ser são reduzidos em 1d20 e fica Enjoado; se isso reduzir os seus pontos a 0, ele morre instantaneamente.\n\n^Estágio II. Os pontos de vida máximos do ser são reduzidos em mais 2d12 e fica Enjoado e Fraco; se isso reduzir os seus pontos a 0, ele morre instantaneamente e ao redor de seu corpo, numa área de 6m, nascem raízes de Sangue e a contaminação passa a ser pelo ar.\n\n^Estágio III ou superior. Os pontos de vida máximos do ser são reduzidos em mais 2d12 e fica Enjoado, Debilitado e Vulnerável; se isso reduzir os seus pontos a 0, ele morre instantaneamente e ao redor de seu corpo, numa área de 12m, nascem raízes de Sangue e a contaminação passa a ser pelo ar. Além disso, o corpo será tomado pela energia e após um dia da morte, o ser virará uma criatura de Energia de VD 100 ou menos."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 700,
+   "pp": [
+    40,
+    "8d6"
+   ],
+   "el2": [
+    "sangue"
+   ],
+   "per": [],
+   "x": "Descontrolado, caótico e imparável. O fogo queima e derrete tudo o que toca, sem julgamento ou exceção. Nascida a partir da dor e terror de testemunhas e vítimas de grandes catástrofes envolvendo incêndios, explosões e até radiação, a Combustão Carnífice consiste em um amalgama de azaradas almas envolvidas nestes acidentes, agora, condenadas a sentir sua pele queimando e fundindo-se umas às outras por toda eternidade. O corpo grotesco semelhante a de uma árvore flamejante com mais de 45 metros, não irá parar até que a fome insaciável do fogo tenha transformado tudo o que existe em cinzas.",
+   "img": "rpg-op/homebrew/combustao-carnifice.webp",
+   "art": "rpg-op/homebrew/combustao-carnifice-arte.webp"
+  },
+  {
+   "id": "hw-corpo-de-vela",
+   "n": "Corpo De Vela",
+   "el": "energia",
+   "vd": 120,
+   "tipo": "Criatura",
+   "tam": "Pequeno",
+   "def": 24,
+   "pv": 240,
+   "desl": "9m, Flutuar 9m",
+   "at": {
+    "agi": 3,
+    "for": 1,
+    "int": 2,
+    "pre": 3,
+    "vig": 2
+   },
+   "perc": [
+    3,
+    5
+   ],
+   "ini": [
+    3,
+    5
+   ],
+   "fort": [
+    1,
+    0
+   ],
+   "ref": [
+    3,
+    5
+   ],
+   "von": [
+    3,
+    5
+   ],
+   "res": "Corte 10, Balístico 10, Perfuração 10, Energia 20",
+   "vul": "Conhecimento",
+   "imu": "Fogo, todas as condições",
+   "atk": [],
+   "hab": [
+    {
+     "t": "",
+     "n": "Livre - condutividade",
+     "x": "O Corpo de Vela afeta aleatóriamente e por proximidade dois seres ou objetos eletrônicos em alcance curto para causar o efeito do ritual \"eletrocução\" nesses objetos. Adicionalmente, role 1d6 para determinar um efeito adicional a essa habilidade.\n\n1-2 Nada acontece.\n\n3-4 Mais Dois seres ou objetos eletrônicos em alcance médio viram alvos desse efeito.\n\n5-6 Mais Dois seres ou objetos eletrônicos em alcance longo viram alvos desse efeito, role 1d6 novamente para definir se mais algum efeito irá acontecer."
+    },
+    {
+     "t": "",
+     "n": "Movimento - padrão hipnótico",
+     "x": "O Corpo de Vela começa um comportamento padronizado de dança, como flama luzes dançantes em uma ordem errática e bela, vibrantes e coloridas, vagando na escuridão sem fim. Todos os seres que verem esse efeito a alcance médio. Devem fazer um teste de PRESENÇA DT 25. Em uma falha, o alvo se torna fascinado e obrigatoriamente usa sua ação de movimento para se deslocar em direção ao Corpo de Vela, com a inteção de tocar-lo. Se suceder o alvo se fica confuso até o final de seu próximo turno e se torna imune a esse efeito pelas próximas 24 horas."
+    },
+    {
+     "t": "",
+     "n": "Padrão - esconder",
+     "x": "Quando está ameaçado a ser extirpado da realidade o corpo de vela toma uma posição defensiva. Ele irá começar a procurar um corpo isolante pra se esconder. Caso não encontre ele irá optar por um ser vivo mesmo, e irá possuir-lo. Ele entra no espaço corpo a corpo do ser. Causando 2d10 de dano de energia. Depois disso, ele entra em uma espécie de hibernação onde ele recupera 1d6 pontos de vida por dia inativo. Voltando a sua forma original e interagível na próxima noite em que o Corpo de Vela estiver com seu máximo de pontos de vida recuperados e quando o ser possuído ou objeto estiver sob um ambiente escuro. O objeto em que o corpo de vela está possuindo se torna um ima fraco, Com polos positivos e negativos em suas respectivas extremidades (parte superior e inferior). Um teste extendido de Ocultismo ou Religião DT 25 pode remover o corpo de vela a força do objeto."
+    },
+    {
+     "t": "",
+     "n": "Espirito de Plasma",
+     "x": "O Corpo de Vela é parcialmente intangível, e pode atravessar obstáculos sólidos como paredes."
+    },
+    {
+     "t": "",
+     "n": "Campo de Interferência",
+     "x": "Todo equipamento eletrônico deixa de funcionar em um raio de distância longa de um corpo de vela."
+    },
+    {
+     "t": "",
+     "n": "Capa de Isolamento",
+     "x": "O Corpo de Vela é atraído por objetos com energia estática, condutores ou objetos orgânicos, como vegetais ou cadaveres que possuam algum tipo de isolamento. Como um gabinete de um computador, o interior de um fio isolado de cobre ou uma abóbora oca do dia das bruxas."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 120,
+   "pp": [
+    21,
+    "4d6"
+   ],
+   "ppnex": 50,
+   "sent": "Percepção As Cegas",
+   "el2": [
+    "morte"
+   ],
+   "per": [],
+   "x": "Em trevas sombrias uma luz dança na escuridão. O Corpo de Vela, uma chama etérea e atraente, é uma entidade que personifica o engano e a traição. Sua luz, suave e sedutora, balança como uma chama inconstante, atraindo os desorientados e desesperados para sua perdição.\n\n O Corpo de Vela não possui uma forma física clara, mas assume a forma de uma pequena esfera luminosa, de cores azuis ou verdes, que flutua e se contorce de maneira errática. Às vezes, a luz pode criar contornos vagos, simulando uma figura humana ou uma face distorcida, apenas para confundir e enganar suas vítimas.\n\n O Corpo de Vela é um mestre do engano e da desorientação. Ele vagueia por pântanos, florestas densas e cavernas escuras, oferecendo sua luz como uma falsa esperança. Aqueles que se perdem ou se encontram em estado de desespero são atraídos pela sua luz, acreditando que encontraram um caminho seguro. No entanto, a luz é um truque cruel, levando-os mais fundo em sua perdição.\n\nQuando uma vítima se aproxima, a luz do Corpo de Vela provoca uma sensação crescente de desorientação e confusão. O espaço e o tempo parecem distorcidos, e visões perturbadoras intensificam o medo e a angústia, alimentando a entidade e fortalecendo seu poder.\n\n O que um dia já foi o espirito de um ser, agora vaga como uma mera lâmpada acesa, na escuridão crescente de uma noite sem fim. Na história, muitos encontros com corpos assim já foram catalogados. Na ciência, têm-se o estudo sobre o raro fenômeno eletrofísico de \"bola-raio.\" No ocultismo, têm-se por sua vez, o Corpo de vela, que conduz a curiosidade destes questionadores, para alimentar-se de sua perdição.",
+   "autor": {
+    "n": "Solurio",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-corpo-seco",
+   "n": "Corpo Seco",
+   "el": "medo",
+   "vd": 80,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 24,
+   "pv": 130,
+   "desl": "9m",
+   "at": {
+    "agi": 2,
+    "for": 3,
+    "int": 1,
+    "pre": 2,
+    "vig": 1
+   },
+   "perc": [
+    2,
+    10
+   ],
+   "ini": [
+    2,
+    5
+   ],
+   "fort": [
+    1,
+    0
+   ],
+   "ref": [
+    1,
+    0
+   ],
+   "von": [
+    1,
+    0
+   ],
+   "res": "Dano 10",
+   "vul": "",
+   "imu": "Sangue, Morte, Conhecimento, Energia",
+   "atk": [
+    {
+     "n": "Tapas e unhas (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      15
+     ],
+     "d": "2d6+8",
+     "tp": "Corte"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Abraço mortal",
+     "x": "Se acertar um ataque de tapas e unhas em um personagem Médio ou menor, pode tentar agarrar o alvo (teste 3d20 +12). No início do seu turno, o corpo seco abraça com força o personagem, causando 2d10 +10 pontos de dano de impacto. Se o dano causado for 22 ou mais, além disso, o personagem envelhece 1d6 anos e fica fraco até o fim da cena (Fortitude DT 22 reduz à metade e evita a condição)."
+    },
+    {
+     "t": "movimento",
+     "n": "Toque surpresa",
+     "x": "Uma rodada sim e duas não, o corpo seco pode assumir uma forma semi-transparente; todo dano causado a ele é reduzido à metade durante essa rodada. Nessa forma, ele recebe +10 em Furtividade, +2 na Defesa, e pode escolher um personagem em até alcance longo e se teletransportar para atrás dele, atacando com seus tapas e unhas furtivamente, porém, com o dano convertido para dano de Medo."
+    },
+    {
+     "t": "",
+     "n": "Vivenciar o Medo",
+     "x": "Qualquer ser que comece seu turno em alcance médio do corpo seco perde 2d4 PE e fica abalado (Vontade DT 20 reduz à metade e evita a condição). Um ser que passe uma vez nesse teste fique imune a condição por uma cena; e se falhe novamente, perde 1d4 PE ao invés do normal."
+    },
+    {
+     "t": "",
+     "n": "Indesejado",
+     "x": "Ao ser reduzido a 0 PV, o corpo seco se dissipa em pleno ar e desaparece como uma nuvem negra que sobrevoa à procura de um novo hospedeiro. Encontrando um corpo que tenha morrido há 7 dias ou menos, o corpo seco o possui e retorna novamente na próxima noite, porém, com +5 de resistência a dano, +3 na Defesa e +15 PV."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 65,
+   "pp": [
+    21,
+    "4d6"
+   ],
+   "ppnex": 40,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "morte",
+    "energia"
+   ],
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      2,
+      15
+     ]
+    }
+   ],
+   "x": "Sua alma ainda tem assuntos inacabados, e fará de tudo para realizá-los, custe o que custar.\n\nUma vida humana cuja motivação baseou-se apenas na destruição de tudo à sua volta, a mais pura maldade. O acúmulo de negatividade não podia resultar em outra coisa se não a maldição por aqueles que foram plateia de suas malfeitorias.\n\nO Corpo-seco, surgido a partir dessa maldição, seria a manifestação física de uma forma etérea conhecida como Bradador. Ambos sendo a alma e essência de uma pessoa, um pequeno humano, de intenções e atitudes tão nefastas, grotescas, que fariam da punição de viver a eternidade em dor, um alívio.",
+   "enig": "O corpo seco não é bem vindo em lugar algum, sempre retornando quando a morte cessa a sua vida. Há inúmeras lendas que contam como dar um fim a ele de fato, como rituais secretos, um objeto que ele tanto procura, rever alguma pessoa em específico; mistérios que até hoje não possuem solução. Ao resolver o seu enigma de medo, o corpo seco perde as habilidades indesejado e toque surpresa. Contudo, isso desperta o real terror do corpo seco, a entidade que o controla, conhecida como Bradador, um espectro maligno de energia, que age a partir da próxima rodada. Use a ficha do Perturbado de Energia, pág 268, mas com as seguintes modificações: +8 na Defesa, +70 PV, +5 em suas resistências, +1 em Força; e ele também tem a habilidade abraço mortal, com seu dano convertido para Energia, e sem o envelhecimento. Mais de um bradador pode possuir o mesmo corpo seco, em até um máximo de 3 bradadores.",
+   "img": "rpg-op/homebrew/corpo-seco.webp",
+   "art": "rpg-op/homebrew/corpo-seco-arte.webp"
+  },
+  {
+   "id": "hw-discernido",
+   "n": "Discernido",
+   "el": "conhecimento",
+   "vd": 320,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 45,
+   "pv": 700,
+   "desl": "12m",
+   "at": {
+    "agi": 4,
+    "for": 4,
+    "int": 5,
+    "pre": 5,
+    "vig": 3
+   },
+   "perc": [
+    5,
+    30
+   ],
+   "ini": [
+    4,
+    20
+   ],
+   "fort": [
+    3,
+    15
+   ],
+   "ref": [
+    4,
+    20
+   ],
+   "von": [
+    5,
+    20
+   ],
+   "res": "",
+   "vul": "Sangue",
+   "imu": "Conhecimento, Dano (exceto pelo causado por quem possa vê-lo)",
+   "atk": [
+    {
+     "n": "Colisão astral (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      20
+     ],
+     "d": "3d8+10",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Raio ocular (x3)",
+     "t": "dist",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      25
+     ],
+     "d": "2d10+10",
+     "tp": "Conhecimento"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Remover juízo",
+     "x": "Uma vez por rodada, o Discernido faz suas centenas de olhos focarem em um alvo em alcance médio, adentrando em sua mente e tentando lhe enlouquecer, levando a mente dele e a do ser para uma Alucinação Astral. O Alvo deve passar em um teste de Vontade (DT 30) ou então entrará na condição Paralisado. Seres com Intelecto 4 ou mais são imunes a essa habilidade. O Discernido não ataca fisicamente os seres paralisados."
+    },
+    {
+     "t": "movimento",
+     "n": "Forma distinta",
+     "x": "O Discernido pode se transformar em outro ser que já tenha se transformado antes ou reduzir o seu tamanho como preferir para passar em espaços pequenos, diminuindo e aumentando o seu tamanho quando achar adequado. Nessa forma, a Defesa do Discernido aumenta em +5."
+    },
+    {
+     "t": "",
+     "n": "Alucinação astral",
+     "x": "O ser que tenha sido vítima do Remover Juízo irá acordar em uma alucinação, cada alvo irá despertar em um local diferente, baseado nas suas memórias e maiores medos, o seu maior medo irá persegui-lo e tentar lhe atacar-lo, um teste de Vontade deve ser feito (DT 15 + 5 por teste) e se falhar, causa 1d8 pontos de dano mental, na alucinação, será como se o maior medo do alvo tivesse lhe causado um ataque. Se o ser passar no teste duas vezes consecutivas, será como se ele tivesse escapado do seu maior medo, a alucinação acaba e o ser volta à realidade e fica imune a esta habilidade até o fim da cena."
+    },
+    {
+     "t": "",
+     "n": "Reter corpo e mente",
+     "x": "O Discernido pode usar até dois de seus seis braços e usá-los para agarrar seres em um alcance longo (Teste 4d20 + 15). Com dois seres agarrados, o Discernido fica com -5 em sua defesa.\n\nVisão Ofuscada. Um dos inúmeros olhos do Discernido saem da sua cabeça e tentam se acoplar nos olhos do ser agarrado, tentando manipular sua visão, se o ser falhar num teste de Vontade (DT 30), ele irá ficar ofuscado durante a cena.\n\nImpacto Distinto. Caso o Discernido tenha dois seres agarrados em suas mãos, ele pode fazer os dois se colidirem e ficarem caídos em seguida, causando 4d10 + 6 impacto (Reflexos DT 30 reduz à metade e evita a condição).\n\nRoubar Mente. O Discernido se foca na imensidão de pensamentos do alvo agarrado, tentando roubar suas memórias e sua capacidade de compreender a realidade, o ser sofre 2d10 + 6 pontos de dano mental (Vontade DT 30 reduz à metade), o Discernido recupera PV igual ao dano causado. Um ser reduzido a 0 pontos de sanidade dessa maneira se tornará um Lembrado na próxima rodada.\n\nTortura Discernida. O Discernido faz com que o alvo recupere 8d6 pontos de sanidade e fique apavorado até o fim da cena. Caso a sanidade atual do ser chegue a mais da metade, ele ainda continuará vendo o Discernido, porém, todo dano mental que ele sofrer de agora em diante será dobrado permanentemente."
+    },
+    {
+     "t": "",
+     "n": "Delírio vivo",
+     "x": "O Discernido pode se transformar fisicamente em qualquer ser que ele tenha observado por 1 dia, as suas estatísticas permanecem as mesmas mas ele poderá falar e agir como o ser em que ele se transformou. Ele pode manter-se nessa forma pelo tempo que quiser, o ser em que ele se transformou sempre irá aparecer de óculos ou com algo que oculte seus inúmeros olhos, pois é a única parte da sua forma original que ainda permanece. O Discernido assume a sua forma natural caso ele ataque, seja atacado ou morra."
+    },
+    {
+     "t": "",
+     "n": "Discernimento",
+     "x": "O Discernido é naturalmente invisível, porém, somente mentes já abaladas são capazes de vê-lo, para ver o Discernido, é necessário que o ser esteja com metade de sua Sanidade total e ter esquecido no mínimo 48 horas de sua vida."
+    },
+    {
+     "t": "",
+     "n": "Confundir",
+     "x": "Qualquer ser que olhe nos olhos do Discernido enquanto ele estiver na sua forma de Delírio Vivo, sofre 1d6 pontos de dano mental e esquecerá das últimas 24 horas (Vontade DT 30 reduz à metade e evita a perda de memória)."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 350,
+   "pp": [
+    35,
+    "7d8"
+   ],
+   "ppnex": 90,
+   "sent": "percepção às cegas",
+   "el2": [
+    "energia",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Ciências",
+     "a": [
+      5,
+      15
+     ]
+    },
+    {
+     "n": "Crime",
+     "a": [
+      4,
+      15
+     ]
+    },
+    {
+     "n": "Diplomacia",
+     "a": [
+      5,
+      20
+     ]
+    },
+    {
+     "n": "Enganação",
+     "a": [
+      5,
+      25
+     ]
+    },
+    {
+     "n": "Furtividade",
+     "a": [
+      4,
+      15
+     ]
+    },
+    {
+     "n": "Ocultismo",
+     "a": [
+      5,
+      25
+     ]
+    }
+   ],
+   "x": "O que difere o certo do errado? O que nos faz acordar todos os dias e tentar mais uma vez? A busca incessante de conhecer e entender o que nos faz estar vivos, talvez esse seja o nosso maior medo, mas diferente dos outros medos, esse todos buscam. Até onde o Outro Lado seria capaz para provar esse ponto e apreciar um pouco desse medo inerente? Diferenciar algo de outro é o que nos fez evoluir, talvez seja o mesmo que nos faça ruir.\n\nCom a rápida e constante evolução dos seres humanos, surgiram grandes questões e perguntas filosóficas, como \"de onde viemos?\" ou \"Deus nos criou?\". A maioria dessas perguntas nunca terão uma resposta definitiva, fazendo com que muitas pessoas se aprofundem mais do que o necessário, beirando a loucura por não conseguirem diferenciar as coisas e entender completamente tudo. Não levou muito tempo para as autoridades tomarem uma providência, há quem especule que existe uma grande conspiração por baixo dos panos, sequestrando pessoas e usando elas como teste para seus experimentos macabros sobre os quatro tipos de conhecimento: científico, empírico, filosófico e religioso.\n\nIsso (provavelmente) levou a criação do ser chamado Discernido, uma presença paranormal assustadoramente inteligente, com centenas de olhos e seis braços, disposta a compreender e a entender todo o tipo de conhecimento adquirido por animais, plantas e seres humanos. O Discernido é algo que não pode ser comparado à outras criaturas, ele se comunica perfeitamente e facilmente pode tomar a forma de outro ser, se infiltrando em comunidades e discernindo a percepção de todos ao seu redor, com o propósito de criar algo de propósito ainda desconhecido, mas que foi nomeado de \"A Distinção\". Quem já teve a desonra de ter tido contato com o Discernido, e sobrevivido, relata fortes dores de cabeça, perda de memória recente, uma grande dificuldade de diferenciar cores e odores, o que é a Realidade e o que é falso, e também frases que parecem estar impregnadas no seu cérebro como \"Busquem a Distinção\" ou \"Evolução superior\".\n\nDispositivos eletrônicos parecem se intensificar na presença do Discernido, podendo facilmente exibir mensagens de acordo com o seu comando, podendo até se passar por outra pessoa e enganar aqueles com quem ele faz contato, adentrando na rede virtual para aprender ainda mais e assim realizar esta tal Distinção.\n\nSortudos aqueles que sobreviveram a um ataque do Discernido e ainda lhes sobrou um resquício de sanidade para contar história, todas completamente diferentes umas das outras, sendo impossível traçar um perfil e chegar numa maneira correta de derrotá-lo. Todos dizem terem sido levados para alguma espécie de jogo bizarro virtual, outros dizem terem se sentido como um protagonista em seu próprio filme de terror, e teriam sido testados, enfrentando o seu maior medo, e após conseguirem sair, se sentirem… distintas.\n\nO Discernido sempre observa, podendo estar em qualquer lugar da terra ao mesmo tempo, com seus incontáveis olhos, julgando e fazendo a diferenciação e assim chegando ainda mais perto de realizar o seu estranho objetivo.\n\nPoderia o Discernido responder todas as perguntas sobre o verdadeiro Conhecimento ou ele somente é a representação do vazio externo e interno que nos corrói todos os dias, fazendo com que construíssemos histórias com o objetivo de preencher esse vazio impossível?",
+   "enig": "O Motivo da criação do Discernido ainda é uma incógnita, registros afirmam que a única maneira de combatê-lo seria fazendo as suas vontades e aceitando ter a sua mente desmantelada e aguentar, fazendo com que assim, ele se torne visível a olho nu, já outros dizem que percebê-lo enquanto ele está transformado em outro ser já seria o suficiente para enfrentá-lo sem a sua Invisibilidade. Seja qual for a forma, a perda de sanidade ou saber quando ele está com outra aparência ou até mesmo descobrir quem o criou, o Discernido perde a sua Imunidade a dano (mas continua sendo imune a Conhecimento), perde 5 pontos de Defesa e não pode usar a Forma Distinta e nem a ação Roubar Mente.",
+   "img": "rpg-op/homebrew/discernido.webp",
+   "art": "rpg-op/homebrew/discernido-arte.webp"
+  },
+  {
+   "id": "hw-empecilho",
+   "n": "Empecilho",
+   "el": "energia",
+   "vd": 20,
+   "tipo": "Criatura",
+   "tam": "Enorme",
+   "def": 14,
+   "pv": 50,
+   "desl": "12m, escalar 6m",
+   "at": {
+    "agi": 3,
+    "for": 1,
+    "int": 2,
+    "pre": 1,
+    "vig": 1
+   },
+   "perc": [
+    1,
+    5
+   ],
+   "ini": [
+    3,
+    10
+   ],
+   "fort": [
+    1,
+    0
+   ],
+   "ref": [
+    1,
+    0
+   ],
+   "von": [
+    1,
+    0
+   ],
+   "res": "",
+   "vul": "Conhecimento",
+   "imu": "",
+   "atk": [],
+   "hab": [
+    {
+     "t": "",
+     "n": "Enxame",
+     "x": "Uma aglomeração de criaturas que agem em conjunto. Em termos de regras, pode entrar no espaço ocupado por um ser. No fim do seu turno, o exame usa o poder Desmantelar. Um enxame é imune a manobras de combate e efeitos que afetam apenas uma criatura e não causam dano e sofre apenas metade do dano de ataques com armas. Porém, sofre 50% a mais de dano por efeitos de área."
+    },
+    {
+     "t": "",
+     "n": "Desmantelar",
+     "x": "O enxame de emepecilhos faz uma manobra desarmar (3d20+7) contra todos os seres em seu espaço que estejam empunhando um equipamento tecnológico, como uma arma de fogo ou acessório. Se vencer, o enxame rouba o item e começa a desmonta-lo, causando 1d6 pontos de dano automaticamente ao objeto (ignora RD). É possível recuperar o objeto vencendo uma manobra desarmar contra o enxame."
+    }
+   ],
+   "fonte": "Ordem Paranormal (extra)",
+   "mach": 25,
+   "pp": [
+    14,
+    "2d6"
+   ],
+   "ppnex": 40,
+   "sent": "Visão no escuro",
+   "per": [],
+   "x": "Essas criaturinhas grotescas já receberam muitos nomes (imps, duendes, goblins, fadas), e se manifestam quando um dispositivo tecnológico, eletrônico ou não, vai gerar caos se falhar ou funcionar de forma inesperada. Alguns pesquisadores afirmam que Empecilhos podem ser a causa de muitos acidentes inexplicáveis com elevadores e aviões."
+  },
+  {
+   "id": "hw-espelhado",
+   "n": "Espelhado",
+   "el": "conhecimento",
+   "vd": 170,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 30,
+   "pv": 300,
+   "desl": "9m",
+   "at": {
+    "agi": 3,
+    "for": 2,
+    "int": 4,
+    "pre": 3,
+    "vig": 2
+   },
+   "perc": [
+    3,
+    15
+   ],
+   "ini": [
+    3,
+    10
+   ],
+   "fort": [
+    2,
+    10
+   ],
+   "ref": [
+    2,
+    5
+   ],
+   "von": [
+    3,
+    20
+   ],
+   "res": "Corte 10, Balístico 10, Perfuração 10, Impacto 10, Conhecimento 20",
+   "vul": "Sangue",
+   "imu": "Dano",
+   "atk": [
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      10
+     ],
+     "d": "4d6+5",
+     "tp": "Conhecimento"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Reação - contemplar memória",
+     "x": "Ao acertar GARRAS o Espelhado pode usar sua reação, para agarrar um alvo e ler suas memórias revivendo coisas que podem causar horror ao alvo com tal recebendo 3d6 de dano mental. Caso passe em um teste de Vontade DT 20 recebe metade."
+    },
+    {
+     "t": "",
+     "n": "Movimento - rastejar entre espelhos",
+     "x": "O Espelhado entra em um espelho que esteja adjacente a ele. Podendo se mover para qualquer outro espelho em alcance longo e caso não tenha sido visto o Espelhado recebe +2d20 em furtividade."
+    },
+    {
+     "t": "",
+     "n": "Completa - quimera de mil faces",
+     "x": "O Espelhado já teve muitos alvos, com isso ele já esteve em diversas peles, absorvendo o conhecimento dos corpos dessas pessoas e algumas poderiam conhecer o Outro Lado e as criaturas nascidas dele. O Espelhado pode usar seu conhecimento sobre as criaturas do Outro Lado para assim transmutar 1 vez por rodada partes de \"seu\" corpo alcançando no máximo 2, para receber uma habilidade ou ação de uma criatura que seja de Conhecimento ou Sangue e que tenha um VD menor que o do Espelhado."
+    },
+    {
+     "t": "",
+     "n": "Refletir",
+     "x": "Ao escolher um alvo o Espelhado reflete a sua aparência assim se tornando igual a esse ser. o Espelhado tem a capacidade de conjurar o ritual Distorcer Aparência sem precisar de componentes e gastar PE."
+    },
+    {
+     "t": "",
+     "n": "Espelhar",
+     "x": "Ao Refletir um alvo o Espelhado ganha uma das habilidades desse ser, se for um Poder Paranormal de Conhecimento e Sangue o Espelhado receberá as vantagens da afinidade mas se for de outros Elementos o Espelhado recebe as vantagens normais, se for um ritual o Espelhado terá no máximo 15 PE para gastar e terá a capacidade de usar até o circulo do alvo."
+    },
+    {
+     "t": "",
+     "n": "Fratura revelada",
+     "x": "Ao ser descoberto o Espelhado revela sua farsa assim ganhando garras e abrindo um grande olho com uma pupila dourada e brilhante no rosto de quem ele Refletiu, causando assim sua Presença Perturbadora e decidindo eliminar aqueles que o descobriram assim iniciando sua caçada."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 150,
+   "pp": [
+    25,
+    "5d8"
+   ],
+   "ppnex": 55,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "sangue",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Enganação",
+     "a": [
+      3,
+      15
+     ]
+    },
+    {
+     "n": "Diplomacia",
+     "a": [
+      3,
+      15
+     ]
+    },
+    {
+     "n": "Intuição",
+     "a": [
+      3,
+      5
+     ]
+    }
+   ],
+   "x": "O Espelhado é uma criatura com a característica de copiar a aparência de pessoas e fingir ser elas, agindo quase perfeitamente ao alvo do \"Reflexo\". O Espelhado é antigo e foi originado do Medo que as pessoas tem de ver algo ou alguém igual a elas que pode fazer coisas horríveis com a culpa das ações sendo direcionadas para suas vitimas. O Espelhado busca pessoas solitárias que possuam amigos e conhecidos mas que morem sozinhas, ele age de uma forma sádica fingindo ser seu alvo assim brincando com sua mente fazendo coisas e direcionando a culpa ao \"Refletido\" até o momento em que ele aparece em sua casa para terminar o \"ciclo\". As pessoas Refletidas somem, até serem encontradas pelas autoridades mortas em suas casas com os seus rostos arrancados e pendurados em um dos espelho de sua residência.\n\n A forma verdadeira do Espelhado é desconhecida mas rumores dizem que aqueles que presenciaram a sua real aparência nunca mais esqueceram do seu vislumbre ou foram mortas por terem \"visto de mais\". O Espelhado é definitivamente uma criatura perigosa pelo mistério e o perigo que pode estar por trás de um rosto... então só uma pergunta... Aquele é você do Outro Lado da rua?",
+   "enig": "O Espelhado é uma criatura que se move pelos espelhos se tornando imbatível enquanto está dentro deles, como descrito na ação RASTEJAR ENTRE ESPELHOS ele consegue viajar entre espelhos em alcance longo. O único jeito de derrotar o Espelhado e destruindo todos os espelhos dentro desse alcance assim tirando uma rota de fuga dele. Ao resolver o Enigma do Medo do Espelhado ele será consumido por um grande odio assim perdendo a sua imunidade a dano e retirando as transformações atuais causadas pela ação QUIMERA DE MIL FACES mas ainda podendo utilizar essa ação novamente.",
+   "autor": {
+    "n": "Julispanopontomp4",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-fetilho",
+   "n": "Fetilho",
+   "el": "sangue",
+   "vd": 15,
+   "tipo": "Criatura",
+   "tam": "Pequeno",
+   "def": 14,
+   "pv": 25,
+   "desl": "6m, Tulinho 9m",
+   "at": {
+    "agi": 1,
+    "for": 2,
+    "int": 0,
+    "pre": 1,
+    "vig": 1
+   },
+   "perc": [
+    1,
+    5
+   ],
+   "ini": [
+    1,
+    5
+   ],
+   "fort": [
+    1,
+    10
+   ],
+   "ref": [
+    1,
+    5
+   ],
+   "von": [
+    1,
+    5
+   ],
+   "res": "Balístico 2, Impacto 2, Perfuração 2, Sangue 5",
+   "vul": "Morte",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Patas de moscas (x2)",
+     "t": "dist",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      5
+     ],
+     "d": "1d4+1",
+     "tp": "Perfuração"
+    },
+    {
+     "n": "Mãos impuras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      5
+     ],
+     "d": "1d4+2",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Órgãos e tripas (x2)",
+     "t": "dist",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      5
+     ],
+     "d": "1d4",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Cabeçada",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      5
+     ],
+     "d": "1d4",
+     "tp": "Impacto"
+    }
+   ],
+   "hab": [
+    {
+     "t": "movimento",
+     "n": "Sugar Sangue (Evelyn e Evylen)",
+     "x": "O fetilho controla uma grotesca para atacar um alvo em alcance curto. A mosca suga 1d6 pontos de vida e deixa o ser enjoado por 1 rodada (Reflexos DT 13 evita o dano e a condição). Esquivar-se da mosca implica que ela foi acertada e que tenha sido derrotada."
+    },
+    {
+     "t": "movimento",
+     "n": "Flato (Isaac)",
+     "x": "O fetilho desloca-se o dobro de seu movimento e por onde ele passa, deixa uma cortina de gás de 3m de altura. Um ser que encoste nela sofre 2 pontos de dano de Sangue. A cortina de fumaça pode ser ultrapassada, por um teste de Acrobacia (DT 15), porém se falhar, sofre também 1 ponto de dano mental."
+    },
+    {
+     "t": "livre",
+     "n": "Límbico Sanguinário (Malanie)",
+     "x": "Se o fetilho acertar um ataque de órgãos e tripas em ser Médio ou menor, pode tentar agarrar o alvo (teste 1d20 +5) usando o que restou de seu corpo. Um ser que inicia seu turno agarrado desta forma, ouve o lamento e tristeza do fetilho por entre suas tripas, sofrendo 1d4 pontos de dano mental. Se o dano mental for 3 ou maior, além disso, fica abalado por 1 rodada."
+    },
+    {
+     "t": "",
+     "n": "Lesão Cerebral (Tulinho)",
+     "x": "O fetilho agarra um alvo em alcance curto (teste 2d20 +5), encostando a sua cabeça contra a dele e despejando um líquido verminoso e grosso pela boca do alvo. O ser sofre 2 pontos de dano de Sangue por rodada (Fortitude DT 15 reduz à metade). Um ser que passa duas vezes seguidas nesse teste se cura da infecção porém, fica enjoado até o fim do dia. Além disso, se falhar por 5 ou mais, sofre 1 ponto de dano mental e fica caído."
+    },
+    {
+     "t": "",
+     "n": "Parasita Mental (Evelyn e Evylen)",
+     "x": "Quando o fetilho morre, um enxame de moscas ensanguentadas saem de seu corpo. Em termos de jogo, use a ficha do Enxame de abelhas (Livro de Regras pág. 288), porém, causando 1d4 -1 (mínimo 1) pontos de dano mental."
+    },
+    {
+     "t": "",
+     "n": "Obstrução Intestinal (Isaac)",
+     "x": "Quando o fetilho sofre 5 ou mais pontos de dano em um único ataque, do topo de seu corpo é expelido fezes humanas em um linha reta de 4,5m. Todos na área sofrem 1d6 pontos de dano de Sangue e ficam enjoados e frustados até o fim do dia (Reflexos DT 13 evita o dano e a condição)."
+    },
+    {
+     "t": "",
+     "n": "Coliformes Paranormais (Malanie)",
+     "x": "Quando o fetilho morre, seu corpo explode em sangue e dejetos humanos em uma esfera de 6m de raio. Todos na área sofrem 1d6 pontos de dano de Sangue e ficam enjoados até o fim do dia (Reflexos DT 13 evita o dano e a condição)."
+    },
+    {
+     "t": "",
+     "n": "Córtex Repugnante (Tulinho)",
+     "x": "Quando o fetilho morre, seu corpo explode em sangue e restos de seu cérebro em uma esfera de 6m de raio. Todos na área sofrem 1d6 pontos de dano de Sangue e -2 em teste de Intelecto até o fim do dia (Reflexos DT 13 evita o dano e a desvantagem)."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 12,
+   "pp": [
+    13,
+    "1d4"
+   ],
+   "ppnex": 20,
+   "sent": "Percepção às cegas",
+   "per": [],
+   "x": "Talvez em algum momento um Fetilho tenha sido humano, mas agora é uma amálgama de pedaços de carne humana realocados juntos de forma desajeitada e grotesca.\n\nEle rasteja pelo chão, emitindo gemidos e lamentos. Apesar de sua aparência ameaçadora e nojenta, ele é uma criatura que evita o contato com os vivos, mas podem atacar caso sintam-se ameaçados, e costumam ser encontrado em pequenos grupos. Fetilhos não tem um lar fixo, preferindo vagar pelas sombras e esconder-se em lugares escuros e abandonados, deixando um rastro de sangue e excrementos por onde passam. Pelo menos até que encontrem uma mãe…\n\nExitem 4 tipos de fetilho, cada um só pode usar as habilidades e ações com seus nomes: Evelyn e Evylen, Isaac, Melanie, Tulinho.",
+   "img": "rpg-op/homebrew/fetilho.webp",
+   "art": "rpg-op/homebrew/fetilho-arte.webp"
+  },
+  {
+   "id": "hw-hachishakusama",
+   "n": "Hachishaku-sama",
+   "el": "medo",
+   "vd": 240,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 40,
+   "pv": 650,
+   "desl": "15m",
+   "at": {
+    "agi": 3,
+    "for": 4,
+    "int": 3,
+    "pre": 5,
+    "vig": 2
+   },
+   "perc": [
+    5,
+    20
+   ],
+   "ini": [
+    4,
+    20
+   ],
+   "fort": [
+    3,
+    10
+   ],
+   "ref": [
+    3,
+    15
+   ],
+   "von": [
+    5,
+    20
+   ],
+   "res": "",
+   "vul": "",
+   "imu": "Dano",
+   "atk": [
+    {
+     "n": "Tapa translúcido (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      30
+     ],
+     "d": "4d8+15",
+     "tp": "Impacto"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Sequestrar corpo e alma",
+     "x": "Se acertar um ataque de tapa translúcido em um personagem Grande ou menor, ela pode tentar agarrar o alvo (teste 4d20 +35). Enquanto estiver agarrado desta forma, o personagem sofre 2d8 pontos de dano mental (Vontade DT 30 reduz à metade)."
+    },
+    {
+     "t": "movimento",
+     "n": "Teletransporte",
+     "x": "A hachishakusama desaparece e retorna atrás de qualquer personagem em alcance longo, atacando com seu tapa translúcido, o personagem é considerado desprevenido a esse ataque. Em acertos críticos dessa forma, o alvo sofre a presença perturbadora dela novamente, porém reduzida pela metade."
+    },
+    {
+     "t": "reação",
+     "n": "Manipular a realidade",
+     "x": "Duas vezes por personagem, a hachishakusama pode reduzir o dano sofrido pela metade e fazer com que a outra metade seja causada em um personagem em alcance longo dela, mas convertido em dano de Medo. Se este dano reduzir um personagem a 0 PV, é morto instantaneamente e fazendo com que a hachishakusama recupere uma quantidade de PV igual a metade dos PV totais da vítima."
+    },
+    {
+     "t": "",
+     "n": "Fantasma do medo",
+     "x": "A Hachishaku-sama é imune a dano, até que se resolva o mistério do que ela tanto deseja."
+    },
+    {
+     "t": "",
+     "n": "Voz Melodiosa",
+     "x": "Um personagem que esteja sozinho em uma área em alcance longo de qualquer outro ser é passível de ter um encontro com a hachishakusama, que aparece na distância imitando a voz de alguém que o personagem conhece e confia pedindo por ajuda. Ele deverá passar em um teste de Vontade (DT 30), se falhar, acredita fielmente na voz e irá para a direção dela na tentativa de socorrê-la da melhor maneira possível."
+    },
+    {
+     "t": "",
+     "n": "Mecânica Especial - Reação Assombrosa",
+     "x": "A hachishakusama costuma aparecer pacificamente e sequestrar suas vítimas rapidamente, mas caso o encontro com tenha finais que ela não esperava, sua forma física é alterada pelo Outro Lado, se tornando mais forte, transformação essa que é ligada diretamente à um dos dois elementos do paranormal.\n\nCONHECIMENTO. Caso o personagem tente negar a sua existência, mentir ou esconder algo dela, ela desaparece e retorna 7 dias depois com uma flor amarela com sigilos dourados em seu grande chapéu e uma postura mais sábia e serena. Todo personagem que inicie seu turno a alcance curto da hachishakusama começa a ter visões distorcidas e enigmas do motivo pelo qual ela sequestra as suas vítimas, ficando fascinado e sofrendo 2d8 pontos de dano metal (Vontade DT 30 evita a condição e reduz à metade). Além disso, a hachishakusama também recebe resistência a Conhecimento 20 e pode usar o teletransporte como ação livre.\n\nSANGUE. Caso o personagem a ofenda ou seja agressivo, ela desaparece e retorna no mesmo dia com uma flor vermelha que jorra sangue em seu grande chapéu e uma postura feroz e bestial. Estando nesta forma, ela recebe um ataque adicional de dentes malditos (teste 4d20 +30, 4d12 +20 Sangue) contra seres que ela esteja agarrando. Além disso, a hachishakusama também recebe resistência a Sangue 20 e pode manter até dois seres em seu sequestrar corpo e alma."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 325,
+   "pp": [
+    32,
+    "6d6"
+   ],
+   "ppnex": 75,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "conhecimento",
+    "sangue"
+   ],
+   "per": [],
+   "x": "Os mais íntimos a chamam de Hachishaku-sama. Costumava ser uma adorada de entidades puras, como Kirin, mas o poder a corrompeu, tornando-a doente e deformada, com uma latente obsessão por pureza, especificamente, para consumi-la.\n\nÀs vezes, é vista carregando uma higanbana consigo, como uma espécie de paródia profana do Kirin. Caça crianças e outras entidades que representam alguma forma de pureza. Não se sabe se para fins mágicos ou para devorar. Emite um som de \"Po\", quando esta próxima das vítimas.\n\nÉ um dos poucos seres que não sentem remorso ao matar uma Tsuchinoko.",
+   "enig": "A hachishakusama deve ser confrontada com o motivo pelo qual ela sequestra as pessoas, para onde ela as leva e destruindo esse local. Se for combatida desta forma, ela perde sua imunidade a dano e sua habilidade manipular a realidade.",
+   "img": "rpg-op/homebrew/hachishakusama.webp",
+   "art": "rpg-op/homebrew/hachishakusama-arte.webp"
+  },
+  {
+   "id": "hw-ilusionista",
+   "n": "Ilusionista",
+   "el": "conhecimento",
+   "vd": 80,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 23,
+   "pv": 140,
+   "desl": "9m",
+   "at": {
+    "agi": 1,
+    "for": 0,
+    "int": 3,
+    "pre": 3,
+    "vig": 2
+   },
+   "perc": [
+    3,
+    0
+   ],
+   "ini": [
+    1,
+    0
+   ],
+   "fort": [
+    1,
+    0
+   ],
+   "ref": [
+    1,
+    0
+   ],
+   "von": [
+    3,
+    0
+   ],
+   "res": "Conhecimento 20",
+   "vul": "Sangue",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Pancada (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      12
+     ],
+     "d": "2d8+2",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Drenar mente",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      10
+     ],
+     "d": "2d6+1",
+     "tp": "Mental"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Locomoção Ilusória",
+     "x": "Uma vez por rodada ele se transfere para o uma cópia de si, ocupando o espaço ocupado pela cópia que se transferiu. Seu corpo inicial se torna uma das cópias."
+    },
+    {
+     "t": "padrão",
+     "n": "Cópias",
+     "x": "O ilusionista gera 7 cópias de si mesmo (totalizando 8 considerando com o ilusionista) em pontos separados em alcance médio. As cópias são ilusões intangíveis, porém são dissipadas caso alguém use uma ação padrão para interagir com uma das cópias. Elas podem se movimentar até 6m como uma ação livre e fazem gestos simples para confundir seres que observam. Esta ação só pode ser realizada uma vez por cena."
+    },
+    {
+     "t": "padrão",
+     "n": "Criações [DT 25]",
+     "x": "O ilusionista pode usar qualquer versão do ritual Tecer Ilusão sem nenhum custo, porém o dano da versão verdadeira é reduzido para 4d6."
+    },
+    {
+     "t": "",
+     "n": "Confundir Percepção",
+     "x": "Pessoas que enxergam o ilusionista conseguem compreender sua aparência, porém a mente dele é persuadida a compreender seu visual como algo “normal”, ignorando ele como uma ameaça e tratando-o como uma pessoa comum, sendo assim, pessoas que olharem pra ele não sofrem os efeitos de sua presença perturbadora."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 70,
+   "pp": [
+    18,
+    "3d6"
+   ],
+   "ppnex": 40,
+   "el2": [
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Enganação",
+     "a": [
+      3,
+      12
+     ]
+    }
+   ],
+   "x": "Em meio às modernas artérias urbanas, surgiam relatos intrigantes sobre o ilusionista, uma criatura que habitava as sombras e semeava mistério. Boatos sussurravam sobre sua habilidade de enganar mentes incautas, drenando informações como um predador da psique.\n\nSua aparência, embora sinistra, se camuflava na normalidade cotidiana. Vestido de um sobretudo em tons de bege, adornado com uma pequena cartola, o ilusionista poderia ser facilmente confundido com um humano comum. No entanto, detalhes grotescos emergiam: a ausência de orelhas e lábios grudados, enfatizando olhos assustadores que mergulhavam na alma de quem os encarava.\n\nCauteloso, o ilusionista percorria as ruas disfarçado entre a multidão. Seus passos eram uma dança entre a realidade e a ilusão. Em noites enevoadas, adotava personas diferentes, envolvendo-se em enganos meticulosos. Uma vez, apresentou-se como um vendedor ambulante, trocando ilusões por fragmentos de pensamentos curiosos. As cidades tornavam-se palcos de seus truques sombrios. O ilusionista, como uma miragem fugaz, enganava e escapava, deixando atrás de si um rastro de mentes confusas. Sua busca por conhecimento tornava-se uma dança macabra entre manipulação e mistério, desafiando a compreensão humana.\n\nNessas noites de engano e sombras, o ilusionista persistia, alimentando-se das inúmeras histórias que tecia com suas artimanhas ardilosas. A cidade moderna, incauta e envolta em sua rotina diária, mal sabia que nos recantos mais escuros, um ser ilusório dançava entre verdades e mentiras.",
+   "enig": "Ele é uma criatura muito ardilosa que busca extrair informações de suas vítimas para se “alimentar” delas. Ele convence suas vítimas que deixar ele invadir suas mentes e drenar as informações é o que elas querem. Seu enigma de medo é resolvido enquanto uma pessoa que conseguiu não ser enganada por ele estiver viva. Enquanto seu enigma de medo estiver resolvido, ele perde a habilidade Confundir Percepção.",
+   "img": "rpg-op/homebrew/ilusionista.webp",
+   "art": "rpg-op/homebrew/ilusionista-arte.webp"
+  },
+  {
+   "id": "hw-incinerado",
+   "n": "Incinerado",
+   "el": "energia",
+   "vd": 40,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 21,
+   "pv": 120,
+   "desl": "9m",
+   "at": {
+    "agi": 3,
+    "for": 2,
+    "int": 0,
+    "pre": 0,
+    "vig": 2
+   },
+   "perc": [
+    -2,
+    0
+   ],
+   "ini": [
+    3,
+    5
+   ],
+   "fort": [
+    2,
+    5
+   ],
+   "ref": [
+    3,
+    5
+   ],
+   "von": [
+    -2,
+    0
+   ],
+   "res": "Corte 5, Balístico 5, Perfuração 5, Energia 10",
+   "vul": "Conhecimento, Frio",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Pancada flamejante (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      8
+     ],
+     "d": "1d10+2",
+     "tp": "Fogo"
+    }
+   ],
+   "hab": [
+    {
+     "t": "movimento",
+     "n": "Emanar Fogo [DT 19]",
+     "x": "Ele expande as chamas de seu corpo, aumentando e atingindo seres ao redor. Seres adjacentes sofrem 1d6 pontos de dano de fogo e ficam em chamas (Reflexos reduz dano pela metade e evita condição). Ao realizar esta ação, ele perde 6 PV."
+    },
+    {
+     "t": "padrão",
+     "n": "Incinerar [DT 20]",
+     "x": "Um incinerado converte parte das chamas de seu corpo em um ataque, perdendo 3 PV e causando 1d8+2 pontos de dano de fogo em seres em um cone de 6m. Ele pode optar por perder até 12 PV ao realizar essa habilidade, adicionando mais um dado de dano a cada 3 PV perdidos (Reflexos reduz à metade)."
+    },
+    {
+     "t": "",
+     "n": "Alimentar-se das chamas",
+     "x": "Caso um incinerado receba dano de fogo, o dano é convertido em ganho de PV (caso ele sofra 10 pontos de dano de fogo, ele não sofre esse dano, invés disso, recupera 10 PV). Ele não recebe PV caso o dano seja causado por ele mesmo."
+    },
+    {
+     "t": "",
+     "n": "Apagar Chamas",
+     "x": "Se um incinerado entrar em contato direto com água, ele sofre 2d6 pontos de dano de frio. Se o contato for breve (como jogar água de um balde nele), o dano pode ocorrer uma vez por contato; se o contato for mais duradouro (como ficar no mar ou uma banheira cheia d'água), o dano ocorre uma vez por rodada enquanto mantém o contato."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 60,
+   "pp": [
+    19,
+    "3d4"
+   ],
+   "ppnex": 35,
+   "per": [],
+   "x": "Esta criatura geralmente se manifesta de uma pessoa que morreu queimada em um local com a membrana danificada, surgindo quando o corpo foi queimado por completo, apenas restando os ossos do corpo.\n\nEle possui uma aparência horripilante; é justamente um esqueleto que começou a virar cinzas, porém com grandes chamas ao redor de seu corpo. Pessoas com pouca ou nenhuma experiência com o Paranormal ficaria facilmente assustada com a visão deste ser medonho andando em sua direção.\n\nSeu comportamento é similar ao comportamento do próprio fogo: caótico. Ele não seleciona uma pessoa específica para atacar sob quase nenhuma circunstância. A exceção é quando uma pessoa tenta apagar suas chamas, causando um incômodo inexplicável nele; assim ele se sente na obrigação de incapacitar a pessoa para que isso não ocorra novamente.\n\nAlguns agentes apontaram que esta criatura tem sua vitalidade atrelada à quantidade de fogo de seu corpo, ou seja, água é extremamente eficaz contra ele; e quando acabar as chamas do seu corpo, ele morre, virando apenas uma pilha de ossos frágeis com cinzas ao redor.",
+   "img": "rpg-op/homebrew/incinerado.webp",
+   "art": "rpg-op/homebrew/incinerado-arte.webp"
+  },
+  {
+   "id": "hw-kalamudae",
+   "n": "Kalamudae",
+   "el": "morte",
+   "vd": 140,
+   "tipo": "Criatura",
+   "tam": "Enorme",
+   "def": 27,
+   "pv": 260,
+   "desl": "3m, Natação 12m",
+   "at": {
+    "agi": 3,
+    "for": 4,
+    "int": 1,
+    "pre": 3,
+    "vig": 2
+   },
+   "perc": [
+    3,
+    10
+   ],
+   "ini": [
+    3,
+    7
+   ],
+   "fort": [
+    2,
+    10
+   ],
+   "ref": [
+    3,
+    10
+   ],
+   "von": [
+    3,
+    10
+   ],
+   "res": "Corte 10, Impacto 10, Perfuração 10, Morte 20",
+   "vul": "Energia",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Braços suspensos (x4)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      15
+     ],
+     "d": "2d6+8",
+     "tp": "Impacto"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Desarmar",
+     "x": "Após acertar um ataque de braços suspensos em um ser que esteja com uma arma sacada, o kalamudae pode tentar roubar a arma do alvo (3d20+20). Caso a criatura passe no teste, ela pega a sua arma e pode utilizá-la em combate. Enquanto estiver com uma arma roubada, dois de seus ataques de braços suspensos são substituídos por ataques da arma, utilizando todas as estatísticas da mesma, mas mantendo o seu bônus de +8 nas rolagens de dano. O kalamudae pode segurar até duas armas ao mesmo tempo, realizando assim dois ataques com uma arma e dois ataques com a outra arma. A criatura não pode utilizar armas de fogo ou de disparo."
+    },
+    {
+     "t": "reação",
+     "n": "Ataque Oportunista",
+     "x": "Quando um ser entrar voluntariamente em seu alcance natural, kalamudae pode realizar um ataque com seus braços suspensos (ou com uma arma roubada) ou uma manobra contra este ser. Ele só pode realizar esta ação duas vezes por rodada."
+    },
+    {
+     "t": "movimento",
+     "n": "Desorientação",
+     "x": "O kalamudae emite temporariamente um brilho de cores arroxeadas que corre por suas veias, formando desenhos semelhantes a constelações. O fluxo da luz é fascinante e confunde seres que observam a criatura. Todos os seres em alcance curto do kalamudae devem fazer um teste (Vontade DT 23). Se falharem, gastam uma rodada movimentando-se o seu deslocamento padrão para um direção aleatória (decidida por 1d8). Se passarem, evitam o efeito."
+    },
+    {
+     "t": "padrão",
+     "n": "Bioluminescência",
+     "x": "O kalamudae possui um apêndice que dá suporte a um de seus crânios, no qual uma forte luz sai. A luz é chamativa e deixa todos os seres que consigam enxergá-la fascinados por ela (Vontade DT 24 evita), podendo apenas usar suas ações para se aproximar. Ao ficar a 3 metros de distância da criatura ou menos, a condição se encerra."
+    },
+    {
+     "t": "",
+     "n": "Gigantismo Influente",
+     "x": "O kalamudae altera o ambiente e seu habitat, transformando tanto a fauna quanto a flora. Dentro da área habitada pela criatura, os animais são transformados em criaturas terríveis. A critério do Mestre, isso pode gerar efeitos mecânicos. Caso possua fichas para os animais, forneça as seguintes alterações: aumente seu tamanho em uma categoria (de pequeno para médio, médio para grande, etc.), adicione +2 em todas as suas resistências a dano e +5 de Morte e Energia. Por fim, adicione uma ação agredir que causa 1d12+3 do tipo de dano entre corte, impacto ou perfuração (a critério do Mestre). A ação pode ser realizada juntamente à ação agredir original do animal."
+    },
+    {
+     "t": "",
+     "n": "Escuridão Profunda",
+     "x": "Ao chamar uma presa perto o suficiente com a sua Bioluminescência, o kalamudae emite uma escuridão que consome o ambiente em sua volta, facilitando a captura de seu alvo. No início de seu primeiro turno, qualquer fonte de luz em alcance médio dela, mundana ou paranormal, se apaga, criando um ambiente de escuridão paranormal nesta área por uma rodada. No início de seus turnos seguintes, o efeito se repete, mas a escuridão muda para penumbra."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 130,
+   "pp": [
+    25,
+    "4d10"
+   ],
+   "ppnex": 50,
+   "sent": "Visão no escuro",
+   "el2": [
+    "energia"
+   ],
+   "per": [],
+   "x": "\"De repente, está tão escuro, mas uma luz me guia. Ela é tão linda. Todas essas criaturas e seres marinhos... não importam. É tão reconfortante vislumbrar seu brilho e sentir seu chamado... Todo esse ambiente, esse espaço, as constelações... Fui ensinado a segui-las para saber onde ir, mas agora, aqui, elas me confundem. Entretanto, meu objetivo ainda brilha mais do que tudo.\"\n\nNas profundezas do abismo, onde a Morte é encontrada, há um local tortuoso, transformado pela Energia e tomado pelo Outro Lado, onde habita uma enorme criatura que nem os mais experientes conseguem descrever. Um dos maiores terrores: o desconhecido. O que está nas profundezas?\n\nA primeira imagem a se revelar: a luz. Um crânio apodrecido, brilhando de forma fascinante, usado para chamar a atenção de possíveis presas. Ao se aproximar, o crânio revela-se preso a um longo tentáculo, que se conecta ao topo de um ser terrível. Formada por dois corpos humanos, kalamu- dae se apresenta como uma criatura enorme, de aparência remetente à de um polvo. Os braços e pernas dos dois corpos desnutridos se alongam para baixo, assemelhando-se a tentáculos, en- rugados e pálidos. Os corpos, através de aberturas nas costas, são ligados por suas colunas, que se entrelaçam e escalam em um movimento espiral até a parte superior da criatura. A partir do topo da coluna, duas grandes nadadeiras peitorais se estendem, sustentadas por ossos. No cen- tro de seu corpo, um crânio brilhante se sobressai, como se estivesse tentando sair de dentro do próprio corpo.\n\nO que resultaria da tentativa hedionda de criar um ser perfeito? Dar vida à uma criatura perdida, guardada apenas em uma única memória de um momento interminável. Revivido para causar o terror, o kalamudae não é uma criatura que surge naturalmente; pode se manifestar de diferentes maneiras em di- ferentes lugares, alimentando seu crescimento apenas pelo encanto ori- ginado do mar em uma mente insana. Relatos dizem que a primeira manifestação de um kalamudae ocorreu em 1974, através de um cientista fascinado por criaturas marinhas.\n\nSegundo os relatos, o cientista, durante um estudo aprofundado nas profundezas do oceano, encontrou um animal diferente; algo que ele jamais tinha visto, e talvez ninguém mais tenha. Fascinado pela criatura, o cientista aproveitou o máximo de tempo que pôde com ela, mas não foi o suficiente. Eventualmente, ele teve de deixá-la partir, para nunca mais vê-la. O cientista jamais esqueceu o animal e desejava reencontrá-lo, mas sem sucesso. Incapaz de achá-lo, ele decidiu recriá-lo. Usando sujeitos humanos, diversas tentativas foram feitas. O processo repetido de falhas, na busca de recriar o ser perfeito perdido, deu origem à criatura.",
+   "img": "rpg-op/homebrew/kalamudae.webp",
+   "art": "rpg-op/homebrew/kalamudae-arte.webp"
+  },
+  {
+   "id": "hw-krampus",
+   "n": "Krampus",
+   "el": "sangue",
+   "vd": 280,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 34,
+   "pv": 610,
+   "desl": "12m",
+   "at": {
+    "agi": 4,
+    "for": 5,
+    "int": 1,
+    "pre": 3,
+    "vig": 4
+   },
+   "perc": [
+    3,
+    15
+   ],
+   "ini": [
+    4,
+    10
+   ],
+   "fort": [
+    4,
+    15
+   ],
+   "ref": [
+    4,
+    20
+   ],
+   "von": [
+    3,
+    15
+   ],
+   "res": "Balístico 10, Perfuração 10, Energia 20, Sangue 20",
+   "vul": "Morte",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Cajado punitivo (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      30
+     ],
+     "d": "2d12+15",
+     "tp": "Energia"
+    },
+    {
+     "n": "Língua sanguinária (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      25
+     ],
+     "d": "4d10+10",
+     "tp": "Sangue"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Crianças Malcriadas [DT 28]",
+     "x": "Quando o krampus acertar um ataque em uma pessoa de 14 anos ou menos, ele pode não causar dano, invés disso, ele captura essa pessoa e põe dentro de sua sacola. Uma pessoa presa em sua sacola não pode se soltar sozinha, invés disso, outra pessoa precisa estar adjacente e gastar uma ação padrão para rolar um teste de Atletismo (DT 28); caso passe, a pessoa dentro da sacola é libertada. Enquanto uma pessoa estiver dentro da sacola, ela é congelada, ficando petrificado e sob efeito de Sufocamento (veja página 293) (mesmo petrificado, ainda pode realizar o teste de Fortitude para resistir o Sufocamento)."
+    },
+    {
+     "t": "padrão",
+     "n": "Revoada Gelada [DT 29]",
+     "x": "Ele lança chamas azuis geladas em um cone em alcance médio. Todos os seres na área sofrem 4d12+8 pontos de dano de frio e ficam em chamas, porém o dano da condição muda para frio (Reflexos reduz dano pela metade e evita condição)."
+    },
+    {
+     "t": "",
+     "n": "Presença Congelante",
+     "x": "O krampus é uma criatura que leva o frio consigo. Uma área em alcance extremo dele é considerada muito fria (para a regra de Clima, Calor e Frio). Além disso, no início dos turnos do krampus em uma cena de ação, pessoas em alcance longo sofrem 1d6 de dano de frio e não podem realizar ação padrão ou de movimento (não ambas) (Fortitude DT 29 anula)."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 305,
+   "pp": [
+    30,
+    "8d8"
+   ],
+   "ppnex": 80,
+   "sent": "Visão na Penumbra",
+   "el2": [
+    "energia"
+   ],
+   "per": [],
+   "x": "Quando uma criança não se comporta ao longo do ano, no final dele, essa criança é castigada, sendo torturada por esta criatura cruel e violenta, que busca crianças malcriadas.\n\nO krampus geralmente age nas épocas de natal, entrando nas casas decoradas e raptando as crianças ainda enquanto dormem. Geralmente, quando rapta uma criança, ele poe em sua sacola e foge para seu esconderijo, onde, caso a criança ainda esteja viva, ele pode tortura-lás até a morte.\n\nSeu visual remete ao de um demônio, com longos chifres e uma grande língua, capaz de enrolar no corpo de suas vítimas e raptando elas, pondo em sua sacola.\n\nApesar de poderoso, ele pode ser derrotado quando uma equipe de agentes experientes se preparam para lutar contra ele; se aquecendo e tendo recursos capazes de resistir ao frio que ele carrega consigo.",
+   "enig": "O krampus caça crianças que não se comportaram ao longo do ano, torturando elas, fazendo pagar pelo seu mal comportamento. Caso a criança que ele esteja caçando diga em voz alta e de forma sincera que se arrependa de suas atitudes incorretas, o enigma de medo do krampus será resolvido, perdendo a habilidade Crianças Malcriadas e seu deslocamento de escalada.",
+   "img": "rpg-op/homebrew/krampus.webp",
+   "art": "rpg-op/homebrew/krampus-arte.webp"
+  },
+  {
+   "id": "hw-ladra-de-faces",
+   "n": "Ladra de Faces",
+   "el": "conhecimento",
+   "vd": 240,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 42,
+   "pv": 380,
+   "desl": "9m",
+   "at": {
+    "agi": 2,
+    "for": 4,
+    "int": 4,
+    "pre": 5,
+    "vig": 3
+   },
+   "perc": [
+    5,
+    15
+   ],
+   "ini": [
+    2,
+    10
+   ],
+   "fort": [
+    3,
+    15
+   ],
+   "ref": [
+    2,
+    10
+   ],
+   "von": [
+    5,
+    15
+   ],
+   "res": "Balístico 10, Corte 10, Impacto 10, Conhecimento 20",
+   "vul": "Sangue",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Dedos macabros (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      28
+     ],
+     "d": "4d6+20",
+     "tp": "Conhecimento"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Observar de volta",
+     "x": "Todas as pessoas que estejam olhando para seu rosto ou algum atrelado ao seu corpo, perdem 2d10 de sanidade e ficam alquebrados (Vontade DT 29 evita condição). Cada pessoa só pode ser alvo dessa habilidade uma vez por rodada."
+    },
+    {
+     "t": "movimento",
+     "n": "Apagar face",
+     "x": "A ladra passa sua mão no rosto de uma pessoa adjacente, apagando sua face. A pessoa tem sua face presa a uma das cabeças atreladas em seu corpo (Fortitude DT 30 evita); enquanto estiver com a face presa, a pessoa fica cega, não pode realizar a ação “falar” e nem sentir cheiros. Para fazer com que o rosto volte para a pessoa, é necessário arrancar uma das cabeças da ladra (ela precisa sofrer 60 de dano em uma rodada) ou quando ela alcançar 0 PV. Ela não pode realizar esta habilidade caso seu enigma de medo esteja resolvido, porém uma pessoa ainda se mantém presa."
+    },
+    {
+     "t": "padrão",
+     "n": "Agarrar e amedrontar",
+     "x": "Ela tenta agarrar uma pessoa (4d20+25) com sua mão bizarra; caso falhe em agarrar, ela realiza um ataque contra essa pessoa com seus dedos macabros; caso suceda, as cabeças atreladas ao seu corpo encaram a pessoa agarrada, causando um desconforto incompreensível e sussurrando ideias macabras, sofrendo 3d8+5 pontos de dano mental e ficando abalado (Vontade DT 30 reduz dano pela metade e evita condição); a pessoa que falhe nesse teste sofre uma penalidade de -2d20 em todos os testes que realizar enquanto estiver agarrado. Os efeitos dessa habilidade são acumulativos."
+    },
+    {
+     "t": "completa",
+     "n": "Desatrelar cabeça",
+     "x": "Ela desloca seu movimento padrão até uma pessoa morrendo, em seguida ar- ranca a cabeça desta pessoa, matando instantaneamente. Ela guarda a cabeça dentro de suas vestes, recuperando 80 PV. A cabeça da pessoa emerge na ro- dada seguinte como uma no- va atrelada ao seu corpo, causando 4d10+8 pontos de dano mental em todas as pessoas que viram que pos- sam vê-la."
+    },
+    {
+     "t": "",
+     "n": "Olhar Apavorante",
+     "x": "Seu olhar penetra a alma de quem a olha. Pessoas que falharem na Presença Perturbadora da ladra de faces ficam automaticamente por último na contagem de iniciativa. Caso duas pessoas ou mais fiquem por último, elas devem rolar iniciativa mesmo assim, quem possuir o melhor resultado age antes dos piores."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 190,
+   "pp": [
+    30,
+    "6d8"
+   ],
+   "ppnex": 75,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "medo"
+   ],
+   "per": [],
+   "x": "",
+   "enig": "A origem de uma ladra de faces é incerta. Há pessoas que dizem que este ser é a alma de pessoas à beira da loucura que decidem arrancar suas faces por seus próprios motivos, outros acreditam que este ser é uma assombração que perambula tentando suprir suas necessidades obscuras. Enquanto alguém estiver olhando diretamente para alguma de suas cabeças, seu enigma de medo é considerado resolvido. Enquanto seu enigma de medo estiver resolvido, ela sofre -5 em sua Defesa.",
+   "img": "rpg-op/homebrew/ladra-de-faces.webp",
+   "art": "rpg-op/homebrew/ladra-de-faces-arte.webp"
+  },
+  {
+   "id": "hw-ladrao-de-sentimentos",
+   "n": "Ladrão de Sentimentos",
+   "el": "conhecimento",
+   "vd": 210,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 15,
+   "pv": 80,
+   "desl": "15m",
+   "at": {
+    "agi": 5,
+    "for": 1,
+    "int": 3,
+    "pre": 3,
+    "vig": 0
+   },
+   "perc": [
+    3,
+    5
+   ],
+   "ini": [
+    3,
+    10
+   ],
+   "fort": [
+    2,
+    10
+   ],
+   "ref": [
+    5,
+    10
+   ],
+   "von": [
+    3,
+    15
+   ],
+   "res": "Medo 5, Mental 20, Eletricidade 5, Corte 15, Conhecimento 25, Balístico 5, Frio 35, Fogo 5, Morte 5, Químico 10, Perfuração 5, Impacto 15, Energia 5",
+   "vul": "Sangue",
+   "imu": "Corte, Impacto, Conhecimento",
+   "atk": [],
+   "hab": [
+    {
+     "t": "",
+     "n": "REAÇÃO - Fuga",
+     "x": "Se o Ladrão for encontrado, percebido ou detectado, ele irá sentir no exato momento e tentará uma fuga (Teste de AGI e Furtividade)."
+    },
+    {
+     "t": "",
+     "n": "PADRÃO - Estrangular",
+     "x": "O Ladrão pega a vítima pelo pescoço com seus dedos longos e aperta seu pescoço (dano inicial 3d4*2). A vítima deve fazer um teste de VIG para aguentar o aperto e um teste de FOR para fugir das mãos da criatura (DT 18 ambos)."
+    },
+    {
+     "t": "",
+     "n": "Coisa Ruim",
+     "x": "Essa habilidade causa um mau sentimento em quem o Ladrão tocar. Durante o uso dela, o Ladrão se torna invisível e incorpóreo. Caso seja usada mais de 1 vez, causa 2d6 de dano mental. Conforme for usando mais e mais vezes, o dano aumentará da seguinte forma:\n\n1ª Vez: Desconforto | 2ª Vez: 2d6 de dano mental | 3ª Vez: 4d6 de dano mental | 4ª Vez: 2d12*2 de dano mental | 5ª Vez: 4d12*2 de dano mental | 6ª Vez: 6d12*5 de dano mental |"
+    },
+    {
+     "t": "",
+     "n": "Absorver Sentimentos",
+     "x": "O ladrão toca a vítima e rouba seus sentimentos após absorver seu corpo. O processo de absorção demora 1 semana para ser concluído. Essa voltará de forma repentina e extremamente egoísta, afastando todos os seus conhecidos. Caso a pessoa não volte à realidade com ajuda das outras, ela chegará ao limite e o ego se transformará em uma depressão profunda, causando o suicídio do personagem. Caso passe da DT do ritual fazendo um teste de Vontade (durante o primeiro contato), seu personagem sentirá um vazio em suas memórias. O DM decidirá qual memória o personagem perderá. Caso entre em contato com a criatura por mais de uma vez, perderá todas as suas memórias e morrerá após seu cérebro escorrer pela sua boca."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 40,
+   "pp": [
+    20,
+    "6d4"
+   ],
+   "ppnex": 50,
+   "sent": "Visão no Escuro",
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      6,
+      10
+     ]
+    },
+    {
+     "n": "Ocultismo",
+     "a": [
+      3,
+      15
+     ]
+    }
+   ],
+   "x": "O Ladrão de Sentimentos é uma criatura extremamente perigosa para agentes inexperientes em seu primeiro estágio. Porém, em seus próximos estágios, a criatura se torna fatal até para aqueles que tem mais contato com o paranormal. O Ladrão é praticamente impossível de se ver a olho nu, mas o frio de seu corpo é extremamente perceptível quando este chega perto.",
+   "autor": {
+    "n": "Master Amity",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-mimico-atormentado",
+   "n": "Mímico Atormentado",
+   "el": "sangue",
+   "vd": 180,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 25,
+   "pv": 160,
+   "desl": "9m, Andar pela parede 9m",
+   "at": {
+    "agi": 4,
+    "for": 3,
+    "int": 3,
+    "pre": 2,
+    "vig": 1
+   },
+   "perc": [
+    2,
+    10
+   ],
+   "ini": [
+    3,
+    15
+   ],
+   "fort": [
+    1,
+    10
+   ],
+   "ref": [
+    4,
+    15
+   ],
+   "von": [
+    2,
+    10
+   ],
+   "res": "Balístico 10, Perfuração 10, Impacto 10, Sangue 20",
+   "vul": "Morte",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      10
+     ],
+     "d": "2d12+4 + 2d6",
+     "tp": "Perfuração + Sangue"
+    },
+    {
+     "n": "Linguada",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      10
+     ],
+     "d": "3d6+6",
+     "tp": "Sangue"
+    },
+    {
+     "n": "Ataque oportuno",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      20
+     ],
+     "d": "4d12+12 + 3d6",
+     "tp": "Perfuração + Sangue"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Reacão - prender e puxar",
+     "x": "Caso o Mímico acerte um ataque com sua língua, ele pode usar uma reação para tentar agarrar a pessoa e força lá a ir até ele, (ele recebe 3d20+17).\n\nO Mímico pode usar uma acão livre para arrastar o alvo por 5 metros para a direção do próprio a cada rodada e o atingido pode fazer um teste (DT 25) para reduzir a distância que vai ser arrastado pela metade."
+    },
+    {
+     "t": "",
+     "n": "Completa - devorar",
+     "x": "Caso alguém esteja em morre em alcance corpo a corpo do Mímico, ela vai gastar uma ação completa para devorar a pessoa.\n\nO Mímico recupera metade dos PV que o alvo tinha, para si mesmo, caso extrapole, o PV entra como vida temporária para o Mímico."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 80,
+   "pp": [
+    25,
+    "7d6"
+   ],
+   "ppnex": 60,
+   "sent": "Percepção as cegas",
+   "el2": [
+    "conhecimento"
+   ],
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      4,
+      15
+     ]
+    }
+   ],
+   "x": "Um sofá, uma cama, uma Geladeira ou um cabinete, você sempre tem dúvida de o que você pode encontrar lá. Talvez uma moeda, talvez um controla, mas infelizmente não é seu dia de sorte\n\nUma aberração de sangue sai com inúmeros dentes por toda parte, braços longos e pulsantes, um tentáculo enorme que sai de dentro de sua boca, como se fosse uma língua, que agarra , devora e tritura qualquer coisa.\n\nPara um Mímico surgir, é necessário que uma pessoa seja torturada e após morta, suas partes sejam escondidas em objetos. Um mímico pode chegar até no máximo em um tamanho grande.",
+   "autor": {
+    "n": "Ncon",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-o-colecionador",
+   "n": "O Colecionador",
+   "el": "conhecimento",
+   "vd": 150,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 30,
+   "pv": 400,
+   "desl": "12m",
+   "at": {
+    "agi": 2,
+    "for": 2,
+    "int": 4,
+    "pre": 4,
+    "vig": 1
+   },
+   "perc": [
+    4,
+    20
+   ],
+   "ini": [
+    2,
+    15
+   ],
+   "fort": [
+    1,
+    15
+   ],
+   "ref": [
+    2,
+    15
+   ],
+   "von": [
+    4,
+    20
+   ],
+   "res": "Conhecimento 20, Impacto 10, Corte 10, Balístico 10",
+   "vul": "",
+   "imu": "Dano",
+   "atk": [
+    {
+     "n": "Dedos Longos",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      20
+     ],
+     "d": "3d10 + 10",
+     "tp": "Impacto + Conhecimento"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Movimento - Análise de Inventário",
+     "x": "O Colecionador, como ação de movimento, pode realizar um teste de Ocultismo em um ser (DT 30) para descobrir todos os seus itens, habilidades e poderes paranormais. Ao pegar o item em mãos, o Colecionador entende exatamente como ele funciona, independentemente de testes. No entanto, na maioria das vezes, ele não utiliza os itens de sua coleção com o intuito de preservá-los."
+    },
+    {
+     "t": "",
+     "n": "Completa - Invasão de Estoque",
+     "x": "Ao tocar em um alvo como ação completa, o Colecionador consegue acessar o \"inventário\" de rituais e poderes paranormais do mesmo, podendo roubá-los. No entanto, ele só pode roubar um por vez. O alvo pode tentar resistir realizando um teste de Vontade (DT 25). Caso falhe, perde a habilidade para sempre, não podendo aprendê-la novamente, mas recebe de volta 1d12 de sanidade. Se o Colecionador for morto dentro de um período de 48 horas, a pessoa que teve seus poderes furtados os recupera. Além de tudo já mencionado, é importante ressaltar que, se a troca for consentida, o alvo não precisa realizar um teste de resistência, pois não é considerado um roubo. (O Colecionador só pode usar essa habilidade se tiver utilizado a Análise de Inventário no alvo anteriormente)."
+    },
+    {
+     "t": "",
+     "n": "Padrão - Humanos Transfigurados",
+     "x": "O colecionador não pode conjurar rituais ou o usar os poderes que roubou de suas vítimas. Porém, o colecionador carrega corpos ressecados e comprimidos paranormalmente a tamanhos de pequenos objetos (como celulares, pedras ou pequenos animais como ratos) de alvos que ele já os matou. Esses humanos transfigurados ao serem liberados se descomprimem, tornando-se \"existidos\". Esses \"existidos\" surgem e conjuram os rituais ou usam os poderes pelo colecionador (usando a dt de presença perturbadora do colecionador como dt ritualística e de efeitos) e se comprimem novamente voltando para seu estoque de humanos transfigurados e ficam inutilizados por 24h. O colecionador possui 4 desses humanos transfigurados, mas ao ser finalizado, os corpos surgem se descomprimem como existidos com cada um metade de seus PVs."
+    },
+    {
+     "t": "",
+     "n": "Entre a realidade e o outro lado",
+     "x": "O único motivo que faz o Colecionador se afastar de sua floresta é seu desejo insaciável de aumentar sua coleção. Ao encontrar alguém com um item ou um ritual que seja de seu interesse, ele passa a seguir essa pessoa de forma imperceptível. Enquanto estiver escondido entre o outro lado e a realidade, ele é inofensivo; porém, seu alvo começa a se sentir inquieto e observado a todo momento."
+    },
+    {
+     "t": "",
+     "n": "Compreensão Anormal",
+     "x": "O Colecionador é um ser que existe há muitos anos e, devido ao seu longo tempo de vida, aprendeu e dominou a língua humana, podendo assim se comunicar com maestria, além de poder ler e escrever."
+    },
+    {
+     "t": "",
+     "n": "Oferta e Demanda",
+     "x": "O Colecionador possui um grande arsenal de itens guardados, conseguindo carregar muito mais do que aparenta. Para aumentar sua coleção, ele está constantemente realizando trocas, compras e vendas. O Colecionador armazena não apenas itens, mas também rituais, colocados em objetos ou selos, e até mesmo poderes paranormais. A coleção dele ficará a critério do mestre, mas leve em conta que ele, na maioria das vezes, carregará muitos itens de variadas categorias. (As categorias dos rituais do Colecionador são baseadas em círculos. Por exemplo, um ritual de primeiro círculo se tornará um item de categoria 1, e os poderes paranormais se baseiam no nível do pré-requisito)"
+    },
+    {
+     "t": "",
+     "n": "Humanos transfigurados",
+     "x": "O colecionador não pode conjurar rituais ou o usar os poderes que roubou de suas vítimas. Porém, o colecionador carrega corpos ressecados e comprimidos paranormalmente a tamanhos de pequenos objetos (como celulares, pedras ou pequenos animais como ratos) de alvos que ele já os matou. Esses humanos transfigurados ao serem liberados se descomprimem, tornando-se \"existidos\". Esses \"existidos\" surgem e conjuram os rituais ou usam os poderes pelo colecionador (usando a dt de presença perturbadora do colecionador como dt ritualística e de efeitos) e se comprimem novamente voltando para seu estoque de humanos transfigurados e ficam inutilizados por 24h. O colecionador possui 4 desses humanos transfigurados, mas ao ser finalizado, os corpos surgem se descomprimem como existidos com cada um metade de seus PVs."
+    },
+    {
+     "t": "",
+     "n": "O Fim da Coleção",
+     "x": "Ao ser derrotado, a máscara do Colecionador, que tem 100 pontos de vida, deve ser destruída em até 3 rodadas. Caso contrário, a máscara desaparecerá, ativando a habilidade \"Entre o Outro Lado e a Realidade\". Com o passar das semanas, o Colecionador se reconstituirá, retornando à vida em uma nova forma corrompida, porém muito mais poderosa. Se ele voltar à vida, terá uma sede de vingança insaciável contra aqueles que levaram sua coleção.\n\nhttps://crisordemparanormal.com/homebrews/ameacas/Ax5ajMxVRYwtYZMOn1vP"
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 200,
+   "pp": [
+    30,
+    "6d6"
+   ],
+   "el2": [
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Ocultismo",
+     "a": [
+      4,
+      20
+     ]
+    },
+    {
+     "n": "Atualidades",
+     "a": [
+      4,
+      20
+     ]
+    },
+    {
+     "n": "Diplomacia",
+     "a": [
+      4,
+      20
+     ]
+    },
+    {
+     "n": "Investigação",
+     "a": [
+      4,
+      20
+     ]
+    }
+   ],
+   "x": "Resguardada nos confins da floresta, há uma criatura senciente que coleciona objetos amaldiçoados e segredos indiscutíveis da verdade, que pode realizar negociações para aumentar seu arsenal. Se uma proposta de acordo for negada, tanto por ele quanto pela outra parte, o Colecionador não desistirá. Ele pode até ir embora no momento, mas retornará com outras ofertas e propostas. Porém, não ache que ele é seu amigo, o colecionador é uma criatura suja e podre, cujo primeiro item de sua coleção foi o corpo de uma jovem criança que se perdeu em uma floresta, o mesmo corpo que ele usa até hoje como pele, completamente esticado pútrido, não conseguindo comportar por completo o real corpo do colecionador. Ele é um ser que busca apenas aumentar sua coleção, podendo servir até mesmo como um NPC. No entanto, devido aos seus itens extremamente valiosos, pessoas podem buscar seus tesouros, e é aí que ele se torna perigoso. Nunca roube o Colecionador, ou ele se voltará contra você. E um último aviso: nunca remova sua máscara.",
+   "enig": "Trato Feito\n\nAo se deparar com um grupo de pessoas, o Colecionador irá escolher uma dessas pessoas e propor uma oferta justa, como o de um item amaldiçoado de sua coleção por um outro item amaldiçoado, ou um ritual ou uma habilidade que o seu negociante possua. Se ambos não entrarem em consenso, um combate irá se iniciar e o colecionador ativa a sua presença perturbadora para tentar a todo custo conseguir obter a sua parte da negociação. Se o Colecionador e seu negociante chegarem a um acordo de troca justa, o acordo será realizado e o Colecionador irá embora para os confins de sua floresta. Um ser que troque um ritual ou um item amaldiçoado em uma oferta com o Colecionador nunca mais poderá o aprender, se for um ritual, ou o portar, se for um item amaldiçoado com a maldição negando se vincular com o alvo. Quando estiver com o seu poder Entre a Realidade e o Outro Lado ativo, permanece com a sua imunidade a dano, mas ao encontrar um personagem com item, ritual ou habilidade que seja de seu interesse, e uma negociação iniciar, ele desativa sua habilidade e perde sua imunidade a dano.",
+   "autor": {
+    "n": "Frizzero",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-o-marionetista",
+   "n": "O Marionetista",
+   "el": "conhecimento",
+   "vd": 260,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 37,
+   "pv": 390,
+   "desl": "9m",
+   "at": {
+    "agi": 4,
+    "for": 4,
+    "int": 3,
+    "pre": 5,
+    "vig": 3
+   },
+   "perc": [
+    5,
+    15
+   ],
+   "ini": [
+    4,
+    10
+   ],
+   "fort": [
+    3,
+    15
+   ],
+   "ref": [
+    4,
+    10
+   ],
+   "von": [
+    5,
+    20
+   ],
+   "res": "Impacto 20, Dano 20, Conhecimento 20, Corte 20, Energia 20, Balístico 20",
+   "vul": "Sangue",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      25
+     ],
+     "d": "4d12 + 20",
+     "tp": "Corte + Conhecimento"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "PADRÃO - Marionetizar",
+     "x": "O Marionetista começa todo combate usando sua habilidade de \"Marionetizar\", que é basicamente tentar controlar até 2 personagens, usando eles como marionetes. Fazendo um teste de Vontade (DT 30) tem a capacidade de resistir à esta ação. Porém, se falhar, o Marionetista obtém todas as ações e cada movimento do alvo em suas mãos, podendo controlar cada movimento e ação dele como quiser."
+    },
+    {
+     "t": "",
+     "n": "LIVRE - Sumir na Névoa",
+     "x": "O Marionetista pode sumir na névoa, porém, não foge do combate, e sim apenas se oculta para atacar de forma imprevisível."
+    },
+    {
+     "t": "",
+     "n": "PADRÃO - Prender",
+     "x": "Com seus fios presos nas mãos, o Marionetista pode prender um alvo (Reflexos DT 30 esquiva), assim, o alvo não poderá se mover até que alguém o solte."
+    },
+    {
+     "t": "",
+     "n": "COMPLETA - Desmembrar",
+     "x": "Ao agarrar o alvo, o Marionetista pode abrir seu tórax, assim, revelando o que parece ser diversos dentes afiados dentro de seu peito. O Marionetista pode arrancar algum membro do alvo, porém, não arranca sua cabeça, já que gosta de brincar com suas vítimas. As condições podem variar dependendo do membro que ele desmembrar, sendo essas:\n\nBraço: O alvo terá uma penalidade de -5 em testes de ataque. Se arrancar o braço direito sendo esse alvo destro, a penalidade aumentará para -10.\n\nPerna: O deslocamento do alvo cai para 6m. Se for a perna direita sendo esse alvo destro, o deslocamento diminui para 4m.\n\nMesmo as penalidades podendo ser variadas, o dano que recebem independente do membro que arrancar, é 3d12+10 pontos de dano."
+    },
+    {
+     "t": "",
+     "n": "Desaparecer e Atacar",
+     "x": "Quando o Marionetista usa a ação \"Sumir na Névoa\" e ataca um alvo, ele acerta instantaneamente por ser um ataque surpresa (Percepção DT 35 percebe o ataque, e o Marionetista terá que fazer o teste do ataque)."
+    },
+    {
+     "t": "",
+     "n": "Roubar Pontos de Vida",
+     "x": "Enquanto o alvo estiver marionetizado pelo Marionetista, a cada turno que o alvo passar, ele perderá 3d6 pontos de PV, que o Marionetista rouba (Não inclui com os pontos de PV do Marionetista maximizados)."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 195,
+   "pp": [
+    35,
+    "8d6"
+   ],
+   "ppnex": 80,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "energia",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      4,
+      10
+     ]
+    }
+   ],
+   "x": "O Marionetista é conhecido por poder manipular as suas vítimas como marionetes e brinquedos. À rumores que, o Marionetista é apenas visto em teatros ou becos escuros, onde ele pode encurralar sua vítima.",
+   "enig": "Para resolver o Enigma do Medo do Marionetista, é necessário passar em todos os testes de Vontade de sua presença perturbadora, pois assim o jogador irá mostrar que não possui medo do Marionetista. Se conseguir este feito, suas resistências diminuirão em -15 (exceto de Conhecimento, e o Enigma do Medo não inclui em personagens acima de 80% de NEX).",
+   "autor": {
+    "n": "Akkiel e Rafaelsilver",
+    "link": "https://www.instagram.com/grimorioparanormal/",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-oncapintada",
+   "n": "Onça-pintada",
+   "el": "",
+   "vd": 40,
+   "tipo": "Animal",
+   "tam": "Médio",
+   "def": 16,
+   "pv": 55,
+   "desl": "12m, escalar/nadar 6m",
+   "at": {
+    "agi": 3,
+    "for": 3,
+    "int": 0,
+    "pre": 1,
+    "vig": 2
+   },
+   "perc": [
+    1,
+    10
+   ],
+   "ini": [
+    3,
+    10
+   ],
+   "fort": [
+    2,
+    5
+   ],
+   "ref": [
+    3,
+    5
+   ],
+   "von": [
+    1,
+    5
+   ],
+   "res": "",
+   "vul": "",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      10
+     ],
+     "d": "1d8 + 5",
+     "tp": "Corte + Corte"
+    },
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 19,
+     "a": [
+      3,
+      10
+     ],
+     "d": "1d6 + 5",
+     "tp": "Corte + Corte"
+    },
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      10
+     ],
+     "d": "1d8 + 5",
+     "tp": "Corte + Corte"
+    },
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 19,
+     "a": [
+      4,
+      10
+     ],
+     "d": "1d6 + 5",
+     "tp": "Corte + Corte"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Agarrão",
+     "x": "Se a onça acertar um ataque de mordida em um ser Médio ou menor, ela pode tentar agarrar o alvo (teste 3d20+7)."
+    }
+   ],
+   "fonte": "Ordem Paranormal (extra)",
+   "mach": 27,
+   "pp": [
+    0,
+    ""
+   ],
+   "sent": "Faro, visão na penumbra",
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      3,
+      13
+     ]
+    }
+   ],
+   "x": "O maior felino das Américas, a onça-pintada é o principal predador das selvas brasileiras. Embora dificilmente seja encontrada fora de seu território nativo, a onça pode ser um oponente mortal para agentes embrenhados em seu campo de caça."
+  },
+  {
+   "id": "hw-possessor",
+   "n": "Possessor",
+   "el": "energia",
+   "vd": 160,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 28,
+   "pv": 260,
+   "desl": "9m",
+   "at": {
+    "agi": 4,
+    "for": 2,
+    "int": 1,
+    "pre": 3,
+    "vig": 3
+   },
+   "perc": [
+    3,
+    5
+   ],
+   "ini": [
+    4,
+    10
+   ],
+   "fort": [
+    3,
+    10
+   ],
+   "ref": [
+    4,
+    15
+   ],
+   "von": [
+    3,
+    10
+   ],
+   "res": "Balístico 10, Corte 10, Perfuração 10, Energia 20",
+   "vul": "Conhecimento",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Garras possuídas (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      15
+     ],
+     "d": "4d6+5",
+     "tp": "Energia"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Descarga",
+     "x": "Se o possessor acertar um ataque em um item ou objeto metálico que esteja sendo portado por um ser, o dano causado na arma é reduzido pela metade, porém o portador sofre a outra metade do dano."
+    },
+    {
+     "t": "reação",
+     "n": "Absorver metal",
+     "x": "Caso sofra dano de uma arma feita de metal, ele pode reduzir o dano sofrido pela metade. Ele só pode usar esta habilidade duas vezes por rodada."
+    },
+    {
+     "t": "movimento",
+     "n": "Magnetismo",
+     "x": "Todos os itens e objetos metálicos que estiverem em alcance médio são puxados 9m em direção ao possessor, itens e objetos portados têm direito a um teste de Reflexos (DT 25) para evitar o efeito."
+    },
+    {
+     "t": "completa",
+     "n": "Descarrilar",
+     "x": "Ao realizar esta ação, o possessor se torna incorpóreo pela rodada, além disso, ele se desloca até o dobro de seu deslocamento por cima de um ser, ao fazer isso, a longa arma de seu corpo prende neste ser, causando 4d12+5 pontos de dano de Energia (Reflexos DT 25 reduz dano pela metade). Um ser que falhe na resistência fica com a arma presa em seu corpo, enquanto estiver com a arma presa, o ser fica lento e perde 2d6 PV caso se mova. Este ser ou outro adjacente pode gastar uma ação padrão para fazer um teste de Atletismo (DT 22), caso passe, a arma é retirada dele; caso falhe, o ser perde 2d6 PV e continua com a arma presa. O possessor pode remover a arma com uma ação livre se estiver em alcance curto e sem a necessidade de um teste; quando ele faz isso, a arma retorna para seu corpo e pode realizar essa ação novamente."
+    },
+    {
+     "t": "",
+     "n": "Possuir",
+     "x": "Quando o possessor é reduzido a 0 PV e há uma arma feita de metal sem maldições de Conhecimento em alcance curto, o corpo e sua “consciência” se anexa nesta arma (caso haja duas, se anexa na mais próxima; caso haja duas na mesma distância, é anexado de forma aleatória); caso haja nenhuma arma de metal, ele se desfaz no ar, morrendo permanentemente. Uma arma que esteja anexada ao possessor recebe a maldição Possuída (veja a maldição no final da ficha). Caso a arma possua alguma maldição de Morte, ela perde tais maldições."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 130,
+   "pp": [
+    25,
+    "4d8"
+   ],
+   "ppnex": 55,
+   "sent": "Visão no escuro",
+   "per": [],
+   "x": "O medo irracional de antigos guerreiros de que suas armas poderiam ser possuídas por fantasmas e assombrações se manifesta através dessa “criatura”. Um possessor pode perdurar por muitas gerações, se atrelando em armas, interpretado apenas como uma maldição para fortalecê-las.\n\nUm possessor é quase uma alucinação visual coberta por puro caos da Energia paranormal; atravessando seu corpo é possível encontrar fragmentos da arma que possuía momentos antes de ser quebrada, o libertando de sua prisão metálica.\n\nDevida sua aparência caótica, é extremamente desconfortável olhar para essa criatura, porém é indicado, por sobreviventes deste ser, que é de suma importância manter sua atenção focada em seus movimentos, pois ela pode não parecer, mas ela pode ser muito rápida e ágil, capaz de encerrar com a vida de uma pessoa em questão de poucos segundos.\n\nAlém disso, é recomendado que não se utilize equipamentos metálicos ao enfrentar esta criatura, pois além de poder manipulá-las com suas habilidades naturais magnéticas, caso ele seja enfraquecido o suficiente, ele irá possuir a arma mais próxima, esvain- do qualquer maldição de Morte sobre a arma e podendo existir por mais gerações.\n\nQuanto mais o tempo se passa, mais essa criatura se fortalece através do medo imposto por ela mesma na mente do portador de uma arma carregando sua maldição.",
+   "img": "rpg-op/homebrew/possessor.webp",
+   "art": "rpg-op/homebrew/possessor-arte.webp"
+  },
+  {
+   "id": "hw-preceptora",
+   "n": "Preceptora",
+   "el": "sangue",
+   "vd": 40,
+   "tipo": "Criatura",
+   "tam": "Enorme",
+   "def": 19,
+   "pv": 65,
+   "desl": "6m",
+   "at": {
+    "agi": 1,
+    "for": 4,
+    "int": 3,
+    "pre": 1,
+    "vig": 2
+   },
+   "perc": [
+    1,
+    0
+   ],
+   "ini": [
+    1,
+    5
+   ],
+   "fort": [
+    2,
+    10
+   ],
+   "ref": [
+    1,
+    0
+   ],
+   "von": [
+    1,
+    5
+   ],
+   "res": "Balístico 7, Impacto 7, Perfuração 7, Sangue 10",
+   "vul": "Morte",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Chicote embrionário (x2)",
+     "t": "dist",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      10
+     ],
+     "d": "2d8",
+     "tp": "Sangue"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Oferecer colo",
+     "x": "Se a preceptora acertar um ataque de chicote embrionário em um ser Médio ou menor, pode tentar agarrar ao alvo (teste 4d20 +15) usando fios de sangue que jorram de sua face. Um ser que inicie seu turno deverá passar em um teste de Fortitude (DT 15 evita) se não, a preceptora o fará ingerir uma substância pastosa que o personagem acreditará piamente ser o seu alimento preferido que a sua mãe ou alguma outra pessoa responsável fazia em sua infância. O teste de Fortitude deverá ser feito em todo início de seu turno, porém com +2 por teste anterior, se passar duas vezes seguidas se livra da substância. Um personagem que termina a cena sem ter se livrado da substância contrai a doença paranormal Apatia Familiar."
+    },
+    {
+     "t": "movimento",
+     "n": "Cruel amamentação",
+     "x": "A preceptora se aproxima de um fetilho machucado e o amamenta, porém, sugando todo o Sangue presente no fetilho, o matando lentamente. Ao fazer isso, a preceptora recebe 15 PV. Essa habilidade pode ser usada até quatro vezes por cena."
+    },
+    {
+     "t": "",
+     "n": "Superfetação",
+     "x": "Se a preceptora sofrer 10 ou mais pontos de dano em um único ataque, de sua enorme cauda é gerado um fetilho, agindo após ela a partir da próxima rodada. Para decidir qual fetilho irá nascer, role 1d4, sendo: 1- Melanie, 2- Isaac, 3- Tulinho, 4- Evelyn e Evylen. Além disso, a preceptora ganha +1 de Defesa para cada fetilho vivo na cena e eles fazem de tudo para protegê-la. Esses fetilhos não possuem presença perturbadora."
+    },
+    {
+     "t": "",
+     "n": "Coração de mãe",
+     "x": "Quando um fetilho gerado pela preceptora morre, ela sente um ódio imenso por ter perdido uma peça importante. Durante a próxima rodada, ela não poderá usar sua ação de movimento para se deslocar e perderá suas resistências (exceto Sangue). Porém, seus ataques causam +2 pontos de dano de Sangue até o fim da próxima rodada. Se dois ou mais fetilhos morrerem na mesma rodada, o dano adicional aumenta em +1."
+    },
+    {
+     "t": "",
+     "n": "Apatia familiar",
+     "x": "Contaminação por contato, Vontade DT 20. A doença da apatia familiar é extremamente forte, podendo somente ser curada pela força de vontade do enfermo. Testes de Vontade só contam para curar essa doença se forem feitos em um local onde o enfermo não tenha visão de alguém que ele tenha afeto, seja a pessoa de fato, fotos ou objetos que lembrem elas. E diferente do normal, esses testes de Vontade deverão ser feitos a cada dia, não a cada cena. Ao falhar no teste, a doença avança em um estágio, e ter dois sucesso seguidos, se cura da doença e fica imune permanentemente.\n\n^Estágio I. O personagem esquece parcialmente de momentos com pessoas que ele ama, o substituindo por memórias ruins. Sofre -1d em todo teste que envolvam Int ou Pre se estiver em alcance curto de uma pessoa que ele ama.\n\n^Estágio II. O personagem esquece todos os momentos com pessoas que ele ama, o substituindo por memórias ruins e grotescas. Sofre -2d em todo teste que envolvam Int ou Pre se estiver em alcance curto de uma pessoa que ele ama.\n\n^Estágio III. O personagem esquece parcialmente de momentos com pessoas que ele ama, o substituindo por memórias ruins e grotescas. Falha em todo teste que envolvam Int ou Pre se estiver em alcance curto de uma pessoa que ele ama. Além disso, acreditava que todos que ele ama na verdade são seus inimigos, não hesitando em atacá-los da melhor maneira possível."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 32,
+   "pp": [
+    16,
+    "2d6"
+   ],
+   "ppnex": 30,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "conhecimento"
+   ],
+   "per": [
+    {
+     "n": "Atletismo",
+     "a": [
+      4,
+      15
+     ]
+    },
+    {
+     "n": "Ocultismo",
+     "a": [
+      1,
+      10
+     ]
+    }
+   ],
+   "x": "Uma mãe que teve sua vida retirada por meios tortuosos e impuros, morta durante sua gestação, ou talvez o reflexo distorcido de uma relação materna abusiva… sua origem é nebulosa, mas é fato que ela odeia o que a criou: Os seus próprios filhos.\n\nEla parece possuir um resquício de consciência, usando isso para controlar os Fetilhos, manipulando sua busca por amor materno para realizar as suas vontades. Para a Echidna Preceptora, eles são apenas ferramentas, ela não sente remorso ou os ama de nenhuma forma, mas eles farão de tudo para proteger e agradar sua “mamãe”.\n\nA aparição recorrente de Fetilhos pode significar que uma Preceptora fez abrigo na região, pois ela não só cria, como atrai fetilhos para si. Uma Preceptora nunca, NUNCA está sozinha.",
+   "img": "rpg-op/homebrew/preceptora.webp",
+   "art": "rpg-op/homebrew/preceptora-arte.webp"
+  },
+  {
+   "id": "hw-testemunhado",
+   "n": "Testemunhado",
+   "el": "sangue",
+   "vd": 140,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 26,
+   "pv": 280,
+   "desl": "21m, Escalada 21m, Natação 21m",
+   "at": {
+    "agi": 5,
+    "for": 5,
+    "int": 2,
+    "pre": 2,
+    "vig": 3
+   },
+   "perc": [
+    2,
+    10
+   ],
+   "ini": [
+    1,
+    0
+   ],
+   "fort": [
+    3,
+    10
+   ],
+   "ref": [
+    5,
+    10
+   ],
+   "von": [
+    1,
+    0
+   ],
+   "res": "Fogo 10, Impacto 10, Perfuração 10, Balístico 10, Sangue 20",
+   "vul": "Morte",
+   "imu": "Todas as condições",
+   "atk": [
+    {
+     "n": "Punhos (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      10
+     ],
+     "d": "2d10",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      10
+     ],
+     "d": "4d10",
+     "tp": "Perfuração"
+    },
+    {
+     "n": "Apêndice",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      10
+     ],
+     "d": "4d8",
+     "tp": "Sangue"
+    },
+    {
+     "n": "Pisca",
+     "t": "cc",
+     "m": 2,
+     "cm": 19,
+     "a": [
+      5,
+      10
+     ],
+     "d": "6d6 + 2d6",
+     "tp": "Impacto + Sangue"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Movimento - impronúnciavel",
+     "x": "O Testemunhado sussurra uma mentira do além e seleciona um alvo a distância corpo a corpo que possa ouvi-lo. O alvo desse efeito fica enjoado por 1 turno, e o Testemunhado altera uma memória do alvo de até, no máximo, 1 ano atrás. É um efeito semelhante ao ritual de conhecimento Alterar Memória. (PRE Vontade DT 25 Evita)"
+    },
+    {
+     "t": "",
+     "n": "Movimento - transmutar",
+     "x": "Se um alvo estiver morrendo ou morto a uma distância de corpo a corpo do Testemunhado, ele pode usar 1d3 ações de movimento para transmutar o ser escolhido em um outro Testemunhado, que acordará depois de 4d6+1 minutos."
+    },
+    {
+     "t": "",
+     "n": "Movimento - mover nas sombras",
+     "x": "O Testemunhado se esconde ou disfarça ficando camuflado, e todos os seres a uma distância extrema ficam desprevenidos apenas em relação ao Testemunhado. (PRE Percepção DT 25 anula)"
+    },
+    {
+     "t": "",
+     "n": "Castigo Eterno",
+     "x": "Toda vez que o Testemunhado chega à metade de seus pontos de Vida (PV), ele se transforma em uma versão petrificada de sua última posição, similar a uma estátua mofada de mármore, sem sinais de sangue. Após 1d6 minutos, ele retorna com 200 PV e sai desse estado de metamorfose. O Testemunhado não pode ser morto enquanto estiver sob o efeito desse poder."
+    },
+    {
+     "t": "",
+     "n": "Grito Mudo",
+     "x": "O Testemunhado só pode realizar ações padrão se estiver machucado com uma quantidade de PV menor ou igual a 140."
+    },
+    {
+     "t": "",
+     "n": "Movimento Estático",
+     "x": "O Testemunhado só pode realizar sua ação de movimento se todos os inimigos não fizerem contato visual direto com ele e estiverem desprevenidos, ofuscados ou cegos. Além disso, o Testemunhado tem duas ações de movimento por padrão, mas não pode repetir a mesma ação de movimento."
+    },
+    {
+     "t": "",
+     "n": "Contorcionista",
+     "x": "O Testemunhado tem tamanho médio, com uma envergadura de até 2 metros. No entanto, devido ao seu corpo desmembrado, ele é capaz de se contorcer e se adaptar de maneiras extraordinárias. Isso lhe permite escalar, andar em altas velocidades e se esconder em espaços pequenos, com no mínimo 30 por 30 centímetros de área, como em compartimentos de guarda-roupas ou caixas de sapato."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 140,
+   "pp": [
+    25,
+    "4d8"
+   ],
+   "ppnex": 50,
+   "sent": "Percepção as Cegas",
+   "el2": [
+    "conhecimento",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      5,
+      10
+     ]
+    }
+   ],
+   "x": "Um nó na garganta que bloqueia um grito, um clamor de violência, a premissa de uma heresia que desafia a compreensão e discernimento. São aqueles que estiveram no pior, presenciaram o impossível e guardaram um grito de fúria, silêncio e sigilo. Aqueles que puxam as cortinas pálidas para ocultar a verdade impronunciável. Aqueles que levam as mentiras para o caixão, testemunhando o ato de castigo do testemunhado. O Testemunhado parece ter sido um humanoide, deformado pela tormenta de sangue preso sob máscaras e mãos que lembram uma rocha ferrosa e pálida. Desmembrado de uma forma impossível, o Testemunhado é condenado ao sofrimento de permanecer imóvel e ser forçado a sussurrar seus piores segredos. O outro lado lembra do medo de que o silêncio fosse rompido e a verdade impossível viesse à tona. A angústia e agonia de ter que mentir é o que move o grito sem fim do Testemunhado.\n\nO Testemunhado não se move enquanto as pessoas o observam. O comportamento de um Testemunhado nunca é certo. Alguns se escondem na sombra, em um lamento de vergonha, e atacam quando tentam ser observados. Outros perseguem um alvo específico, sussurrando segredos sobre ele para pessoas próximas, influenciando suas vidas. As mãos que formam o sussurrado simbolizam a malícia e artimanhas da manipulação do que uma vez foi mentira, mas agora é verdade.\n\nA dor nas juntas é excruciante; o sangue vazando exala um odor de podridão profunda guardada dentro do peito, como uma angústia sem rota. O mudo e suave grito que ninguém pode ouvir, a respiração cada vez mais miasmática e pesada, como se o ar tivesse um peso metálico. Um som enferrujado e quebrado rastejando pelas sombras são sinais de que um objeto pode esconder um martírio de sangue.",
+   "enig": "O Testemunhado se move quando ninguém o está vendo; ele é mudo e silencioso, quase imperceptível, até que façam-no gritar. Descobrir a verdade trágica sobre o silêncio súbito de um Testemunhado, revelando seu maior segredo por trás de uma memória perdida no óbito, fará com que ele solte sua angústia afogada em mágoas mudas em um grito de violenta fúria ensurdecedora. Caso seu ato de mentira seja testemunhado, o Testemunhado perde sua imunidade a efeitos e seu poder Castigo Eterno se tornando uma estátua inanimada novamente.",
+   "autor": {
+    "n": "Solurio",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-uivante",
+   "n": "Uivante",
+   "el": "sangue",
+   "vd": 60,
+   "tipo": "Criatura",
+   "tam": "Médio",
+   "def": 25,
+   "pv": 150,
+   "desl": "12m",
+   "at": {
+    "agi": 2,
+    "for": 3,
+    "int": 1,
+    "pre": 2,
+    "vig": 3
+   },
+   "perc": [
+    2,
+    10
+   ],
+   "ini": [
+    2,
+    10
+   ],
+   "fort": [
+    3,
+    10
+   ],
+   "ref": [
+    2,
+    5
+   ],
+   "von": [
+    2,
+    3
+   ],
+   "res": "Balístico 10, Impacto 10, Perfuração 10, Sangue 15",
+   "vul": "Morte",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      10
+     ],
+     "d": "2d6+5",
+     "tp": "Corte"
+    },
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      3,
+      10
+     ],
+     "d": "2d8+5",
+     "tp": "Corte"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Sede de sangue",
+     "x": "Ao acertar um ataque de mordida, o Uivante pressiona as presas dele em seu corpo, necessitando de um teste de Fortitude (DT 15) para evitar entrar no estado de Sangrando."
+    },
+    {
+     "t": "reação",
+     "n": "Soco poderoso",
+     "x": "Ao acertar uma acerto crítico em um ataque, o Uivante empurra o alvo 6 metros para qualquer direção, dando 1d6 de dano a mais caso o alvo colida em uma estrutura."
+    },
+    {
+     "t": "movimento",
+     "n": "Auuuuuu",
+     "x": "O Uivante uiva ferozmente, alvos no raio de 6 metros devem fazer um teste de Vontade (DT15) para não ficarem Abalados por 1 turno."
+    },
+    {
+     "t": "completa",
+     "n": "Investida",
+     "x": "O Uivante pode realizar uma ação de investida contra um alvo, se acertar o ataque ele empurra o alvo em linha reta até o final do movimento, se acertar uma estrutura causa +2d6 de dano de impacto, caso erre ele segue reto pelo alvo sem levá-lo e caso acerte uma estrutura ele mesmo toma o dano."
+    },
+    {
+     "t": "",
+     "n": "Tormenta",
+     "x": "Na origem de um Uivante, ele se liga fortemente a uma emoção que define o modo dele de agir, assim, em sua criação você deve escolher uma das seguintes opções:\n\nIra. O Uivante deseja a destruição para saciar sua dor, mesmo que seja sem sentido. Ele estará em constante caçada, matando e após isso voltando para seu covil. Uivantes de Ira dão +1d6 de dano em um ataque uma vez por turno, além disso, todo o dano que ele dá é de Sangue.\n\nMelancolia. O passado já causou dor demais, um Uivante melancólico nunca saíra por conta própria de seu covil. Ele recebe +5 de todas as suas resistências, além de imunidade a condições de paralisia. A criatura ganha o elemento secundário de Morte.\n\nDesesperado. Desde o momento de sua morte, tudo a sua volta parece gritar desesperadamente, é um caos sem fim, um poço sem fundo em sua mente. Um Uivante desesperado apenas sai correndo por aí, nunca entrando em seu covil mas também não se afastando muito, suas ações não podem ser explicadas ou previstas. Ele recebe +3m de movimento e +1 ataque em suas garras, porém, não é possível ele atacar mais de uma vezes o mesmo ser, além de poder dividir seu movimento entre os ataques. A criatura ganha o elemento secundário de Energia."
+    }
+   ],
+   "fonte": "Marcas Fragmentadas",
+   "mach": 75,
+   "pp": [
+    20,
+    "3d6"
+   ],
+   "ppnex": 35,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Acrobacia",
+     "a": [
+      3,
+      5
+     ]
+    },
+    {
+     "n": "Atletismo",
+     "a": [
+      3,
+      5
+     ]
+    }
+   ],
+   "x": "Uma besta incontrolável que surge a partir da perda de uma pessoa querida durante noite. Alguns dizem que essa criatura só surge exclusivamente sob a lua cheia, mas isso é apenas mais uma versão do que se diz ser a história de origem de um Uivante. Baseado nos contos sobre lobisomens e licantropos, o Uivante é uma versão distorcida e assustadora de um javali, cão ou lobo humanoide com dentes desproporcionais e grossas veias vermelhas que ficam expostas acima da pele.\n\nUm Uivante é uma criatura imprevisível, pois tem diferentes formas de expressar seu luto, assim sendo necessário analisar profundamente suas ações e métodos antes de um confronto direto. Algo importante de se ressaltar é que, por mais que irracional, seus instintos estão diretamente ligados com suas memórias afetivas anteriores, podendo até mesmo ser derrotado caso seja acertado com um objeto que o lembre de seu trágico passado.",
+   "enig": "O Uivante é extremamente emocional, assim, sempre tendo seu covil onde ele protege aquilo que já foi importante para ele, enquanto estiver nesse covil, ele perde 3m de movimento, -2 de dano, 5 de defesa e suas resistências diminuem em 5.\n\nAlém disso, é dito que seu sofrimento constante pode ser terminado instantaneamente caso seja perfurado com um objeto metálico que pertencia ao seu amado, porém, essa ação pode tirar apenas 1 gota de sangue (Com um teste de Crime DT 25 ou Medicina DT 30, essa dificuldade desce em 1 a cada 10 de vida perdida).",
+   "img": "rpg-op/homebrew/uivante.webp",
+   "art": "rpg-op/homebrew/uivante-arte.webp"
+  },
+  {
+   "id": "hw-vampiro",
+   "n": "Vampiro",
+   "el": "morte",
+   "vd": 300,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 42,
+   "pv": 800,
+   "desl": "9m, voo 12m",
+   "at": {
+    "agi": 5,
+    "for": 4,
+    "int": 3,
+    "pre": 4,
+    "vig": 4
+   },
+   "perc": [
+    5,
+    15
+   ],
+   "ini": [
+    5,
+    20
+   ],
+   "fort": [
+    4,
+    15
+   ],
+   "ref": [
+    5,
+    25
+   ],
+   "von": [
+    4,
+    20
+   ],
+   "res": "Conhecimento 15, Sangue 15, Morte 20",
+   "vul": "Energia",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Garras (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      5,
+      30
+     ],
+     "d": "3d10+15",
+     "tp": "Sangue"
+    },
+    {
+     "n": "Mordida mortal",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      35
+     ],
+     "d": "3d8+10 + 2d12+10",
+     "tp": "Perfuração + Morte"
+    }
+   ],
+   "hab": [
+    {
+     "t": "livre",
+     "n": "Oportunista",
+     "x": "Se o vampiro acertar um ataque com suas garras em uma pessoa Médio ou menor, pode tentar agarrar o alvo (5d20+32). O vampiro pode manter até duas pessoas agarradas simultaneamente."
+    },
+    {
+     "t": "livre",
+     "n": "Peçonha Vampírica",
+     "x": "Caso um ser sofra dano da mordida mortal, o vampiro implanta a doença vampirismo (Fortitude DT 30 evita); um ser que passe no teste, fica imune até o fim da cena. Além disso, o ser que sofreu dano pela mordida perde seus pontos de vida máximos igual ao dano de Morte, assim como o vampiro recupera seus PV igual a esse dano. O ser recupera os PV perdidos dessa forma ao realizar a ação de interlúdio “dormir”."
+    },
+    {
+     "t": "padrão",
+     "n": "Encantar",
+     "x": "Uma pessoa em alcance médio deve passar em um teste de Vontade (DT 35) ou ficará encantada pelo vampiro. Uma pessoa encantada acredita que o vampiro é um aliado e precisa ser protegido, além de que permite que seja mordida por ele. Apesar disso, a pessoa não está sob controle do vampiro, então suas ações podem ser tomadas de maneira favorável a ela. Cada vez que a pessoa sofrer uma ação agressiva, ele pode repetir o teste de Vontade para anular o efeito. Se não for o caso, o efeito dura por 24 horas após o vampiro ser reduzido a 0 PV ou caso o vampiro use sua reação para encerrar o efeito."
+    },
+    {
+     "t": "padrão",
+     "n": "Metamorfo",
+     "x": "Ele pode usar a versão básica do ritual Distorcer Aparência (DT 35) sem nenhum custo e com o seguinte efeito adicional. Mutação: O vampiro se transforma em um morcego ou uma névoa paranormal. Como morcego ele possui 1,5m de deslocamento normal, 9m de deslocamento de voo, não pode falar e seu tamanho muda para minúsculo. Como névoa ele não pode manipular objetos, seu deslocamento muda para 6m de voo, pode ocupar espaço ocupados por outros seres e objetos (exceto água), não pode usar suas ações “agredir” e é imune a dano não paranormal."
+    },
+    {
+     "t": "completa",
+     "n": "Filhos da noite",
+     "x": "O vampiro chama de forma paranormal 2d4 enxames de ratos caso esteja de noite. Enquanto estiver em uma floresta ou algum ambiente do gênero, o vampiro chama 3d6 lobos no lugar dos ratos (use a ficha da onça-pintada para eles). Os animais chamados chegam em 1d4 rodadas agindo como aliados do vampiro e seguindo os comandos falados por ele. Os animais ficam por 1 hora, até o vampiro morrer, ou se o vampiro dispensar eles como uma ação de movimento. Ele só pode realizar essa ação uma vez por dia."
+    },
+    {
+     "t": "",
+     "n": "Fraqueza do vampiro",
+     "x": "O vampiro possui as seguintes fraquezas:\n\nProibição. Ele não pode entrar em uma residência caso não tenha sido convidado por alguém de dentro.\n\nÁgua corrente. O vampiro sofre 40 pontos de dano frio caso termine seu turno dentro de água corrente.\n\nEstaca no coração. Caso sofra dano de perfuração de uma arma feita de madeira no coração enquanto estiver no seu local de repouso, ele não pode realizar nenhuma ação (exceto falar) até que a arma seja retirada.\n\nSensibilidade a luz solar. Se o vampiro estiver exposto a luz solar ou alguma luz equivalente, ele sofre 40 pontos de dano de fogo no início de seu turno e sofre -2d20 em teste de ataque e perícias."
+    },
+    {
+     "t": "",
+     "n": "Fuga enevoada",
+     "x": "Quando ele alcança 0 PV fora de seu local de repouso, o vampiro se transforma em uma névoa paranormal (veja metamorfo) invés de ficar morrendo e inconsciente. Enquanto estiver com 0 PV na forma da névoa paranormal, ele não pode mudar para outra forma e deve alcançar seu local de repouso em 2 horas ou é morto permanentemente. Enquanto estiver em seu local de repouso, ele retorna em sua forma de vampiro e demora 1 hora até voltar para 1 PV."
+    },
+    {
+     "t": "",
+     "n": "Regeneração",
+     "x": "O sangue do vampiro flui de maneira intensa, recebendo Cura Acelerada 20 enquanto estiver com pelo menos 1 PV. Ele perde essa habilidade por uma rodada caso sofra dano de Energia."
+    },
+    {
+     "t": "",
+     "n": "Resistência Vampírica",
+     "x": "O vampiro possui um controle paranormal perante os efeitos que lhe afetam. Três vezes por cena ele pode decidir passar em um teste de resistência que tenha falhado."
+    },
+    {
+     "t": "",
+     "n": "Vampirismo",
+     "x": "Contaminação por mordida de vampiro, Fortitude DT 30. Essa doença é fatal e extremamente resistente para se remover do organismo de alguém. Testes de Fortitude só contam para curar o vampirismo se forem feitos com o corpo submerso em água corrente.\n\nEstágio I. O personagem sente sede de sangue. Ele deve beber pelo menos 50ml de sangue fresco por dia ou fica fraco.\n\nEstágio II. A sede de sangue fica mais intensa. O personagem deve beber pelo menos 200ml de sangue fresco por dia ou fica debilitado.\n\nEstágio III. A sede começa a ficar incontrolável. O personagem deve beber pelo menos 500ml de sangue fresco por dia ou fica inconsciente.\n\nEstágio IV ou superior. A sede é incontrolável. O personagem deve beber pelo menos 1L de sangue fresco por dia ou sofre 5d10 pontos de dano de Morte e fica inconsciente. Caso um personagem alcance 0 PV por este efeito, ele morre instantaneamente, retornando em 1d4+1 dias como um vampiro."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 400,
+   "pp": [
+    35,
+    "7d8"
+   ],
+   "ppnex": 90,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "sangue"
+   ],
+   "per": [
+    {
+     "n": "Diplomacia",
+     "a": [
+      4,
+      20
+     ]
+    },
+    {
+     "n": "Furtividade",
+     "a": [
+      5,
+      18
+     ]
+    }
+   ],
+   "x": "Nas entranhas de uma metrópole moderna, espalham-se relatos misteriosos sobre um vampiro que não se encaixa nos moldes das lendas convencionais. Poucos sabem seu nome, mas todos reconhecem a sensação de temor que acompanha sua aparição. Este não é um vampiro que se esconde nas sombras; ele prefere caminhar à vista de todos, atraindo a atenção de suas vítimas sem que elas percebam o perigo iminente.\n\nSua aparência é apavorante... Ele possui dentes afiados, longas garras, asas horripilantes e uma voz grossa e rouca, que ecoa no silêncio da escuridão, como um sussurro de um pesadelo. Apesar disso, ele altera sua aparência para manipular suas vítimas; normalmente ele estuda suas vítimas antes, para que sua transformação seja baseada nos interesses das vítimas para deixá-las mais suscetíveis ao seu encanto.\n\nNo entanto, é sua crueldade que se destaca perante outras criaturas. Este vampiro não é um sedutor romântico, mas sim um predador impiedoso, alimentando-se não só do sangue de suas vítimas, mas também de seu tormento emocional. Com um sorriso sádico que revela presas afiadas, ele desfruta do sofrimento que causa. Suas vítimas são escolhidas a dedo, geralmente aqueles que carregam em si uma tristeza profunda ou cicatrizes emocionais. Ele se aproxima delas como um confidente, prometendo consolo e cura, apenas para revelar sua verdadeira natureza quando já é tarde demais.\n\nA trilha de destruição que deixa para trás é repleta de vítimas emocionalmente destroçadas. O vampiro se alimenta do desespero, deixando corações partidos e almas devastadas. À medida que a cidade treme sob seu domínio, ele continua a espalhar o medo nas noites escuras.\n\nOs vampiros normalmente se disfarçam entre os ricaços das cidades ou frequentando matilhas de lobos nas florestas, e sempre possuem um local de repouso. Esse local de repouso pode ser sua mansão ou uma caverna, onde sempre possui um caixão onde ele se deita para regenerar após sua quase morte.\n\nQuem é esse vampiro cruel e insaciável? Onde ele se abriga? Enquanto as histórias se multiplicam, as redondezas permanecem à mercê de sua presença sinistra, esperando desesperadamente que alguém possa pôr fim à sua tirania emocional.",
+   "img": "rpg-op/homebrew/vampiro.webp",
+   "art": "rpg-op/homebrew/vampiro-arte.webp"
+  },
+  {
+   "id": "hw-velho-do-saco",
+   "n": "Velho do Saco",
+   "el": "conhecimento",
+   "vd": 240,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 30,
+   "pv": 420,
+   "desl": "15m",
+   "at": {
+    "agi": 4,
+    "for": 2,
+    "int": 3,
+    "pre": 3,
+    "vig": 2
+   },
+   "perc": [
+    3,
+    15
+   ],
+   "ini": [
+    4,
+    15
+   ],
+   "fort": [
+    1,
+    10
+   ],
+   "ref": [
+    4,
+    15
+   ],
+   "von": [
+    3,
+    15
+   ],
+   "res": "Corte 10, Impacto 10, Conhecimento 20, Balístico 10",
+   "vul": "Sangue",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Pancada (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      15
+     ],
+     "d": "2d10+10",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 18,
+     "a": [
+      4,
+      15
+     ],
+     "d": "3d8+10",
+     "tp": "Perfuração"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Livre – AGARRÃO",
+     "x": "Sempre que acertar um ataque em um ser Médio ou menor, o Velho pode agarrá-lo (4d20+17). Caso tente fazer o mesmo com uma criança de 12 anos ou menos, obtém sucesso automático."
+    },
+    {
+     "t": "",
+     "n": "Livre – FUGA LIGEIRA",
+     "x": "Correndo sob os quatro membros, a criatura esguia foge para as sombras como um vulto. O Velho pode se esconder sem penalidades por fazer algo chamativo ou falta de cobertura."
+    },
+    {
+     "t": "",
+     "n": "Padrão – SEQUESTRAR",
+     "x": "Para aqueles que ousam desrespeitar uma regra sequer, saibam: Seu lugar está reservado, um castigo na imensidão do desconhecido, condenado a ser levado e esquecido, por toda a eternidade. Se estiver adjacente à um ser Médio ou menor enquanto Furtivo ou agarrando um ser, o Velho pode sequestrá-lo (Percepção DT Furtividade ou teste de manobra [4d20+15] evita). Um ser sequestrado sofre 4d6 de dano mental na primeira vez em que for colocado no saco, 4d6 de dano de Conhecimento no início de cada turno do Velho e fica incapaz de realizar ações, só podendo ser liberto se um outro ser abrir o saco, realizando um teste de manobra para agarrar o saco (4d20+15), e outro para abrí-lo (4d20+17). Crianças de 12 anos ou menos não sofrem nenhum dano e ficam inconscientes até o final da cena, mas podem ser libertadas também."
+    },
+    {
+     "t": "",
+     "n": "Fome Insaciada",
+     "x": "A fome é constante, não importa o quanto devore, nunca ficará satisfeito. Sempre que acertar um ataque de Mordida, o Velho recupera metade do dano causado + 20 PV e deixa o alvo Sangrando (Fortitude DT 30 evita condição. O sangramento é cumulativo. Em caso de acerto crítico, causa +1d de dano e deixa um Ferimento Debilitante (OPRPG Sobrevivendo ao Horror pág. 105)."
+    },
+    {
+     "t": "",
+     "n": "Passo Sombrio",
+     "x": "O ambiente se adapta à presença do Velho, sombras irreais surgem dos cantos dos olhos, a penumbra é mais intensa, tudo favorecendo a ocultação do perseguidor. Enquanto estiver Furtivo, o Velho ganha +6m em seu deslocamento, pode andar seu deslocamento normal e não sofre penalidades por carga ou seguir um alvo."
+    },
+    {
+     "t": "",
+     "n": "Intuição Onisciente",
+     "x": "Como uma mãe que aconselha a criança, ou um pai que pressente o perigo, o Velho do Saco não precisa de mais do que um olhar para saber se és malcriado ou não. O Velho do Saco pode analisar um ser em alcance Médio para descobrir sua índole, comportamento ou personalidade. Para crianças de 12 anos ou menos, o Velho sabe tudo acerca dela. Para pessoas com 13 anos ou mais, Velho faz um teste de Intuição (DT PRE da pessoa). Em caso de sucesso, descobre características primárias dela, sejam boas ou ruins, tais como sentimentos predominantes, vontades internas, etc. Se analisar uma pessoa 3 vezes ou mais, descobrirá uma \"desobediência\" da mesma, ficando mais agressivo com esta e passando a persegui-la com mais fervor, recebendo +2 em testes contra ela e podendo realizar a seguinte ação:\n\nOlhar de Julgamento. Enquanto estiver em alcance médio de uma pessoa que tenha analisado 3 vezes ou mais, o Velho pode espreitá-la, julgando-a através de seus atos incorretos ou ilegais. A pessoa deve fazer um teste de Vontade DT 25 + 2 por analise posterior, em caso de falha, sofre 4d6 pontos de dano mental e fica abalada até o final da cena."
+    }
+   ],
+   "fonte": "Comunidade",
+   "mach": 210,
+   "pp": [
+    30,
+    "6d6"
+   ],
+   "ppnex": 75,
+   "sent": "Percepção às cegas",
+   "el2": [
+    "sangue",
+    "medo"
+   ],
+   "per": [
+    {
+     "n": "Intuição",
+     "a": [
+      3,
+      15
+     ]
+    },
+    {
+     "n": "Enganação",
+     "a": [
+      3,
+      15
+     ]
+    },
+    {
+     "n": "Furtividade",
+     "a": [
+      4,
+      17
+     ]
+    }
+   ],
+   "x": "Uma das mais famosas lendas da América da Latina e além, o velho do saco ou homem do saco é uma lenda usada para assustar e educar crianças levadas, dizendo que seriam sequestradas por um velho decrépito com seu saco de volume infinito, caso desobedecessem seus pais. O Medo gerado através de gerações deu origem ao Velho do Saco, um ser humanoide, esguio e esquelético, anormalmente magro, por volta dos 3 metros de altura, seu rosto é deformado, com uma mandíbula enorme e torta com dentes erráticos e deformados, e no lugar dos olhos apenas uma escuridão fúnebre contendo um único ponto amarelo cintilante, são poucos os longos fios de cabelo grisalhos que cobrem sua cabeça, que leva à uma barba longa e mal feita. Apesar de ser uma criatura paranormal, o Velho tem uma certa \"consciência\", sempre buscando pelas crianças que considera mal-educadas ou desobedientes. Mas, na maioria dos casos, ele sempre pega mais de uma criança ou até mesmo adultos, inocente ou não, aumentando ainda mais a sua margem de vítimas.\n\nO Velho do Saco é uma criatura sorrateira, apenas espera pacientemente pela sua próxima vítima, em meio à floresta escura, que guarda silenciosamente os restos mortais daqueles que foram levados por ele.\n\nLembre-se: \"Obedeça seus pais e seja comportado, ou o Velho do Saco ficará irritado...\"",
+   "enig": "O Velho do Saco é uma criatura \"consciente\" que busca pessoas malcriadas para saciar sua fome interminável. Mas essa \"índole\" e \"moral\" humanizada deve ter vindo de algum lugar...\n\nSe o Enigma de Medo for resolvido, o Velho perde sua habilidade Intuição Onisciente e não pode sequestrar mais que três seres.",
+   "autor": {
+    "n": "Interstellar4114",
+    "extra": "Durante o evento #BotaNoCRIS"
+   }
+  },
+  {
+   "id": "hw-wendigo",
+   "n": "Wendigo",
+   "el": "sangue",
+   "vd": 160,
+   "tipo": "Criatura",
+   "tam": "Grande",
+   "def": 29,
+   "pv": 260,
+   "desl": "12m",
+   "at": {
+    "agi": 4,
+    "for": 3,
+    "int": 2,
+    "pre": 2,
+    "vig": 2
+   },
+   "perc": [
+    2,
+    10
+   ],
+   "ini": [
+    4,
+    10
+   ],
+   "fort": [
+    2,
+    10
+   ],
+   "ref": [
+    4,
+    10
+   ],
+   "von": [
+    2,
+    5
+   ],
+   "res": "Balístico 20, Corte 20, Impacto 20, Perfuração 20, Sangue 20, Conhecimento 20, Energia 20, Morte 10",
+   "vul": "Fogo",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Garras sanguinolentas (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      4,
+      15
+     ],
+     "d": "3d6+8",
+     "tp": "Sangue"
+    }
+   ],
+   "hab": [
+    {
+     "t": "movimento",
+     "n": "Morso Declinente",
+     "x": "Em alta velocidade, Wendigo irá dar uma investida em um alvo mordendo seu corpo (Reflexo DT 25 evita), causando 5d6+10 Perfuração pontos de dano. Ao ser pego, o alvo ficará agarrado, sair requer um teste de Fortitude (DT 25). Wendigo pode realizar uma ação ou se mover em seu deslocamento normal sem penalidade com o alvo agarrado."
+    },
+    {
+     "t": "",
+     "n": "Ventriloquia Predatória",
+     "x": "Wendigo é capaz de reproduzir grunhidos similares a voz humana para atormentar ou atrair vítimas em até alcance médio, um teste de Percepção (DT 25) deverá ser realizado, caso falhe, o alvo ficará Fascinado pela voz, indo em sua direção. Entrar em alcance curto com o som da voz causará 2d6 pontos de dano mental. Se encontrar com a origem (Wendigo) da voz causará a condição Pasmo, sofrendo 3d6 pontos de dano mental. Se um mesmo ser já foi alvo desta ação, a DT do teste será 20."
+    },
+    {
+     "t": "",
+     "n": "Conflagravel",
+     "x": "Wendigo possui +5 de defesa, ao sofrer dano de fogo este bônus será perdido durante 3 rodadas, caso não sofra nenhum dano de fogo neste período, novamente ganhará os +5 bônus."
+    }
+   ],
+   "fonte": "Toca dos Monstros",
+   "mach": 130,
+   "pp": [
+    25,
+    "4d8"
+   ],
+   "ppnex": 55,
+   "sent": "Percepção as cegas",
+   "el2": [
+    "morte"
+   ],
+   "per": [
+    {
+     "n": "Furtividade",
+     "a": [
+      4,
+      10
+     ]
+    },
+    {
+     "n": "Sobrevivência",
+     "a": [
+      2,
+      14
+     ]
+    }
+   ],
+   "x": "A fome é capaz de corroer a razão de uma pessoa, dando lugar a uma maldição incontrolável. Alguém que, em desespero, não se vê com outra opção além consumir carne humana, corre o risco de tornar-se numa criatura grotesca e poderosa.\n\nWendigo é uma criatura do elemento Sangue e Morte, seu corpo decrépito junto de sua pelagem apodrecida expõe sua carne e osssos.\n\nPossuindo uma grande resistência, esta criatura, quase indestrutível, parece temer e evitar fontes de muito calor, devido à sua pele, com características inflamáveis ou sensíveis ao fogo.\n\nSeu instinto predatório é sua característica mais destacável, tentando ao máximo separar e matar suas presas isoladamente. Relatos indicam que um grande definidor da presença de um Wendigo, é o avistamento de entranhas e pedaços de humanos em lugares próximos a florestas fechadas, onde costuma habitar.\n\n\"Apenas as chamas poderam apagar seus pecados.\"",
+   "img": "rpg-op/homebrew/wendigo.webp",
+   "art": "rpg-op/homebrew/wendigo-arte.webp"
+  },
+  {
+   "id": "hw-zumbificado",
+   "n": "Zumbificado",
+   "el": "",
+   "vd": 20,
+   "tipo": "Pessoa",
+   "tam": "Médio",
+   "def": 16,
+   "pv": 30,
+   "desl": "9m",
+   "at": {
+    "agi": 1,
+    "for": 2,
+    "int": 1,
+    "pre": 0,
+    "vig": 2
+   },
+   "perc": [
+    -2,
+    0
+   ],
+   "ini": [
+    1,
+    0
+   ],
+   "fort": [
+    2,
+    5
+   ],
+   "ref": [
+    1,
+    0
+   ],
+   "von": [
+    -2,
+    0
+   ],
+   "res": "Corte 2, Balístico 2, Impacto 2, Perfuração 2",
+   "vul": "",
+   "imu": "",
+   "atk": [
+    {
+     "n": "Pancadas (x2)",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      1,
+      0
+     ],
+     "d": "1d4",
+     "tp": "Impacto"
+    },
+    {
+     "n": "Mordida",
+     "t": "cc",
+     "m": 2,
+     "cm": 20,
+     "a": [
+      2,
+      5
+     ],
+     "d": "1d6+1",
+     "tp": "Perfuração"
+    }
+   ],
+   "hab": [
+    {
+     "t": "",
+     "n": "Constituição de Morto Vivo",
+     "x": "Caso o zumbificado sofra um dano que o reduza a 0 PV, ele deve fazer um teste de Fortitude DT 5 + o dano recebido (se sofreu 10 de dano, a DT é 15); se passar, fica com 1 PV; se falhar, entra em condição inconsciente e morrendo normalmente. Se for reduzido a 0 PV por um dano de fogo ou um acerto crítico, ele perde esta habilidade."
+    },
+    {
+     "t": "",
+     "n": "Infecção Zumbificada",
+     "x": "Um ser que sofra dano da mordida é infectado pelo vírus zumbi (Fortitude DT 18 evita). Um ser que passe no Teste de Resistência fica imune a essa doença até o final da cena."
+    },
+    {
+     "t": "",
+     "n": "Vírus Zumbi",
+     "x": "Contaminação por mordida do zumbificado, Fortitude DT 18. Essa doença é um vírus que entra nas correntes sanguíneas de suas vítimas, causando dor e desconforto, podendo levar à morte. Testes de Fortitude só servem para não agravar o vírus no corpo (em termo de regra, testes de Fortitude funcionam somente para não aumentar o estágio da doença). A única cura para este vírus é um antídoto específico e complexo; após utilizar o antídoto em um personagem, ele ainda deverá resistir por uma hora para curar por completo do vírus. Um personagem que utiliza o antídoto fica imune ao vírus por um ano.\n\nEstágio I. O personagem se sente exausto mentalmente e as veias de seus olhos ficam levemente esbranquiçados. O personagem fica alquebrado.\n\nEstágio II. A canseira passa a ser física também e as veias se tornam completamente brancas, perdendo parte da visão. O personagem fica alquebrado e fatigado.\n\nEstágio III. Além da canseira, o personagem fica impossibilitado de enxergar. O personagem fica alquebrado, fatigado e cego.\n\nEstágio IV ou superior. Acima dos efeitos anteriores, o personagem começa a sentir uma dor terrível em seu corpo, podendo causar espasmos. O personagem fica alquebrado, fatigado e cego; além disso, perde permanentemente 1d8 PV; se esta perda de vida resultar em 0 PV, o personagem morre instantaneamente. Após uma hora de sua morte, caso seu corpo ainda esteja com a cabeça, ele volta à vida utilizando a ficha do zumbificado (controlada pelo mestre)."
+    }
+   ],
+   "fonte": "Culto da Criação",
+   "mach": 15,
+   "pp": [
+    0,
+    ""
+   ],
+   "per": [],
+   "x": "Um zumbificado é uma pessoa que foi submetida a múltiplos experimentos que o levaram à morte precoce em um local com a membrana danificada, entretanto nenhuma entidade do Outro Lado manifestou-se ativamente em seu corpo, transformando ele em este ser deformado.\n\nApesar disso ser uma origem para o zumbificado, também é comum encontrar outras pessoas que foram atacadas por ele; onde, após a morte, acabaram se transformando em um, possivelmente através de um vírus, já que nem todas as vítimas dele se transformaram.\n\nEle é um ser agressivo, onde ataca qualquer um que não seja outro zumbificado. Ele geralmente ataca suas vítimas usando seus ataques naturais, como suas pancadas ou mordidas, mas já foram encontrados zumbificados que atacaram com armas que o portador estava utilizando antes da morte, como um bastão policial para um segurança; isto também serve para proteções e vestimentas.\n\nEles não sabem utilizar armas de fogo, mas sabem agredir com uma faca ou algo similar, por isso são tão perigosos de serem enfrentados por pessoas comuns. Quando um zumbificado for fatalmente ferido, ele irá tentar resistir ao dano causado, fazendo com que possa voltar a vida; um método para contornar esta sua habilidade é atingindo-o com fogo, pois seu corpo estará com os níveis de carbono muito avançado por ser um cadáver e isso impossibilita de ele retornar.",
+   "img": "rpg-op/homebrew/zumbificado.webp",
+   "art": "rpg-op/homebrew/zumbificado-arte.webp"
+  }
+ ],
+ "rituais": [],
+ "poderes": [],
+ "itens": []
+}

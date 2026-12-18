@@ -153,6 +153,9 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   iniciativa, condições automáticas (Morrendo, Machucado, Enlouquecendo, Perturbado) e dano Mental na Sanidade.
 - **Perícias** da ficha em tabela: nome inteiro, atributo, dados, bônus, **Treino** (0, +5, +10, +15) e **Outros**
   (bônus que o jogador anota à mão).
+- **Homebrew**: aba com o conteúdo feito pela comunidade, separado do Livro. Hoje tem 33 criaturas (Comunidade, Culto da
+  Criação, Toca dos Monstros, Marcas Fragmentadas e extras), com fonte e crédito do autor. Elas também aparecem na aba Mestre
+  com a marca **Homebrew** (as do livro levam a marca **Livro**) e têm filtro próprio. Veja "Como adicionar homebrew".
 - **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
   condições e **ameaças**) com busca. Cada ameaça traz a descrição, atributos, defesas, ataques, habilidades com o texto
   completo e o Enigma de Medo (quando o livro dá um). O texto foi tirado dos PDFs com `tools/threats_text.py`.
@@ -339,3 +342,24 @@ Isso sobe a versão (1.0.0 → 1.0.1), cria a tag e envia para o GitHub. O workf
 - Supressão de ruído: [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) (MIT/Apache-2.0) via
   [@workadventure/noise-suppression](https://github.com/workadventure/noise-suppression) (MIT);
   RNNoise via [@sapphi-red/web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor) (MIT).
+
+## Como adicionar homebrew (Ordem Paranormal)
+
+O conteúdo da comunidade fica em `renderer/rpg-op-homebrew.json`, separado dos livros (`renderer/rpg-op.json`):
+
+```json
+{
+  "fontes": { "Comunidade": {}, "Toca dos Monstros": {} },
+  "ameacas": [ { "id": "hw-wendigo", "n": "Wendigo", "fonte": "Toca dos Monstros", "autor": { "n": "Nome", "link": "https://..." }, "...": "..." } ],
+  "rituais": [], "poderes": [], "itens": []
+}
+```
+
+- **Ameaças** usam o mesmo formato das do livro (`n`, `el`, `vd`, `def`, `pv`, `at`, `atk`, `hab`, `x` para a descrição,
+  `enig` para o Enigma de Medo, `img`/`art` para as imagens em `renderer/rpg-op/homebrew/`), com `id` começando em `hw-`,
+  `fonte` (aparece como grupo) e `autor` opcional. Extras aceitos: `el2` (elementos secundários), `per` (perícias extras)
+  e `sent` (sentidos).
+- **Rituais, poderes e itens**: quando a lista tiver algo, a categoria aparece sozinha na aba Homebrew, no mesmo formato
+  dos do livro.
+- Para importar do formato do site (o pacote `ameacas.json` + `img/`), rode `python3 tools/homebrew_import.py <pasta>`:
+  ele pega só as criaturas que não estão nos livros, converte a ficha e reduz as imagens. Rodar de novo atualiza.
