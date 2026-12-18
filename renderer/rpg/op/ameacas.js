@@ -28,6 +28,8 @@ export function cleanThreat(m) {
   if (O.assetImg(m?.img)) o.img = m.img;
   if (O.assetImg(m?.art)) o.art = m.art;
   if (O.BANNERS[m?.bn]) o.bn = m.bn;
+  // imagem enviada por quem criou a criatura (arquivo do grupo): vale no lugar da do livro
+  if (/^f:[a-z0-9]{6,40}$/i.test(m?.imf || '')) { o.imf = m.imf; o.imu = cut(m.imu, 40); }
   if (m?.rel) o.rel = 1;
   return o;
 }
@@ -72,7 +74,7 @@ export function installAmeacas(T, hooks, V, U) {
   };
   const threatKey = (m) => (m.hb ? 'hb-' + m.id : String(m.id || O.norm(m.n))).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
   // onde está a imagem da ameaça: do pacote (src direto) ou enviada pelo Mestre (arquivo)
-  hooks.threatImg = (m) => (O.assetImg(m.img) ? { src: m.img } : m._img ? { file: m._img, uid: m._imgBy || api.gm() } : null);
+  hooks.threatImg = (m) => (m.imf ? { file: m.imf, uid: m.imu || api.gm() } : O.assetImg(m.img) ? { src: m.img } : m._img ? { file: m._img, uid: m._imgBy || api.gm() } : null);
   hooks.setThreatImg = (m, after) => T.pickImage((id) => {
     const key = threatKey(m);
     api.put({ k: 'rpgh', id: `rpgh:img-${S.cp.replace(/[^a-z0-9]/gi, '').slice(-12)}-${key}`.slice(0, 80), cp: S.cp, uid: me.id, t: 'amimg', st: 'ok', d: { id: key, img: id }, ts: Date.now() });
@@ -95,6 +97,7 @@ export function installAmeacas(T, hooks, V, U) {
     const taken = (T.D._ab || T.D.ameacas).some((x) => O.norm(x.n) === O.norm(d.n)) || recs().some((r) => r.id !== rec?.id && O.norm(r.d.n) === O.norm(d.n));
     if (taken) return api.toast('Já existe uma ameaça com esse nome. Troque o nome da cópia.');
     api.put({ k: 'rpgh', id: rec?.id || 'rpgh:' + O.rid(12), cp: S.cp, uid: rec?.uid || me.id, t: 'ameaca', st: 'ok', d, ts: rec?.ts || Date.now() });
+    if (rec && (m.imf || m._clr)) hooks.clearThreatImg({ hb: 1, id: rec.id }); // a imagem do formulário substitui a escolhida pelo atalho do cartão
     return true;
   };
 
@@ -106,6 +109,7 @@ export function installAmeacas(T, hooks, V, U) {
     if (!rec && m) {
       v.from = m.n;
       v.n = `${m.n} (mesa)`.slice(0, 40);
+      if (!v.img && m._img) { v.imf = m._img; v.imu = m._imgBy || api.gm(); } // a imagem que o Mestre escolheu para a ameaça vai junto na cópia
     }
     const box = h('div', 'op-hbform op-thform');
     const mm = T.modal(rec ? 'Editar ameaça da mesa' : m ? 'Copiar ameaça do livro' : 'Nova ameaça', box, { wide: true });
@@ -116,6 +120,19 @@ export function installAmeacas(T, hooks, V, U) {
     const pr = (key, label, min2 = -30) => h('div', 'op-pair', h('small', null, label),
       h('input', { class: 'rt-in', type: 'number', min: 0, max: 12, value: v[key][0], title: 'Quantos d20', oninput: (e) => (v[key][0] = O.clamp(+e.target.value || 0, 0, 12)) }), h('span', null, 'd20 +'),
       h('input', { class: 'rt-in', type: 'number', min: min2, max: 99, value: v[key][1], title: 'Bônus', oninput: (e) => (v[key][1] = O.clamp(+e.target.value || 0, min2, 99)) }));
+    // imagem da criatura: a do livro (se veio de uma cópia) ou uma enviada por você; vira o token no mapa
+    const picSrc = () => (v._clr ? {} : v.imf || v.img ? v : { ...v, _img: m?._img, _imgBy: m?._imgBy });
+    const imgBox = () => {
+      const has = !!hooks.threatImg(picSrc());
+      return h('div', 'op-fld op-symbox',
+        h('span', null, 'Imagem da criatura (opcional)'),
+        h('div', 'op-symrow',
+          h('div', 'op-symprev', has ? V.threatPic(picSrc(), 'op-rsym') : h('span', 'op-symnone', 'sem imagem')),
+          h('div', 'op-symact',
+            btn('rt-btn primary sm', 'image', has ? 'Trocar imagem' : 'Adicionar imagem', () => T.pickImage((id) => { v.imf = id; v.imu = me.id; v.img = ''; v.art = ''; v._clr = false; draw(); }, 2), 'PNG, JPG ou WebP de até 2 MB; fundo transparente fica melhor'),
+            has && btn('rt-chip', 'x', 'Tirar', () => { v.imf = ''; v.imu = ''; v.img = ''; v.art = ''; v._clr = true; draw(); }),
+            h('small', 'muted', 'Aparece no cartão e é o token da criatura no mapa.'))));
+    };
     const draw = () => {
       const machEl = h('b', { class: 'op-mach' }, v.mach);
       const atkRows = v.atk.map((a, i) => h('div', 'op-thatk',
@@ -134,7 +151,8 @@ export function installAmeacas(T, hooks, V, U) {
           h('p', 'op-intro', rec ? 'Mudar aqui muda a lista da mesa. Tokens que já estão no mapa continuam como estão.' : m ? `Cópia de ${m.n}: o original do livro não muda. Ajuste o que quiser e salve como criatura da mesa.` : 'Monte uma criatura do zero. Para ter uma base, use "Partir de uma ameaça do livro".'),
           !rec && h('select', { class: 'rt-sel', onchange: (e) => { const b = (T.D._ab || T.D.ameacas).find((x) => x.id === e.target.value); if (b) { const keep = v.n; Object.assign(v, JSON.parse(JSON.stringify(cleanThreat(b))), { from: b.n, n: keep || `${b.n} (mesa)`.slice(0, 40) }); draw(); } } },
             h('option', { value: '' }, 'Partir de uma ameaça do livro…'), (T.D._ab || T.D.ameacas).map((x) => h('option', { value: x.id }, `${x.n} (VD ${x.vd})`))),
-          h('div', 'op-row2', fld('Nome', txt(v, 'n', 'Ex.: Zumbi de Sangue', 40), 'grow'), fld('VD', numb(v, 'vd', { min: 1, max: 999 })), fld('Elemento', h('select', { class: 'rt-sel', onchange: (e) => (v.el = e.target.value) }, h('option', { value: '' }, 'Nenhum'), Object.entries(O.ELEM).map(([id, e]) => h('option', { value: id, selected: v.el === id }, e.n)))), fld('Tamanho', h('select', { class: 'rt-sel', onchange: (e) => (v.tam = e.target.value) }, TAMS.map((x) => h('option', { value: x, selected: v.tam === x }, x))))),
+          imgBox(),
+          h('div', 'op-row2', fld('Nome', txt(v, 'n', 'Ex.: Zumbi de Sangue', 40), 'grow'), fld('VD', numb(v, 'vd', { min: 1, max: 999 })), fld('Elemento', h('select', { class: 'rt-sel', onchange: (e) => { v.el = e.target.value; delete v.bn; draw(); } }, h('option', { value: '' }, 'Nenhum'), Object.entries(O.ELEM).map(([id, e]) => h('option', { value: id, selected: v.el === id }, e.n)))), fld('Tamanho', h('select', { class: 'rt-sel', onchange: (e) => (v.tam = e.target.value) }, TAMS.map((x) => h('option', { value: x, selected: v.tam === x }, x))))),
           h('div', 'op-grid4', fld('Defesa', numb(v, 'def', { max: 99 })), fld('PV', numb(v, 'pv', { min: 1, max: 9999, on: () => { v.mach = Math.floor(v.pv / 2); machEl.textContent = v.mach; } })), fld('Machucado (metade)', machEl), fld('Deslocamento (m)', h('input', { class: 'rt-in', type: 'number', min: 0, max: 60, value: O.int(/\d+/.exec(v.desl)?.[0], 9), oninput: (e) => (v.desl = `${O.clamp(+e.target.value || 0, 0, 60)}m`) }))),
           h('span', 'op-sub', 'Atributos'),
           h('div', 'op-grid5', O.AT.map((a) => { const k = { a: 'agi', f: 'for', i: 'int', p: 'pre', v: 'vig' }[a.id]; return fld(a.s, numb(v.at, k, { min: 0, max: 9 })); })),

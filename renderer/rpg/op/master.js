@@ -93,7 +93,7 @@ export function installMaster(T, hooks, V, U) {
       const card = (m) => {
         const b = O.threatBanner(m);
         const pic = hooks.threatImg?.(m);
-        return h('div', { class: 'rt-mrow op-thc', style: { '--bc': b.c, backgroundImage: `url(${b.img})` } },
+        return h('div', { class: 'rt-mrow op-thc' + (b.custom ? ' cban' : ''), style: { '--bc': b.c, backgroundImage: `url(${b.img})` } },
           h('button', { class: 'op-thc-picb', title: 'Ver a ficha', onclick: () => T.modal(m.n, V.ameaca(m), { wide: true }) }, V.threatPic(m, 'op-thc-pic')),
           h('button', { class: 'rt-inv-n op-thc-info', onclick: () => T.modal(m.n, V.ameaca(m), { wide: true }) },
             h('b', null, m.n),

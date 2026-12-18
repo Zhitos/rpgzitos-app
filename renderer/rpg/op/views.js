@@ -93,7 +93,7 @@ export function makeViews(T) {
   // imagem da criatura (do pacote ou a que o Mestre escolheu); sem imagem, um quadro vazio com o ícone
   V.threatPic = (m, cls = 'op-thpic', big = false) => {
     const pic = V.hooks?.threatImg?.(m);
-    const src = big && O.assetImg(m.art) ? m.art : pic?.src;
+    const src = big && O.assetImg(m.art) && !m.imf ? m.art : pic?.src;
     if (src) return h('img', { class: cls, src, alt: '', loading: 'lazy', draggable: false });
     if (pic?.file) {
       const im = h('img', { class: cls, alt: '', draggable: false });
@@ -121,7 +121,7 @@ export function makeViews(T) {
       meta([m.sent && `Sentidos: ${m.sent}`, ...(m.per || []).map((p) => `${p.n} ${tc(p.a)}`)]),
       meta([m.res && `Resistência: ${m.res}`, m.vul && `Vulnerabilidade: ${m.vul}`, m.imu && `Imunidade: ${m.imu}`, m.pp?.[0] && `Presença Perturbadora: DT ${m.pp[0]}, ${m.pp[1]} de dano mental`]),
       m.atk?.length ? h('div', 'op-atks', m.atk.map((a) => h('div', 'op-atk', h('b', null, a.n), h('span', null, `${a.t === 'dist' ? 'Distância' : 'Corpo a corpo'} · ${tc(a.a)} · dano ${a.d}${a.tp ? ' ' + a.tp : ''} · margem ${a.cm}${a.cm < 20 ? '–20' : ''} x${a.m}`)))) : h('p', 'muted', 'Sem ataques diretos.'),
-      full && m.hab?.length ? h('div', 'op-habs', h('h4', null, 'Habilidades'), m.hab.some((a) => a.x) ? m.hab.map((a) => h('div', 'op-ab', h('b', null, a.n, a.t && h('small', null, ' · ' + a.t)), a.x && h('span', null, a.x))) : m.hab.map((a) => h('span', 'rt-chip', a.n, a.t && h('small', null, ' ' + a.t)))) : null,
+      full && m.hab?.length ? h('div', 'op-habs' + (m.hab.some((a) => a.x) ? ' col' : ''), h('h4', null, 'Habilidades'), m.hab.some((a) => a.x) ? m.hab.map((a) => h('div', 'op-ab', h('b', null, a.n, a.t && h('small', null, ' · ' + a.t)), a.x && h('span', null, a.x))) : m.hab.map((a) => h('span', 'rt-chip', a.n, a.t && h('small', null, ' ' + a.t)))) : null,
       full && m.enig ? h('div', 'op-habs op-enig', h('h4', null, 'Enigma de Medo'), T.prose(m.enig)) : null,
       full && !m.hb && !m.hbw && !m.hab?.some((x) => x.x) ? h('p', 'muted', 'As regras completas das habilidades estão no livro (' + (m.pg ? `p. ${m.pg}` : 'bestiário') + ').') : null,
     );

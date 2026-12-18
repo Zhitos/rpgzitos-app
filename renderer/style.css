@@ -2140,6 +2140,9 @@ button.op-chip:hover:not(:disabled) { border-color: var(--op-blood-2); }
 .op-atk { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; background: #0003; border-left: 3px solid var(--op-blood); }
 .op-atk span { font-size: 12.5px; color: var(--tinta2, #4a3b36); }
 .op-habs { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.op-habs h4 { flex: 1 0 100%; margin: 4px 0 2px; }
+.op-habs.col { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+.op-habs.col h4 { flex: none; }
 .op-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .op-table th { text-align: left; padding: 5px 8px; color: var(--op-gold); font: 700 11px var(--op-serif); letter-spacing: .1em; text-transform: uppercase; border-bottom: 1px solid var(--op-line); }
 .op-table td { padding: 5px 8px; border-bottom: 1px solid #ffffff0d; vertical-align: top; }
@@ -3252,3 +3255,13 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .rt-viewlist { display: grid; gap: 6px; margin: 8px 0; }
 .rt-viewlist .rt-check small { margin-left: 4px; }
 .rt-buildctl .rt-seg button { min-width: 64px; }
+
+/* 1.6.1: imagem da criatura no formulário, imagem e banner do elemento novo, habilidades abaixo do rótulo */
+.op-newel-img { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 100%; }
+.op-newel-pic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1.5px solid var(--tinta); border-radius: 50%; background: #fffc; overflow: hidden; }
+.op-newel-pic img { width: 100%; height: 100%; object-fit: contain; }
+.op-banprev .op-banimg { object-position: center; }
+.op-newel { flex-direction: row; }
+.op-newel > .rt-in { flex: 1 1 200px; height: auto; align-self: center; }
+.op-newel-img .op-banprev { width: 180px; height: 48px; }
+.rt .op-thc.cban { background-size: cover; background-position: center; }

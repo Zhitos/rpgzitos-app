@@ -14,7 +14,7 @@ export function installGrimorio(T, hooks, V, U) {
   const recs = () => T.recs('rpgh').filter((r) => !r.del && r.d && ['ritual', 'poder', 'hab', 'elem', 'item'].includes(r.t));
   const pending = () => recs().filter((r) => r.st === 'pend');
   const approved = () => recs().filter((r) => r.st === 'ok');
-  const elOf = (r) => (r.d.nel?.n ? { id: O.elemId(r.d.nel.n), n: r.d.nel.n, c: r.d.nel.c } : null);
+  const elOf = (r) => (r.d.nel?.n ? { id: O.elemId(r.d.nel.n), n: r.d.nel.n, c: r.d.nel.c, img: elImg(r.d.nel.sym, r.d.nel.symu || r.uid), ban: elImg(r.d.nel.ban, r.d.nel.banu || r.d.nel.symu || r.uid) } : null);
 
   // imagens de elementos criados na mesa: o arquivo chega pela rede, então o endereço entra no cadastro assim que existir
   const urls = new Map();
@@ -126,13 +126,22 @@ export function installGrimorio(T, hooks, V, U) {
           h('input', { class: 'rt-in', maxLength: 20, placeholder: 'Nome do elemento novo', value: v.nel?.n || '', oninput: (e) => {
             const old = v.nel ? O.elemId(v.nel.n) : '';
             const n = e.target.value.trim();
-            v.nel = n ? { n, c: v.nel?.c || EL_COLORS[0] } : null;
+            v.nel = n ? { ...v.nel, n, c: v.nel?.c || EL_COLORS[0] } : null;
             const id = v.nel ? O.elemId(v.nel.n) : '';
             v.el = v.el.filter((x) => x !== old);
             if (id && !v.el.includes(id)) v.el = multiEl() ? [...v.el, id] : [id];
           } }),
-          h('div', 'op-swatches', EL_COLORS.map((c) => h('button', { type: 'button', class: 'op-sw' + ((v.nel?.c || EL_COLORS[0]) === c ? ' on' : ''), style: { background: c }, title: 'Cor do elemento', onclick: () => { v.nel = { n: v.nel?.n || '', c }; draw(); } })),
-            h('input', { type: 'color', class: 'op-sw', value: v.nel?.c || EL_COLORS[0], title: 'Outra cor', oninput: (e) => { v.nel = { n: v.nel?.n || '', c: e.target.value }; } })),
+          h('div', 'op-swatches', EL_COLORS.map((c) => h('button', { type: 'button', class: 'op-sw' + ((v.nel?.c || EL_COLORS[0]) === c ? ' on' : ''), style: { background: c }, title: 'Cor do elemento', onclick: () => { v.nel = { ...v.nel, n: v.nel?.n || '', c }; draw(); } })),
+            h('input', { type: 'color', class: 'op-sw', value: v.nel?.c || EL_COLORS[0], title: 'Outra cor', oninput: (e) => { v.nel = { ...v.nel, n: v.nel?.n || '', c: e.target.value }; } })),
+          // imagem (etiquetas e símbolos) e banner (fundo do cartão das ameaças) do elemento novo
+          v.nel?.n && h('div', 'op-newel-img',
+            h('div', 'op-newel-pic', v.nel.sym ? V.fileImg(v.nel.sym, v.nel.symu || me.id, 'op-rsym', 'Imagem') : h('span', 'op-symnone', 'sem imagem'),),
+            btn('rt-btn primary sm', 'image', v.nel.sym ? 'Trocar imagem' : 'Adicionar imagem', () => T.pickImage((id) => { v.nel = { ...v.nel, sym: id, symu: me.id }; draw(); }, 2), 'PNG, JPG ou WebP de até 2 MB'),
+            v.nel.sym && btn('rt-chip', 'x', 'Tirar', () => { const { sym, symu, ...rest } = v.nel; v.nel = rest; draw(); })),
+          v.nel?.n && h('div', 'op-newel-img',
+            h('div', { class: 'op-banprev' + (v.nel.ban ? '' : ' none'), style: { '--bc': v.nel.c || EL_COLORS[0] } }, v.nel.ban ? V.fileImg(v.nel.ban, v.nel.banu || me.id, 'op-banimg', 'Banner') : h('span', 'op-symnone', 'sem banner')),
+            btn('rt-btn primary sm', 'image', v.nel.ban ? 'Trocar banner' : 'Adicionar banner', () => T.pickImage((id) => { v.nel = { ...v.nel, ban: id, banu: me.id }; draw(); }, 2), 'Imagem larga, tipo 1200x300; fica no fundo do cartão das ameaças'),
+            v.nel.ban && btn('rt-chip', 'x', 'Tirar', () => { const { ban, banu, ...rest } = v.nel; v.nel = rest; draw(); })),
           h('small', null, 'Se o Mestre aprovar, o elemento passa a existir na mesa e qualquer um pode usar.')));
     };
     // imagem do ritual ou do elemento: enviada por quem cria (como os símbolos desenhados do livro); sem ela vale o símbolo do elemento
@@ -261,7 +270,10 @@ export function installGrimorio(T, hooks, V, U) {
       if (v.x.trim().length < (v.t === 'item' ? 3 : 10)) return api.toast('Escreva a descrição');
       if (nameTaken(n, rec?.id)) return api.toast('Já existe algo com esse nome');
       const ownNel = !!(rec?.d?.nel && v.nel?.n && O.elemId(rec.d.nel.n) === O.elemId(v.nel.n)); // o elemento que esta própria criação trouxe continua nela ao editar
+      const fid = (x) => (/^f:[a-z0-9]{6,40}$/i.test(x || '') ? x : '');
       const nel = v.nel?.n && (ownNel || !O.ELEM[O.elemId(v.nel.n)]) ? { n: v.nel.n.slice(0, 20), c: /^#[0-9a-f]{6}$/i.test(v.nel.c) ? v.nel.c : EL_COLORS[0] } : null;
+      if (nel && fid(v.nel.sym)) { nel.sym = v.nel.sym; nel.symu = v.nel.symu || me.id; }
+      if (nel && fid(v.nel.ban)) { nel.ban = v.nel.ban; nel.banu = v.nel.banu || me.id; }
       const el = v.el.filter((id) => O.ELEM[id] || (nel && id === O.elemId(nel.n)));
       if (nel && !el.includes(O.elemId(nel.n)) && (v.t === 'ritual' || v.cat === 'paranormal')) el.push(O.elemId(nel.n));
       let d;

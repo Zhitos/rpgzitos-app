@@ -130,6 +130,19 @@ ok(byK('rpgk').length === 2, 'token de ficha inexistente foi descartado');
 ok(byK('rpgh').length === 4 && byK('rpgh')[0].st === 'ok' && byK('rpgh')[0].d.nel.n === 'Natureza' && byK('rpgh')[1].st === 'pend' && byK('rpgh')[1].d.cat === 'geral', 'rituais e poderes criados na mesa voltam na importação (lixo descartado, recusado vira pendente)');
 ok(byK('rpgh')[3].t === 'elem' && byK('rpgh')[3].d.n === 'Tempo' && byK('rpgh')[3].d.c === '#3a6fb0' && byK('rpgh')[3].st === 'ok', 'elemento criado na mesa volta na importação');
 ok(byK('rpgh')[2].t === 'hab' && byK('rpgh')[2].d.cls === 'combatente' && byK('rpgh')[2].d.nex === 10 && byK('rpgh')[2].d.u === '1 PE', 'habilidade criada na mesa volta na importação');
+// criatura da mesa com imagem enviada e elemento novo com imagem e banner viajam no backup
+{
+  const pk = B.packCampaign({ cp: { name: 'Img' }, sys: 'd2t', state: {}, scenes: [], chars: [], tokens: [], diary: [],
+    hb: [{ t: 'ameaca', st: 'ok', d: { n: 'Sanguinária', el: 'sangue', imf: 'f:aaaabbbbccccddddeeee1111', imu: 'u1', pv: 20 } }, { t: 'ritual', st: 'ok', d: { n: 'Brotar', ci: 1, el: ['floresta'], nel: { n: 'Floresta', c: '#2f8f6b', sym: 'f:aaaabbbbccccddddeeee2222', symu: 'u1', ban: 'f:aaaabbbbccccddddeeee3333', banu: 'u1' }, x: 'Texto do ritual aqui', dis: 0, ver: 0 } }] }, (id) => 'img:' + id.slice(-4));
+  const t2 = JSON.parse(JSON.stringify(pk));
+  ok(t2.hb[0].d.imf === 'img:1111' && !('imu' in JSON.parse(JSON.stringify(t2.hb[0].d)) && t2.hb[0].d.imu), 'exportação troca a imagem da criatura por chave e não leva o dono');
+  ok(t2.hb[1].d.nel.sym === 'img:2222' && t2.hb[1].d.nel.ban === 'img:3333', 'exportação troca imagem e banner do elemento novo por chaves');
+  let k2 = 0;
+  const im2 = B.buildImport(t2, { rid: R.rid, cleanChar: sys.cleanChar, sysOk: (x) => x === 'd2t', uidOk: () => true, me: 'gm', imgId: (k) => (k ? 'f:novo' + String(++k2).padStart(20, '0') : '') });
+  const hbr = im2.recs.filter((r) => r.k === 'rpgh');
+  ok(/^f:novo/.test(hbr[0].d.imf) && hbr[0].d.imu === 'gm', 'importação põe a imagem da criatura como arquivo de quem importou');
+  ok(/^f:novo/.test(hbr[1].d.nel.sym) && /^f:novo/.test(hbr[1].d.nel.ban) && hbr[1].d.nel.banu === 'gm' && hbr[1].uid === 'gm', 'importação põe imagem e banner do elemento novo como arquivos de quem importou');
+}
 const tk = byK('rpgk'); const ch = byK('rpgc')[0];
 ok(tk.find((t) => t.cid).cid === ch.id && ch.uid === 'u1', 'token aponta para a ficha nova, dono preservado');
 ok(tk.find((t) => t.npc).sc === byK('rpgn')[0].id && tk.find((t) => t.npc).npc.atk[0].d === '1d6+2', 'criatura na cena certa e com ataque');
