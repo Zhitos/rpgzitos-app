@@ -65,6 +65,7 @@ export function installBook(T, hooks, V) {
       ['protecoes', 'Proteções', () => [...E.protecoes, ...E.modProt.map((m) => ({ ...m, _mod: 1 }))], (p) => (p._mod ? 'Mod.: ' + p.n : p.n), (p) => (p._mod ? 'Modificação de proteção' : `Defesa +${p.df} · cat. ${p.cat}`), (p) => V.item(p)],
       ['itens', 'Equipamento', () => [...E.geral.flatMap((g) => g.it.map((i) => ({ ...i, _g: g.g }))), ...E.municao.map((m) => ({ ...m, _g: 'Munição' })), ...E.modAcc.map((m) => ({ ...m, _g: 'Mod. de acessório' })), ...E.modArmas.map((m) => ({ ...m, _g: 'Mod. de arma' }))], (i) => i.n, (i) => i._g + (i.cat != null ? ' · cat. ' + i.cat : ''), V.item],
       ['condicoes', 'Condições', () => D.condicoes, (c) => c.n, (c) => c.k || 'condição', V.cond],
+      ['ameacas', 'Ameaças', () => [...D.ameacas].sort((a, b) => a.n.localeCompare(b.n)), (m) => m.n, (m) => `VD ${m.vd}${O.ELEM[m.el] ? ' · ' + O.ELEM[m.el].n : ''}${m.tipo ? ' · ' + m.tipo : ''}${m.hb ? ' · da mesa' : m.src === 'sh' ? ' · Sobrevivendo' : ''}`, (m) => V.ameaca(m)],
     ].map(([id, label, get, title, sub, view]) => ({ id, label, get, title, sub, view }));
   };
 

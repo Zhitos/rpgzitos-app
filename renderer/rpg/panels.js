@@ -438,7 +438,6 @@ export function installPanels(T) {
     const D = T.D;
     const st = T.state();
     const scene = T.sceneSection(); // cenas e mapa da cena ativa
-    const fog = T.fogSection();
     // bestiário
     let hidden = false;
     const mlist = h('div', 'rt-mlist');
@@ -458,13 +457,8 @@ export function installPanels(T) {
     );
     drawM();
 
-    // pedir teste
-    const rq = { sk: 'percepcao', df: 12, hide: false };
-    const req = h('section', 'rt-sec', h('h3', null, 'Pedir um teste a todos'),
-      h('div', 'rt-row', h('select', { class: 'rt-sel grow', onchange: (e) => (rq.sk = e.target.value) }, h('optgroup', { label: 'Perícias' }, D.skills.map((s) => h('option', { value: s.id, selected: s.id === rq.sk }, s.n))), h('optgroup', { label: 'Atributos' }, R.AT.map((a) => h('option', { value: a.id }, a.n)))),
-        h('label', 'rt-f inline', h('span', null, 'Dificuldade'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, oninput: (e) => (rq.df = R.int(e.target.value)) })),
-        h('label', 'rt-check', h('input', { type: 'checkbox', onchange: (e) => (rq.hide = e.target.checked) }), 'Esconder a dificuldade')),
-      h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Pedir o teste', () => { T.putState({ req: { id: R.rid(8), sk: rq.sk, df: rq.df, hide: rq.hide, ts: Date.now() } }); api.toast('Pedido enviado: cada jogador vê um botão para rolar'); }), st.req && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); T.renderTab(); })));
+    // pedir teste (a todos ou a alguns); também fica no menu flutuante da mesa
+    const req = h('section', 'rt-sec', h('h3', null, 'Pedir teste'), T.reqControls(false));
 
     // grupo
     const party = h('section', 'rt-sec', h('h3', null, 'Personagens da mesa'), T.chars().length ? T.chars().map((c) => {
@@ -493,6 +487,6 @@ export function installPanels(T) {
     }) : h('div', 'rt-empty', 'Ninguém criou personagem ainda.'));
     const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
     const gen = T.sys?.features?.encounters ? T.genSection() : null;
-    body.replaceChildren(h('div', 'rt-mestre', h('div', 'rt-fcol', scene, fog, req, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', party)));
+    body.replaceChildren(h('div', 'rt-mestre', h('div', 'rt-fcol', scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', party, req)));
   };
 }

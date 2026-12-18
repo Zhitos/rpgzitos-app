@@ -1,19 +1,73 @@
 // Aba Mestre de Ordem Paranormal: ameaças (bestiário do livro e do suplemento), criador de ameaças pelo VD,
-// equilíbrio do encontro, agentes do grupo, ferramentas de sanidade e interlúdio, gerador de missões e pedido de testes.
+// equilíbrio do encontro, agentes do grupo, gerador de missões e pedido de testes. Sanidade e interlúdio ficam no menu da mesa.
 import * as O from './rules.js';
 
 export function installMaster(T, hooks, V, U) {
   const { h, api, S, ic, btn, me, fill } = T;
   const norm = O.norm;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const DMG_TYPES = ['Balístico', 'Corte', 'Impacto', 'Perfuração', 'Fogo', 'Eletricidade', 'Frio', 'Químico', 'Mental', 'Sangue', 'Morte', 'Conhecimento', 'Energia'];
+
+  // opções do "Pedir teste": perícias e atributos do Ordem Paranormal
+  hooks.reqOptions = () => [['Perícias', O.SK.map(([id, n]) => [id, n])], ['Atributos', O.AT.map((a) => [a.id, a.n])]];
+
+  // ---------------------------------------------------------- sanidade e interlúdio (menu flutuante da mesa)
+  // O Mestre escolhe todos os agentes ou só alguns. sel vazio = todos.
+  hooks.restControls = () => {
+    const D = T.D;
+    const tl = (S.opTool ||= { conf: 1, sel: [] });
+    tl.sel ||= [];
+    const box = h('div', 'op-restctl');
+    const note = (s) => h('p', 'muted', s);
+    const draw = () => {
+      const party = T.chars();
+      tl.sel = tl.sel.filter((id) => party.some((c) => c.id === id));
+      const chosen = () => (tl.sel.length ? party.filter((c) => tl.sel.includes(c.id)) : party);
+      const names = () => (tl.sel.length ? chosen().map((c) => c.d.name || 'Agente').join(', ') : 'o grupo');
+      const insanity = (secret) => {
+        const list = tl.sel.length ? chosen() : [null];
+        for (const c of list) {
+          const i = O.die(20);
+          const text = `Efeito de insanidade${c ? ' de ' + (c.d.name || 'Agente') : ''} (d20 = ${i}): ${D.insanidade[i - 1]}`;
+          if (secret) S.local.push({ k: 'rpgr', id: 'rpgr:local' + O.rid(6), ts: Date.now(), uid: me.id, secret: true, d: { t: 'note', who: 'Mestre', text } });
+          else T.note(text, 'narr');
+        }
+        if (secret) { api.toast('Sorteado só para você: veja nas rolagens'); T.renderTab(); }
+      };
+      const rest = (what) => {
+        const mult = [0.5, 1, 2, 3][tl.conf] ?? 1;
+        const list = chosen();
+        for (const c of list) {
+          const d = T.charById(c.id).d;
+          const amt = Math.max(1, Math.floor(O.derive(d).lim * mult));
+          if (what === 'sono') T.putChar(c, { ...d, pv: Math.min(d.pvMax, d.pv + amt), pm: Math.min(d.pmMax, d.pm + amt) });
+          else T.putChar(c, { ...d, san: Math.min(d.sanMax, d.san + amt) });
+        }
+        T.note(`Interlúdio: ${names()} ${what === 'sono' ? (tl.sel.length === 1 ? 'dormiu e recuperou PV e PE' : 'dormiram e recuperaram PV e PE') : tl.sel.length === 1 ? 'relaxou e recuperou sanidade' : 'relaxaram e recuperaram sanidade'}.`.replace('o grupo dormiram e recuperaram', 'o grupo dormiu e recuperou').replace('o grupo relaxaram e recuperaram', 'o grupo relaxou e recuperou'), 'sys');
+        api.toast(`${list.length} agente(s) atualizados`);
+        draw();
+      };
+      box.replaceChildren(
+        h('div', 'rt-fld', h('label', null, 'Quem'),
+          party.length ? h('div', 'rt-chips', btn('rt-chip' + (!tl.sel.length ? ' on' : ''), 'users', 'Todos', () => { tl.sel = []; draw(); }),
+            party.map((c) => btn('rt-chip' + (tl.sel.includes(c.id) ? ' on' : ''), null, `${c.d.name || 'Agente'} · SAN ${c.d.san}/${c.d.sanMax}`, () => { tl.sel = tl.sel.includes(c.id) ? tl.sel.filter((x) => x !== c.id) : [...tl.sel, c.id]; draw(); })))
+            : note('Ninguém criou agente ainda.')),
+        h('h4', null, 'Insanidade'),
+        h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Sortear efeito', () => insanity(false), 'Para quem ficou perturbado pela primeira vez na cena. O resultado aparece para todos.'),
+          btn('rt-btn ghost', 'eye-off', 'Só para mim', () => insanity(true))),
+        h('h4', null, 'Interlúdio'),
+        note('Dormir devolve PV e PE iguais ao limite de PE de cada agente; relaxar devolve sanidade. O conforto do lugar muda a quantidade.'),
+        h('div', 'rt-row', h('select', { class: 'rt-sel', onchange: (e) => (tl.conf = +e.target.value) }, ['Precário (½)', 'Normal (1x)', 'Confortável (2x)', 'Luxuoso (3x)'].map((l, i) => h('option', { value: i, selected: tl.conf === i }, l)))),
+        h('div', 'rt-row', btn('rt-btn ghost', 'moon', tl.sel.length ? 'Dormir' : 'Todos dormem', () => rest('sono')), btn('rt-btn ghost', 'heart', tl.sel.length ? 'Relaxar' : 'Todos relaxam', () => rest('san'))));
+    };
+    draw();
+    return box;
+  };
 
   hooks.renderMestre = (body) => {
     const D = T.D;
     const st = T.state();
     const M = (S.opm ||= { q: '', el: '', src: '', vdMin: 0, vdMax: 999, hidden: false, enc: [], vets: false, cr: null });
     const scene = T.sceneSection();
-    const fog = T.fogSection();
     const note = (s) => h('p', 'muted', s);
 
     // ---------------------------------------------------------- ameaças
@@ -56,48 +110,8 @@ export function installMaster(T, hooks, V, U) {
     drawM();
     drawEnc();
 
-    // ---------------------------------------------------------- criador de ameaças
-    const cr = (M.cr ||= { n: '', vd: 40, el: 'sangue', tam: 'Médio', def: 15, pv: 60, atkDice: 2, atkBonus: 10, dmg: '2d6+4', tipo: 'Impacto', t: 'cc', cm: 20, m: 2, desl: 9, at: { a: 2, f: 2, i: 1, p: 1, v: 2 }, fort: 5, ref: 5, von: 0, ref0: '' });
-    const crBox = h('div', 'op-creator');
-    const num = (key, label, props = {}) => h('label', 'rt-f inline', h('span', null, label), h('input', { class: 'rt-in sm', type: 'number', value: cr[key], ...props, oninput: (e) => (cr[key] = +e.target.value || 0) }));
-    const crThreat = () => { const a = cr.at; return { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: Math.max(1, cr.pv), tam: cr.tam, desl: `${cr.desl}m`, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, ini: [a.a, 0], perc: [a.p, 0], fort: [a.v, cr.fort], ref: [a.a, cr.ref], von: [a.p, cr.von], atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }] }; };
-    const drawCr = () => {
-      const sug = O.suggestThreat(D.ameacas, cr.vd);
-      fill(crBox, 
-        note('Informe o VD que você quer: o app sugere Defesa, PV, ataque e dano a partir das ameaças do livro com VD parecido. Ajuste o que quiser e coloque no mapa.'),
-        h('div', 'rt-row', h('input', { class: 'rt-in grow', placeholder: 'Nome da ameaça', maxLength: 40, value: cr.n, oninput: (e) => (cr.n = e.target.value) }), num('vd', 'VD', { min: 5, max: 400, onchange: () => drawCr() }),
-          h('select', { class: 'rt-sel', onchange: (e) => (cr.el = e.target.value) }, Object.entries(O.ELEM).map(([k, v]) => h('option', { value: k, selected: cr.el === k }, v.n)))),
-        h('div', 'rt-row', btn('rt-btn primary', 'wand', 'Sugerir pelo VD', () => { if (sug) Object.assign(cr, { def: sug.def, pv: sug.pv, atkDice: sug.atkDice, atkBonus: sug.atkBonus, dmg: sug.dmg, fort: sug.fort, ref: sug.ref, von: sug.von }); drawCr(); }, sug ? `Baseado em: ${sug.refs.join(', ')}` : ''),
-          h('select', { class: 'rt-sel grow', title: 'Copiar os números de uma ameaça do livro', onchange: (e) => { const m = D.ameacas.find((x) => x.id === e.target.value); if (m) Object.assign(cr, { n: cr.n || m.n + ' (variante)', vd: m.vd, el: m.el || cr.el, def: m.def, pv: m.pv, atkDice: m.atk[0]?.a[0] || 1, atkBonus: m.atk[0]?.a[1] || 0, dmg: m.atk[0]?.d || '1d6', tipo: m.atk[0]?.tp || 'Impacto', t: m.atk[0]?.t || 'cc', cm: m.atk[0]?.cm || 20, m: m.atk[0]?.m || 2, at: { a: m.at.agi, f: m.at.for, i: m.at.int, p: m.at.pre, v: m.at.vig }, fort: m.fort?.[1] || 0, ref: m.ref?.[1] || 0, von: m.von?.[1] || 0, desl: O.int(/\d+/.exec(m.desl)?.[0], 9), tam: m.tam || 'Médio' }); drawCr(); } },
-            h('option', { value: '' }, 'Partir de uma ameaça do livro…'), D.ameacas.map((m) => h('option', { value: m.id }, `${m.n} (VD ${m.vd})`)))),
-        h('div', 'rt-row', num('def', 'Defesa'), num('pv', 'PV'), num('desl', 'Desl. (m)'), h('select', { class: 'rt-sel', onchange: (e) => (cr.tam = e.target.value) }, ['Pequeno', 'Médio', 'Grande', 'Enorme', 'Colossal'].map((x) => h('option', { value: x, selected: cr.tam === x }, x)))),
-        h('div', 'rt-row', ...O.AT.map((a) => h('label', 'rt-f inline', h('span', null, a.s), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 9, value: cr.at[a.id], oninput: (e) => (cr.at[a.id] = O.clamp(+e.target.value || 0, 0, 9)) })))),
-        h('div', 'rt-row', num('atkDice', 'Dados de ataque', { min: 1, max: 10 }), num('atkBonus', 'Bônus'), h('input', { class: 'rt-in sm', value: cr.dmg, title: 'Dano, ex.: 2d8+6', oninput: (e) => (cr.dmg = e.target.value) }),
-          h('select', { class: 'rt-sel', onchange: (e) => (cr.tipo = e.target.value) }, DMG_TYPES.map((x) => h('option', { value: x, selected: cr.tipo === x }, x))),
-          h('select', { class: 'rt-sel', onchange: (e) => (cr.t = e.target.value) }, [['cc', 'Corpo a corpo'], ['dist', 'Distância']].map(([v, l]) => h('option', { value: v, selected: cr.t === v }, l)))),
-        h('div', 'rt-row', num('cm', 'Margem', { min: 10, max: 20 }), num('m', 'Mult. crítico', { min: 2, max: 5 }), num('fort', 'Fort.'), num('ref', 'Reflexos'), num('von', 'Vontade')),
-        h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Colocar no mapa', () => {
-          if (!cr.n.trim()) return api.toast('Dê um nome à ameaça');
-          if (!O.parseDice(cr.dmg)) return api.toast('Dano inválido. Use algo como 2d6+4');
-          const a = cr.at;
-          const m = { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: Math.max(1, cr.pv), mach: Math.floor(cr.pv / 2), tam: cr.tam, desl: `${cr.desl}m`, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, ini: [a.a, 0], perc: [a.p, 0], fort: [a.v, cr.fort], ref: [a.a, cr.ref], von: [a.p, cr.von], pp: [0, ''], res: '', vul: '', imu: '', hab: [], atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }] };
-          hooks.addThreat(m, 1, M.hidden);
-          api.toast(`${m.n} no mapa`);
-        }), btn('rt-btn ghost', 'scroll', 'Guardar na mesa', () => { if (hooks.saveThreat(crThreat())) { api.toast(`${cr.n.trim()} guardada nas ameaças da mesa`); T.renderTab(); } }, 'Salvar como criatura da mesa: fica na lista de ameaças e dá para editar depois'),
-          btn('rt-btn ghost', 'plus', 'Somar ao encontro', () => { if (!cr.n.trim()) return api.toast('Dê um nome à ameaça'); const a = cr.at; M.enc.push({ q: 1, m: { n: cr.n.trim(), el: cr.el, vd: cr.vd, def: cr.def, pv: cr.pv, at: { agi: a.a, for: a.f, int: a.i, pre: a.p, vig: a.v }, atk: [{ n: 'Ataque', t: cr.t, m: cr.m, cm: cr.cm, a: [cr.atkDice, cr.atkBonus], d: cr.dmg, tp: cr.tipo }], tam: cr.tam, desl: `${cr.desl}m`, hab: [] } }); drawEnc(); })),
-        sug ? h('p', 'muted', `Referência para VD ${cr.vd}: Defesa ~${sug.def}, PV ~${sug.pv}, ataque ${sug.atkDice}d20+${sug.atkBonus}, dano ~${sug.dmg}.`) : null);
-    };
-    drawCr();
-    const creator = h('section', 'rt-sec', h('h3', null, ic('wand'), 'Criador de ameaças'), crBox);
-
-    // ---------------------------------------------------------- pedir um teste
-    const rq = (S.opReq ||= { sk: 'percepcao', df: 15, hide: false });
-    const req = h('section', 'rt-sec', h('h3', null, 'Pedir um teste a todos'),
-      h('div', 'rt-row', h('select', { class: 'rt-sel grow', onchange: (e) => (rq.sk = e.target.value) }, h('optgroup', { label: 'Perícias' }, O.SK.map(([id, n]) => h('option', { value: id, selected: id === rq.sk }, n))), h('optgroup', { label: 'Atributos' }, O.AT.map((a) => h('option', { value: a.id, selected: a.id === rq.sk }, a.n)))),
-        h('label', 'rt-f inline', h('span', null, 'DT'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, oninput: (e) => (rq.df = O.int(e.target.value)) })),
-        h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), 'Esconder a DT')),
-      h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Pedir o teste', () => { T.putState({ req: { id: O.rid(8), sk: rq.sk, df: rq.df, hide: rq.hide, ts: Date.now() } }); api.toast('Pedido enviado: cada jogador vê um botão para rolar'); }),
-        st.req && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); T.renderTab(); })));
+    // ---------------------------------------------------------- pedir um teste (a todos ou a alguns)
+    const req = h('section', 'rt-sec', h('h3', null, ic('crown'), 'Pedir teste'), T.reqControls(false));
 
     // ---------------------------------------------------------- agentes do grupo
     const advance = (c) => {
@@ -146,30 +160,6 @@ export function installMaster(T, hooks, V, U) {
             onMap ? h('span', 'op-onmap', h('span', 'rt-tag ok', 'no mapa'), btn('rt-chip danger', 'x', 'Tirar', () => T.unplaceTok(T.tokRaw().find((t) => t.cid === c.id)), 'Tirar do mapa')) : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }))));
     })) : h('div', 'rt-empty', 'Ninguém criou agente ainda.'));
 
-    // ---------------------------------------------------------- sanidade e interlúdio
-    const tl = (S.opTool ||= { conf: 1 });
-    const rest = (what) => {
-      const mult = [0.5, 1, 2, 3][tl.conf] ?? 1;
-      let n = 0;
-      for (const c of T.chars()) {
-        const d = c.d;
-        const lim = O.derive(d).lim;
-        const amt = Math.max(1, Math.floor(lim * mult));
-        if (what === 'sono') T.putChar(c, { ...d, pv: Math.min(d.pvMax, d.pv + amt), pm: Math.min(d.pmMax, d.pm + amt) });
-        else T.putChar(c, { ...d, san: Math.min(d.sanMax, d.san + amt) });
-        n++;
-      }
-      T.note(what === 'sono' ? 'Interlúdio: o grupo dormiu e recuperou PV e PE.' : 'Interlúdio: o grupo relaxou e recuperou sanidade.', 'sys');
-      api.toast(`${n} agente(s) atualizados`);
-      T.renderTab();
-    };
-    const tools = h('section', 'rt-sec', h('h3', null, ic('moon'), 'Sanidade e interlúdio'),
-      h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Sortear efeito de insanidade', () => { const i = O.die(20); T.note(`Efeito de insanidade (d20 = ${i}): ${D.insanidade[i - 1]}`, 'narr'); }, 'Para quem ficou perturbado pela primeira vez na cena. O resultado aparece para todos.'),
-        btn('rt-btn ghost', 'eye-off', 'Só para mim', () => { const i = O.die(20); S.local.push({ k: 'rpgr', id: 'rpgr:local' + O.rid(6), ts: Date.now(), uid: me.id, secret: true, d: { t: 'note', who: 'Mestre', text: `Efeito de insanidade (d20 = ${i}): ${D.insanidade[i - 1]}` } }); T.renderTab(); })),
-      note('Interlúdio: dormir devolve PV e PE iguais ao limite de PE de cada agente; relaxar devolve sanidade. O conforto do lugar muda a quantidade.'),
-      h('div', 'rt-row', h('select', { class: 'rt-sel', onchange: (e) => (tl.conf = +e.target.value) }, ['Precário (½)', 'Normal (1x)', 'Confortável (2x)', 'Luxuoso (3x)'].map((l, i) => h('option', { value: i, selected: tl.conf === i }, l))),
-        btn('rt-btn ghost', 'moon', 'Todos dormem', () => rest('sono')), btn('rt-btn ghost', 'heart', 'Todos relaxam', () => rest('san'))));
-
     // ---------------------------------------------------------- gerador de missões
     const G = D.gerador;
     const genBox = h('div', 'op-mission');
@@ -194,6 +184,6 @@ export function installMaster(T, hooks, V, U) {
     const gen = h('section', 'rt-sec', h('h3', null, ic('scroll'), 'Gerador de missões'), genBox, h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Sortear missão', roll)));
 
     const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
-    fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, fog, req, T.backupSection(), sess), h('div', 'rt-fcol', best, creator), h('div', 'rt-fcol', partyBox, tools, gen)));
+    fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', partyBox, req)));
   };
 }

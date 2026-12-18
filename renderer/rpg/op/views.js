@@ -88,13 +88,15 @@ export function makeViews(T) {
   V.ameaca = (m, { full = true } = {}) =>
     h('div', 'rt-entry op-entry op-threat',
       h('div', 'rt-entry-h', h('b', null, m.n), h('span', 'rt-tag', `VD ${m.vd}`), m.el && elems(m.el), m.hb && h('span', 'rt-tag hb', 'Criada na mesa'), h('span', 'muted', [m.tam, m.pg && `p. ${m.pg}`, m.src === 'sh' && 'Sobrevivendo ao Horror'].filter(Boolean).join(' · '))),
+      full && m.x ? h('div', 'op-threat-x', T.prose(m.x)) : null,
       h('div', 'op-statrow',
         ...O.AT.map((a) => h('span', { class: 'op-st', style: { '--c': a.c } }, h('small', null, a.s), h('b', null, m.at?.[{ a: 'agi', f: 'for', i: 'int', p: 'pre', v: 'vig' }[a.id]] ?? '—')))),
       meta([`Defesa ${m.def}`, `PV ${m.pv}`, m.mach && `Machucado ${m.mach}`, m.desl && `Desloc. ${m.desl}`, m.ini && `Iniciativa ${tc(m.ini)}`, m.perc && `Percepção ${tc(m.perc)}`, m.fort && `Fortitude ${tc(m.fort)}`, m.ref && `Reflexos ${tc(m.ref)}`, m.von && `Vontade ${tc(m.von)}`]),
       meta([m.res && `Resistência: ${m.res}`, m.vul && `Vulnerabilidade: ${m.vul}`, m.imu && `Imunidade: ${m.imu}`, m.pp?.[0] && `Presença Perturbadora: DT ${m.pp[0]}, ${m.pp[1]} de dano mental`]),
       m.atk?.length ? h('div', 'op-atks', m.atk.map((a) => h('div', 'op-atk', h('b', null, a.n), h('span', null, `${a.t === 'dist' ? 'Distância' : 'Corpo a corpo'} · ${tc(a.a)} · dano ${a.d}${a.tp ? ' ' + a.tp : ''} · margem ${a.cm}${a.cm < 20 ? '–20' : ''} x${a.m}`)))) : h('p', 'muted', 'Sem ataques diretos.'),
       full && m.hab?.length ? h('div', 'op-habs', h('h4', null, 'Habilidades'), m.hab.some((a) => a.x) ? m.hab.map((a) => h('div', 'op-ab', h('b', null, a.n, a.t && h('small', null, ' · ' + a.t)), a.x && h('span', null, a.x))) : m.hab.map((a) => h('span', 'rt-chip', a.n, a.t && h('small', null, ' ' + a.t)))) : null,
-      full && !m.hb && h('p', 'muted', 'As regras completas das habilidades estão no livro (' + (m.pg ? `p. ${m.pg}` : 'bestiário') + ').'),
+      full && m.enig ? h('div', 'op-habs op-enig', h('h4', null, 'Enigma de Medo'), T.prose(m.enig)) : null,
+      full && !m.hb && !m.hab?.some((x) => x.x) ? h('p', 'muted', 'As regras completas das habilidades estão no livro (' + (m.pg ? `p. ${m.pg}` : 'bestiário') + ').') : null,
     );
 
   V.elems = elems;

@@ -652,6 +652,43 @@ export function installExtras(T) {
       }[mc.aff] + (mc.aff === 'none' ? '' : ` ${MEMB[mc.lvl].n}: ${MEMB[mc.lvl].short}`)),
       note('Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
   };
+  // ------------------------------------------------------------ pedir um teste (a todos, a um jogador ou a vários)
+  // Aparece na aba Mestre e no menu flutuante da mesa. "to" vazio = todos os jogadores.
+  T.reqControls = (compact) => {
+    const D = T.D;
+    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [] });
+    const opts = T.sysx?.reqOptions?.() || [['Perícias', D.skills.map((s) => [s.id, s.n])], ['Atributos', R.AT.map((a) => [a.id, a.n])]];
+    const box = h('div', 'rt-reqctl' + (compact ? ' compact' : ''));
+    const players = () => {
+      const seen = new Map();
+      for (const c of T.chars()) if (c.uid && !T.isGmUid(c.uid) && !seen.has(c.uid)) seen.set(c.uid, `${c.d.name || 'Agente'} · ${T.userName(c.uid)}`);
+      return [...seen].map(([uid, label]) => ({ uid, label }));
+    };
+    const draw = () => {
+      const st = T.state();
+      const q = st.req && Date.now() - st.req.ts < 15 * 60e3 ? st.req : null;
+      const pl = players();
+      rq.to = rq.to.filter((u) => pl.some((p) => p.uid === u));
+      const rolled = q ? T.recs('rpgr').filter((r) => r.d?.req === q.id) : [];
+      const label = (id) => opts.flatMap((g) => g[1]).find((o) => o[0] === id)?.[1] || 'Teste';
+      box.replaceChildren(
+        h('div', 'rt-row', h('select', { class: 'rt-sel grow', onchange: (e) => (rq.sk = e.target.value) }, opts.map(([g, list]) => h('optgroup', { label: g }, list.map(([id, n]) => h('option', { value: id, selected: id === rq.sk }, n))))),
+          h('label', 'rt-f inline', h('span', null, T.sysx ? 'DT' : 'Dificuldade'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, oninput: (e) => (rq.df = R.int(e.target.value)) }))),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), T.sysx ? 'Esconder a DT' : 'Esconder a dificuldade'),
+        h('div', 'rt-fld', h('label', null, 'Quem rola'),
+          h('div', 'rt-chips', btn('rt-chip' + (!rq.to.length ? ' on' : ''), 'users', 'Todos', () => { rq.to = []; draw(); }),
+            pl.map((p) => btn('rt-chip' + (rq.to.includes(p.uid) ? ' on' : ''), null, p.label, () => { rq.to = rq.to.includes(p.uid) ? rq.to.filter((u) => u !== p.uid) : [...rq.to, p.uid]; draw(); }))),
+          !pl.length ? note('Nenhum jogador com agente ainda: o pedido vai para todos.') : null),
+        h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Pedir o teste', () => {
+          T.putState({ req: { id: R.rid(8), sk: rq.sk, df: rq.df, hide: rq.hide, to: [...rq.to].slice(0, 30), ts: Date.now() } });
+          api.toast(rq.to.length ? `Pedido enviado a ${rq.to.length} jogador(es)` : 'Pedido enviado: cada jogador vê um botão para rolar');
+          setTimeout(draw, 50);
+        }), q && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); setTimeout(draw, 50); })),
+        q ? h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.df ? ` · ${T.sysx ? 'DT' : 'Dificuldade'} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`), rolled.length ? h('div', 'muted', 'Já rolaram: ' + rolled.map((r) => r.d.who || T.userName(r.uid)).join(', ')) : h('div', 'muted', 'Ninguém rolou ainda.')) : null);
+    };
+    draw();
+    return box;
+  };
   T.fogSection = () =>
     h('div', 'rt-envsecs',
       h('section', 'rt-sec', h('h3', null, 'Névoa de guerra'),

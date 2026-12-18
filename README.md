@@ -152,7 +152,8 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   cobertura, à distância contra adjacente), gasto de PE, conjurar rituais com a DT e o limite de PE por turno,
   iniciativa, condições automáticas (Morrendo, Machucado, Enlouquecendo, Perturbado) e dano Mental na Sanidade.
 - **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
-  condições) com busca.
+  condições e **ameaças**) com busca. Cada ameaça traz a descrição, atributos, defesas, ataques, habilidades com o texto
+  completo e o Enigma de Medo (quando o livro dá um). O texto foi tirado dos PDFs com `tools/threats_text.py`.
 - **Grimório**: aba para **pesquisar** rituais (com o símbolo de cada um), poderes, habilidades de classe, trilhas e
   origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um **ritual**, uma **habilidade** (de uma
   classe, ganha num NEX ou sempre) ou um **poder** (geral, paranormal ou de classe): a criação fica
@@ -160,9 +161,12 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   aprovada entra no sistema da campanha (Grimório, Livro, ficha e escolhas; uma habilidade aprovada passa a valer para
   todo agente daquela classe ao chegar no NEX escolhido). Se a criação trouxe um **elemento novo**,
   ele passa a existir na mesa quando o Mestre aprova. O Mestre também pode recusar com um motivo; o autor edita e reenvia.
-- **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques), criador de ameaças a partir do VD,
-  montador de encontro com a conta de equilíbrio por VD, agentes da mesa (+5% de NEX, PP), efeito de insanidade,
-  interlúdio (dormir/relaxar) e gerador de missões que manda o resultado para o Diário.
+- **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques) com "Nova ameaça" para criar ou ajustar,
+  montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário,
+  agentes da mesa (+5% de NEX, PP) e **Pedir teste** (a todos, a um jogador ou a vários).
+- **Menu flutuante da mesa (Mestre)**: além do ambiente (névoa de guerra e membrana, que agora ficam só aqui), tem
+  **Pedir teste** e **Sanidade e interlúdio** (efeito de insanidade, dormir e relaxar), para todos ou para os agentes
+  escolhidos.
 - **Rolagens de tinta**: o registro da mesa mostra cada teste e ataque como uma ficha do livro: d20 em hexágono, o dado
   que valeu em destaque, total em círculo e carimbo (Sucesso, Falha, Acertou, Errou, Crítico), com botão de aplicar dano.
 - **Conjurar**: janela com símbolo, DT, formas (Padrão, Discente, Verdadeiro), custo em PE com barra do que sobra, limite

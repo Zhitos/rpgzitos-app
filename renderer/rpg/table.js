@@ -622,6 +622,7 @@ function mount(root, api) {
   };
   function renderTab() {
     S.dirty = false;
+    root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
     T.sysx?.sync?.(); // junta o que os jogadores criaram e o Mestre aprovou aos dados do sistema
@@ -660,6 +661,8 @@ function mount(root, api) {
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
       T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
+      T.isGm() && (M.reqBtn = btn('rt-ib' + (S.gmPanel === 'req' ? ' on' : ''), 'crown', null, () => toggleGmPanel('req'), 'Pedir um teste: a todos, a um jogador ou a vários')),
+      T.isGm() && T.sysx?.restControls && (M.sanBtn = btn('rt-ib' + (S.gmPanel === 'san' ? ' on' : ''), 'moon', null, () => toggleGmPanel('san'), 'Sanidade e interlúdio: efeito de insanidade, dormir e relaxar')),
     );
     M.fogPanel = h('div', { class: 'rt-fogpanel', hidden: true });
     M.sceneTag = h('div', 'rt-scenetag');
@@ -825,9 +828,25 @@ function mount(root, api) {
   }
   T.drawFog = drawFog;
   // menu do ambiente: névoa de guerra e neblina paranormal, juntas ou separadas; "S.tool" diz qual delas está sendo pintada
+  // painéis do Mestre no mesmo lugar do menu do ambiente: 'req' (pedir teste) e 'san' (sanidade e interlúdio)
+  function toggleGmPanel(k) {
+    S.gmPanel = S.gmPanel === k ? '' : k;
+    if (S.gmPanel) {
+      S.env = false;
+      if (S.tool === 'fog' || S.tool === 'mist') S.tool = '';
+      M.fogBtn?.classList.remove('on');
+    }
+    syncGmBtns();
+    renderFogPanel();
+  }
+  function syncGmBtns() {
+    M?.reqBtn?.classList.toggle('on', S.gmPanel === 'req');
+    M?.sanBtn?.classList.toggle('on', S.gmPanel === 'san');
+  }
   function toggleEnv() {
     if (S.asPlayer) return api.toast('Saia da visão dos jogadores para mexer no ambiente do mapa');
     S.env = !S.env;
+    if (S.env) { S.gmPanel = ''; syncGmBtns(); }
     if (S.env) {
       if (S.tool !== 'fog' && S.tool !== 'mist') S.tool = T.fogCtx().on ? 'fog' : T.mistCtx().on ? 'mist' : '';
       if (S.tool === 'mist' && !T.mistOk()) S.tool = '';
@@ -839,12 +858,14 @@ function mount(root, api) {
   // escolhe o pincel do ambiente: 'fog' (névoa de guerra), 'mist' (membrana) ou '' (só mover o mapa)
   T.setEnvTool = (tool) => {
     S.tool = tool;
-    if (tool) { S.env = true; M?.fogBtn?.classList.add('on'); M?.rulerBtn?.classList.remove('on'); }
+    if (tool) { S.env = true; S.gmPanel = ''; syncGmBtns(); M?.fogBtn?.classList.add('on'); M?.rulerBtn?.classList.remove('on'); }
     renderFogPanel();
     T.drawMist?.();
   };
   T.openEnv = (tool) => {
     S.env = true;
+    S.gmPanel = '';
+    syncGmBtns();
     S.tool = tool || S.tool;
     M?.fogBtn?.classList.add('on');
   };
@@ -857,9 +878,18 @@ function mount(root, api) {
   }
   function renderFogPanel() {
     if (!M || !M.fogPanel) return;
-    M.fogPanel.hidden = !S.env || !T.isGm();
+    M.fogPanel.hidden = !(S.env || S.gmPanel) || !T.isGm();
     if (M.fogPanel.hidden) return;
     const keep = M.fogPanel.scrollTop;
+    if (!S.env && S.gmPanel) {
+      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : [ic('moon'), 'Sanidade e interlúdio'];
+      M.fogPanel.classList.remove('min');
+      M.fogPanel.replaceChildren(
+        h('div', 'rt-env-h', h('b', null, ...title), h('span', 'grow'), btn('rt-link', null, 'Fechar', () => toggleGmPanel(S.gmPanel))),
+        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
+      M.fogPanel.scrollTop = keep;
+      return;
+    }
     const painting = S.tool === 'fog' ? 'pintando a névoa' : S.tool === 'mist' ? 'pintando a neblina' : '';
     M.fogPanel.classList.toggle('min', !!S.envMin);
     M.fogPanel.replaceChildren(
@@ -1188,7 +1218,8 @@ function mount(root, api) {
     const c = T.myChar();
     const fresh = q && Date.now() - q.ts < 15 * 60e3;
     const done = fresh && T.recs('rpgr').some((r) => r.uid === me.id && r.d?.req === q.id);
-    M.req.hidden = !fresh || T.isGm() || done;
+    const forMe = fresh && (!q.to?.length || q.to.includes(me.id)); // o Mestre pode pedir só a alguns jogadores
+    M.req.hidden = !forMe || T.isGm() || done;
     if (M.req.hidden) return;
     if (T.sysx) return T.sysx.renderReq(M.req, q, c);
     const sk = T.D.skills.find((s) => s.id === q.sk);

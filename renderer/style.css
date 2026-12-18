@@ -3067,3 +3067,32 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .rt .op-bd { color: #e9dcc5; background: #2d2520; border: 1.5px solid #f6dd9566; }
 .rt .op-bd.on { color: #fff; background: #b5121b; border-color: #f6dd95; }
 .rt .op-bd.hid { border-style: dashed; }
+
+/* ======================================================================== 1.4.1: Ficha e Diário sobre fundo preto (o vermelho apagava os textos) */
+.rt[data-sys="op"][data-tab="ficha"], .rt[data-sys="op"][data-tab="diario"] { background: var(--fundo) url(rpg-op/tex/sangue_bg.jpg) center / 600px repeat; }
+.rt[data-sys="op"][data-tab="ficha"]::before, .rt[data-sys="op"][data-tab="diario"]::before { background: linear-gradient(#000000d9, #000000d9), radial-gradient(ellipse at 50% 0, #0000 0, #000a 100%); }
+/* o que fica direto sobre o fundo (fora dos papéis) passa a ser claro */
+.rt[data-sys="op"][data-tab="ficha"] .op-tabs { border-color: #ffffff33; }
+.rt[data-sys="op"][data-tab="ficha"] .op-tab { color: #b9ada0; }
+.rt[data-sys="op"][data-tab="ficha"] .op-tab:hover, .rt[data-sys="op"][data-tab="ficha"] .op-tab.on { color: #f6efe2; }
+.rt[data-sys="op"][data-tab="ficha"] .op-tab.on { border-color: #d3202b; }
+.rt[data-sys="op"][data-tab="ficha"] .op-ficha > .op-row > .muted, .rt[data-sys="op"][data-tab="ficha"] .op-ficha > div > .op-row > .muted,
+.rt[data-sys="op"][data-tab="ficha"] .op-ficha > .muted, .rt[data-sys="op"][data-tab="ficha"] .op-ficha > p { color: #d9cfc1; }
+.rt[data-sys="op"][data-tab="diario"] .rt-diario > .rt-lobby-h, .rt[data-sys="op"][data-tab="diario"] .rt-diario > .rt-lobby-h h2 { color: #f6efe2; }
+.rt[data-sys="op"][data-tab="diario"] .rt-diario > .rt-lobby-h .muted { color: #d9cfc1; }
+/* conteúdo das abas da ficha num papel, como o dossiê de cima: nada de texto escuro direto sobre o fundo preto */
+.rt[data-sys="op"] .op-ficha > .op-pane { padding: 14px; color: var(--tinta); background-color: var(--papel); background-image: url(rpg-op/tex/paper.jpg); background-size: cover; background-blend-mode: multiply; border: 2px solid var(--tinta); border-radius: 2px; box-shadow: 4px 4px 0 #0007; }
+.rt[data-sys="op"] .op-ficha > .op-tabs { margin-bottom: -6px; }
+/* pedir teste e sanidade/interlúdio (aba Mestre e menu flutuante da mesa) */
+.rt-reqctl, .op-restctl { display: flex; flex-direction: column; gap: 8px; }
+.rt-reqctl .rt-chips, .op-restctl .rt-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.op-restctl h4 { margin: 6px 0 0; }
+.rt-reqstat { padding: 7px 9px; border-left: 3px solid var(--sangue, #b5121b); background: #0001; font-size: 13px; }
+.rt-gmpanel { display: flex; flex-direction: column; gap: 8px; }
+/* ameaça no Livro: descrição e Enigma de Medo */
+.op-threat-x { margin: 6px 0 4px; }
+.op-threat-x p { margin: 0 0 7px; line-height: 1.45; }
+.op-enig { padding: 8px 10px; border-left: 3px solid var(--sangue, #b5121b); background: #0001; }
+/* a barra de ferramentas do mapa nunca passa da altura do mapa (em telas baixas ela rola) */
+.rt-maptools { max-height: calc(100% - 16px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.rt-maptools::-webkit-scrollbar { display: none; }
