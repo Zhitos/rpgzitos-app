@@ -111,7 +111,7 @@ export function installSheet(T, hooks, V, U) {
         (!surv && can) && btn('rt-btn ghost', 'sparkles', 'Progressão', () => levelDialog()),
       ),
       h('div', 'op-dos-grid',
-        h('div', 'op-pentwrap', U.pentagon({ at: d.at, edit: can, onChange: (id, v) => full({ at: { ...d.at, [id]: O.clamp(v, 0, surv ? 3 : O.MAX_ATTR) } }), onRoll: (id) => hooks.testAttr(srcOf(), id) })),
+        h('div', 'op-pentwrap', U.pentagon({ at: d.at, edit: can, onChange: (id, v) => full({ at: { ...d.at, [id]: O.clamp(v, 0, O.MAX_ATTR) } }), onRoll: (id) => hooks.testAttr(srcOf(), id) })),
         h('div', 'op-vitals',
           ['pv', 'pm', 'san'].map((k) => {
             const vc = U.vital(k, d[k], d[k + 'Max'], (v) => { hooks.setVital({ char: c }, k, v); T.renderTab(); }, { edit: gm || c.uid === me.id });
@@ -119,7 +119,8 @@ export function installSheet(T, hooks, V, U) {
             if (why) { vc.title = `O máximo inclui: ${why}`; vc.classList.add('fx'); }
             return vc;
           }),
-          h('div', 'op-conds', d.conds.map((id) => h('span', { class: 'op-cond', title: (D.condicoes.find((x) => x.id === id)?.x || '').slice(0, 300) }, D.condicoes.find((x) => x.id === id)?.n || id)))),
+          h('div', 'op-conds', d.conds.map((id) => h('span', { class: 'op-cond' + (can ? ' rm' : ''), title: (D.condicoes.find((x) => x.id === id)?.x || '').slice(0, 300) }, D.condicoes.find((x) => x.id === id)?.n || id,
+            can && h('button', { type: 'button', class: 'op-cond-x', title: 'Tirar esta condição', 'aria-label': 'Tirar a condição', onclick: () => full({ conds: cur().conds.filter((x) => x !== id) }) }, '×'))))),
         h('div', 'op-stats',
           stat('Defesa', der.def, `10 + Agi ${d.at.a}${der.dfProt ? ' + proteção ' + der.dfProt : ''}${d.bon.def ? ' + ' + d.bon.def + ' (manual)' : ''}${via('def') ? ' + ' + via('def') : ''}${der.carga.over ? ' − 5 (carga)' : ''}`),
           stat('Deslocamento', der.desl + ' m', `${der.cells} quadrados${via('desl') ? ' · inclui ' + via('desl') : ''}${der.carga.over ? ' (carga: −3 m)' : ''}`),
@@ -323,6 +324,7 @@ export function installSheet(T, hooks, V, U) {
         filters: [['', 'Todos os círculos', null], ...[1, 2, 3, 4].map((n) => [String(n), `${n}º círculo`, (r) => r.ci === n]), ...Object.entries(O.ELEM).map(([k, v]) => [k, v.n, (r) => r.el.includes(k)])],
         onPick: (r) => {
           if (cur().rit.includes(r.n)) return api.toast('Você já conhece esse ritual');
+          const maxC = O.maxCircle(cur());
           if (r.ci > maxC && !gm) return api.toast(`Você ainda não lança rituais de ${r.ci}º círculo`);
           full({ rit: [...cur().rit, r.n] });
         }, keep: true,
@@ -425,7 +427,7 @@ export function installSheet(T, hooks, V, U) {
       }
       if (pd.pod > 0) parts.push(h('div', 'op-lv', h('h4', null, `Poder de ${k.n.toLowerCase()} (${pd.pod})`), btn('rt-btn primary', 'plus', 'Escolher poder', () => { m.close(); addPower(); })));
       if (!(pd.at > 0 || pd.gr > 0 || pd.pod > 0)) parts.push(h('p', 'rt-empty', 'Nada a escolher agora. Os ganhos automáticos aparecem na aba Habilidades.'));
-      parts.push(h('div', 'op-row', btn('rt-btn ghost', 'plus', 'Subir 5% de NEX', () => { m.close(); bump(1); setTimeout(levelDialog, 50); }), btn('rt-btn ghost', 'x', 'Fechar', () => m.close())));
+      parts.push(h('div', 'op-row', gm ? btn('rt-btn ghost', 'plus', 'Subir 5% de NEX', () => { m.close(); bump(1); setTimeout(levelDialog, 50); }) : h('small', 'muted', 'Quem sobe o NEX é o Mestre.'), btn('rt-btn ghost', 'x', 'Fechar', () => m.close())));
       box.append(...parts);
     }
     hooks.levelDialog = levelDialog;

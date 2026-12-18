@@ -121,14 +121,14 @@ export function installMaster(T, hooks, V, U) {
     drawEnc();
 
     // ---------------------------------------------------------- agentes do grupo
-    const advance = (c) => {
+    const advance = (c, dir = 1) => {
       const d = T.charById(c.id).d;
       const surv = O.clsId(d) === 'sobrevivente';
-      const next = surv ? { est: Math.min(5, d.est + 1) } : { nex: O.NEX_STEPS[Math.min(19, O.nexIndex(d.nex) + 1)] };
-      if ((surv && next.est === d.est) || (!surv && next.nex === d.nex)) return api.toast(`${d.name} já está no máximo`);
+      const next = surv ? { est: O.clamp(d.est + dir, 1, 5) } : { nex: O.NEX_STEPS[O.clamp(O.nexIndex(d.nex) + dir, 0, 19)] };
+      if ((surv && next.est === d.est) || (!surv && next.nex === d.nex)) return api.toast(`${d.name} já está no ${dir > 0 ? 'máximo' : 'mínimo'}`);
       const a = O.maxima(d), b = O.maxima({ ...d, ...next });
       T.putChar(c, { ...d, ...next, pv: d.pv + Math.max(0, b.pv - a.pv), pm: d.pm + Math.max(0, b.pe - a.pe), san: d.san + Math.max(0, b.san - a.san) });
-      T.note(`${d.name || 'Agente'} avançou para ${surv ? 'o estágio ' + next.est : 'NEX ' + next.nex + '%'}!`, 'sys');
+      if (dir > 0) T.note(`${d.name || 'Agente'} avançou para ${surv ? 'o estágio ' + next.est : 'NEX ' + next.nex + '%'}!`, 'sys');
       T.renderTab();
     };
     const givePP = (c) => {
@@ -163,7 +163,7 @@ export function installMaster(T, hooks, V, U) {
         h('div', 'op-ag-foot',
           h('span', 'op-ag-tags', h('span', 'rt-tag', `${der.patente.n} · ${c.d.pp} PP`), conds.map((n) => h('span', 'rt-tag bad', n))),
           h('span', 'op-ag-btns',
-            btn('rt-chip', 'sparkles', surv ? '+estágio' : '+5% NEX', () => advance(c), 'Avançar o agente'), btn('rt-chip', 'plus', 'PP', () => givePP(c), 'Dar ou tirar pontos de prestígio'),
+            btn('rt-chip', 'minus', null, () => advance(c, -1), surv ? 'Descer um estágio' : 'Descer 5% de NEX'), btn('rt-chip', 'sparkles', surv ? '+estágio' : '+5% NEX', () => advance(c), 'Avançar o agente'), btn('rt-chip', 'plus', 'PP', () => givePP(c), 'Dar ou tirar pontos de prestígio'),
             onMap ? h('span', 'op-onmap', h('span', 'rt-tag ok', 'no mapa'), btn('rt-chip danger', 'x', 'Tirar', () => T.unplaceTok(T.tokRaw().find((t) => t.cid === c.id)), 'Tirar do mapa')) : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }))));
     })) : h('div', 'rt-empty', 'Ninguém criou agente ainda.'));
 

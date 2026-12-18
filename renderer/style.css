@@ -3265,3 +3265,15 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .op-newel > .rt-in { flex: 1 1 200px; height: auto; align-self: center; }
 .op-newel-img .op-banprev { width: 180px; height: 48px; }
 .rt .op-thc.cban { background-size: cover; background-position: center; }
+
+/* 1.6.2: a barra de iniciativa quebra linha no celular (o botão Encerrar ficava para fora da tela); número de PV/PE/SAN visível no tema Linear */
+.rt-init { flex-wrap: wrap; }
+.rt-order { flex: 1 1 160px; min-width: 0; }
+.rt-init-act { display: flex; gap: 6px; flex: none; margin-left: auto; }
+body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number] { width: 3.2ch !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-bottom: 2px dotted #1414144d !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: #141414 !important; -webkit-text-fill-color: #141414 !important; font: 700 26px/1 var(--f-num) !important; text-align: right; }
+body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bottom-color: var(--c) !important; }
+@media (max-width: 420px) { body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number] { font-size: 23px !important; } }
+.op-cond { cursor: default; }
+.op-cond.rm { display: inline-flex; align-items: center; gap: 4px; }
+.op-cond .op-cond-x { border: 0; background: none; padding: 0 0 0 2px; font: inherit; font-weight: 800; color: inherit; cursor: pointer; opacity: .7; }
+.op-cond .op-cond-x:hover { opacity: 1; }

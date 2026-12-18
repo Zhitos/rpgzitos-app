@@ -121,8 +121,9 @@ function mount(root, api) {
   T.putState = (patch) => api.put({ ...T.state(), k: 'rpgs', id: T.stateId(), cp: S.cp, ...patch });
   // cenas: 'main' é o mapa da própria mesa (state.map); as outras são registros rpgn
   T.scenes = () => T.recs('rpgn').sort((a, b) => (a.ord || 0) - (b.ord || 0) || String(a.id).localeCompare(b.id));
-  // cena que cada um vê: o Mestre, a que ele escolheu olhar/editar (S.gmSc; sem escolha, a ativa); o jogador, a que o Mestre
-  // reservou para ele (state.sees[uid]; sem reserva, a ativa). A "ativa" (state.sc) é a cena de quem não foi separado.
+  // Cenas abertas e quem vê cada uma. Cada cena tem "aberta" (rpgn.open; a cena inicial: state.mopen) e "quem vê" (rpgn.to;
+  // state.mto; vazio = todos os jogadores). Mesas antigas, sem a marca, têm só a cena ativa (state.sc) aberta.
+  // O Mestre olha e edita a cena que escolheu (S.gmSc); o jogador escolhe entre as cenas abertas que podem ser vistas por ele.
   const scOk = (id) => {
     if (id === 'main') return true;
     const r = id ? api.get(id) : null;
@@ -132,11 +133,39 @@ function mount(root, api) {
     const id = T.state().sc;
     return id && id !== 'main' && scOk(id) ? id : 'main';
   };
+  T.sceneRaw = (id) => (id === 'main' ? T.state() : api.get(id)) || {};
+  T.isOpen = (id) => {
+    const r = T.sceneRaw(id);
+    const v = id === 'main' ? r.mopen : r.open;
+    return v == null ? id === T.activeId() : !!v;
+  };
+  T.sceneTo = (id) => {
+    const r = T.sceneRaw(id);
+    const l = id === 'main' ? r.mto : r.to;
+    return Array.isArray(l) ? l.filter((u) => typeof u === 'string') : [];
+  };
+  T.canSeeScene = (id, uid) => T.isOpen(id) && (!T.sceneTo(id).length || T.sceneTo(id).includes(uid));
+  T.visibleScenes = (uid) => ['main', ...T.scenes().map((x) => x.id)].filter((id) => T.canSeeScene(id, uid));
   T.scId = () => {
     if (!S.cp) return 'main';
-    const mine = T.isGm() ? S.gmSc : T.state().sees?.[me.id];
-    return mine && scOk(mine) ? mine : T.activeId();
+    if (T.isGm()) return S.gmSc && scOk(S.gmSc) ? S.gmSc : T.activeId();
+    const vis = T.visibleScenes(me.id);
+    // o jogador está na cena do personagem dele; o seletor da mesa deixa olhar outra cena aberta (até o personagem mudar de cena)
+    const tok = T.recs('rpgk').find((x) => x.uid === me.id && x.cid);
+    const home = tok ? tok.sc || 'main' : '';
+    if (S.pSc && S.pScHome === home && vis.includes(S.pSc)) return S.pSc;
+    if (home && vis.includes(home)) return home;
+    const a = T.activeId();
+    return vis.includes(a) ? a : vis[0] || a;
   };
+  T.pickMyScene = (id) => {
+    const tok = T.recs('rpgk').find((x) => x.uid === me.id && x.cid);
+    S.pSc = id;
+    S.pScHome = tok ? tok.sc || 'main' : '';
+    T.refreshScene?.();
+  };
+  // jogador sem nenhuma cena aberta para ele
+  T.noScene = () => !!S.cp && !T.isGm() && !T.visibleScenes(me.id).length;
   T.scene = () => {
     const id = T.scId();
     return id !== 'main' ? api.get(id) : null;
@@ -799,12 +828,22 @@ function mount(root, api) {
       M.scene = cur;
       requestAnimationFrame(fitMap);
     }
+    const noScene = T.noScene();
+    if (M.wrap) M.wrap.style.visibility = noScene ? 'hidden' : '';
     if (gm && list.length) {
       const sel = h('select', { class: 'rt-sel', title: 'Escolher a cena que você está vendo e editando (não muda o que os jogadores veem)', onchange: (e) => T.viewScene(e.target.value) },
         ['main', ...list.map((x) => x.id)].map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id))));
-      M.sceneTag.replaceChildren(ic('image'), sel, cur !== T.activeId() && btn('rt-link', null, 'Mostrar para todos', () => T.switchScene(cur), 'Torna esta a cena ativa: quem não foi separado passa a vê-la'));
+      M.sceneTag.replaceChildren(ic('image'), sel, !T.isOpen(cur) && btn('rt-link', null, 'Abrir para os jogadores', () => T.openScene(cur, true), 'A cena está fechada: os jogadores não a veem'));
+    } else if (!gm) {
+      const vis = T.visibleScenes(me.id);
+      if (noScene) M.sceneTag.replaceChildren(ic('image'), h('span', null, 'Nenhuma cena aberta para você agora. Espere o Mestre.'));
+      else if (vis.length > 1) {
+        const sel = h('select', { class: 'rt-sel', title: 'Cenas abertas para você', onchange: (e) => T.pickMyScene(e.target.value) },
+          vis.map((id) => h('option', { value: id, selected: id === cur }, T.sceneNameOf(id))));
+        M.sceneTag.replaceChildren(ic('image'), sel);
+      } else M.sceneTag.replaceChildren(ic('image'), h('span', null, T.sceneNameOf(cur)));
     } else M.sceneTag.replaceChildren(ic('image'), h('span', null, T.sceneName()));
-    M.sceneTag.hidden = !gm && !list.length && cur === 'main' && !T.state().sceneName;
+    M.sceneTag.hidden = !gm && !noScene && !list.length && cur === 'main' && !T.state().sceneName;
   }
   // o Mestre escolhe a cena que está vendo e editando (névoa, escuridão, paredes, neblina, mapa). Não muda o que os jogadores veem.
   T.viewScene = (id) => {
@@ -828,12 +867,15 @@ function mount(root, api) {
     renderInit();
     renderDock();
   };
-  // quem está em cada cena: { cenaId: [uids] } (jogadores que o Mestre separou; os outros seguem a cena ativa)
-  T.viewersOf = (sc) => Object.entries(T.state().sees || {}).filter(([, v]) => v === sc && scOk(v)).map(([u]) => u);
+  T.sceneNameOf = (id) => (id === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(id)?.name || 'Cena');
+  // jogadores escolhidos para ver a cena (vazio: todos)
+    T.viewersText = (id) => {
+    const to = T.sceneTo(id);
+    return !to.length ? 'todos os jogadores' : to[0] === '-' ? 'ninguém' : to.map(T.userName).join(', ');
+  };
   T.sceneLabel = (id) => {
-    const nm = id === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(id)?.name || 'Cena';
-    const n = T.viewersOf(id).length;
-    return nm + (id === T.activeId() ? ' · ativa' : '') + (n ? ` · ${n} jogador${n > 1 ? 'es' : ''}` : '');
+    const to = T.sceneTo(id);
+    return T.sceneNameOf(id) + (T.isOpen(id) ? ' · aberta' : ' · fechada') + (to.length && T.isOpen(id) ? (to[0] === '-' ? ' · ninguém' : ` · ${to.length} jogador${to.length > 1 ? 'es' : ''}`) : '');
   };
   // seletor da cena que recebe as mudanças do menu (vale para tudo o que se aplica à cena inteira)
   T.sceneSelect = () => {
@@ -845,8 +887,8 @@ function mount(root, api) {
       h('div', 'rt-row',
         h('select', { class: 'rt-sel', title: 'Escolha em qual cena as mudanças valem', onchange: (e) => T.viewScene(e.target.value) },
           ids.map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id)))),
-        cur !== T.activeId() && btn('rt-chip', 'play', 'Mostrar para todos', () => T.switchScene(cur), 'Torna esta a cena ativa: quem não foi separado passa a vê-la')),
-      cur !== T.activeId() && h('small', 'muted', 'Você está vendo uma cena que nem todos veem.'));
+        !T.isOpen(cur) && btn('rt-chip', 'play', 'Abrir', () => T.openScene(cur, true), 'Abrir esta cena para os jogadores')),
+      !T.isOpen(cur) && h('small', 'muted', 'Esta cena está fechada: os jogadores não a veem.'));
   };
   function syncPlayerView() {
     if (!M) return;
@@ -1486,7 +1528,7 @@ function mount(root, api) {
       for (const inf of mine) if (!ord.some((o) => o.t === inf.id)) kids.push(btn('rt-btn primary pulse', 'dices', 'Rolar iniciativa', () => T.rollInit(inf)));
       const curInf = T.info(api.get(T.curTok()));
       if (curInf && !gm && T.canCtl(curInf.tok)) kids.push(btn('rt-btn primary', 'check', 'Encerrar meu turno', () => api.send({ t: 'endturn', tok: curInf.id })));
-      if (gm) kids.push(btn('rt-btn ghost', 'pencil', 'Ordem', T.orderDialog, 'Mudar a ordem da iniciativa, incluir ou tirar alguém'), btn('rt-btn primary', 'skip-forward', 'Próximo turno', T.nextTurn), btn('rt-btn ghost', 'x', 'Encerrar', T.endCombat));
+      if (gm) kids.push(h('div', 'rt-init-act', btn('rt-btn ghost', 'pencil', 'Ordem', T.orderDialog, 'Mudar a ordem da iniciativa, incluir ou tirar alguém'), btn('rt-btn primary', 'skip-forward', 'Próximo turno', T.nextTurn), btn('rt-btn ghost danger', 'x', 'Encerrar', T.endCombat, 'Encerrar o combate')));
     }
     M.init.replaceChildren(...kids);
   }

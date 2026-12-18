@@ -322,41 +322,69 @@ export function installExtras(T) {
   }
 
   // ------------------------------------------------------------ cenas
+  // leva um personagem (token) para a cena "dest": se o personagem já está lá, só tira o duplicado
+  const moveTok = (t, dest) => {
+    const m = (dest === 'main' ? T.state().map : api.get(dest)?.map) || {};
+    const cols = m.cols || 30, rows = m.rows || 20;
+    if (T.recs('rpgk').some((x) => (x.sc || 'main') === dest && x.cid === t.cid)) return api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true });
+    const sz = t.sz || 1;
+    const spot = T.findFree(R.clamp(t.x, 0, cols - sz), R.clamp(t.y, 0, rows - sz), sz, t.id, dest) || { x: 0, y: 0 };
+    api.put({ ...t, sc: dest, ...spot });
+  };
+  // o jogador não pode ficar com o personagem numa cena que ele não vê: vai para a primeira que ele vê
+  T.fixTokens = (uid) => {
+    const vis = T.visibleScenes(uid);
+    if (!vis.length) return;
+    const a = T.activeId();
+    const dest = vis.includes(a) ? a : vis[0];
+    for (const t of T.recs('rpgk').filter((x) => x.uid === uid && x.cid && !vis.includes(x.sc || 'main'))) moveTok(t, dest);
+  };
+  // abrir ou fechar uma cena para os jogadores
+  T.openScene = (id, on) => {
+    if (!gm()) return;
+    if (id === 'main') T.putState({ mopen: !!on });
+    else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, open: !!on }); }
+    setTimeout(() => { for (const p of T.playerList()) T.fixTokens(p.uid); T.refreshScene?.(); T.renderTab?.(); }, 80);
+  };
+  // abre ou fecha e escolhe quem vê (uids; todos os jogadores marcados = todos, inclusive quem entrar depois)
+  T.setScene = (id, { open, uids }) => {
+    if (!gm()) return;
+    const pl = T.playerList().map((p) => p.uid);
+    const all = pl.every((u) => uids.includes(u));
+    const to = all ? [] : uids.length ? uids.filter((u) => pl.includes(u)) : ['-'];
+    const before = new Set(T.isOpen(id) ? (T.sceneTo(id).length ? T.sceneTo(id) : pl) : []);
+    if (id === 'main') T.putState({ mopen: !!open, mto: to });
+    else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, open: !!open, to }); }
+    setTimeout(() => {
+      // quem foi posto de propósito nesta cena (e antes não via) leva o personagem junto
+      if (open && !all && S.bring !== false) for (const u of uids) if (!before.has(u)) for (const t of T.recs('rpgk').filter((x) => x.uid === u && x.cid && (x.sc || 'main') !== id)) moveTok(t, id);
+      for (const p of T.playerList()) T.fixTokens(p.uid);
+      T.refreshScene?.();
+      T.renderTab?.();
+    }, 80);
+  };
+  // "Só esta": abre a cena para todos, fecha as outras e leva os personagens para ela
   T.switchScene = (id) => {
     if (!gm()) return;
     const target = id === 'main' ? null : api.get(id);
     if (id !== 'main' && !(target && target.k === 'rpgn' && T.cpOf(target) === S.cp)) return;
     const from = T.activeId();
-    if (id === from) {
+    if (id === from && T.isOpen(id) && !T.sceneTo(id).length && !T.scenes().some((x) => x.id !== id && T.isOpen(x.id)) && (id === 'main' || !T.isOpen('main'))) {
       if (S.gmSc) { S.gmSc = ''; T.refreshScene?.(); }
       return;
     }
-    if (T.state().combat?.on) {
+    if (T.state().combat?.on && id !== from) {
       api.toast('Encerre o combate antes de trocar de cena');
       return T.renderTab();
     }
-    const m = (target ? target.map : T.state().map) || {};
-    const cols = m.cols || 30, rows = m.rows || 20;
-    const sees = T.state().sees || {};
-    if (S.bring !== false) {
-      const dest = T.recs('rpgk').filter((x) => (x.sc || 'main') === id);
-      // leva os personagens de quem segue a cena ativa; quem o Mestre separou fica na cena dele
-      for (const t of T.tokensIn(from).filter((x) => x.cid && !(x.uid && sees[x.uid]))) {
-        // o personagem já está na cena de destino: fica o que já estava lá, não cria outro
-        if (dest.some((x) => x.cid === t.cid)) {
-          api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true });
-          continue;
-        }
-        const sz = t.sz || 1;
-        const spot = T.findFree(R.clamp(t.x, 0, cols - sz), R.clamp(t.y, 0, rows - sz), sz, t.id, id) || { x: 0, y: 0 };
-        api.put({ ...t, sc: id, ...spot });
-      }
-    }
+    if (S.bring !== false) for (const t of T.recs('rpgk').filter((x) => x.cid && (x.sc || 'main') !== id)) moveTok(t, id);
+    // as outras fecham
+    for (const sc of T.scenes()) if (sc.id !== id && (T.isOpen(sc.id) || sc.open != null)) api.put({ ...sc, open: false });
+    if (target) api.put({ ...target, open: true, to: [] });
     S.gmSc = '';
-    const keep = Object.fromEntries(Object.entries(sees).filter(([, v]) => v !== id));
-    T.putState({ sc: id, sees: keep });
+    T.putState({ sc: id, mopen: id === 'main', mto: id === 'main' ? [] : T.state().mto || [], sees: {} });
     T.refreshScene?.();
-    api.toast('Cena: ' + (target?.name || T.state().sceneName || 'Cena inicial'));
+    api.toast('Só esta cena está aberta: ' + (target?.name || T.state().sceneName || 'Cena inicial'));
   };
   // jogadores da campanha (um por usuário, com o nome do personagem)
   T.playerList = () => {
@@ -364,56 +392,23 @@ export function installExtras(T) {
     for (const c of T.chars()) if (c.uid && !T.isGmUid(c.uid) && !seen.has(c.uid)) seen.set(c.uid, `${c.d.name || 'Agente'} · ${T.userName(c.uid)}`);
     return [...seen].map(([uid, label]) => ({ uid, label }));
   };
-  // põe os jogadores "uids" para ver a cena "id" (quem sai dela volta para a cena ativa) e leva os tokens deles junto
-  T.setViewers = (id, uids) => {
-    if (!gm()) return;
-    const act = T.activeId();
-    const sees = { ...(T.state().sees || {}) };
-    const where = (u) => (sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act);
-    const changed = [];
-    for (const p of T.playerList()) {
-      const was = where(p.uid) === id;
-      const now = uids.includes(p.uid);
-      if (now === was) continue;
-      if (now) { if (id === act) delete sees[p.uid]; else sees[p.uid] = id; changed.push(p.uid); }
-      else if (id !== act) { delete sees[p.uid]; changed.push(p.uid); }
-    }
-    if (!changed.length) return;
-    T.putState({ sees });
-    for (const u of changed) {
-      const dest = sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act;
-      const m = (dest === 'main' ? T.state().map : api.get(dest)?.map) || {};
-      const cols = m.cols || 30, rows = m.rows || 20;
-      const there = T.recs('rpgk').filter((x) => (x.sc || 'main') === dest);
-      for (const t of T.recs('rpgk').filter((x) => x.uid === u && x.cid && (x.sc || 'main') !== dest)) {
-        if (there.some((x) => x.cid === t.cid)) { api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true }); continue; }
-        const sz = t.sz || 1;
-        const spot = T.findFree(R.clamp(t.x, 0, cols - sz), R.clamp(t.y, 0, rows - sz), sz, t.id, dest) || { x: 0, y: 0 };
-        api.put({ ...t, sc: dest, ...spot });
-      }
-    }
-    T.refreshScene?.();
-  };
   T.viewersDialog = (id) => {
-    const name = id === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(id)?.name || 'Cena';
-    const act = T.activeId();
+    const name = T.sceneNameOf(id);
     const pl = T.playerList();
-    const sees = T.state().sees || {};
-    const here = (u) => (sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act) === id;
-    const pick = new Set(pl.filter((p) => here(p.uid)).map((p) => p.uid));
-    const sceneOf = (u) => { const w = sees[u] && (sees[u] === 'main' || api.get(sees[u])) ? sees[u] : act; return w === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(w)?.name || 'Cena'; };
+    const cur = T.sceneTo(id);
+    const pick = new Set(pl.filter((p) => !cur.length || cur.includes(p.uid)).map((p) => p.uid));
+    let open = T.isOpen(id);
     const box = h('div', 'rt-wiz rt-viewers',
-      note(id === act ? 'Esta é a cena ativa: todo mundo que você não separou vê ela. Marque para trazer um jogador de volta.' : 'Quem estiver marcado vê só esta cena, e o personagem dele vai para ela. Quem você desmarcar volta para a cena ativa.'),
-      pl.length ? h('div', 'rt-viewlist', pl.map((p) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: pick.has(p.uid), onchange: (e) => (e.target.checked ? pick.add(p.uid) : pick.delete(p.uid)) }), h('span', null, p.label), !here(p.uid) && h('small', 'muted', ` (agora em ${sceneOf(p.uid)})`)))) : h('p', 'muted', 'Nenhum jogador com ficha nesta campanha ainda.'),
-      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => { T.setViewers(id, [...pick]); m.close(); T.renderTab(); }), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close())));
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: open, onchange: (e) => (open = e.target.checked) }), h('b', null, 'Cena aberta'), h('small', 'muted', ' (fechada, ninguém além de você a vê)')),
+      note('Marque quais jogadores veem esta cena. Dá para deixar várias cenas abertas ao mesmo tempo, cada uma para um grupo. Quem foi posto nesta cena agora leva o personagem junto.'),
+      pl.length ? h('div', 'rt-viewlist', pl.map((p) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: pick.has(p.uid), onchange: (e) => (e.target.checked ? pick.add(p.uid) : pick.delete(p.uid)) }), h('span', null, p.label)))) : h('div', 'muted', 'Ainda não há jogadores com personagem nesta campanha.'),
+      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => { T.setScene(id, { open, uids: [...pick] }); m.close(); }), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close())));
     const m = T.modal(`Quem vê: ${name}`, box);
   };
   async function deleteScene(sc) {
     if (!(await window.askConfirm(`Apagar a cena "${sc.name}"?\n\nOs monstros e tokens dela também somem.`, { ok: 'Apagar', danger: true }))) return;
     if (S.gmSc === sc.id) S.gmSc = '';
-    const sees = Object.fromEntries(Object.entries(T.state().sees || {}).filter(([, v]) => v !== sc.id));
-    if (T.activeId() === sc.id) T.putState({ sc: 'main', sees });
-    else if (Object.keys(sees).length !== Object.keys(T.state().sees || {}).length) T.putState({ sees });
+    if (T.activeId() === sc.id) T.putState({ sc: 'main', mopen: true, sees: {} });
     for (const t of T.recs('rpgk')) if (t.sc === sc.id) api.put({ k: 'rpgk', id: t.id, del: true });
     api.put({ k: 'rpgn', id: sc.id, del: true });
     T.renderTab();
@@ -643,22 +638,25 @@ export function installExtras(T) {
       input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
       input.focus();
     };
-    const row = (id, name, onRename, onDelete) =>
-      h('div', 'rt-scrow' + (id === cur ? ' on' : ''),
-        h('b', null, name), id === cur && h('span', 'rt-tag ok', 'ativa'), id === T.scId() && h('span', 'rt-tag', 'você vê'),
-        T.viewersOf(id).length ? h('span', 'muted', T.viewersOf(id).map(T.userName).join(', ')) : null,
+    const row = (id, name, onRename, onDelete) => {
+      const open = T.isOpen(id);
+      return h('div', 'rt-scrow' + (open ? ' on' : ''),
+        h('b', null, name), h('span', 'rt-tag' + (open ? ' ok' : ''), open ? 'aberta' : 'fechada'), id === T.scId() && h('span', 'rt-tag', 'você vê'),
+        open ? h('span', 'muted', 'vê: ' + T.viewersText(id)) : null,
         h('span', 'grow'),
-        btn('rt-chip', 'users', 'Quem vê', () => T.viewersDialog(id), 'Escolher quais jogadores veem esta cena (os outros seguem a cena ativa)'),
+        btn('rt-chip', open ? 'eye-off' : 'eye', open ? 'Fechar' : 'Abrir', () => T.openScene(id, !open), open ? 'Fechar a cena: os jogadores deixam de vê-la' : 'Abrir a cena para os jogadores que podem vê-la'),
+        btn('rt-chip', 'users', 'Quem vê', () => T.viewersDialog(id), 'Abrir ou fechar e escolher quais jogadores veem esta cena'),
         id !== T.scId() && btn('rt-chip', 'eye', 'Ver', () => { T.viewScene(id); T.renderTab(); }, 'Olhar e editar esta cena sem mudar o que os jogadores veem'),
-        id !== cur && btn('rt-chip', 'play', 'Ativar', () => T.switchScene(id), 'Mostrar esta cena para todos'),
+        btn('rt-chip', 'play', 'Só esta', () => T.switchScene(id), 'Abrir só esta cena para todos, fechar as outras e levar os personagens para cá'),
         btn('rt-chip', 'pencil', null, onRename, 'Renomear'),
         onDelete && btn('rt-chip danger', 'x', null, onDelete, 'Apagar a cena'));
-    const create = (open) => {
+    };
+    const create = (view) => {
       const name = newName.trim().slice(0, 60) || `Cena ${scenes.length + 2}`;
       const id = 'rpgn:' + R.rid(10);
-      api.put({ k: 'rpgn', id, cp: S.cp, name, ord: (scenes.at(-1)?.ord || 0) + 1, map: { cols: 30, rows: 20 }, fog: {} });
-      if (open) T.switchScene(id);
-      T.renderTab();
+      api.put({ k: 'rpgn', id, cp: S.cp, name, ord: (scenes.at(-1)?.ord || 0) + 1, map: { cols: 30, rows: 20 }, fog: {}, open: false, to: [] });
+      if (view) setTimeout(() => { T.viewScene(id); T.renderTab(); }, 60);
+      else T.renderTab();
     };
     return h('section', 'rt-sec', h('h3', null, 'Cenas e mapa'),
       h('div', 'rt-sclist',
@@ -666,10 +664,10 @@ export function installExtras(T) {
         scenes.map((sc) => row(sc.id, sc.name, () => rename(sc.name, (v) => api.put({ ...sc, name: v })), () => deleteScene(sc)))),
       h('div', 'rt-row',
         h('input', { class: 'rt-in grow', placeholder: 'Nova cena (ex.: Taverna, Masmorra)', maxLength: 60, oninput: (e) => (newName = e.target.value), onkeydown: (e) => e.key === 'Enter' && create(true) }),
-        btn('rt-btn primary', 'plus', 'Criar e abrir', () => create(true)), btn('rt-btn ghost', 'plus', 'Só criar', () => create(false))),
-      h('label', 'rt-check', h('input', { type: 'checkbox', checked: S.bring !== false, onchange: (e) => (S.bring = e.target.checked) }), 'Ao trocar de cena, levar os personagens dos jogadores junto'),
-      note('Quem não foi separado vê a cena ativa. Com "Quem vê" você coloca jogadores em outra cena ao mesmo tempo, por exemplo quando o grupo se divide. "Ver" só muda o que você está olhando e editando.'),
-      h('h4', null, T.scId() === T.activeId() ? 'Mapa da cena ativa' : 'Mapa da cena que você está vendo'),
+        btn('rt-btn primary', 'plus', 'Criar e ver', () => create(true)), btn('rt-btn ghost', 'plus', 'Só criar', () => create(false))),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: S.bring !== false, onchange: (e) => (S.bring = e.target.checked) }), 'Ao usar "Só esta" ou pôr jogadores numa cena, levar os personagens junto'),
+      note('Várias cenas podem ficar abertas ao mesmo tempo. Em "Quem vê" você escolhe os jogadores de cada uma (por exemplo, quando o grupo se divide); quem vê mais de uma troca entre elas no seletor da mesa. Cena fechada só você vê. "Ver" muda o que você olha e edita, sem mudar nada para os jogadores.'),
+      h('h4', null, 'Mapa da cena que você está vendo'),
       h('div', 'rt-row', btn('rt-btn primary', 'image', map.img ? 'Trocar imagem do mapa' : 'Escolher imagem do mapa', () => T.pickMapImage()), map.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { T.putMap({ img: '' }); T.renderTab(); })),
       h('div', 'rt-row',
         h('label', 'rt-f inline', h('span', null, 'Colunas'), h('input', { class: 'rt-in sm', type: 'number', min: 5, max: 80, value: map.cols || 30, onchange: (e) => T.putMap({ cols: R.clamp(R.int(e.target.value, 30), 5, 80) }) })),
