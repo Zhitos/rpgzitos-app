@@ -732,6 +732,7 @@ function mount(root, api) {
   };
   function renderTab() {
     S.dirty = false;
+    if (S.lobby || !S.cp) delete root.dataset.sys; // a lista de mesas usa o fundo do próprio app, nunca o de um sistema
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
@@ -1104,6 +1105,7 @@ function mount(root, api) {
       M.fogBtn?.classList.remove('on');
     }
     if (S.gmPanel === 'build') S.tool = 'wall';
+    else if (S.tool === 'wall') S.tool = ''; // fechou o painel: o pincel de paredes desliga junto
     syncGmBtns();
     renderFogPanel();
   }

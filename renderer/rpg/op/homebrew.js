@@ -161,8 +161,17 @@ export function installHomebrew(T, hooks, V) {
         v.atk ||= []; v.hab ||= []; v.per ||= []; v.at ||= { agi: 1, for: 1, int: 1, pre: 1, vig: 1 };
         v.pp ||= ['', ''];
         body = [
-          h('div', 'op-row2', fld('Nome', txt(v, 'n', 'Nome da criatura', 60), 'grow'), fld('VD', numb(v, 'vd', 0, 999)), fld('Elemento', elSel(v, 'el')), fld('Tamanho', h('select', { class: 'rt-sel', onchange: (e) => (v.tam = e.target.value) }, TAMS.map((x) => h('option', { value: x, selected: v.tam === x }, x))))),
-          h('div', 'op-grid3', fld('Tipo', txt(v, 'tipo', 'Criatura, Pessoa, Animal…', 30)), fld('Elementos secundários', h('input', { class: 'rt-in', value: (v.el2 || []).map((e) => O.ELEM[e]?.n || e).join(', '), placeholder: 'Ex.: Morte, Energia', oninput: (e) => (v.el2 = e.target.value.split(',').map((s) => Object.entries(O.ELEM).find(([, x]) => O.norm(x.n) === O.norm(s.trim()))?.[0]).filter(Boolean)) })), fld('Sentidos', txt(v, 'sent', 'Visão no escuro', 120))),
+          h('div', 'op-row2', fld('Nome', txt(v, 'n', 'Nome da criatura', 60), 'grow'), fld('VD', numb(v, 'vd', 0, 999)), fld('Tamanho', h('select', { class: 'rt-sel', onchange: (e) => (v.tam = e.target.value) }, TAMS.map((x) => h('option', { value: x, selected: v.tam === x }, x))))),
+          fld('Elementos (o primeiro marcado é o principal e define o banner)', h('div', 'op-chips', Object.entries(O.ELEM).map(([id, e]) => {
+            const all = [v.el, ...(v.el2 || [])].filter((x) => O.ELEM[x]), at = all.indexOf(id);
+            return h('button', { type: 'button', class: 'rt-chip' + (at >= 0 ? ' on' : ''), title: at === 0 ? 'Elemento principal' : at > 0 ? 'Elemento secundário' : 'Adicionar', onclick: () => {
+              const old = v.el, nx = at >= 0 ? all.filter((x) => x !== id) : [...all, id].slice(0, 5);
+              v.el = nx[0] || ''; v.el2 = nx.slice(1);
+              if (v.el !== old) delete v.bn;
+              draw();
+            } }, (at === 0 ? '★ ' : '') + e.n);
+          }))),
+          h('div', 'op-grid3', fld('Tipo', txt(v, 'tipo', 'Criatura, Pessoa, Animal…', 30)), fld('Sentidos', txt(v, 'sent', 'Visão no escuro', 120))),
           ...origin(),
           h('span', 'op-sub', 'Descrição'),
           area(v, 'x', 'Quem é, como age, de onde vem…', 6000, 5),

@@ -3277,3 +3277,7 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 .op-cond.rm { display: inline-flex; align-items: center; gap: 4px; }
 .op-cond .op-cond-x { border: 0; background: none; padding: 0 0 0 2px; font: inherit; font-weight: 800; color: inherit; cursor: pointer; opacity: .7; }
 .op-cond .op-cond-x:hover { opacity: 1; }
+
+/* 1.6.3: a lista de mesas fica com o fundo do próprio app (sem o sangue da Ordem Paranormal) */
+.rt[data-tab="lobby"] { background: none !important; }
+.rt[data-tab="lobby"]::before { display: none !important; }

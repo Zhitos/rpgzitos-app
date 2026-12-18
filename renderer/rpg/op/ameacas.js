@@ -23,6 +23,8 @@ export function cleanThreat(m) {
     hab: (m?.hab || []).slice(0, 10).map((x) => ({ n: cut(x?.n, 40), t: cut(x?.t, 14), x: cut(x?.x, 500) })).filter((x) => x.n),
   };
   o.mach = Math.floor(o.pv / 2);
+  const el2 = (Array.isArray(m?.el2) ? m.el2 : []).filter((e, i, ar) => O.ELEM[e] && e !== o.el && ar.indexOf(e) === i).slice(0, 4);
+  if (el2.length) o.el2 = el2;
   if (m?.from) o.from = cut(m.from, 40);
   // a cópia de uma ameaça do livro mantém a imagem e o banner especial
   if (O.assetImg(m?.img)) o.img = m.img;
@@ -104,7 +106,7 @@ export function installAmeacas(T, hooks, V, U) {
   // ---------------------------------------------------------- ficha de ameaça (formulário)
   // m: ameaça de partida (do livro, da mesa ou nula); rec: o registro, se já é da mesa (editar); senão cria uma cópia nova
   hooks.editThreat = (m, rec = null) => {
-    const base = m ? JSON.parse(JSON.stringify(cleanThreat(m))) : cleanThreat({ n: '', vd: 20, el: 'sangue', def: 15, pv: 40, atk: [{ n: 'Ataque', t: 'cc', a: [2, 8], d: '2d6+4', tp: 'Impacto' }], at: { agi: 2, for: 2, int: 1, pre: 1, vig: 2 }, fort: [2, 5], ref: [2, 5], von: [1, 0] });
+    const base = m ? JSON.parse(JSON.stringify(cleanThreat(m))) : cleanThreat({ n: '', vd: 20, el: '', def: 15, pv: 40, atk: [{ n: 'Ataque', t: 'cc', a: [2, 8], d: '2d6+4', tp: 'Impacto' }], at: { agi: 2, for: 2, int: 1, pre: 1, vig: 2 }, fort: [2, 5], ref: [2, 5], von: [1, 0] });
     const v = base;
     if (!rec && m) {
       v.from = m.n;
@@ -152,7 +154,16 @@ export function installAmeacas(T, hooks, V, U) {
           !rec && h('select', { class: 'rt-sel', onchange: (e) => { const b = (T.D._ab || T.D.ameacas).find((x) => x.id === e.target.value); if (b) { const keep = v.n; Object.assign(v, JSON.parse(JSON.stringify(cleanThreat(b))), { from: b.n, n: keep || `${b.n} (mesa)`.slice(0, 40) }); draw(); } } },
             h('option', { value: '' }, 'Partir de uma ameaça do livro…'), (T.D._ab || T.D.ameacas).map((x) => h('option', { value: x.id }, `${x.n} (VD ${x.vd})`))),
           imgBox(),
-          h('div', 'op-row2', fld('Nome', txt(v, 'n', 'Ex.: Zumbi de Sangue', 40), 'grow'), fld('VD', numb(v, 'vd', { min: 1, max: 999 })), fld('Elemento', h('select', { class: 'rt-sel', onchange: (e) => { v.el = e.target.value; delete v.bn; draw(); } }, h('option', { value: '' }, 'Nenhum'), Object.entries(O.ELEM).map(([id, e]) => h('option', { value: id, selected: v.el === id }, e.n)))), fld('Tamanho', h('select', { class: 'rt-sel', onchange: (e) => (v.tam = e.target.value) }, TAMS.map((x) => h('option', { value: x, selected: v.tam === x }, x))))),
+          h('div', 'op-row2', fld('Nome', txt(v, 'n', 'Ex.: Zumbi de Sangue', 40), 'grow'), fld('VD', numb(v, 'vd', { min: 1, max: 999 })), fld('Tamanho', h('select', { class: 'rt-sel', onchange: (e) => (v.tam = e.target.value) }, TAMS.map((x) => h('option', { value: x, selected: v.tam === x }, x))))),
+          fld('Elementos (o primeiro marcado é o principal e define o banner)', h('div', 'op-chips', Object.entries(O.ELEM).map(([id, e]) => {
+            const all = [v.el, ...(v.el2 || [])].filter((x) => O.ELEM[x]), at = all.indexOf(id);
+            return h('button', { type: 'button', class: 'rt-chip' + (at >= 0 ? ' on' : ''), title: at === 0 ? 'Elemento principal' : at > 0 ? 'Elemento secundário' : 'Adicionar', onclick: () => {
+              const old = v.el, nx = at >= 0 ? all.filter((x) => x !== id) : [...all, id].slice(0, 5);
+              v.el = nx[0] || ''; v.el2 = nx.slice(1);
+              if (v.el !== old) delete v.bn;
+              draw();
+            } }, (at === 0 ? '★ ' : '') + e.n);
+          }))),
           h('div', 'op-grid4', fld('Defesa', numb(v, 'def', { max: 99 })), fld('PV', numb(v, 'pv', { min: 1, max: 9999, on: () => { v.mach = Math.floor(v.pv / 2); machEl.textContent = v.mach; } })), fld('Machucado (metade)', machEl), fld('Deslocamento (m)', h('input', { class: 'rt-in', type: 'number', min: 0, max: 60, value: O.int(/\d+/.exec(v.desl)?.[0], 9), oninput: (e) => (v.desl = `${O.clamp(+e.target.value || 0, 0, 60)}m`) }))),
           h('span', 'op-sub', 'Atributos'),
           h('div', 'op-grid5', O.AT.map((a) => { const k = { a: 'agi', f: 'for', i: 'int', p: 'pre', v: 'vig' }[a.id]; return fld(a.s, numb(v.at, k, { min: 0, max: 9 })); })),

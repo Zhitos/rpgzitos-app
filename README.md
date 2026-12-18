@@ -111,6 +111,8 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   em **Quem vê**, quais jogadores enxergam cada uma (o personagem de quem é incluído vai junto). Quem tem mais de uma cena aberta troca
   entre elas por um seletor; sem nenhuma cena aberta o jogador vê um aviso. **Só esta** abre uma cena para todos e fecha as outras.
   O Mestre escolhe a cena que está editando (seletor na mesa e no menu do ambiente): névoa, escuridão, paredes e mapa valem para ela.
+- **Criatura com vários elementos**: no formulário da criatura (da mesa e do Homebrew) você marca quantos elementos quiser; o primeiro marcado (★) é o principal e define o banner.
+- **Paredes e objetos**: o pincel tem **Ligado/Desligado** e desliga sozinho ao fechar o painel, para não pôr mais nada sem querer.
 - **Ficha de Ordem Paranormal**: PV/PE/SAN atuais ficam visíveis em qualquer tema; condições saem com o **×**; o limite de atributo é 5;
   só o Mestre sobe ou desce **NEX/estágio** (− e + na ficha e na aba Mestre). O botão **Encerrar** do combate quebra linha no celular.
 - **Névoa de guerra**: igual à membrana, o Mestre escolhe **"Mapa todo"** (tudo coberto, ele revela) ou **"Só onde eu pintar"** (mapa limpo, ele cobre com o pincel só onde quiser). Pincel de 1, 3 ou 5 quadrados; ao ligar a névoa o pincel já fica ativo. Opcionalmente os personagens

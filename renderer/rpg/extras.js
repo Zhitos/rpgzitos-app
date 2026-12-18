@@ -725,9 +725,11 @@ export function installExtras(T) {
     const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
     const count = (m) => m.reduce((n, v) => n + (v ? 1 : 0), 0);
     return h('div', 'rt-fogctl rt-buildctl',
+      h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['wall', 'Ligado'], ['', 'Desligado (só mover o mapa)']], S.tool === 'wall' ? 'wall' : '', (v) => { S.tool = v; T.renderFogPanel(); })),
+      S.tool !== 'wall' && note('Pincel desligado: o mapa não recebe mais paredes nem objetos. Escolha "Parede", "Objeto" ou "Apagar" (ou "Ligado") para voltar a pôr.'),
       h('div', 'rt-fld', h('label', null, 'O que pôr'), seg([['w', 'Parede'], ['o', 'Objeto'], ['erase', 'Apagar']], S.blkMode || 'w', (v) => { S.blkMode = v; S.tool = 'wall'; T.renderFogPanel(); })),
       h('div', 'rt-row', h('label', null, 'Pincel (quadrados)'), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      note('Arraste no mapa para pôr. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam nem param nele.'),
+      S.tool === 'wall' && note('Arraste no mapa para pôr. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam nem param nele.'),
       note({ w: 'Parede: bloqueia a passagem, a visão e a luz. Quando é revelada ou iluminada, ela aparece, mas não mostra o que tem atrás, mesmo dentro do raio de visão dos personagens.', o: 'Objeto: bloqueia a passagem, mas a visão e a luz passam por cima dele.', erase: 'Apagar: tira a parede ou o objeto dos quadrados que você pintar.' }[S.blkMode || 'w']),
       h('div', 'rt-row', h('span', 'muted', `${count(bc.w)} parede(s) · ${count(bc.o)} objeto(s) nesta cena`),
         (bc.any) && btn('rt-chip danger', 'trash-2', 'Apagar tudo', async () => { if (await window.askConfirm('Apagar todas as paredes e objetos desta cena?', { ok: 'Apagar tudo', danger: true })) T.putBlk(new Uint8Array(bc.cols * bc.rows), new Uint8Array(bc.cols * bc.rows)); })));

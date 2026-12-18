@@ -107,7 +107,7 @@ export function makeViews(T) {
     const b = O.threatBanner(m);
     return h('div', { class: 'op-thbanner', style: { '--bc': b.c, backgroundImage: `url(${b.img})` } },
       V.threatPic(m, 'op-thbanner-pic', true),
-      h('div', 'op-thbanner-t', h('b', null, m.n), h('span', null, [`VD ${m.vd}`, O.ELEM[m.el]?.n, m.rel ? 'Relíquia' : m.tipo, m.tam].filter(Boolean).join(' · '))));
+      h('div', 'op-thbanner-t', h('b', null, m.n), h('span', null, [`VD ${m.vd}`, [m.el, ...(m.el2 || [])].map((e) => O.ELEM[e]?.n).filter(Boolean).join(' / '), m.rel ? 'Relíquia' : m.tipo, m.tam].filter(Boolean).join(' · '))));
   };
   V.ameaca = (m, { full = true } = {}) =>
     h('div', 'rt-entry op-entry op-threat',
