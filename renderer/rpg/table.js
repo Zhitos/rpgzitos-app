@@ -151,8 +151,10 @@ function mount(root, api) {
     const m = T.map();
     const cols = m.cols || 30, rows = m.rows || 20;
     const f = mistClean(T.mistRaw());
+    if (!T.mistOk()) f.on = false; // a membrana é coisa do Ordem Paranormal: nos outros sistemas ela nunca aparece
     return (mcCache = { ...f, cols, rows, n: mistLoad(f, cols, rows) });
   };
+  T.mistOk = () => !!T.sysx;
   T.putMistMask = (n) => T.putMist(mistPack(T.mistRaw(), T.mistCtx().cols, n));
   // regras do estado da membrana para quem está dentro dela (só campanhas com sistema, e só se o Mestre deixou as regras ligadas)
   // kind: 'rit' (rituais) ou 'cri' (outros efeitos, como o reforço das criaturas); sem kind vale se algum estiver ligado
@@ -163,7 +165,7 @@ function mount(root, api) {
     if (!mistCovers(mc, inf?.tok || inf)) return null;
     return { lvl: mc.lvl, ...MEMB[mc.lvl] };
   };
-  T.mistIn = (tok) => T.mistCtx().lvl > 0 && mistCovers(T.mistCtx(), tok);
+  T.mistIn = (tok) => T.mistCtx().on && T.mistCtx().lvl > 0 && mistCovers(T.mistCtx(), tok);
   T.putMasks = (b, m, k) => { const fc = T.fogCtx(); T.putFog(fogPack(T.fogRaw(), fc.cols, b, m, k || (fc.area === 'paint' ? fc.k : null))); };
   // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
   T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
@@ -538,6 +540,7 @@ function mount(root, api) {
     T.gmDirty();
     T.sys = systemOf(cp.sys);
     T.sysx = T.sys.id === 'op' ? opHooks : null;
+    T.fogDirty();
     root.dataset.sys = T.sys.id;
     T.D = null;
     api.setCp(id);
@@ -561,6 +564,7 @@ function mount(root, api) {
     S.picked = true; // quem abriu o lobo de propósito não volta sozinho para a última campanha
     T.sys = null;
     T.sysx = null;
+    T.fogDirty();
     delete root.dataset.sys;
     T.D = null;
     renderTop();
@@ -826,6 +830,7 @@ function mount(root, api) {
     S.env = !S.env;
     if (S.env) {
       if (S.tool !== 'fog' && S.tool !== 'mist') S.tool = T.fogCtx().on ? 'fog' : T.mistCtx().on ? 'mist' : '';
+      if (S.tool === 'mist' && !T.mistOk()) S.tool = '';
       M.rulerBtn.classList.remove('on');
     } else if (S.tool === 'fog' || S.tool === 'mist') S.tool = '';
     M.fogBtn.classList.toggle('on', !!S.env);
@@ -860,10 +865,10 @@ function mount(root, api) {
     M.fogPanel.replaceChildren(
       h('div', 'rt-env-h', h('b', null, ic('cloud-fog'), 'Ambiente do mapa'), h('span', 'grow'), btn('rt-link', null, S.envMin ? 'Abrir' : 'Recolher', () => { S.envMin = !S.envMin; renderFogPanel(); }), btn('rt-link', null, 'Fechar', toggleEnv)),
       ...(S.envMin
-        ? [h('div', 'rt-env-sum', h('span', { class: 'rt-tag' + (T.fogCtx().on ? ' ok' : '') }, T.fogCtx().on ? 'Névoa ligada' : 'Névoa desligada'), h('span', { class: 'rt-tag' + (T.mistCtx().on ? ' ok' : '') }, T.mistCtx().on ? 'Neblina ligada' : 'Neblina desligada'), painting && h('span', 'muted', painting))]
+        ? [h('div', 'rt-env-sum', h('span', { class: 'rt-tag' + (T.fogCtx().on ? ' ok' : '') }, T.fogCtx().on ? 'Névoa ligada' : 'Névoa desligada'), T.mistOk() && h('span', { class: 'rt-tag' + (T.mistCtx().on ? ' ok' : '') }, T.mistCtx().on ? 'Neblina ligada' : 'Neblina desligada'), painting && h('span', 'muted', painting))]
         : [
           envCard('fog', 'eye-off', 'Névoa de guerra', T.fogCtx().on, () => T.fogControls(true)),
-          envCard('mist', 'cloud-fog', 'Neblina paranormal', T.mistCtx().on, () => T.mistControls(true))]));
+          T.mistOk() && envCard('mist', 'cloud-fog', 'Neblina paranormal', T.mistCtx().on, () => T.mistControls(true))]));
     M.fogPanel.scrollTop = keep;
   }
   T.renderFogPanel = renderFogPanel;

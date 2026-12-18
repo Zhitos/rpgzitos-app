@@ -144,5 +144,16 @@ const FG = await import(P + 'fog.js');
   ok(FG.mistCovers({ ...mc, area: 'all' }, { x: 9, y: 5, sz: 1 }), 'neblina da cena toda cobre qualquer token');
   ok(!FG.mistCovers({ ...mc, on: false, area: 'all' }, { x: 1, y: 1, sz: 1 }), 'neblina desligada não cobre');
 }
+{
+  const c = B.cleanClue({ st: 'rev', x: 0.3456789, y: 120.4 });
+  ok(c.x === 0.346 && c.y === 120.4, 'pista guarda o lugar no quadro (x de 0 a 1, y em pixels)');
+  const n = B.cleanClue({ st: 'hid' });
+  ok(n.x === -1 && n.y === -1, 'pista sem lugar fica com -1 (o quadro arruma sozinho)');
+  const m = B.cleanClue({ st: 'hid', x: -1, y: -1 });
+  ok(m.x === -1 && m.y === -1, '-1 não vira 0 ao limpar');
+  const w = B.cleanClue({ st: 'hid', x: 9, y: 99999 });
+  ok(w.x === 1 && w.y === 6000, 'lugar fora do quadro é limitado');
+  ok(B.cleanClue({ st: 'hid', x: 'abc', y: null }).x === -1, 'lugar inválido vira -1');
+}
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);

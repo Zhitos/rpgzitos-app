@@ -110,7 +110,7 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   adicional e sem requisitos) e **Rompida** (sem regras: o Mestre decide). O estado vale para a cena toda ou só onde o
   Mestre pintar, e pode ficar ligado **junto com a névoa de guerra**. No sistema Ordem Paranormal as regras do estado são
   aplicadas nos rituais e nas criaturas de dentro dele (o Mestre sempre pode conjurar), e o Mestre escolhe **o que o estado
-  muda**: só **Rituais**, só **Outros efeitos** (como o reforço das criaturas), **Os dois** ou **Nada** (a neblina vira só clima). Fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba Mestre.
+  muda**: só **Rituais**, só **Outros efeitos** (como o reforço das criaturas), **Os dois** ou **Nada** (a neblina vira só clima). A membrana existe só no Ordem Paranormal. Fica no menu **Ambiente do mapa** (botão da nuvem na barra do mapa) e na aba Mestre.
 - **Mapa e combate**: duas criaturas nunca dividem o mesmo quadrado (o token pode ocupar vários, conforme o tamanho). Ao
   trocar de cena, o personagem que já está na cena nova não é duplicado. Apagar a ficha tira o token do mapa. Em combate
   o jogador só move o personagem na vez dele na iniciativa; o Mestre move qualquer um e, em **Ordem**, muda a ordem,
@@ -171,7 +171,9 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   PV, Defesa, ataques e habilidades, ou crie do zero) ficam na lista e entram no mapa como as do livro.
 - **Investigação**: aba com quadro de cortiça. O Mestre cria pistas (pessoa, local, objeto, documento, testemunho, símbolo),
   liga umas às outras com fios, e deixa ocultas, reveladas ou trancadas por um teste. Quando o jogador passa no teste a
-  pista é revelada sozinha e vai para o Diário.
+  pista é revelada sozinha e vai para o Diário. O Mestre **arrasta os cartões** para organizar o quadro (no celular, segura o cartão
+  um instante e arrasta) e todos veem cada cartão onde ele deixou; "Arrumar quadro" refaz as colunas. A pista oculta tem papel
+  próprio com o carimbo "Só você vê".
 - **Efeitos automáticos**: origem, poderes e trilha que mudam números da ficha (PV, PE e SAN máximos, Defesa, deslocamento, RD,
   limite de PE, perícias de resistência, dano de arma por tipo, margem de ameaça) entram na conta sozinhos. A aba Habilidades tem uma
   chave geral e uma chave por efeito, mostra o que cada um muda e de onde vem; a ficha e a rolagem do ataque também dizem a origem do bônus.

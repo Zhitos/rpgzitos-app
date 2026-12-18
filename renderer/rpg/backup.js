@@ -93,7 +93,9 @@ const cleanNpc = (n) => ({
 export function cleanClue(cl, idMap = null) {
   const st = ['hid', 'lock', 'rev'].includes(cl?.st) ? cl.st : 'hid';
   const lk = (Array.isArray(cl?.lk) ? cl.lk : []).map((x) => (idMap ? idMap.get(String(x)) : typeof x === 'string' ? x : '')).filter((x) => typeof x === 'string' && x && x.length < 80).slice(0, 8);
-  return { st, once: !!cl?.once, sk: /^[a-z]{3,20}$/.test(cl?.sk || '') ? cl.sk : '', df: num(cl?.df, 0, 99, 0), hide: !!cl?.hide, lk, cat: str(cl?.cat, 24) };
+  // x: posição no quadro (0 a 1 da largura livre), y: pixels desde o topo; -1 = ainda sem lugar (o quadro arruma sozinho)
+  const pos = (v, lo, hi) => (v === null || v === '' || !Number.isFinite(+v) || +v < 0 ? -1 : Math.round(Math.min(hi, Math.max(lo, +v)) * 1000) / 1000);
+  return { st, once: !!cl?.once, sk: /^[a-z]{3,20}$/.test(cl?.sk || '') ? cl.sk : '', df: num(cl?.df, 0, 99, 0), hide: !!cl?.hide, lk, cat: str(cl?.cat, 24), x: pos(cl?.x, 0, 1), y: pos(cl?.y, 0, 6000) };
 }
 
 // ctx: { rid, cleanChar, sysOk(id), uidOk(uid), me, imgId(chave)->idDoArquivoNovoOu'' }

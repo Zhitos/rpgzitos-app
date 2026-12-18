@@ -659,7 +659,7 @@ export function installExtras(T) {
         T.fogControls(false),
         btn('rt-btn ghost', 'brush', 'Pintar a névoa no mapa', () => { T.openEnv?.('fog'); S.tool = 'fog'; T.go('mesa'); }),
         note('Escondido é só na tela: o RPGzitos não tem servidor, então os dados passam entre os apps. Serve para a mesa de amigos, não para impedir quem queira fuçar.')),
-      h('section', 'rt-sec', h('h3', null, 'Neblina paranormal (membrana)'),
+      T.mistOk() && h('section', 'rt-sec', h('h3', null, 'Neblina paranormal (membrana)'),
         note('O estado da membrana da cena aparece como neblina cinza sobre o mapa: Intacta (sem neblina), Estável, Danificada, Arruinada e Rompida, cada vez mais densa. Pode ficar junto com a névoa de guerra.'),
         T.mistControls(false),
         btn('rt-btn ghost', 'cloud-fog', 'Abrir o menu do mapa', () => { T.openEnv?.(T.mistCtx().on && T.mistCtx().area === 'paint' ? 'mist' : ''); T.go('mesa'); })));

@@ -108,7 +108,7 @@ export function installInvest(T, hooks, V, U) {
           if (!title) return api.toast('Dê um título à pista');
           if (v.st === 'lock' && !v.sk) return api.toast('Escolha a perícia do teste');
           const was = e ? clean(e.cl) : null;
-          const cl = clean({ st: v.st, sk: v.st === 'lock' ? v.sk : '', df: v.df, hide: v.hide, once: v.once, lk: [...v.lk], cat: v.cat, lt: v.st === 'lock' && (!was || was.st !== 'lock') ? Date.now() : was?.lt || 0 });
+          const cl = clean({ st: v.st, sk: v.st === 'lock' ? v.sk : '', df: v.df, hide: v.hide, once: v.once, lk: [...v.lk], cat: v.cat, x: was?.x, y: was?.y, lt: v.st === 'lock' && (!was || was.st !== 'lock') ? Date.now() : was?.lt || 0 });
           const rec = { k: 'rpgd', id: e?.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'pista', n: 0, title, text: v.text.slice(0, 3000), rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl };
           if (v.img) rec.img = v.img;
           api.put(rec);
@@ -128,16 +128,18 @@ export function installInvest(T, hooks, V, U) {
     const sk = O.SK_BY[cl.sk];
     const locked = cl.st === 'lock';
     const tries = mine(e);
-    const el = h('article', { class: `op-clue ${cl.st}${cl.st === 'hid' ? ' ghost' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
+    const meta = gm() && locked ? `${sk?.n || 'Sem perícia'} · DT ${cl.df}${cl.hide ? ' (escondida dos jogadores)' : ''}${attempts(e).length ? ` · ${attempts(e).length} tentativa(s)` : ''}` : '';
+    const tags = [cl.cat && h('span', 'op-clue-cat', cl.cat), gm() && cl.st === 'hid' && h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê'), gm() && locked && h('span', 'op-clue-stamp lock', ic('lock'), 'Trancada')].filter(Boolean);
+    const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
       h('i', 'op-pin'),
-      cl.cat && h('span', 'op-clue-cat', cl.cat),
+      tags.length ? h('div', 'op-clue-tags', tags) : null,
       locked && !gm()
         ? h('div', 'op-clue-lock', ic('lock'), h('b', null, 'Pista trancada'), h('small', null, sk ? `Teste de ${sk.n}${cl.df && !cl.hide ? ` · DT ${cl.df}` : ''}` : 'Pede um teste'))
         : h('div', 'op-clue-body',
           e.img && V.fileImg(e.img, api.gm(), 'op-clue-img', ''),
           h('b', 'op-clue-t', e.title),
           e.text && h('p', 'op-clue-x', e.text.length > 150 ? e.text.slice(0, 150) + '…' : e.text)),
-      gm() && locked && h('small', 'op-clue-meta', `Trancada · ${sk?.n || '—'} DT ${cl.df}${cl.hide ? ' (oculta)' : ''}${attempts(e).length ? ` · ${attempts(e).length} tentativa(s)` : ''}`),
+      meta ? h('small', 'op-clue-meta', ic('search'), meta) : null,
       h('div', 'op-clue-act',
         locked && !gm() && btn('rt-btn primary sm', 'search', tries.length ? 'Tentar de novo' : 'Investigar', () => investigate(e), cl.once ? 'Só uma tentativa por agente' : ''),
         locked && !gm() && tries.length ? h('span', { class: 'rt-tag ' + (tries[tries.length - 1].d.ok ? 'good' : 'bad') }, tries[tries.length - 1].d.ok ? 'Passou' : 'Falhou') : null,
@@ -146,8 +148,113 @@ export function installInvest(T, hooks, V, U) {
         gm() && cl.st === 'rev' && btn('rt-chip', 'eye-off', 'Esconder', () => put(e, {}, { st: 'hid' }), 'Volta a ficar só com você'),
         gm() && cl.st === 'hid' && btn('rt-chip', 'lock', 'Trancar', () => put(e, {}, { st: 'lock', sk: cl.sk || 'investigacao', df: cl.df || 12, lt: Date.now() }), 'Os jogadores passam a ver o cartão fechado'),
         gm() && btn('rt-chip', 'pencil', null, () => edit(e), 'Editar')));
-    if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button')) T.showHandout?.(e.id); });
+    if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved) T.showHandout?.(e.id); });
     return el;
+  }
+
+  // ---------------------------------------------------------- posição dos cartões e arrastar
+  // Cada cartão guarda x (0 a 1 da largura livre do quadro) e y (pixels). Cartão sem lugar entra na primeira vaga livre, embaixo dos já colocados.
+  let PAD = 24, GAP = 24;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  function layout(board, list) {
+    const W = board.clientWidth;
+    const cards = [...board.querySelectorAll('.op-clue')];
+    if (!W || !cards.length) return;
+    PAD = W < 500 ? 10 : 24; // celular: margens menores para caberem duas colunas
+    GAP = W < 500 ? 12 : 24;
+    const cl = new Map(list.map((e) => [e.id, clean(e.cl)]));
+    const cw = cards[0].offsetWidth;
+    const free = Math.max(0, W - cw);
+    let bottom = 0;
+    const loose = [];
+    for (const c of cards) {
+      if (c.classList.contains('dragging')) { bottom = Math.max(bottom, c.offsetTop + c.offsetHeight); continue; }
+      const p = cl.get(c.dataset.id);
+      if (p && p.x >= 0 && p.y >= 0) {
+        c.style.left = Math.round(p.x * free) + 'px';
+        c.style.top = p.y + 'px';
+        c.dataset.auto = '';
+        bottom = Math.max(bottom, p.y + c.offsetHeight);
+      } else loose.push(c);
+    }
+    const cols = Math.max(1, Math.floor((W - 2 * PAD + GAP) / (cw + GAP)));
+    const step = cols > 1 ? (W - 2 * PAD - cw) / (cols - 1) : 0;
+    const y0 = bottom ? bottom + GAP : PAD + 8;
+    const colY = Array(cols).fill(y0);
+    let end = bottom;
+    for (const c of loose) {
+      const k = colY.indexOf(Math.min(...colY));
+      c.style.left = Math.round(cols > 1 ? PAD + k * step : free / 2) + 'px';
+      c.style.top = Math.round(colY[k]) + 'px';
+      c.dataset.auto = '1';
+      end = Math.max(end, colY[k] + c.offsetHeight);
+      colY[k] += c.offsetHeight + GAP + 6;
+    }
+    board.style.minHeight = Math.max(360, end + PAD + 14) + 'px';
+  }
+  // guarda o lugar de todos os cartões de uma vez (os que ainda estavam sem lugar fixam onde estão agora, para nada pular)
+  function savePlaces(board, list, only) {
+    const free = Math.max(1, board.clientWidth - (board.querySelector('.op-clue')?.offsetWidth || 0));
+    const ups = [];
+    board.querySelectorAll('.op-clue').forEach((c) => {
+      const e = list.find((x) => x.id === c.dataset.id);
+      if (!e) return;
+      if (c.dataset.auto !== '1' && c !== only) return;
+      ups.push([e, { x: clamp(c.offsetLeft / free, 0, 1), y: clamp(c.offsetTop, 0, 6000) }]);
+    });
+    ups.forEach(([e, p]) => put(e, {}, p));
+  }
+  function enableDrag(board, list, redraw) {
+    board.querySelectorAll('.op-clue').forEach((c) => {
+      c.addEventListener('pointerdown', (ev) => {
+        if (ev.button > 0 || ev.target.closest('button, input, textarea, select, a')) return;
+        const touch = ev.pointerType !== 'mouse';
+        const sx = ev.clientX, sy = ev.clientY, left0 = c.offsetLeft, top0 = c.offsetTop;
+        let on = false, timer = 0;
+        const start = () => {
+          on = true;
+          c.classList.add('dragging');
+          try { c.setPointerCapture(ev.pointerId); } catch { /* o ponteiro já saiu */ }
+        };
+        const stop = () => {
+          clearTimeout(timer);
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+          window.removeEventListener('touchmove', noScroll);
+        };
+        const noScroll = (t) => { if (on && t.cancelable) t.preventDefault(); };
+        const move = (m) => {
+          const dx = m.clientX - sx, dy = m.clientY - sy;
+          if (!on) {
+            if (Math.hypot(dx, dy) < (touch ? 9 : 5)) return;
+            if (touch) return stop(); // no celular, mexer antes de segurar é rolar a tela
+            start();
+          }
+          m.preventDefault();
+          const free = Math.max(0, board.clientWidth - c.offsetWidth);
+          const ny = clamp(top0 + dy, 0, 6000);
+          c.style.left = clamp(left0 + dx, 0, free) + 'px';
+          c.style.top = ny + 'px';
+          board.style.minHeight = Math.max(parseFloat(board.style.minHeight) || 0, ny + c.offsetHeight + PAD) + 'px';
+          strings(board, list);
+        };
+        const up = () => {
+          stop();
+          if (!on) return;
+          c.classList.remove('dragging');
+          c.dataset.moved = '1';
+          setTimeout(() => { delete c.dataset.moved; }, 120);
+          savePlaces(board, list, c);
+          redraw();
+        };
+        window.addEventListener('pointermove', move, { passive: false });
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+        window.addEventListener('touchmove', noScroll, { passive: false });
+        if (touch) timer = setTimeout(start, 280); // segurar um instante e então arrastar
+      });
+    });
   }
 
   // fios vermelhos entre cartões ligados (calculados depois que o quadro foi desenhado)
@@ -187,7 +294,7 @@ export function installInvest(T, hooks, V, U) {
     const list = visible();
     const sc = sceneOf();
     const board = h('div', 'op-board', list.length ? list.map(card) : h('div', 'op-board-empty', ic('search'), h('b', null, gm() ? 'Nenhuma pista ainda' : 'Nada para investigar por enquanto'), h('span', null, gm() ? 'Crie cartões de pista: oculta, trancada (pede um teste) ou já revelada. Os revelados vão para o Diário.' : 'Quando o Mestre abrir uma investigação, os cartões aparecem aqui.')));
-    const redraw = () => requestAnimationFrame(() => strings(board, list));
+    const redraw = () => { layout(board, list); strings(board, list); };
     const head = h('div', 'op-inv-h',
       h('div', 'op-inv-t',
         gm()
@@ -196,10 +303,17 @@ export function installInvest(T, hooks, V, U) {
           : [h('b', 'op-inv-title ro', sc.title || 'Investigação'), sc.intro ? h('p', 'op-inv-intro ro', sc.intro) : null]),
       h('div', 'op-inv-btns',
         gm() && btn('rt-btn primary', 'plus', 'Nova pista', () => edit(null)),
+        gm() && btn('rt-btn ghost', 'refresh', 'Arrumar quadro', async () => {
+          if (!list.length || !(await window.askConfirm('Arrumar todos os cartões em colunas? Os lugares que você escolheu serão refeitos.', { ok: 'Arrumar' }))) return;
+          list.forEach((e) => put(e, {}, { x: -1, y: -1 }));
+          T.renderTab();
+        }, 'Põe todos os cartões em ordem, em colunas'),
         gm() && btn('rt-btn ghost', 'screen-share', 'Chamar todos ao quadro', () => { api.send({ t: 'goto', tab: 'invest' }); api.toast('Todos foram levados ao quadro'); }, 'Abre esta aba na tela dos jogadores'),
-        h('span', 'op-inv-count', `${list.filter((x) => st(x) === 'rev').length} revelada(s)${list.some((x) => st(x) === 'lock') ? ` · ${list.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)));
+        h('span', 'op-inv-count', `${list.filter((x) => st(x) === 'rev').length} revelada(s)${list.some((x) => st(x) === 'lock') ? ` · ${list.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)),
+      gm() && list.length ? h('small', 'op-inv-hint', 'Arraste os cartões para organizar o quadro (no celular, segure o cartão um instante e arraste). Todos veem os cartões onde você deixar.') : null);
     fill(body, h('div', 'op-invest', head, board));
     redraw();
+    if (gm()) enableDrag(board, list, redraw);
     new ResizeObserver(redraw).observe(board);
     board.querySelectorAll('img').forEach((i) => i.addEventListener('load', redraw));
     setTimeout(redraw, 400);

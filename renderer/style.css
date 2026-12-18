@@ -3007,3 +3007,29 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .op-grim.op-wide .rt-pick-list { display: none; }
 .op-pend .op-elcard { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 14px; }
 .op-onmap { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ======================================================================== 1.3.9: quadro de investigação com cartões soltos */
+/* o quadro agora é um mural: cada cartão tem lugar próprio (esquerda/topo) e o Mestre arrasta */
+.op-board { display: block; position: relative; overflow: hidden; }
+.op-board-empty { position: absolute; left: 0; right: 0; top: 0; }
+.op-clue { position: absolute; left: 0; top: 0; width: 215px; box-sizing: border-box; }
+.op-clue.gm { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.op-clue.dragging { cursor: grabbing; z-index: 5; transition: none; transform: rotate(0) scale(1.06); box-shadow: 6px 12px 0 #0006, 0 18px 28px #0008; }
+.op-clue.gm .op-clue-body { cursor: inherit; }
+@media (max-width: 640px) { .op-clue { width: calc(50% - 20px); } .op-board { padding: 0; } }
+.op-inv-hint { grid-column: 1 / -1; font: italic 14px/1.3 var(--f-txt); color: var(--tinta2); }
+/* faixa de etiquetas do cartão (tipo e estado), sem encostar no pino */
+.op-clue-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin: -4px 0 -1px; }
+.op-clue .op-clue-cat { position: static; align-self: auto; margin: 0; transform: rotate(-2deg); }
+.op-clue-stamp { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; font: 400 9.5px/1.7 var(--f-lbl); letter-spacing: .1em; text-transform: uppercase; color: #fff; background: #4f4a44; transform: rotate(1.5deg); }
+.op-clue-stamp svg { width: 11px; height: 11px; }
+.op-clue-stamp.lock { color: #2d2520; background: #f6dd95; }
+/* pista oculta: papel envelhecido e apagado, borda tracejada, sem aquele cinza transparente de botão */
+.op-clue.hid { opacity: 1; filter: none; border: 0; color: #3d352e; background-color: #cdc3ae; background-blend-mode: multiply; outline: 2px dashed #3d352e99; outline-offset: -6px; padding-top: 22px; }
+.op-clue.hid .op-clue-t { color: #4e2a2a; }
+.op-clue.hid .op-clue-x { color: #3d352e; }
+.op-clue.hid .op-clue-cat { color: #4e2a2a; border-color: #4e2a2a; }
+/* pista trancada vista pelo Mestre: título e texto legíveis, e uma linha com o teste */
+.op-clue .op-clue-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; padding-top: 5px; border-top: 1px dashed currentColor; font: 400 11.5px/1.3 var(--f-lbl); letter-spacing: .05em; text-transform: none; opacity: .92; }
+.op-clue .op-clue-meta svg { flex: none; width: 13px; height: 13px; }
+.op-clue.lock { padding-top: 22px; }
