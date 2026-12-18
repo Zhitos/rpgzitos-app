@@ -81,6 +81,21 @@ function mount(root, api) {
   T.isOwner = () => api.isGm();
   T.isCo = (uid) => api.isCo(uid);
   T.canCreate = () => api.isGm() || api.isCo(me.id);
+  // o que quem criou a campanha liberou para os co-mestres convidados dela (o Mestre e quem criou podem tudo)
+  T.CO_PERMS = [
+    ['ed', 'Editar a campanha', 'Nome, descrição e quem joga'],
+    ['co', 'Escolher os co-mestres', 'Pôr e tirar outros co-mestres desta campanha'],
+    ['del', 'Apagar a campanha', 'Apaga tudo dela: fichas, cenas, tokens, diário e rolagens'],
+    ['hb', 'Mudar o homebrew do grupo', 'Criar, editar, esconder e importar homebrew (vale para o grupo todo)'],
+  ];
+  T.coCan = (c, key) => {
+    if (api.isGm()) return true;
+    if (!c || c.synthetic) return false;
+    if (c.gm === me.id) return key !== 'hb';
+    if (!api.isCo(me.id) || !(c.co || []).includes(me.id)) return false;
+    return key === 'ed' ? c.perm?.ed !== false : c.perm?.[key] === true;
+  };
+  T.canHomebrew = () => api.isGm() || (api.isCo(me.id) && T.campaigns().some((c) => !c.gm && !c.synthetic && (c.co || []).includes(me.id) && c.perm?.hb === true));
   T.gmUids = (c) => [...new Set([api.gm(), c?.gm, ...(c?.co || [])].filter((u) => u && (u === api.gm() || api.isCo(u))))];
   T.gmOf = (c) => !!c && !c.synthetic && T.gmUids(c).includes(me.id);
   let gmMemo = null;
@@ -504,6 +519,11 @@ function mount(root, api) {
     if (o.lk === true) r.lk = true;
     if (o.gm) r.gm = o.gm;
     if (o.co?.length) r.co = o.co;
+    if (o.perm && typeof o.perm === 'object') {
+      const p = {};
+      for (const [k] of T.CO_PERMS) if (typeof o.perm[k] === 'boolean') p[k] = o.perm[k];
+      if (Object.keys(p).length) r.perm = p;
+    }
     return r;
   };
   const ACCESS_CHIP = { 0: 'Fechada', 1: 'Só fichas', 2: 'Aberta aos jogadores' };

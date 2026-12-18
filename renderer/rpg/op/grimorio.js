@@ -4,14 +4,14 @@
 // entra no sistema da campanha (aparece aqui, no Livro, na ficha e nas escolhas) e, se trouxe um elemento novo, o elemento também.
 import * as O from './rules.js';
 
-const KIND_LABEL = { hab: 'Habilidade', geral: 'Poder geral', paranormal: 'Poder paranormal', combatente: 'Poder de combatente', especialista: 'Poder de especialista', ocultista: 'Poder de ocultista' };
+const KIND_LABEL = { item: 'Item', hab: 'Habilidade', geral: 'Poder geral', paranormal: 'Poder paranormal', combatente: 'Poder de combatente', especialista: 'Poder de especialista', ocultista: 'Poder de ocultista' };
 
 export function installGrimorio(T, hooks, V, U) {
   const { h, api, S, ic, btn, me, fill } = T;
   const norm = O.norm;
 
   // ---------------------------------------------------------- criações dos jogadores -> dados da campanha
-  const recs = () => T.recs('rpgh').filter((r) => !r.del && r.d && ['ritual', 'poder', 'hab', 'elem'].includes(r.t));
+  const recs = () => T.recs('rpgh').filter((r) => !r.del && r.d && ['ritual', 'poder', 'hab', 'elem', 'item'].includes(r.t));
   const pending = () => recs().filter((r) => r.st === 'pend');
   const approved = () => recs().filter((r) => r.st === 'ok');
   const elOf = (r) => (r.d.nel?.n ? { id: O.elemId(r.d.nel.n), n: r.d.nel.n, c: r.d.nel.c } : null);
@@ -39,7 +39,7 @@ export function installGrimorio(T, hooks, V, U) {
   hooks.sync = () => {
     const D = T.D;
     if (!D) return;
-    const B = (D._b ||= { rituais: D.rituais, ger: D.poderesGerais, par: D.poderesParanormais, cls: Object.fromEntries(D.classes.map((c) => [c.id, c.pod || []])), hab: Object.fromEntries(D.classes.map((c) => [c.id, c.hab || []])), gen: Object.fromEntries(D.classes.map((c) => [c.id, c.gen || []])) });
+    const B = (D._b ||= { arm: D.equip.armas, prot: D.equip.protecoes, eqg: D.equip.geral, rituais: D.rituais, ger: D.poderesGerais, par: D.poderesParanormais, cls: Object.fromEntries(D.classes.map((c) => [c.id, c.pod || []])), hab: Object.fromEntries(D.classes.map((c) => [c.id, c.hab || []])), gen: Object.fromEntries(D.classes.map((c) => [c.id, c.gen || []])) });
     const ok = approved().sort((a, b) => (a.ts || 0) - (b.ts || 0));
     O.registerElements([...ok.filter((r) => r.t === 'elem').map((r) => ({ id: O.elemId(r.d.n), n: r.d.n, c: r.d.c, img: elImg(r.d.sym, r.d.symu || r.uid) })), ...ok.map(elOf).filter(Boolean)]);
     const author = (r) => T.userName(r.uid);
@@ -53,6 +53,14 @@ export function installGrimorio(T, hooks, V, U) {
     D.poderesGerais = [...B.ger, ...hbPw.filter((p) => p.el === 'geral'), ...pw.filter((r) => r.d.cat === 'geral').map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', hb: 1, by: author(r) }))];
     D.poderesParanormais = [...B.par, ...hbPw.filter((p) => p.el !== 'geral'), ...pw.filter((r) => r.d.cat === 'paranormal').map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', el: r.d.el?.[0] || 'geral', hb: 1, by: author(r) }))];
     for (const c of D.classes) c.pod = [...(B.cls[c.id] || []), ...pw.filter((r) => r.d.cat === c.id).map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', hb: 1, by: author(r) }))];
+    // itens aprovados entram no equipamento (Livro, Grimório e "Adicionar do livro" na ficha); os do homebrew também
+    const its = ok.filter((r) => r.t === 'item');
+    const mesaTag = (r) => ({ hb: 1, by: author(r) });
+    const hbIt = (HB.itens || []).map((i) => ({ n: i.n, cat: i.cat || '0', e: i.e ?? 1, x: i.x || '', df: i.df, tipo: i.tipo, ...hbTag(i) }));
+    D.equip.armas = [...B.arm, ...its.filter((r) => r.d.k === 'a').map((r) => ({ n: r.d.n, cat: r.d.cat, d: r.d.d, c: r.d.c, a: r.d.a, t: r.d.t, e: r.d.e, g: r.d.g, p: r.d.p, h: r.d.h, x: r.d.x, ...mesaTag(r) }))];
+    D.equip.protecoes = [...B.prot, ...its.filter((r) => r.d.k === 'p').map((r) => ({ n: r.d.n, df: r.d.df, cat: r.d.cat, e: r.d.e, x: r.d.x, ...mesaTag(r) })), ...hbIt.filter((i) => i.df != null)];
+    const loose = its.filter((r) => r.d.k === 'i').map((r) => ({ n: r.d.n, cat: r.d.cat, e: r.d.e, x: r.d.x, ...mesaTag(r) }));
+    D.equip.geral = [...B.eqg, ...(loose.length ? [{ g: 'Criados na mesa', it: loose }] : []), ...(hbIt.some((i) => i.df == null) ? [{ g: 'Homebrew', it: hbIt.filter((i) => i.df == null) }] : [])];
     // habilidades aprovadas entram na classe: com NEX (ou estágio) a ficha dá ao chegar lá; sem, valem sempre ("geral")
     const hb = ok.filter((r) => r.t === 'hab');
     const habText = (r) => (r.d.u ? `${r.d.u}. ` : '') + r.d.x;
@@ -73,7 +81,7 @@ export function installGrimorio(T, hooks, V, U) {
 
   const nameTaken = (n, selfId) => {
     const D = T.D, B = D._b || {};
-    const all = [...(B.rituais || D.rituais), ...(B.ger || D.poderesGerais), ...(B.par || D.poderesParanormais), ...Object.values(B.cls || {}).flat()].map((x) => norm(x.n));
+    const all = [...(B.rituais || D.rituais), ...(B.ger || D.poderesGerais), ...(B.par || D.poderesParanormais), ...Object.values(B.cls || {}).flat(), ...(B.arm || []), ...(B.prot || []), ...(B.eqg || []).flatMap((g) => g.it)].map((x) => norm(x.n));
     const other = recs().filter((r) => r.id !== selfId).map((r) => norm(r.d.n));
     return [...all, ...other].includes(norm(n));
   };
@@ -83,7 +91,10 @@ export function installGrimorio(T, hooks, V, U) {
     ['ritual', 'Ritual', 'sparkles', 'Círculo, elemento e símbolo'],
     ['hab', 'Habilidade', 'swords', 'De uma classe, ganha num NEX'],
     ['poder', 'Poder', 'flame', 'Geral, paranormal ou de classe'],
+    ['item', 'Item', 'shirt', 'Arma, proteção ou equipamento'],
   ];
+  const ITEM_KINDS = [['i', 'Equipamento'], ['a', 'Arma'], ['p', 'Proteção']];
+  const CATS_IT = ['0', 'I', 'II', 'III', 'IV'];
   const EL_TYPE = ['elem', 'Elemento', 'palette', 'Nome, cor e imagem'];
   const POWER_CATS = [['geral', 'Geral'], ['paranormal', 'Paranormal'], ['combatente', 'Combatente'], ['especialista', 'Especialista'], ['ocultista', 'Ocultista']];
   const EL_COLORS = ['#2f8f6b', '#3a6fb0', '#c2571a', '#7a4a2a', '#a01870', '#5b5b5b'];
@@ -93,7 +104,8 @@ export function installGrimorio(T, hooks, V, U) {
     const v = {
       t: rec?.t || S.opgNewType || 'ritual', n: d0.n || '', ci: d0.ci || 1, el: [...(d0.el || [])], nel: d0.nel ? { ...d0.nel } : null, newOpen: !!d0.nel,
       ex: d0.ex || 'padrão', al: d0.al || '', tg: d0.tg || '', du: d0.du || '', re: d0.re || '', x: d0.x || '', dis: d0.dis || 0, ver: d0.ver || 0,
-      cat: d0.cat || 'geral', req: d0.req || '', cls: d0.cls || 'combatente', nex: d0.nex ?? 5, u: d0.u || '', sym: /^f:[a-z0-9]{6,40}$/i.test(d0.sym || '') ? d0.sym : '', symu: d0.symu || rec?.uid || me.id, c: d0.c || d0.nel?.c || EL_COLORS[0],
+      it: { k: d0.k || 'i', cat: d0.cat && CATS_IT.includes(String(d0.cat)) ? String(d0.cat) : '0', e: d0.e ?? 1, d: d0.d || '1d6', c: d0.c || 'x2', a: d0.a || '—', t: d0.t || 'C', g: d0.g || 'cc', p: d0.p || 's', h: d0.h || '1', df: d0.df ?? 2 },
+      cat: (rec?.t === 'item' ? '' : d0.cat) || 'geral', req: d0.req || '', cls: d0.cls || 'combatente', nex: d0.nex ?? 5, u: d0.u || '', sym: /^f:[a-z0-9]{6,40}$/i.test(d0.sym || '') ? d0.sym : '', symu: d0.symu || rec?.uid || me.id, c: d0.c || d0.nel?.c || EL_COLORS[0],
     };
     const box = h('div', 'op-hbform');
     const m = T.modal(rec ? 'Editar proposta' : 'Nova criação', box, { wide: true });
@@ -168,6 +180,27 @@ export function installGrimorio(T, hooks, V, U) {
                 fld('Verdadeiro (+PE)', h('input', { class: 'rt-in', type: 'number', min: 0, max: 20, value: v.ver || '', placeholder: 'não tem', oninput: (e) => (v.ver = O.clamp(+e.target.value || 0, 0, 20)) })))),
             fld('Descrição (com o que muda no discente e no verdadeiro)', h('textarea', { class: 'rt-in', rows: 6, maxLength: 3500, placeholder: 'O que o ritual faz…', oninput: upd('x') }, v.x)),
           ]
+          : v.t === 'item'
+            ? [
+              fld('Nome do item', inp('n', 'Ex.: Lanterna de Sangue', 60)),
+              h('div', 'op-fld', h('span', null, 'Tipo'), seg(ITEM_KINDS, v.it.k, (id) => { v.it.k = id; draw(); })),
+              h('div', 'op-grid3',
+                fld('Categoria', h('select', { class: 'rt-sel', onchange: (e) => (v.it.cat = e.target.value) }, CATS_IT.map((c) => h('option', { value: c, selected: v.it.cat === c }, c === '0' ? '0' : c)))),
+                fld('Espaços', h('input', { class: 'rt-in', type: 'number', min: 0, max: 10, value: v.it.e, oninput: (e) => (v.it.e = O.clamp(+e.target.value || 0, 0, 10)) })),
+                v.it.k === 'p' && fld('Defesa', h('input', { class: 'rt-in', type: 'number', min: 0, max: 20, value: v.it.df, oninput: (e) => (v.it.df = O.clamp(+e.target.value || 0, 0, 20)) }))),
+              v.it.k === 'a' && h('div', 'op-ficha-tec',
+                h('span', 'op-sub', 'Ficha da arma'),
+                h('div', 'op-grid3',
+                  fld('Dano', h('input', { class: 'rt-in', value: v.it.d, maxLength: 20, placeholder: '1d8', oninput: (e) => (v.it.d = e.target.value) })),
+                  fld('Crítico', h('input', { class: 'rt-in', value: v.it.c, maxLength: 10, placeholder: 'x2 ou 19/x3', oninput: (e) => (v.it.c = e.target.value) })),
+                  fld('Alcance', h('select', { class: 'rt-sel', onchange: (e) => (v.it.a = e.target.value) }, ['—', 'Curto', 'Médio', 'Longo', 'Extremo'].map((x) => h('option', { value: x, selected: v.it.a === x }, x === '—' ? 'Corpo a corpo (—)' : x)))),
+                  fld('Tipo de dano', h('select', { class: 'rt-sel', onchange: (e) => (v.it.t = e.target.value) }, [['C', 'Corte'], ['I', 'Impacto'], ['P', 'Perfuração'], ['B', 'Balístico'], ['Fogo', 'Fogo']].map(([id, l]) => h('option', { value: id, selected: v.it.t === id }, l)))),
+                  fld('Grupo', h('select', { class: 'rt-sel', onchange: (e) => (v.it.g = e.target.value) }, [['cc', 'Corpo a corpo'], ['disp', 'Disparo'], ['fogo', 'Arma de fogo']].map(([id, l]) => h('option', { value: id, selected: v.it.g === id }, l)))),
+                  fld('Proficiência', h('select', { class: 'rt-sel', onchange: (e) => (v.it.p = e.target.value) }, [['s', 'Simples'], ['t', 'Tática'], ['p', 'Pesada']].map(([id, l]) => h('option', { value: id, selected: v.it.p === id }, l)))),
+                  fld('Empunhadura', h('select', { class: 'rt-sel', onchange: (e) => (v.it.h = e.target.value) }, [['L', 'Leve'], ['1', 'Uma mão'], ['2', 'Duas mãos']].map(([id, l]) => h('option', { value: id, selected: v.it.h === id }, l)))))),
+              fld('Descrição', h('textarea', { class: 'rt-in', rows: 6, maxLength: 3500, placeholder: 'O que é, como funciona, o que faz de especial…', oninput: upd('x') }, v.x)),
+              h('small', 'op-note', 'Aprovado, ele entra no equipamento: aparece no Livro, aqui no Grimório e em "Adicionar do livro" na ficha.'),
+            ]
           : v.t === 'hab'
             ? [
               fld('Nome da habilidade', inp('n', 'Ex.: Reflexos de Caçador', 60)),
@@ -214,7 +247,7 @@ export function installGrimorio(T, hooks, V, U) {
       if (v.t === 'elem') return saveEl();
       const n = v.n.trim();
       if (n.length < 2) return api.toast('Dê um nome');
-      if (v.x.trim().length < 10) return api.toast('Escreva a descrição');
+      if (v.x.trim().length < (v.t === 'item' ? 3 : 10)) return api.toast('Escreva a descrição');
       if (nameTaken(n, rec?.id)) return api.toast('Já existe algo com esse nome');
       const ownNel = !!(rec?.d?.nel && v.nel?.n && O.elemId(rec.d.nel.n) === O.elemId(v.nel.n)); // o elemento que esta própria criação trouxe continua nela ao editar
       const nel = v.nel?.n && (ownNel || !O.ELEM[O.elemId(v.nel.n)]) ? { n: v.nel.n.slice(0, 20), c: /^#[0-9a-f]{6}$/i.test(v.nel.c) ? v.nel.c : EL_COLORS[0] } : null;
@@ -226,8 +259,17 @@ export function installGrimorio(T, hooks, V, U) {
         d = { n, ci: v.ci, el, ex: v.ex.trim() || 'padrão', al: v.al.trim(), tg: v.tg.trim(), du: v.du.trim(), re: v.re.trim(), x: v.x.trim(), dis: v.dis || 0, ver: v.ver || 0 };
         if (v.sym) { d.sym = v.sym; d.symu = v.symu || rec?.uid || me.id; }
       } else if (v.t === 'hab') d = { n, cls: v.cls, nex: +v.nex || 0, u: v.u.trim(), x: v.x.trim() };
+      else if (v.t === 'item') {
+        const it = v.it;
+        d = { n, k: it.k, cat: it.cat, e: O.clamp(+it.e || 0, 0, 10), x: v.x.trim() };
+        if (it.k === 'a') {
+          if (!O.parseDice(it.d)) return api.toast('Escreva o dano da arma, ex.: 1d8 ou 2d6');
+          Object.assign(d, { d: it.d.trim().slice(0, 20), c: it.c.trim().slice(0, 10) || 'x2', a: it.a, t: it.t, g: it.g, p: it.p, h: it.h });
+        }
+        if (it.k === 'p') d.df = O.clamp(+it.df || 0, 0, 20);
+      }
       else d = { n, cat: v.cat, req: v.req.trim(), x: v.x.trim(), el: v.cat === 'paranormal' ? el.slice(0, 1) : [] };
-      if (nel && d.el?.includes(O.elemId(nel.n))) d.nel = nel;
+      if (nel && d.el?.includes?.(O.elemId(nel.n))) d.nel = nel;
       api.put({ k: 'rpgh', id: rec?.id || 'rpgh:' + O.rid(12), cp: S.cp, uid: rec?.uid || me.id, t: v.t, st: isGm ? 'ok' : 'pend', d, ts: rec?.ts || Date.now() });
       m.close();
       api.toast(isGm ? 'Criado e aprovado' : 'Enviado: o Mestre vai avaliar');
@@ -243,6 +285,7 @@ export function installGrimorio(T, hooks, V, U) {
     h('div', 'op-elinfo', h('b', null, d.n), h('span', { class: 'op-el', style: { background: d.c, color: O.textOn(d.c) } }, d.n), h('small', 'muted', 'Elemento da mesa')));
   const preview = (r) => (r.t === 'ritual' ? V.ritual({ ...r.d, img: [], hb: 1, el: r.d.el || [], symf: /^f:[a-z0-9]{6,40}$/i.test(r.d.sym || '') ? r.d.sym : '', symu: r.d.symu || r.uid })
     : r.t === 'elem' ? elCard(r.d, r.uid)
+    : r.t === 'item' ? (r.d.k === 'a' ? V.arma({ ...r.d, hb: 1 }) : V.item({ ...r.d, hb: 1, tipo: r.d.k === 'p' ? 'Proteção' : 'Equipamento' }))
     : r.t === 'hab' ? h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, r.d.n), h('span', 'rt-tag', `${clsName(r.d.cls)} · ${habWhen(r.d)}`), h('span', 'rt-tag hb', 'Criado na mesa')), r.d.u && h('p', 'op-lead', r.d.u), T.prose(r.d.x))
     : V.poder({ ...r.d, hb: 1, el: r.d.cat === 'paranormal' ? r.d.el?.[0] : '' }));
   const decide = (r, st) => {
@@ -254,7 +297,7 @@ export function installGrimorio(T, hooks, V, U) {
     else done();
   };
   const pendCard = (r) => h('div', 'op-pend',
-    h('div', 'op-pend-h', h('span', 'rt-tag', r.t === 'ritual' ? 'Ritual' : r.t === 'hab' ? 'Habilidade' : KIND_LABEL[r.d.cat] || 'Poder'), h('small', 'muted', `proposto por ${T.userName(r.uid)}`), r.d.nel && h('span', 'rt-tag hb', `Elemento novo: ${r.d.nel.n}`)),
+    h('div', 'op-pend-h', h('span', 'rt-tag', r.t === 'ritual' ? 'Ritual' : r.t === 'hab' ? 'Habilidade' : r.t === 'item' ? 'Item' : KIND_LABEL[r.d.cat] || 'Poder'), h('small', 'muted', `proposto por ${T.userName(r.uid)}`), r.d.nel && h('span', 'rt-tag hb', `Elemento novo: ${r.d.nel.n}`)),
     preview(r),
     h('div', 'rt-row',
       btn('rt-btn primary', 'check', 'Aprovar', () => decide(r, 'ok')),
@@ -264,7 +307,7 @@ export function installGrimorio(T, hooks, V, U) {
   hooks.pendingSection = () => {
     const p = pending();
     return h('section', 'rt-sec op-pending', h('h3', null, ic('sparkles'), 'Aprovações pendentes', p.length ? h('em', 'op-badge', p.length) : null),
-      p.length ? p.map(pendCard) : h('p', 'muted', 'Nada esperando. Os jogadores criam rituais, habilidades e poderes na aba Grimório; o que chegar aparece aqui.'));
+      p.length ? p.map(pendCard) : h('p', 'muted', 'Nada esperando. Os jogadores criam rituais, habilidades, poderes e itens na aba Grimório; o que chegar aparece aqui.'));
   };
 
   // ---------------------------------------------------------- consulta
@@ -282,6 +325,7 @@ export function installGrimorio(T, hooks, V, U) {
       ['poderes', 'Poderes', powers, (p) => p.n, (p) => p._g + (p.req ? ' · ' + p.req : '') + (p.hb ? ' · da mesa' : ''), (p) => V.poder({ ...p, el: p._k === 'paranormal' ? p.el : '' })],
       ['habilidades', 'Habilidades de classe', habs, (a) => a.n, (a) => a._g + (a.hb ? ' · da mesa' : ''), (a) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, a.n), h('span', 'rt-tag', a._g), a.hb && h('span', 'rt-tag hb', 'Criado na mesa')), T.prose(a.x))],
       ['trilhas', 'Trilhas', trilhas, (t) => t.n, (t) => t._g + (t.src === 'sh' ? ' · Sobrevivendo' : ''), (t) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, t.n), h('span', 'rt-tag', t._g)), t.req && h('p', 'muted', 'Requisito: ' + t.req), V.trilha(t))],
+      ['itens', 'Itens', () => [...D.equip.armas.filter((w) => w.hb || w.hbw).map((w) => ({ ...w, _a: 1 })), ...D.equip.protecoes.filter((p) => p.hb || p.hbw), ...D.equip.geral.flatMap((g) => g.it).filter((i) => i.hb || i.hbw)], (i) => i.n, (i) => [i._a ? 'Arma' : i.df != null ? 'Proteção' : i.tipo || 'Equipamento', i.hbw ? 'homebrew' : 'da mesa'].join(' · '), (i) => (i._a ? V.arma(i) : V.item(i))],
       ['origens', 'Origens', () => D.origens, (o) => o.n, (o) => `${o.sk.map(V.skName).join(' · ')}${o.src === 'sh' ? ' · Sobrevivendo' : ''}`, V.origem],
     ].map(([id, label, get, title, sub, view]) => ({ id, label, get, title, sub, view }));
   };
@@ -299,8 +343,8 @@ export function installGrimorio(T, hooks, V, U) {
     }
     return out;
   };
-  const TYPE_ORDER = { elem: 0, ritual: 1, poder: 2, hab: 3 };
-  const TYPE_NAME = { elem: 'Elementos', ritual: 'Rituais', poder: 'Poderes', hab: 'Habilidades' };
+  const TYPE_ORDER = { elem: 0, ritual: 1, poder: 2, hab: 3, item: 4 };
+  const TYPE_NAME = { elem: 'Elementos', ritual: 'Rituais', poder: 'Poderes', hab: 'Habilidades', item: 'Itens' };
   // o Mestre vê tudo o que a mesa criou (inclusive o que os jogadores propuseram e ele aprovou); o jogador só o que é dele
   const mineList = () => (T.isGm() ? [...recs(), ...derivedEls()] : recs().filter((r) => r.uid === me.id)).sort((a, b) => TYPE_ORDER[a.t] - TYPE_ORDER[b.t] || (a.ts || 0) - (b.ts || 0));
   // imagem rápida direto do cartão (ritual ou elemento), sem abrir o formulário
@@ -315,7 +359,7 @@ export function installGrimorio(T, hooks, V, U) {
     const canEdit = gm || r.st !== 'ok';
     const canImg = canEdit && (r.t === 'ritual' || r.t === 'elem');
     return h('div', 'op-pend',
-      h('div', 'op-pend-h', h('span', 'rt-tag', r.t === 'ritual' ? 'Ritual' : r.t === 'elem' ? 'Elemento' : r.t === 'hab' ? 'Habilidade' : KIND_LABEL[r.d.cat] || 'Poder'),
+      h('div', 'op-pend-h', h('span', 'rt-tag', r.t === 'ritual' ? 'Ritual' : r.t === 'elem' ? 'Elemento' : r.t === 'hab' ? 'Habilidade' : r.t === 'item' ? 'Item' : KIND_LABEL[r.d.cat] || 'Poder'),
         !r.virtual && h('span', { class: 'rt-tag ' + (r.st === 'ok' ? 'good' : r.st === 'no' ? 'bad' : '') }, { ok: 'Aprovado', no: 'Recusado', pend: 'Aguardando o Mestre' }[r.st]),
         r.uid && r.uid !== me.id && h('small', 'muted', `de ${T.userName(r.uid)}`),
         r.virtual && h('small', 'muted', 'veio de um ritual ou poder aprovado'),
@@ -360,7 +404,7 @@ export function installGrimorio(T, hooks, V, U) {
         const kinds = [...new Set(mine.map((r) => r.t))];
         fill(detail, mine.length
           ? kinds.flatMap((t) => [h('h4', 'op-mine-h', `${TYPE_NAME[t]} (${mine.filter((r) => r.t === t).length})`), ...mine.filter((r) => r.t === t).map(myCard)])
-          : h('div', 'rt-empty', gm ? 'A mesa ainda não criou nada. Use "Criar" para fazer um ritual, uma habilidade, um poder ou um elemento.' : 'Você ainda não criou nada. Use "Criar" para propor um ritual, uma habilidade ou um poder.'));
+          : h('div', 'rt-empty', gm ? 'A mesa ainda não criou nada. Use "Criar" para fazer um ritual, uma habilidade, um poder, um item ou um elemento.' : 'Você ainda não criou nada. Use "Criar" para propor um ritual, uma habilidade, um poder ou um item.'));
         return;
       }
       const c = cats.find((x) => x.id === G.cat);

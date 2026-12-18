@@ -210,6 +210,15 @@ export function buildImport(data, ctx) {
       if (im && /^[a-z0-9-]{1,40}$/i.test(d.id || '')) recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: me, t: 'amimg', st: 'ok', d: { id: d.id, img: im }, ts: now });
       return;
     }
+    // item criado na mesa (equipamento, arma ou proteção)
+    if (e?.t === 'item' && d && typeof d === 'object' && str(d.n, 60)) {
+      const k = ['i', 'a', 'p'].includes(d.k) ? d.k : 'i';
+      const it = { n: str(d.n, 60), k, cat: ['0', 'I', 'II', 'III', 'IV'].includes(String(d.cat)) ? String(d.cat) : '0', e: num(d.e, 0, 10, 1), x: str(d.x, 3500) };
+      if (k === 'a') Object.assign(it, { d: str(d.d, 20) || '1d6', c: str(d.c, 10) || 'x2', a: str(d.a, 10) || '—', t: str(d.t, 10) || 'C', g: ['cc', 'disp', 'fogo'].includes(d.g) ? d.g : 'cc', p: ['s', 't', 'p'].includes(d.p) ? d.p : 's', h: ['L', '1', '2'].includes(d.h) ? d.h : '1' });
+      if (k === 'p') it.df = num(d.df, 0, 20, 0);
+      recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: '', t: 'item', st: e.st === 'ok' ? 'ok' : 'pend', d: it, ts: now });
+      return;
+    }
     if (!d || typeof d !== 'object' || !['ritual', 'poder', 'hab'].includes(e.t) || !str(d.n, 60) || !str(d.x, 3500)) return;
     const el = (Array.isArray(d.el) ? d.el : []).map((x) => str(x, 24)).filter((x) => /^[a-z0-9-]{1,24}$/.test(x)).slice(0, 6);
     const nel = d.nel && typeof d.nel === 'object' && str(d.nel.n, 20) ? { n: str(d.nel.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.nel.c) ? d.nel.c : '#777777' } : undefined;

@@ -112,7 +112,7 @@ export function installHomebrew(T, hooks, V) {
     memo = { sig, base, hb: mergeHomebrew(base, list) };
     return memo.hb;
   };
-  const canEdit = () => T.isOwner();
+  const canEdit = () => T.canHomebrew(); // o Mestre, ou o co-mestre a quem ele liberou numa campanha dele
   const recId = (cat, id) => `rpgx:hb:${cat}:${id}`;
   const putItem = (cat, d) => api.put({ k: 'rpgx', id: recId(cat, d.id), cat, d, ts: Date.now() });
 
@@ -123,7 +123,7 @@ export function installHomebrew(T, hooks, V) {
 
   // ---------------------------------------------------------- formulário (um para cada lista)
   hooks.editHomebrew = (cat, item = null) => {
-    if (!canEdit()) return api.toast('Só o Mestre muda o homebrew da mesa');
+    if (!canEdit()) return api.toast('Só o Mestre (ou quem ele liberou) muda o homebrew');
     const hb = hooks.homebrew();
     const v = JSON.parse(JSON.stringify(item ? cleanHb(cat, item) || {} : starter(cat)));
     if (!v.autor) v.autor = { n: '' };
@@ -280,7 +280,7 @@ export function installHomebrew(T, hooks, V) {
   };
   // lê o arquivo de outra mesa e mostra o que muda antes de gravar
   hooks.importHomebrew = () => {
-    if (!canEdit()) return api.toast('Só o Mestre importa homebrew');
+    if (!canEdit()) return api.toast('Só o Mestre (ou quem ele liberou) importa homebrew');
     const inp = h('input', { type: 'file', accept: '.json,application/json' });
     inp.onchange = async () => {
       const f = inp.files?.[0];

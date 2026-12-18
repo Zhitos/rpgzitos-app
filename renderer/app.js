@@ -819,6 +819,9 @@ function campaignGm(uid, cp) {
 }
 // o Mestre da campanha do registro (a que ele já tinha; e, se mudar de campanha, também a nova)
 const gmOfRec = (by, r, cur) => campaignGm(by, cur?.cp ?? r.cp) && (!cur || !r.cp || r.cp === cur.cp || campaignGm(by, r.cp));
+// o Mestre pode liberar, numa campanha dele, que os co-mestres dela mexam no homebrew do grupo (registros rpgx:hb)
+const hbGranted = (uid) => isCoMestre(uid) && [...recs.values()].some((c) => c.k === 'rpgm' && !c.del && !c.gm && Array.isArray(c.co) && c.co.includes(uid) && c.perm?.hb === true);
+const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function permitted(r, cur) {
   const by = r.by;
   if (r.k === 'grp') {
@@ -874,15 +877,22 @@ function permitted(r, cur) {
       return can(by, P.BanMembers);
     // mesa de RPG: o Mestre (dono) mexe em tudo; os co-mestres que ele declarou mexem nas campanhas que criaram ou
     // em que ele os pôs; cada jogador só na própria ficha, no próprio token e nas próprias rolagens
-    case 'rpgx': // quem o Mestre declarou co-mestre
-      return by === groupOwner();
+    case 'rpgx': // quem o Mestre declarou co-mestre (só ele); homebrew do grupo: ele e os co-mestres a quem liberou
+      return by === groupOwner() || (typeof r.id === 'string' && r.id.startsWith('rpgx:hb:') && hbGranted(by));
     case 'rpgm': { // campanha
       if (by === groupOwner()) return true;
       if (!isCoMestre(by) || r.del && !cur) return false;
       if (!cur) return r.gm === by && !r.del; // o co-mestre cria a própria campanha
       if (cur.gm === by) return r.del || r.gm === by; // a que ele criou é dele
-      // co-mestre convidado para a campanha de outro: abre/fecha e edita a mesa, mas não apaga nem troca quem mestra
-      return (cur.co || []).includes(by) && !r.del && r.gm === cur.gm && r.sys === cur.sys && JSON.stringify(r.co || []) === JSON.stringify(cur.co || []);
+      // co-mestre convidado para a campanha de outro: abre/fecha e mestra a mesa; o resto só o que quem criou liberou
+      // (perm: ed = editar nome, descrição e jogadores [liberado se não disser nada]; co = escolher co-mestres; del = apagar)
+      if (!(cur.co || []).includes(by)) return false;
+      const pm = cur.perm || {};
+      if (r.del) return pm.del === true;
+      if (r.gm !== cur.gm || r.sys !== cur.sys || !sameJson(r.perm, cur.perm)) return false;
+      if (!sameJson(r.co || [], cur.co || []) && pm.co !== true) return false;
+      if ((r.name !== cur.name || (r.desc || '') !== (cur.desc || '') || !sameJson(r.pl || [], cur.pl || [])) && pm.ed === false) return false;
+      return true;
     }
     case 'rpgs': { // estado da mesa: o id diz de qual campanha é ('rpgs' é a antiga, 'rpgs:<campanha>' as novas)
       const of = rpgsCp(r) ?? 'rpgm:main';

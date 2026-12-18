@@ -61,9 +61,9 @@ export function installBook(T, hooks, V) {
       ['pericias', 'Perícias', () => D.skills, (s) => s.n, (s) => `${O.AT_BY[O.SK_BY[s.id].at].n}${s.tr ? ' · só treinados' : ''}`, (s) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, s.n), h('span', 'rt-tag', O.AT_BY[O.SK_BY[s.id].at].s), s.tr ? h('span', 'rt-tag', 'só treinados') : null, s.ca ? h('span', 'rt-tag', 'penalidade de carga') : null), T.prose(s.x))],
       ['poderes', 'Poderes', () => [...D.poderesGerais.filter((p) => !p.hbw).map((p) => ({ ...p, _g: 'Geral' })), ...D.poderesParanormais.filter((p) => !p.hbw).map((p) => ({ ...p, _g: `Paranormal · ${O.ELEM[p.el]?.n || ''}` })), ...D.classes.flatMap((c) => (c.pod || []).map((p) => ({ ...p, _g: `Poder de ${c.n.toLowerCase()}` })))], (p) => p.n, (p) => p._g + (p.req ? ' · ' + p.req : ''), (p) => V.poder({ ...p, el: p._g.startsWith('Parano') ? p.el : '' })],
       ['rituais', 'Rituais', () => D.rituais.filter((r) => !r.hbw), (r) => r.n, (r) => `${r.ci}º círculo · ${O.ritualElems(r)}`, V.ritual],
-      ['armas', 'Armas', () => E.armas, (w) => w.n, (w) => `${w.d} · crít. ${w.c} · cat. ${w.cat}`, V.arma],
-      ['protecoes', 'Proteções', () => [...E.protecoes, ...E.modProt.map((m) => ({ ...m, _mod: 1 }))], (p) => (p._mod ? 'Mod.: ' + p.n : p.n), (p) => (p._mod ? 'Modificação de proteção' : `Defesa +${p.df} · cat. ${p.cat}`), (p) => V.item(p)],
-      ['itens', 'Equipamento', () => [...E.geral.flatMap((g) => g.it.map((i) => ({ ...i, _g: g.g }))), ...E.municao.map((m) => ({ ...m, _g: 'Munição' })), ...E.modAcc.map((m) => ({ ...m, _g: 'Mod. de acessório' })), ...E.modArmas.map((m) => ({ ...m, _g: 'Mod. de arma' }))], (i) => i.n, (i) => i._g + (i.cat != null ? ' · cat. ' + i.cat : ''), V.item],
+      ['armas', 'Armas', () => E.armas.filter((w) => !w.hbw), (w) => w.n, (w) => `${w.d} · crít. ${w.c} · cat. ${w.cat}`, V.arma],
+      ['protecoes', 'Proteções', () => [...E.protecoes.filter((p) => !p.hbw), ...E.modProt.map((m) => ({ ...m, _mod: 1 }))], (p) => (p._mod ? 'Mod.: ' + p.n : p.n), (p) => (p._mod ? 'Modificação de proteção' : `Defesa +${p.df} · cat. ${p.cat}`), (p) => V.item(p)],
+      ['itens', 'Equipamento', () => [...E.geral.flatMap((g) => g.it.filter((i) => !i.hbw).map((i) => ({ ...i, _g: g.g }))), ...E.municao.map((m) => ({ ...m, _g: 'Munição' })), ...E.modAcc.map((m) => ({ ...m, _g: 'Mod. de acessório' })), ...E.modArmas.map((m) => ({ ...m, _g: 'Mod. de arma' }))], (i) => i.n, (i) => i._g + (i.cat != null ? ' · cat. ' + i.cat : ''), V.item],
       ['condicoes', 'Condições', () => D.condicoes, (c) => c.n, (c) => c.k || 'condição', V.cond],
       ['ameacas', 'Ameaças', () => D.ameacas.filter((m) => !m.hbw).sort((a, b) => a.n.localeCompare(b.n)), (m) => m.n, (m) => `VD ${m.vd}${O.ELEM[m.el] ? ' · ' + O.ELEM[m.el].n : ''}${m.tipo ? ' · ' + m.tipo : ''}${m.hb ? ' · da mesa' : m.src === 'sh' ? ' · Sobrevivendo' : ''}`, (m) => V.ameaca(m)],
     ].map(([id, label, get, title, sub, view]) => ({ id, label, get, title, sub, view }));
@@ -115,13 +115,13 @@ export function installBook(T, hooks, V) {
   const HB_CATS = () => {
     const D = T.D;
     const H = hooks.homebrew?.() || {};
-    const own = T.isOwner();
+    const own = T.canHomebrew();
     const arr = (k) => (Array.isArray(H[k]) ? H[k].filter((x) => x && x.n) : []);
     const about = () => h('div', 'rt-entry op-entry op-hbabout',
       h('div', 'rt-entry-h', h('b', null, 'Homebrew'), h('span', 'rt-tag hbw', 'Comunidade')),
       h('p', null, 'Criaturas e regras feitas pela comunidade de Ordem Paranormal. Não fazem parte dos livros oficiais: use se a mesa gostar. Cada item mostra de onde veio e, quando há, quem criou.'),
       h('p', null, 'As ameaças daqui também ficam na aba Mestre, com a marca "Homebrew", prontas para pôr no mapa ou somar a um encontro.'),
-      own ? h('p', null, 'Você é o Mestre: pode editar qualquer item (inclusive a fonte e o autor), criar novos, esconder os que a mesa não usa, exportar tudo num arquivo e importar o arquivo de outra mesa. As mudanças valem para o grupo inteiro.') : h('p', 'muted', 'Só o Mestre muda o homebrew. Você pode exportar tudo num arquivo.'),
+      own ? h('p', null, (T.isOwner() ? 'Você é o Mestre' : 'O Mestre liberou o homebrew para você') + ': pode editar qualquer item (inclusive a fonte e o autor), criar novos, esconder os que a mesa não usa, exportar tudo num arquivo e importar o arquivo de outra mesa. As mudanças valem para o grupo inteiro.') : h('p', 'muted', 'Só o Mestre (ou um co-mestre a quem ele liberou) muda o homebrew. Você pode exportar tudo num arquivo.'),
       Object.keys(H.fontes || {}).length ? h('div', 'op-hbfontes', h('h4', null, 'Fontes'), Object.keys(H.fontes).map((f) => h('span', 'rt-chip', f, h('em', null, String(['ameacas', 'rituais', 'poderes', 'itens'].reduce((n, k) => n + arr(k).filter((m) => m.fonte === f).length, 0)))))) : null,
       own && hooks.hiddenHomebrew?.().length ? h('div', 'op-hbfontes', h('h4', null, 'Escondidos pelo Mestre'), hooks.hiddenHomebrew().map((x) => h('span', 'rt-chip', x.it.n, T.btn('rt-link', null, 'trazer de volta', () => hooks.unhideHomebrew(x.rec))))) : null);
     return [

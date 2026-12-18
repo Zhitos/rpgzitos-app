@@ -114,6 +114,22 @@ ok(can(inC('rpgn', { id: 'rpgn:c', by: 'gm1' })), 'o dono continua mandando na c
 set({ k: 'rpgx', id: 'rpgx:co', cm: ['co1'], by: 'gm1' });
 ok(can(inC('rpgn', { id: 'rpgn:c', by: 'co1' })), 'declarado de novo, o poder volta');
 
+// o que o Mestre libera para os co-mestres convidados (perm) e o homebrew do grupo
+set({ k: 'rpgx', id: 'rpgx:co', cm: ['co1', 'co2'], by: 'gm1' });
+set({ k: 'rpgm', id: 'rpgm:P', name: 'Liberada', co: ['co1'], perm: { co: true, del: true, ed: false, hb: true }, by: 'gm1' });
+ok(can({ k: 'rpgm', id: 'rpgm:P', name: 'Liberada', co: ['co1', 'co2'], perm: { co: true, del: true, ed: false, hb: true }, by: 'co1' }), 'com "co" liberado, o convidado escolhe co-mestres');
+ok(can({ k: 'rpgm', id: 'rpgm:P', del: true, by: 'co1' }), 'com "del" liberado, o convidado apaga');
+ok(!can({ k: 'rpgm', id: 'rpgm:P', name: 'Outro nome', co: ['co1'], perm: { co: true, del: true, ed: false, hb: true }, by: 'co1' }), 'com "ed" desligado, não muda o nome');
+ok(!can({ k: 'rpgm', id: 'rpgm:P', name: 'Liberada', co: ['co1'], perm: { co: true, del: true, ed: true, hb: true }, by: 'co1' }), 'o convidado não muda o que foi liberado');
+ok(can({ k: 'rpgm', id: 'rpgm:B', name: 'Outro nome', co: ['co1'], by: 'co1' }), 'sem dizer nada, editar o nome continua liberado');
+ok(can({ k: 'rpgx', id: 'rpgx:hb:ameacas:hw-x', cat: 'ameacas', d: { n: 'X' }, by: 'co1' }), 'homebrew liberado numa campanha do Mestre: o co-mestre escreve');
+ok(!can({ k: 'rpgx', id: 'rpgx:hb:ameacas:hw-x', cat: 'ameacas', d: { n: 'X' }, by: 'co2' }), 'quem não foi liberado não escreve homebrew');
+ok(!can({ k: 'rpgx', id: 'rpgx:co', cm: ['co1', 'p1'], by: 'co1' }), 'homebrew liberado não dá poder de declarar co-mestres');
+set({ k: 'rpgm', id: 'rpgm:Q', name: 'Da co2', gm: 'co2', co: ['co1'], perm: { hb: true }, by: 'co2' });
+set({ k: 'rpgm', id: 'rpgm:P', name: 'Liberada', co: ['co1'], perm: { co: true }, by: 'gm1' });
+ok(!can({ k: 'rpgx', id: 'rpgx:hb:ameacas:hw-x', cat: 'ameacas', d: { n: 'X' }, by: 'co1' }), 'só vale homebrew liberado pelo Mestre (não pela campanha de outro co-mestre)');
+ok(can({ k: 'rpgm', id: 'rpgm:Q', name: 'Da co2', gm: 'co2', co: ['co1'], perm: { del: true }, by: 'co2' }), 'quem criou decide o que libera');
+
 // anotações do jogador no quadro de investigação (rpgd tipo "pn"): só o dono escreve; não vira pista nem handout
 recs.delete('rpgd:pn1');
 const pn = (extra = {}) => ({ k: 'rpgd', id: 'rpgd:pn1', cp: 'rpgm:A', t: 'pn', uid: 'p1', d: {}, by: 'p1', ...extra });

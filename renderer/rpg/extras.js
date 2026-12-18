@@ -192,9 +192,9 @@ export function installExtras(T) {
         T.canEnter(c)
           ? btn('rt-btn primary', only ? 'scroll' : 'swords', only ? 'Criar minha ficha' : 'Entrar', () => T.enter(c.id))
           : h('button', { class: 'rt-btn ghost', disabled: true, title: T.cpWhyNot(c) }, ic('x'), T.cpWhyNot(c) || 'Indisponível'),
-        mine && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
+        mine && (T.coCan(c, 'ed') || T.coCan(c, 'co')) && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
         mine && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportCampaignDialog(c)),
-        (api.isGm() || c.gm === me.id) && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => deleteCampaign(c))));
+        (api.isGm() || c.gm === me.id || T.coCan(c, 'del')) && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => deleteCampaign(c))));
   }
   T.renderLobby = (body) => {
     const list = T.campaigns().filter(T.canSeeCp).sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -256,10 +256,13 @@ export function installExtras(T) {
   };
   T.campaignDialog = (cp) => {
     if (cp ? !T.isGm(cp) : !T.canCreate()) return;
-    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []) };
+    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []), perm: { ...(cp?.perm || {}) } };
     const users = api.users().filter((u) => u.id !== me.id && u.id !== api.gm());
     const cos = api.users().filter((u) => u.id !== me.id && api.isCo(u.id)); // co-mestres que o Mestre declarou
-    const mayInvite = !cp || api.isGm() || cp.gm === me.id; // quem criou (ou o Mestre) escolhe quem mais mestra
+    const mayInvite = !cp || api.isGm() || cp.gm === me.id || T.coCan(cp, 'co'); // quem criou (ou o Mestre, ou quem ele liberou) escolhe quem mais mestra
+    const mayPerm = !cp || api.isGm() || cp.gm === me.id; // só quem criou (ou o Mestre) decide o que os co-mestres podem
+    const mayEdit = !cp || T.coCan(cp, 'ed');
+    const permOn = (k) => (k === 'ed' ? st.perm.ed !== false : st.perm[k] === true);
     const box = h('div', 'rt-wiz');
     const m = T.modal(cp ? 'Editar campanha' : 'Nova campanha', box);
     const draw = () => {
@@ -267,24 +270,29 @@ export function installExtras(T) {
       m.el.dataset.sys = sys.id; // a janela já mostra o visual da mesa do sistema escolhido
       box.replaceChildren(
         sys.id === 'op' ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, 'Ordem Paranormal'), h('span', null, 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
-        field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
+        !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : document.createDocumentFragment(),
+        field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
           ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
           : h('select', { class: 'rt-sel', onchange: (e) => { st.sys = e.target.value; draw(); } }, systemList().map((x) => h('option', { value: x.id, selected: x.id === st.sys }, systemTitle(x))))),
         h('p', 'muted', sys.desc),
-        field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
+        field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, disabled: !mayEdit, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
         h('div', 'rt-f', h('span', null, 'Quem joga'),
-          h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', checked: st.all, onchange: () => { st.all = true; draw(); } }), 'Todos do servidor'),
-          h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', checked: !st.all, onchange: () => { st.all = false; draw(); } }), 'Só estas pessoas'),
+          h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', disabled: !mayEdit, checked: st.all, onchange: () => { st.all = true; draw(); } }), 'Todos do servidor'),
+          h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', disabled: !mayEdit, checked: !st.all, onchange: () => { st.all = false; draw(); } }), 'Só estas pessoas'),
           !st.all && (users.length
-            ? h('div', 'rt-chips', users.map((u) => h('label', { class: 'rt-chip' + (st.pl.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.pl.has(u.id), onchange: (e) => { e.target.checked ? st.pl.add(u.id) : st.pl.delete(u.id); draw(); } }), u.name)))
+            ? h('div', 'rt-chips', users.map((u) => h('label', { class: 'rt-chip' + (st.pl.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', disabled: !mayEdit, checked: st.pl.has(u.id), onchange: (e) => { e.target.checked ? st.pl.add(u.id) : st.pl.delete(u.id); draw(); } }), u.name)))
             : h('div', 'muted', 'Ninguém além de você apareceu neste servidor ainda.')),
           !st.all && note('Quem não está na lista não vê esta campanha. Outras pessoas podem ser incluídas depois.')),
         mayInvite && h('div', 'rt-f', h('span', null, 'Co-mestres desta campanha'),
           cos.length
             ? h('div', 'rt-chips', cos.map((u) => h('label', { class: 'rt-chip' + (st.co.has(u.id) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.co.has(u.id), onchange: (e) => { e.target.checked ? st.co.add(u.id) : st.co.delete(u.id); draw(); } }), u.name)))
             : h('div', 'muted', api.isGm() ? 'Você ainda não declarou nenhum co-mestre (botão "Co-mestres" na lista de campanhas).' : 'Nenhum outro co-mestre foi declarado neste servidor.'),
-          note('Quem estiver marcado pode mestrar esta campanha com você: mapa, cenas, fichas, diário e combate.')),
+          note('Quem estiver marcado pode mestrar esta campanha com você: mapa, cenas, fichas, diário, combate, pedir testes e aprovar criações.'),
+          mayPerm && st.co.size > 0 && h('div', 'rt-coperm',
+            h('b', null, 'O que só o Mestre faz e você libera para eles'),
+            T.CO_PERMS.filter(([k]) => k !== 'hb' || api.isGm()).map(([k, l, sub]) => h('label', 'rt-check rt-coperm-i', h('input', { type: 'checkbox', checked: permOn(k), onchange: (e) => { st.perm[k] = e.target.checked; } }), h('span', null, h('b', null, l), h('small', 'muted', sub)))),
+            api.isGm() && note('"Mudar o homebrew" vale para o grupo inteiro, não só para esta campanha. Declarar quem é co-mestre do servidor continua só com você.'))),
         btn('rt-btn primary', 'check', cp ? 'Salvar' : 'Criar campanha', () => {
           const name = st.name.trim().slice(0, 60);
           if (!name) return api.toast('Dê um nome à campanha');
@@ -292,7 +300,8 @@ export function installExtras(T) {
           if (!st.all && !pl.length) return api.toast('Escolha quem joga, ou marque "Todos do servidor"');
           const id = cp?.id || 'rpgm:' + R.rid(10);
           const base = cp || { gm: api.isGm() ? undefined : me.id }; // o co-mestre que cria fica registrado como o Mestre dela
-          api.put(T.cpRec({ ...base, id, ts: cp?.ts || Date.now() }, { name, sys: st.sys, desc: st.desc.trim().slice(0, 400), pl, co: mayInvite ? [...st.co] : cp.co }));
+          const keep = mayEdit ? { name, desc: st.desc.trim().slice(0, 400), pl } : { name: cp.name, desc: cp.desc || '', pl: cp.pl || [] };
+          api.put(T.cpRec({ ...base, id, ts: cp?.ts || Date.now() }, { ...keep, sys: st.sys, co: mayInvite ? [...st.co] : cp.co, perm: mayPerm ? st.perm : cp?.perm }));
           m.close();
           api.toast(cp ? 'Campanha salva' : `Campanha "${name}" criada`);
           T.renderTab();
@@ -656,9 +665,10 @@ export function installExtras(T) {
   // Aparece na aba Mestre e no menu flutuante da mesa. "to" vazio = todos os jogadores.
   T.reqControls = (compact) => {
     const D = T.D;
-    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [], opp: '', oppK: 'perc' });
+    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [], opp: '', oppK: 'perc', atk: 'pl' });
     const opts = T.sysx?.reqOptions?.() || [['Perícias', D.skills.map((s) => [s.id, s.n])], ['Atributos', R.AT.map((a) => [a.id, a.n])]];
     const box = h('div', 'rt-reqctl' + (compact ? ' compact' : ''));
+    const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
     const fillBox = (...kids) => box.replaceChildren(...kids.flat().filter((x) => x != null && x !== false));
     const players = () => {
       const seen = new Map();
@@ -681,7 +691,7 @@ export function installExtras(T) {
       // fila: quem já rolou (com o resultado) e quem falta
       const want = q ? (q.to?.length ? q.to : pl.map((p) => p.uid)) : [];
       const lastOf = (uid) => rolled.filter((r) => r.uid === uid).sort((a, b) => b.ts - a.ts)[0];
-      const resTag = (r) => (r.d.tie ? h('em', 'tie', 'empate') : r.d.ok === true ? h('em', 'ok', 'passou') : r.d.ok === false ? h('em', 'bad', 'falhou') : null);
+      const resTag = (r) => (r.d.ok === true ? h('em', 'ok', 'passou') : r.d.ok === false ? h('em', 'bad', 'falhou') : null);
       const queue = q && h('div', 'rt-reqq',
         want.map((uid) => {
           const r = lastOf(uid);
@@ -696,7 +706,8 @@ export function installExtras(T) {
           h('div', 'rt-row',
             h('select', { class: 'rt-sel grow', onchange: (e) => { rq.opp = e.target.value; draw(); } }, h('option', { value: '' }, 'Sem oposição: DT fixa'), npcs.map((i) => h('option', { value: i.id, selected: rq.opp === i.id }, `Contra ${i.name}`))),
             oppInf && h('select', { class: 'rt-sel', onchange: (e) => (rq.oppK = e.target.value) }, oppOpts.map(([k, l]) => h('option', { value: k, selected: rq.oppK === k }, l)))),
-          oppInf && note(`${oppInf.name} rola ao enviar o pedido; o total vira a DT. Empate não conta como passar.`)) : null,
+          oppInf && h('div', 'rt-row', h('span', 'muted', 'Quem age:'), seg([['pl', 'Os agentes'], ['npc', oppInf.name]], rq.atk, (v) => { rq.atk = v; draw(); })),
+          oppInf && note(`${oppInf.name} rola ao enviar o pedido e o total vira a DT. Não há empate: quem age (ataca) vence o empate${rq.atk === 'npc' ? `, então os agentes precisam passar do total de ${oppInf.name}` : ', então os agentes passam se igualarem o total'}.`)) : null,
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), T.sysx ? 'Esconder a DT' : 'Esconder a dificuldade'),
         h('div', 'rt-fld', h('label', null, 'Quem rola'),
           h('div', 'rt-chips', btn('rt-chip' + (!rq.to.length ? ' on' : ''), 'users', 'Todos', () => { rq.to = []; draw(); }),
@@ -707,7 +718,7 @@ export function installExtras(T) {
           if (oppInf) {
             const o = T.sysx.oppRoll(oppInf, rq.oppK, rq.hide);
             req.df = o.total;
-            req.opp = { n: String(oppInf.name).slice(0, 40), k: String(o.label).slice(0, 30) };
+            req.opp = { n: String(oppInf.name).slice(0, 40), k: String(o.label).slice(0, 30), atk: rq.atk === 'npc' ? 'npc' : 'pl' };
           }
           T.putState({ req });
           api.toast(rq.to.length ? `Pedido enviado a ${rq.to.length} jogador(es)` : 'Pedido enviado: cada jogador vê um botão para rolar');

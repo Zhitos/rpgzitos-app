@@ -74,7 +74,7 @@ export function makeViews(T) {
 
   V.arma = (w) =>
     h('div', 'rt-entry op-entry',
-      h('div', 'rt-entry-h', h('b', null, w.n), h('span', 'rt-tag', `Cat. ${w.cat}`), h('span', 'muted', { cc: 'Corpo a corpo', disp: 'Disparo', fogo: 'Arma de fogo' }[w.g])),
+      h('div', 'rt-entry-h', h('b', null, w.n), h('span', 'rt-tag', `Cat. ${w.cat}`), srcTag(w), h('span', 'muted', { cc: 'Corpo a corpo', disp: 'Disparo', fogo: 'Arma de fogo' }[w.g])),
       meta([`Dano ${w.d}`, `Crítico ${w.c}`, w.a && w.a !== '—' && `Alcance ${w.a}`, `Tipo ${w.t}`, `${w.e} espaço(s)`, { s: 'Arma simples', t: 'Arma tática', p: 'Arma pesada' }[w.p], { L: 'Leve', 1: 'Uma mão', 2: 'Duas mãos' }[w.h]]),
       text(w.x),
     );

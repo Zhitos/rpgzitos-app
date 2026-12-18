@@ -3226,3 +3226,9 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .rt-quick .rt-chip.on { background: #b5121b; color: #fff; border-color: #b5121b; }
 .rt-quick .rt-ib { color: #f3ece0; background: transparent; }
 .rt-quick .rt-act.atk { background: #f3ece0; color: #1d1a16; }
+
+/* 1.5.1: o que o Mestre libera para os co-mestres da campanha */
+.rt-coperm { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px; border-radius: 8px; background: #0000000d; border: 1px dashed #0003; }
+.rt-coperm-i { align-items: flex-start; }
+.rt-coperm-i span { display: flex; flex-direction: column; }
+.rt-coperm-i small { font-size: 12px; }

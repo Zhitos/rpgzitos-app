@@ -256,7 +256,7 @@ export function installMesa(T) {
     const sk = O.SK_BY[q.sk];
     const name = sk ? sk.n : O.AT_BY[q.sk]?.n || 'Teste';
     fill(el, 
-      h('span', null, ic('crown'), h('b', null, 'O Mestre pediu: '), q.opp ? `teste de ${name} contra ${q.opp.n} (${q.opp.k})${q.df && !q.hide ? `: precisa de ${q.df}` : ''}` : `teste de ${name}${q.df && !q.hide ? ` (DT ${q.df})` : ''}`),
+      h('span', null, ic('crown'), h('b', null, 'O Mestre pediu: '), q.opp ? `teste de ${name} contra ${q.opp.n} (${q.opp.k})${q.df && !q.hide ? `: precisa de ${q.opp.atk === 'npc' ? q.df + 1 : q.df}` : ''}` : `teste de ${name}${q.df && !q.hide ? ` (DT ${q.df})` : ''}`),
       btn('rt-btn primary', 'dices', 'Rolar', () => {
         const inf = T.infos().find((i) => i.char?.id === c?.id);
         let d;
@@ -267,13 +267,13 @@ export function installMesa(T) {
           d = roll20({ label: sk.n, n: s.dice, parts, df: q.df || undefined, tok: inf });
         } else d = roll20({ label: 'Teste de ' + name, n: c?.d.at[q.sk] ?? 1, df: q.df || undefined, tok: inf });
         d.req = q.id;
-        // teste oposto: empatar não é passar nem falhar; a mesa desempata
-        if (q.opp && d.total === q.df) {
-          delete d.ok;
-          d.eff = `Empate com ${q.opp.n}: desempate pela regra da mesa`;
-          d.tie = 1;
+        // teste oposto: não existe empate em Ordem Paranormal, quem age (ataca) vence o empate
+        if (q.opp) {
+          const agentsAct = q.opp.atk !== 'npc';
+          d.ok = agentsAct ? d.total >= q.df : d.total > q.df;
+          if (d.total === q.df) d.eff = agentsAct ? `Empatou com ${q.opp.n}: quem age vence, passou` : `Empatou com ${q.opp.n}: ${q.opp.n} age e vence o empate`;
+          d.notes = [...(d.notes || []), `Teste oposto contra ${q.opp.n} (${q.opp.k}) · ${agentsAct ? 'os agentes agem' : q.opp.n + ' age'}`];
         }
-        if (q.opp) d.notes = [...(d.notes || []), `Teste oposto contra ${q.opp.n} (${q.opp.k})`];
         if (q.hide) {
           delete d.df;
           delete d.ok;

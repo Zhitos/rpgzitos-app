@@ -165,9 +165,10 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   completo, as perícias e o Enigma de Medo (quando o livro dá um). O texto foi tirado dos PDFs com `tools/threats_text.py`
   (a versão 1.5.0 corrigiu as habilidades cortadas no meio da frase e completou Estrangeiro, Anfitrião, Rascunho,
   Descontrolado e Predador Sofisticado; o Anfitrião não tem texto de descrição no livro).
-- **Grimório**: aba para **pesquisar** rituais (com o símbolo de cada um), poderes, habilidades de classe, trilhas e
-  origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um **ritual**, uma **habilidade** (de uma
-  classe, ganha num NEX ou sempre) ou um **poder** (geral, paranormal ou de classe): a criação fica
+- **Grimório**: aba para **pesquisar** rituais (com o símbolo de cada um), poderes, habilidades de classe, trilhas,
+  itens da mesa e origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um **ritual**, uma **habilidade** (de uma
+  classe, ganha num NEX ou sempre), um **poder** (geral, paranormal ou de classe) ou um **item** (equipamento, arma com
+  dano, crítico, alcance e tipo, ou proteção com Defesa; aprovado, entra no Livro e em "Adicionar do livro" da ficha): a criação fica
   *pendente* até o **Mestre aprovar** (painel "Aprovações pendentes" na aba Mestre, com selo de quantas há). Depois de
   aprovada entra no sistema da campanha (Grimório, Livro, ficha e escolhas; uma habilidade aprovada passa a valer para
   todo agente daquela classe ao chegar no NEX escolhido). Se a criação trouxe um **elemento novo**,
@@ -178,11 +179,15 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   de sempre. Imagens e banners vêm do pacote em `tools/threats_art.py`. "Nova ameaça" cria ou ajusta,
   montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário
   e agentes da mesa (+5% de NEX, PP).
+- **Co-mestres**: ao criar (ou editar) uma campanha e marcar os co-mestres dela, o Mestre escolhe o que só ele faz e
+  quer liberar para eles: **editar a campanha** (nome, descrição e quem joga), **escolher os co-mestres**, **apagar a
+  campanha** e **mudar o homebrew do grupo**. Mestrar a mesa (mapa, cenas, fichas, diário, combate, pedir testes,
+  aprovar criações) eles sempre podem. Declarar quem é co-mestre do servidor continua só com o Mestre.
 - **Menu flutuante da mesa (Mestre)**: além do ambiente (névoa de guerra e membrana, que agora ficam só aqui), tem
   **Pedir teste** (a todos, a um jogador ou a vários; fica só aqui, em todos os sistemas) e **Sanidade e interlúdio**
   (efeito de insanidade, dormir e relaxar), para todos ou para os agentes escolhidos. O pedido mostra a **fila** de quem já
   rolou (com o resultado) e de quem falta, e pode ser um **teste oposto**: uma ameaça do mapa rola o teste dela ao enviar
-  e o total vira a DT (empate fica marcado como empate).
+  e o total vira a DT. Não há empate: o Mestre diz quem age (os agentes ou a ameaça) e quem age vence o empate.
 - **Ações rápidas da ameaça (Mestre)**: clicar numa ameaça no mapa abre um menu ao lado do token para dar dano ou curar,
   escolher o alvo e atacar, ligar condições e rolar Percepção, Fortitude, Reflexos e Vontade, sem abrir a ficha.
 - **Rolagens de tinta**: o registro da mesa mostra cada teste e ataque como uma ficha do livro: d20 em hexágono, o dado
