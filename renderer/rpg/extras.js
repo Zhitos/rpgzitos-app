@@ -581,8 +581,22 @@ export function installExtras(T) {
     if (!gm()) return;
     if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) return api.toast('Use uma imagem PNG, JPG, WEBP ou GIF');
     if (file.size > MAX_IMG) return api.toast('A imagem passa de 8 MB');
-    const cur = T.map();
+    // a imagem vai para a cena escolhida no topo da prévia (não só para a que o Mestre está vendo)
+    const mapOf = (id) => (id === 'main' ? T.state().map : api.get(id)?.map) || {};
+    let target = T.scId();
+    const cur = mapOf(target);
     const st = { cols: R.clamp(R.int(cur.cols, 30), 5, 80), rows: R.clamp(R.int(cur.rows, 20), 5, 80), grid: !cur.nogrid };
+    const putMapOf = (id, patch) => {
+      if (id === 'main') return T.putState({ map: { ...(T.state().map || {}), ...patch } });
+      const sc = api.get(id);
+      if (sc) api.put({ ...sc, map: { ...(sc.map || {}), ...patch } });
+    };
+    const pickScene = h('select', { class: 'rt-sel', title: 'Em qual cena a imagem vai ficar', onchange: (e) => {
+      target = e.target.value;
+      const m = mapOf(target);
+      st.cols = R.clamp(R.int(m.cols, 30), 5, 80); st.rows = R.clamp(R.int(m.rows, 20), 5, 80); st.grid = !m.nogrid;
+      paint();
+    } }, ['main', ...T.scenes().map((x) => x.id)].map((id) => h('option', { value: id, selected: id === target }, T.sceneLabel(id))));
     const img = h('img', { class: 'rt-pv-img', draggable: false, alt: 'Prévia do mapa' });
     const grid = h('div', 'rt-pv-grid');
     const stage = h('div', 'rt-pv-stage', img, grid);
@@ -604,13 +618,14 @@ export function installExtras(T) {
       busy = true;
       go.disabled = true;
       api.addFile(file).then((id) => {
-        T.putMap({ img: id, cols: st.cols, rows: st.rows, nogrid: !st.grid });
-        api.toast('Mapa trocado');
+        putMapOf(target, { img: id, cols: st.cols, rows: st.rows, nogrid: !st.grid });
+        api.toast('Mapa trocado: ' + (target === 'main' ? (T.state().sceneName || 'Cena inicial') : (api.get(target)?.name || 'cena')));
         m.close();
         T.renderTab();
       }, () => { busy = false; go.disabled = false; api.toast('Não consegui enviar a imagem'); });
     });
     const m = T.modal('Prévia do mapa', h('div', 'rt-wiz',
+      h('label', 'rt-f', h('span', null, 'Cena que recebe a imagem'), pickScene),
       stage,
       h('div', 'rt-row', num('cols', 'Colunas'), num('rows', 'Linhas'),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: st.grid, onchange: (e) => { st.grid = e.target.checked; paint(); } }), 'Mostrar a grade')),

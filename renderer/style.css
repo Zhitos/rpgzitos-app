@@ -3281,3 +3281,13 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 /* 1.6.3: a lista de mesas fica com o fundo do próprio app (sem o sangue da Ordem Paranormal) */
 .rt[data-tab="lobby"] { background: none !important; }
 .rt[data-tab="lobby"]::before { display: none !important; }
+
+/* 1.6.3: a etiqueta da cena quebra linha em telas pequenas (o botão de abrir/fechar não sai da tela) */
+.rt-scenetag { flex-wrap: wrap; justify-content: flex-end; max-width: min(calc(100% - 20px), 440px); }
+.rt-scenetag .rt-sel { flex: 1 1 150px; min-width: 0; max-width: 100%; }
+/* a barra de iniciativa: os botões do Mestre aparecem no tema da Ordem Paranormal (antes ficavam escuros sobre escuro) */
+.rt[data-sys="op"] .rt-init-act .rt-btn:not(.danger) { background: transparent; color: #f3ece0; border: 1.5px solid #f3ece0b3; box-shadow: none; }
+.rt[data-sys="op"] .rt-init-act .rt-btn.danger { background: var(--sangue); color: #fff; border: 1.5px solid var(--sangue-esc); box-shadow: none; }
+.rt .rt-init-act .rt-btn.danger { background: var(--red); color: #fff; }
+.rt-init-act { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.rt-init .rt-btn { white-space: nowrap; }

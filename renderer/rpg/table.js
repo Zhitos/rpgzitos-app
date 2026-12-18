@@ -834,16 +834,18 @@ function mount(root, api) {
     if (gm && list.length) {
       const sel = h('select', { class: 'rt-sel', title: 'Escolher a cena que você está vendo e editando (não muda o que os jogadores veem)', onchange: (e) => T.viewScene(e.target.value) },
         ['main', ...list.map((x) => x.id)].map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id))));
-      M.sceneTag.replaceChildren(ic('image'), sel, !T.isOpen(cur) && btn('rt-link', null, 'Abrir para os jogadores', () => T.openScene(cur, true), 'A cena está fechada: os jogadores não a veem'));
+      fill(M.sceneTag, ic('image'), sel,
+        T.isOpen(cur) ? btn('rt-link', null, 'Fechar para os jogadores', () => T.openScene(cur, false), 'Fechar esta cena: os jogadores deixam de vê-la (você continua vendo e editando)')
+          : btn('rt-link', null, 'Abrir para os jogadores', () => T.openScene(cur, true), 'A cena está fechada: os jogadores não a veem'));
     } else if (!gm) {
       const vis = T.visibleScenes(me.id);
-      if (noScene) M.sceneTag.replaceChildren(ic('image'), h('span', null, 'Nenhuma cena aberta para você agora. Espere o Mestre.'));
+      if (noScene) fill(M.sceneTag, ic('image'), h('span', null, 'Nenhuma cena aberta para você agora. Espere o Mestre.'));
       else if (vis.length > 1) {
         const sel = h('select', { class: 'rt-sel', title: 'Cenas abertas para você', onchange: (e) => T.pickMyScene(e.target.value) },
           vis.map((id) => h('option', { value: id, selected: id === cur }, T.sceneNameOf(id))));
-        M.sceneTag.replaceChildren(ic('image'), sel);
-      } else M.sceneTag.replaceChildren(ic('image'), h('span', null, T.sceneNameOf(cur)));
-    } else M.sceneTag.replaceChildren(ic('image'), h('span', null, T.sceneName()));
+        fill(M.sceneTag, ic('image'), sel);
+      } else fill(M.sceneTag, ic('image'), h('span', null, T.sceneNameOf(cur)));
+    } else fill(M.sceneTag, ic('image'), h('span', null, T.sceneName()));
     M.sceneTag.hidden = !gm && !noScene && !list.length && cur === 'main' && !T.state().sceneName;
   }
   // o Mestre escolhe a cena que está vendo e editando (névoa, escuridão, paredes, neblina, mapa). Não muda o que os jogadores veem.
@@ -888,7 +890,7 @@ function mount(root, api) {
       h('div', 'rt-row',
         h('select', { class: 'rt-sel', title: 'Escolha em qual cena as mudanças valem', onchange: (e) => T.viewScene(e.target.value) },
           ids.map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id)))),
-        !T.isOpen(cur) && btn('rt-chip', 'play', 'Abrir', () => T.openScene(cur, true), 'Abrir esta cena para os jogadores')),
+        T.isOpen(cur) ? btn('rt-chip', 'eye-off', 'Fechar', () => T.openScene(cur, false), 'Fechar esta cena: os jogadores deixam de vê-la') : btn('rt-chip', 'play', 'Abrir', () => T.openScene(cur, true), 'Abrir esta cena para os jogadores')),
       !T.isOpen(cur) && h('small', 'muted', 'Esta cena está fechada: os jogadores não a veem.'));
   };
   function syncPlayerView() {
@@ -1530,7 +1532,7 @@ function mount(root, api) {
       for (const inf of mine) if (!ord.some((o) => o.t === inf.id)) kids.push(btn('rt-btn primary pulse', 'dices', 'Rolar iniciativa', () => T.rollInit(inf)));
       const curInf = T.info(api.get(T.curTok()));
       if (curInf && !gm && T.canCtl(curInf.tok)) kids.push(btn('rt-btn primary', 'check', 'Encerrar meu turno', () => api.send({ t: 'endturn', tok: curInf.id })));
-      if (gm) kids.push(h('div', 'rt-init-act', btn('rt-btn ghost', 'pencil', 'Ordem', T.orderDialog, 'Mudar a ordem da iniciativa, incluir ou tirar alguém'), btn('rt-btn primary', 'skip-forward', 'Próximo turno', T.nextTurn), btn('rt-btn ghost danger', 'x', 'Encerrar', T.endCombat, 'Encerrar o combate')));
+      if (gm) kids.push(h('div', 'rt-init-act', btn('rt-btn ghost', 'pencil', 'Ordem', T.orderDialog, 'Mudar a ordem da iniciativa, incluir ou tirar alguém'), btn('rt-btn primary', 'skip-forward', 'Próximo turno', T.nextTurn), btn('rt-btn ghost danger', 'x', 'Encerrar combate', T.endCombat, 'Encerrar o combate')));
     }
     M.init.replaceChildren(...kids);
   }
