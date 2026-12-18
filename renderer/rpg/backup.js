@@ -50,9 +50,9 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined } })),
     tokens: tokens.map((t) => ({
-      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', sc: t.sc || 'main',
+      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, sc: t.sc || 'main',
     })),
-    hb: hb.map((e) => ({ t: e.t, st: e.st, d: { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined } })),
+    hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined } })),
     diary: diary.map((e) => ({ id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
   };
 }
@@ -166,6 +166,7 @@ export function buildImport(data, ctx) {
       const im = imgId(t.img);
       if (im) base.img = im;
     }
+    if (typeof t?.simg === 'string' && /^rpg-op\/ameacas\/[a-z0-9-]+\.webp$/.test(t.simg)) base.simg = t.simg; // imagem do pacote (ameaça do livro)
     if (t?.cid) {
       const cid = charIds.get(String(t.cid));
       if (!cid) continue;
@@ -201,6 +202,12 @@ export function buildImport(data, ctx) {
     if (e?.t === 'elem' && d && typeof d === 'object' && str(d.n, 20)) {
       const sym = typeof d.sym === 'string' && d.sym ? imgId(d.sym) || undefined : undefined;
       recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: sym ? me : '', t: 'elem', st: 'ok', d: { n: str(d.n, 20), c: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : '#777777', sym }, ts: now });
+      return;
+    }
+    // imagem escolhida para uma ameaça (vira o token dela)
+    if (e.t === 'amimg') {
+      const im = typeof d?.img === 'string' && d.img ? imgId(d.img) : '';
+      if (im && /^[a-z0-9-]{1,40}$/i.test(d.id || '')) recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: me, t: 'amimg', st: 'ok', d: { id: d.id, img: im }, ts: now });
       return;
     }
     if (!d || typeof d !== 'object' || !['ritual', 'poder', 'hab'].includes(e.t) || !str(d.n, 60) || !str(d.x, 3500)) return;

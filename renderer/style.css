@@ -3096,3 +3096,68 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 /* a barra de ferramentas do mapa nunca passa da altura do mapa (em telas baixas ela rola) */
 .rt-maptools { max-height: calc(100% - 16px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .rt-maptools::-webkit-scrollbar { display: none; }
+
+/* ======================================================================== 1.4.2: perícias em tabela (nome inteiro, treino 0/+5/+10/+15 e "Outros") */
+.op-skills2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 4px 22px; align-items: start; }
+.op-skcol { display: flex; flex-direction: column; }
+.op-sknote { grid-column: 1 / -1; margin: 6px 0 0; }
+.op-skr { display: grid; grid-template-columns: 30px minmax(120px, 1fr) 44px 46px 44px 62px 58px; align-items: center; gap: 6px; padding: 3px 4px; border-bottom: 1px solid #0000001a; }
+.op-skr.trained { background: color-mix(in srgb, var(--c) 10%, transparent); }
+.op-skr.locked .op-skr-n { opacity: .55; }
+.op-skr-h { border-bottom: 2px solid var(--tinta); font: 400 10.5px var(--f-lbl); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta2); padding-bottom: 4px; }
+.op-skr-h > span:nth-child(n+3) { text-align: center; }
+.op-skr-roll { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: var(--sangue-esc, #6e0a0f); color: #fff; cursor: pointer; }
+.op-skr-roll svg { width: 16px; height: 16px; }
+.op-skr-roll:disabled { opacity: .4; cursor: default; }
+.op-skr-n { font: 400 15px/1.2 var(--f-tit); color: var(--tinta); white-space: nowrap; }
+.op-skr-n sup { font-size: 10px; margin-left: 2px; color: var(--sangue, #b5121b); }
+.op-skr-at { text-align: center; font: 700 11px var(--f-lbl); color: color-mix(in srgb, var(--c) 70%, #000); }
+.op-skr-d, .op-skr-b { text-align: center; font: 400 14px var(--f-mao, inherit); color: var(--sangue-esc, #6e0a0f); }
+.op-skr-b { font-weight: 700; }
+.op-skr-tr, .op-skr-ot { width: 100%; box-sizing: border-box; padding: 3px 4px; text-align: center; font: 400 14px var(--f-tit); color: var(--tinta); background: #fff8; border: 0; border-bottom: 1.5px solid var(--tinta); border-radius: 0; }
+.op-skr-ot { -moz-appearance: textfield; }
+.op-skr-ot::-webkit-inner-spin-button { opacity: .4; }
+.op-skr-at2 { display: none; }
+@media (max-width: 640px) {
+  .op-skills2 { grid-template-columns: 1fr; }
+  .op-skr { grid-template-columns: 28px minmax(0, 1fr) 38px 34px 54px 46px; gap: 5px; }
+  .op-skr > .op-skr-at, .op-skr-h > span:nth-child(3) { display: none; }
+  .op-skr-n { min-width: 0; font-size: 13.5px; white-space: normal; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
+  .op-skr-at2 { display: inline; font: 700 9.5px var(--f-lbl); color: color-mix(in srgb, var(--c) 70%, #000); }
+  .op-skr-h { font-size: 9px; letter-spacing: .02em; }
+}
+
+/* ======================================================================== 1.4.2: cartões de ameaça com banner do elemento e imagem da criatura */
+.rt .op-thc { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; margin-bottom: 6px; border: 0; border-left: 4px solid var(--bc); border-radius: 6px; background-color: #120c0c; background-size: cover; background-position: center right; color: #f3ece0; box-shadow: 2px 3px 0 #0006; overflow: hidden; }
+.rt .op-thc::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #000c 0, #0008 55%, #0000 100%); pointer-events: none; }
+.rt .op-thc > * { position: relative; }
+.op-thc-picb { padding: 0; border: 0; background: none; cursor: pointer; }
+.op-thc-pic { display: grid; place-items: center; width: 62px; height: 62px; object-fit: cover; border-radius: 6px; border: 2px solid var(--bc); background: #ffffff14; box-sizing: border-box; color: #fff8; }
+.op-thc-pic.none svg { width: 22px; height: 22px; }
+.rt .op-thc .op-thc-info { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.rt .op-thc .op-thc-info b { font: 400 17px/1.15 var(--f-mao, inherit); color: #fff; text-shadow: 1px 1px 0 #000; overflow-wrap: anywhere; }
+.rt .op-thc .op-thc-info small { color: #e4d9c8; font-size: 12px; }
+.op-thc-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.op-thc-tags em { font: 400 9.5px/1.6 var(--f-lbl); font-style: normal; letter-spacing: .08em; text-transform: uppercase; padding: 0 6px; border-radius: 3px; background: var(--bc); color: #fff; }
+.op-thc-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 220px; }
+.rt .op-thc .rt-chip { background: #f3ece0e6; color: #1a1414; }
+@media (max-width: 640px) { .rt .op-thc { grid-template-columns: 52px minmax(0, 1fr); } .op-thc-pic { width: 52px; height: 52px; } .op-thc-act { grid-column: 1 / -1; justify-content: flex-start; max-width: none; } }
+/* faixa da ficha da ameaça (janela e Livro) */
+.op-thbanner { position: relative; display: flex; align-items: flex-end; gap: 14px; min-height: 150px; margin: -4px 0 10px; padding: 12px 14px; border-radius: 6px; border-bottom: 4px solid var(--bc); background-color: #120c0c; background-size: cover; background-position: center; color: #fff; overflow: hidden; }
+.op-thbanner::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #000b, #0003 60%, #0000); }
+.op-thbanner > * { position: relative; }
+.op-thbanner-pic { width: 140px; height: 160px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 4px 6px #000a); }
+.op-thbanner-pic.none { display: none; }
+.op-thbanner-t { display: flex; flex-direction: column; gap: 3px; padding-bottom: 4px; }
+.op-thbanner-t b { font: 400 28px/1.05 var(--f-mao, inherit); text-shadow: 2px 2px 0 #000; }
+.op-thbanner-t span { font: 400 12px var(--f-lbl); letter-spacing: .08em; text-transform: uppercase; color: #eadfcf; }
+.op-thbanner + .rt-entry-h > b { display: none; }
+.rt .op-thc { flex: none; }
+.op-mestre .rt-mlist { max-height: 560px; padding-right: 4px; }
+/* nome inteiro: as ações ficam numa linha embaixo do nome */
+.rt .op-thc { grid-template-columns: 62px minmax(0, 1fr); grid-template-rows: auto auto; row-gap: 4px; }
+.op-thc-picb { grid-row: 1 / span 2; }
+.op-thc-act { grid-column: 2; justify-content: flex-start; max-width: none; }
+.rt .op-thc .op-thc-info b { overflow-wrap: normal; word-break: normal; white-space: normal; font-size: 16px; }
+.rt .op-thc .op-thc-info small { white-space: normal; overflow: visible; text-overflow: clip; }
+.rt .op-thc .rt-chip { padding: 2px 8px; font-size: 12px; min-height: 0; }

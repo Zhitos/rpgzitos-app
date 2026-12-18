@@ -90,13 +90,23 @@ export function installMaster(T, hooks, V, U) {
     const drawM = () => {
       const q = norm(M.q);
       const res = D.ameacas.filter((m) => (!q || norm(m.n).includes(q)) && (!M.el || m.el === M.el) && (!M.src || (M.src === 'hb' ? !!m.hb : M.src === 'sh' ? m.src === 'sh' : !m.hb && m.src !== 'sh')) && m.vd >= M.vdMin && m.vd <= M.vdMax).sort((a, b) => a.vd - b.vd || a.n.localeCompare(b.n));
-      fill(mlist, ...res.slice(0, 80).map((m) => h('div', 'rt-mrow',
-        h('button', { class: 'rt-inv-n', onclick: () => T.modal(m.n, V.ameaca(m)) }, h('b', null, m.n), h('small', null, `VD ${m.vd} · PV ${m.pv} · Def ${m.def}${m.atk[0] ? ' · ' + m.atk[0].n + ' ' + m.atk[0].d : ''}`)),
-        m.hb && h('span', 'rt-tag hb', 'da mesa'),
-        m.el && h('span', { class: 'op-dot', title: O.ELEM[m.el]?.n, style: { background: O.ELEM[m.el]?.c } }),
-        btn('rt-chip', 'pencil', null, () => hooks.editThreat(m, m.hb ? m._rec : null), m.hb ? 'Editar esta ameaça da mesa' : 'Copiar para a mesa e ajustar PV, Defesa e ataques'),
-        btn('rt-chip', 'plus', '1', () => hooks.addThreat(m, 1, M.hidden), 'Colocar no mapa'),
-        btn('rt-chip', 'swords', 'encontro', () => { const ex = M.enc.find((x) => x.m === m); ex ? ex.q++ : M.enc.push({ m, q: 1 }); drawEnc(); }, 'Somar ao encontro'))), res.length > 80 ? h('div', 'muted', `Mais ${res.length - 80} ameaças: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nenhuma ameaça com esse filtro.') : null);
+      const card = (m) => {
+        const b = O.threatBanner(m);
+        const pic = hooks.threatImg?.(m);
+        return h('div', { class: 'rt-mrow op-thc', style: { '--bc': b.c, backgroundImage: `url(${b.img})` } },
+          h('button', { class: 'op-thc-picb', title: 'Ver a ficha', onclick: () => T.modal(m.n, V.ameaca(m), { wide: true }) }, V.threatPic(m, 'op-thc-pic')),
+          h('button', { class: 'rt-inv-n op-thc-info', onclick: () => T.modal(m.n, V.ameaca(m), { wide: true }) },
+            h('b', null, m.n),
+            h('small', null, `VD ${m.vd} · PV ${m.pv} · Def ${m.def}${m.atk[0] ? ' · ' + m.atk[0].n + ' ' + m.atk[0].d : ''}`),
+            h('span', 'op-thc-tags', m.rel ? h('em', null, 'Relíquia') : null, m.hb ? h('em', null, 'da mesa') : null, O.ELEM[m.el] ? h('em', null, O.ELEM[m.el].n) : null)),
+          h('div', 'op-thc-act',
+            !pic?.src && btn('rt-chip', 'image', pic?.file ? null : 'Imagem', () => hooks.setThreatImg(m, () => T.renderTab()), pic?.file ? 'Trocar a imagem (vira o token no mapa)' : 'Escolher uma imagem para esta criatura: ela vira o token no mapa'),
+            pic?.file && btn('rt-chip', 'x', null, () => hooks.clearThreatImg(m, () => T.renderTab()), 'Tirar a imagem escolhida'),
+            btn('rt-chip', 'pencil', null, () => hooks.editThreat(m, m.hb ? m._rec : null), m.hb ? 'Editar esta ameaça da mesa' : 'Copiar para a mesa e ajustar PV, Defesa e ataques'),
+            btn('rt-chip', 'plus', '1', () => hooks.addThreat(m, 1, M.hidden), 'Colocar no mapa'),
+            btn('rt-chip', 'swords', 'encontro', () => { const ex = M.enc.find((x) => x.m === m); ex ? ex.q++ : M.enc.push({ m, q: 1 }); drawEnc(); }, 'Somar ao encontro')));
+      };
+      fill(mlist, ...res.slice(0, 80).map(card), res.length > 80 ? h('div', 'muted', `Mais ${res.length - 80} ameaças: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nenhuma ameaça com esse filtro.') : null);
     };
     const best = h('section', 'rt-sec', h('h3', null, ic('flame'), 'Ameaças'),
       note(`${D.ameacas.length} ameaças (${D.ameacas.filter((m) => m.hb).length} da mesa), do VD ${Math.min(...D.ameacas.map((m) => m.vd))} ao ${Math.max(...D.ameacas.map((m) => m.vd))}. Os números do livro ficam como estão: o lápis copia a ameaça para a mesa, onde você muda PV, Defesa, ataques e habilidades.`),

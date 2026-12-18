@@ -148,16 +148,25 @@ export function installSheet(T, hooks, V, U) {
 
     // ---------------------------------------------------------- perícias
     function tabPericias() {
-      const rows = O.SK.map(([id, n, at, tr]) => {
+      const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
+      const row = ([id, n, at, tr]) => {
         const s = der.sk[id];
-        return h('div', { class: 'op-skill' + (s.grau ? ' trained' : '') + (!s.can ? ' locked' : ''), style: { '--c': O.AT_BY[at].c } },
-          h('span', 'op-sk-at', O.AT_BY[at].s),
-          h('b', 'op-sk-n', n, tr ? h('sup', { title: 'Só treinados' }, '★') : null, s.ca ? h('sup', { title: 'Sofre penalidade de carga' }, '▾') : null),
-          h('select', { class: 'op-grau', title: 'Grau de treinamento', disabled: !can, onchange: (e) => full({ sk: { ...cur().sk, [id]: O.int(e.target.value) } }) }, O.GRAUS.map((g, i) => h('option', { value: i, selected: s.grau === i }, i ? `${g} +${5 * i}` : 'Destreinado'))),
-          h('span', 'op-sk-v', `${s.dice < 1 ? '2' : s.dice}d20${s.dice < 1 ? '↓' : ''}${s.bonus ? (s.bonus > 0 ? '+' : '') + s.bonus : ''}`),
-          h('button', { class: 'op-roll', title: s.can ? `Rolar ${n}` : 'Só pode ser usada por quem é treinado', disabled: !s.can && !gm, onclick: () => hooks.testSkill(c, id, infOf()) }, ic('dices')));
-      });
-      return h('div', 'op-skills', rows, h('p', 'muted', '★ só treinados · ▾ sofre penalidade de carga · ↓ atributo 0: rola dois d20 e fica com o pior'));
+        const extra = s.fx - s.pen; // efeitos automáticos e carga entram no bônus, mas não no "Outros"
+        return h('div', { class: 'op-skr' + (s.grau ? ' trained' : '') + (!s.can ? ' locked' : ''), style: { '--c': O.AT_BY[at].c } },
+          h('button', { class: 'op-skr-roll', title: s.can ? `Rolar ${n}` : 'Só pode ser usada por quem é treinado', disabled: !s.can && !gm, onclick: () => hooks.testSkill(c, id, infOf()) }, ic('dices')),
+          h('span', 'op-skr-n', n, tr ? h('sup', { title: 'Só treinados' }, '★') : null, s.ca ? h('sup', { title: 'Sofre penalidade de carga' }, '▾') : null, h('small', 'op-skr-at2', O.AT_BY[at].s)),
+          h('span', 'op-skr-at', O.AT_BY[at].s),
+          h('span', 'op-skr-d', `${s.dice < 1 ? '2' : s.dice}d20${s.dice < 1 ? '↓' : ''}`),
+          h('span', { class: 'op-skr-b', title: extra ? `Treino ${sign(5 * s.grau || 0)} · outros ${sign(s.ot)} · ${s.fx ? 'efeitos ' + sign(s.fx) : ''}${s.pen ? ' carga −' + s.pen : ''}` : '' }, sign(s.bonus) || '0'),
+          h('select', { class: 'op-skr-tr', title: 'Treino: 0 destreinado, +5 treinado, +10 veterano, +15 expert', disabled: !can, onchange: (e) => full({ sk: { ...cur().sk, [id]: O.int(e.target.value) } }) }, [0, 1, 2, 3].map((g) => h('option', { value: g, selected: s.grau === g }, g ? '+' + 5 * g : '0'))),
+          h('input', { class: 'op-skr-ot', type: 'number', min: -30, max: 60, value: s.ot || 0, disabled: !can, title: 'Outros: bônus de itens, poderes ou do Mestre', onchange: (e) => full({ skb: { ...(cur().skb || {}), [id]: O.clamp(O.int(e.target.value), -30, 60) } }) }));
+      };
+      const head = () => h('div', 'op-skr op-skr-h', h('span'), h('span', null, 'Perícia'), h('span', null, 'Atrib.'), h('span', null, 'Dados'), h('span', null, 'Bônus'), h('span', null, 'Treino'), h('span', null, 'Outros'));
+      const half = Math.ceil(O.SK.length / 2);
+      return h('div', 'op-skills2',
+        h('div', 'op-skcol', head(), O.SK.slice(0, half).map(row)),
+        h('div', 'op-skcol', head(), O.SK.slice(half).map(row)),
+        h('p', 'muted op-sknote', '★ só treinados · ▾ sofre penalidade de carga · ↓ atributo 0: rola dois d20 e fica com o pior · Treino: 0, +5 (treinado), +10 (veterano), +15 (expert) · Outros: bônus que você anota à mão'));
     }
 
     // ---------------------------------------------------------- combate

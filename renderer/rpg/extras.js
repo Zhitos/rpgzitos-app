@@ -659,6 +659,7 @@ export function installExtras(T) {
     const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [] });
     const opts = T.sysx?.reqOptions?.() || [['Perícias', D.skills.map((s) => [s.id, s.n])], ['Atributos', R.AT.map((a) => [a.id, a.n])]];
     const box = h('div', 'rt-reqctl' + (compact ? ' compact' : ''));
+    const fillBox = (...kids) => box.replaceChildren(...kids.flat().filter((x) => x != null && x !== false));
     const players = () => {
       const seen = new Map();
       for (const c of T.chars()) if (c.uid && !T.isGmUid(c.uid) && !seen.has(c.uid)) seen.set(c.uid, `${c.d.name || 'Agente'} · ${T.userName(c.uid)}`);
@@ -671,7 +672,7 @@ export function installExtras(T) {
       rq.to = rq.to.filter((u) => pl.some((p) => p.uid === u));
       const rolled = q ? T.recs('rpgr').filter((r) => r.d?.req === q.id) : [];
       const label = (id) => opts.flatMap((g) => g[1]).find((o) => o[0] === id)?.[1] || 'Teste';
-      box.replaceChildren(
+      fillBox(
         h('div', 'rt-row', h('select', { class: 'rt-sel grow', onchange: (e) => (rq.sk = e.target.value) }, opts.map(([g, list]) => h('optgroup', { label: g }, list.map(([id, n]) => h('option', { value: id, selected: id === rq.sk }, n))))),
           h('label', 'rt-f inline', h('span', null, T.sysx ? 'DT' : 'Dificuldade'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, oninput: (e) => (rq.df = R.int(e.target.value)) }))),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), T.sysx ? 'Esconder a DT' : 'Esconder a dificuldade'),
@@ -683,8 +684,8 @@ export function installExtras(T) {
           T.putState({ req: { id: R.rid(8), sk: rq.sk, df: rq.df, hide: rq.hide, to: [...rq.to].slice(0, 30), ts: Date.now() } });
           api.toast(rq.to.length ? `Pedido enviado a ${rq.to.length} jogador(es)` : 'Pedido enviado: cada jogador vê um botão para rolar');
           setTimeout(draw, 50);
-        }), q && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); setTimeout(draw, 50); })),
-        q ? h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.df ? ` · ${T.sysx ? 'DT' : 'Dificuldade'} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`), rolled.length ? h('div', 'muted', 'Já rolaram: ' + rolled.map((r) => r.d.who || T.userName(r.uid)).join(', ')) : h('div', 'muted', 'Ninguém rolou ainda.')) : null);
+        }), !!q && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); setTimeout(draw, 50); })),
+        q && h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.df ? ` · ${T.sysx ? 'DT' : 'Dificuldade'} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`), rolled.length ? h('div', 'muted', 'Já rolaram: ' + rolled.map((r) => r.d.who || T.userName(r.uid)).join(', ')) : h('div', 'muted', 'Ninguém rolou ainda.')));
     };
     draw();
     return box;

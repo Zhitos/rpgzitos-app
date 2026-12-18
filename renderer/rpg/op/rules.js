@@ -24,6 +24,14 @@ export const ELEM = {
   energia: { n: 'Energia', c: '#9b2fc4', tx: '#fff', img: 'rpg-op/elementos/energia.webp', base: 1 },
   medo: { n: 'Medo', c: '#f1f1f1', tx: '#000', img: 'rpg-op/elementos/medo.webp', base: 1 },
 };
+// banner do cartão de ameaça: o do elemento (Medo usa o da Degolificada) ou um especial (relíquias e Degolificada)
+export const BANNERS = { sangue: '#B12122', morte: '#000000', conhecimento: '#BE7D00', energia: '#A347FF', degolificada: '#0D00A6', medo: '#0D00A6', realidade: '#696969', diabo: '#B12122', deus: '#000000', magistrada: '#BE7D00', anfitriao: '#A347FF' };
+export function threatBanner(m) {
+  const key = BANNERS[m?.bn] ? m.bn : m?.el === 'medo' ? 'degolificada' : BANNERS[m?.el] ? m.el : 'realidade';
+  return { key, img: `rpg-op/ameacas/banner/${key}.webp`, c: BANNERS[key] };
+}
+// imagem guardada no pacote (só caminhos do próprio app)
+export const assetImg = (p) => (typeof p === 'string' && /^rpg-op\/ameacas\/[a-z0-9-]+\.webp$/.test(p) ? p : '');
 export const elemId = (n) => norm(String(n || '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
 // cor legível sobre a etiqueta (preto ou branco)
 export const textOn = (hex) => {
@@ -170,7 +178,7 @@ const num = (v, a, b, def = 0) => clamp(int(v, def), a, b);
 export function newChar(name = '') {
   return {
     name, player: '', race: '', cls: 'Combatente', trilha: '', nex: 5, est: 1,
-    at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, bon: { def: 0, pv: 0, pe: 0, san: 0, desl: 0 }, prof: [],
+    at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, skb: {}, bon: { def: 0, pv: 0, pe: 0, san: 0, desl: 0 }, prof: [],
     pv: 1, pvMax: 1, pm: 1, pmMax: 1, san: 1, sanMax: 1, lv: 1,
     afin: '', elem: '', rit: [], pod: [], inv: [], auto: 1, fxOff: [], pp: 0, cred: '', up: { at: 0, gr: 0, pod: 0, rit: 0 },
     apar: '', pers: '', hist: '', obj: '', notes: '', conds: [], on: false, wiz: 0,
@@ -213,6 +221,8 @@ export function cleanChar(raw) {
   d.est = num(r.est, 1, 5, 1);
   for (const a of AT) d.at[a.id] = num(r.at?.[a.id], 0, MAX_ATTR, 1);
   for (const [id] of SK) if (r.sk?.[id]) d.sk[id] = num(r.sk[id], 0, 3);
+  d.skb = {}; // "Outros": bônus manual de cada perícia (itens, poderes que a ficha não calcula)
+  for (const [id] of SK) if (r.skb?.[id]) d.skb[id] = num(r.skb[id], -30, 60);
   for (const k of ['def', 'pv', 'pe', 'san', 'desl']) d.bon[k] = num(r.bon?.[k], -30, 60);
   d.prof = [...new Set((Array.isArray(r.prof) ? r.prof : []).filter((x) => ['s', 't', 'p', 'l', 'pe'].includes(x)))];
   d.afin = /^[a-z0-9-]{1,24}$/.test(r.afin || '') ? r.afin : ''; // inclui elementos novos aprovados pelo Mestre
@@ -378,7 +388,8 @@ export function derive(d) {
     const g = d.sk[id] || 0;
     const pen = ca ? (over ? 5 : 0) + heavyPen : 0;
     const f = fx.sk[id] || 0;
-    sk[id] = { id, n, at, dice: d.at[at], grau: g, bonus: grauBonus(g) - pen + f, tr: !!tr, can: !tr || g > 0, ca: !!ca, pen, fx: f };
+    const ot = d.skb?.[id] || 0;
+    sk[id] = { id, n, at, dice: d.at[at], grau: g, bonus: grauBonus(g) - pen + f + ot, tr: !!tr, can: !tr || g > 0, ca: !!ca, pen, fx: f, ot };
   }
   const profs = [...new Set([...k.prof, ...(d.prof || [])])];
   const dt = 10 + lim + d.at.p;

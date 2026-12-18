@@ -85,8 +85,28 @@ export function makeViews(T) {
   V.cond = (c) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, c.n), c.k && h('span', 'rt-tag', c.k)), text(c.x));
 
   const tc = (a) => `${a[0]}d20${a[1] >= 0 ? '+' : ''}${a[1]}`;
+  // imagem da criatura (do pacote ou a que o Mestre escolheu); sem imagem, um quadro vazio com o ícone
+  V.threatPic = (m, cls = 'op-thpic', big = false) => {
+    const pic = V.hooks?.threatImg?.(m);
+    const src = big && O.assetImg(m.art) ? m.art : pic?.src;
+    if (src) return h('img', { class: cls, src, alt: '', loading: 'lazy', draggable: false });
+    if (pic?.file) {
+      const im = h('img', { class: cls, alt: '', draggable: false });
+      api.fileUrl(pic.file, pic.uid).then((u) => u && (im.src = u));
+      return im;
+    }
+    return h('span', { class: cls + ' none', title: 'Sem imagem' }, T.ic('image'));
+  };
+  // faixa com o banner do elemento (ou o especial das relíquias e da Degolificada), a imagem e o nome
+  V.threatBanner = (m) => {
+    const b = O.threatBanner(m);
+    return h('div', { class: 'op-thbanner', style: { '--bc': b.c, backgroundImage: `url(${b.img})` } },
+      V.threatPic(m, 'op-thbanner-pic', true),
+      h('div', 'op-thbanner-t', h('b', null, m.n), h('span', null, [`VD ${m.vd}`, O.ELEM[m.el]?.n, m.rel ? 'Relíquia' : m.tipo, m.tam].filter(Boolean).join(' · '))));
+  };
   V.ameaca = (m, { full = true } = {}) =>
     h('div', 'rt-entry op-entry op-threat',
+      full ? V.threatBanner(m) : null,
       h('div', 'rt-entry-h', h('b', null, m.n), h('span', 'rt-tag', `VD ${m.vd}`), m.el && elems(m.el), m.hb && h('span', 'rt-tag hb', 'Criada na mesa'), h('span', 'muted', [m.tam, m.pg && `p. ${m.pg}`, m.src === 'sh' && 'Sobrevivendo ao Horror'].filter(Boolean).join(' · '))),
       full && m.x ? h('div', 'op-threat-x', T.prose(m.x)) : null,
       h('div', 'op-statrow',

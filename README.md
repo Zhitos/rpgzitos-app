@@ -151,6 +151,8 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   contra a Defesa com crítico pela margem de ameaça e multiplicador, bônus e penalidades de situação (flanco,
   cobertura, à distância contra adjacente), gasto de PE, conjurar rituais com a DT e o limite de PE por turno,
   iniciativa, condições automáticas (Morrendo, Machucado, Enlouquecendo, Perturbado) e dano Mental na Sanidade.
+- **Perícias** da ficha em tabela: nome inteiro, atributo, dados, bônus, **Treino** (0, +5, +10, +15) e **Outros**
+  (bônus que o jogador anota à mão).
 - **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
   condições e **ameaças**) com busca. Cada ameaça traz a descrição, atributos, defesas, ataques, habilidades com o texto
   completo e o Enigma de Medo (quando o livro dá um). O texto foi tirado dos PDFs com `tools/threats_text.py`.
@@ -161,7 +163,10 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   aprovada entra no sistema da campanha (Grimório, Livro, ficha e escolhas; uma habilidade aprovada passa a valer para
   todo agente daquela classe ao chegar no NEX escolhido). Se a criação trouxe um **elemento novo**,
   ele passa a existir na mesa quando o Mestre aprova. O Mestre também pode recusar com um motivo; o autor edita e reenvia.
-- **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques) com "Nova ameaça" para criar ou ajustar,
+- **Mestre**: 93 ameaças do livro e do suplemento (VD, PV, Defesa, ataques) em cartões com o **banner do elemento** e a
+  **imagem da criatura** (relíquias e a Degolificada têm banner próprio; o da Degolificada vale para criaturas de Medo).
+  A imagem vira o **token** no mapa; para as que não têm, o Mestre escolhe uma ("Imagem") e, até lá, o token é o desenho
+  de sempre. Imagens e banners vêm do pacote em `tools/threats_art.py`. "Nova ameaça" cria ou ajusta,
   montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário,
   agentes da mesa (+5% de NEX, PP) e **Pedir teste** (a todos, a um jogador ou a vários).
 - **Menu flutuante da mesa (Mestre)**: além do ambiente (névoa de guerra e membrana, que agora ficam só aqui), tem

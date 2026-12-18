@@ -24,6 +24,11 @@ export function cleanThreat(m) {
   };
   o.mach = Math.floor(o.pv / 2);
   if (m?.from) o.from = cut(m.from, 40);
+  // a cópia de uma ameaça do livro mantém a imagem e o banner especial
+  if (O.assetImg(m?.img)) o.img = m.img;
+  if (O.assetImg(m?.art)) o.art = m.art;
+  if (O.BANNERS[m?.bn]) o.bn = m.bn;
+  if (m?.rel) o.rel = 1;
   return o;
 }
 
@@ -51,6 +56,27 @@ export function installAmeacas(T, hooks, V, U) {
       return m;
     });
     D.ameacas = [...base, ...list];
+    // imagem que o Mestre escolheu para uma ameaça sem imagem (vale para o cartão e para o token)
+    const imgs = new Map(T.recs('rpgh').filter((r) => !r.del && r.t === 'amimg' && r.d?.id && r.d?.img && T.isGmUid(r.uid)).sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((r) => [r.d.id, r]));
+    for (const m of D.ameacas) {
+      const r = imgs.get(threatKey(m));
+      m._img = r?.d.img || '';
+      m._imgBy = r?.uid || '';
+    }
+  };
+  const threatKey = (m) => (m.hb ? 'hb-' + m.id : String(m.id || O.norm(m.n))).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  // onde está a imagem da ameaça: do pacote (src direto) ou enviada pelo Mestre (arquivo)
+  hooks.threatImg = (m) => (O.assetImg(m.img) ? { src: m.img } : m._img ? { file: m._img, uid: m._imgBy || api.gm() } : null);
+  hooks.setThreatImg = (m, after) => T.pickImage((id) => {
+    const key = threatKey(m);
+    api.put({ k: 'rpgh', id: `rpgh:img-${S.cp.replace(/[^a-z0-9]/gi, '').slice(-12)}-${key}`.slice(0, 80), cp: S.cp, uid: me.id, t: 'amimg', st: 'ok', d: { id: key, img: id }, ts: Date.now() });
+    api.toast(`Imagem de ${m.n} guardada: vira o token quando ela entrar no mapa`);
+    setTimeout(() => after?.(), 60);
+  }, 2);
+  hooks.clearThreatImg = (m, after) => {
+    const key = threatKey(m);
+    for (const r of T.recs('rpgh').filter((r) => !r.del && r.t === 'amimg' && r.d?.id === key)) api.put({ k: 'rpgh', id: r.id, cp: S.cp, uid: r.uid, del: true, ts: Date.now() });
+    setTimeout(() => after?.(), 60);
   };
 
   const delRec = (r) => {

@@ -439,7 +439,10 @@ export function installMesa(T) {
       const num = same + i + 1;
       const npc = O.threatToNpc(m, same + count > 1 ? `${name || m.n} ${num}` : name || m.n);
       const spot = T.findFree((T.map().cols || 30) / 2, (T.map().rows || 20) / 2, sz) || { x: 0, y: 0 };
-      api.put({ k: 'rpgk', id: 'rpgk:' + O.rid(12), cp: S.cp, sc: T.scId(), uid: '', ...spot, sz, side: 'e', hid: hidden, cond: [], npc });
+      // a imagem da criatura vira o token (do pacote ou a que o Mestre escolheu); sem imagem, fica o desenho de sempre
+      const pic = hooks.threatImg?.(m);
+      const look = pic?.src ? { simg: pic.src } : pic?.file ? { img: pic.file } : {};
+      api.put({ k: 'rpgk', id: 'rpgk:' + O.rid(12), cp: S.cp, sc: T.scId(), uid: '', ...spot, sz, side: 'e', hid: hidden, cond: [], npc, ...look });
     }
   };
   return hooks;

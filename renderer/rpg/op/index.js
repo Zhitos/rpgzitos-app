@@ -15,6 +15,7 @@ import { installInvest } from './invest.js';
 export function installOp(T) {
   const hooks = installMesa(T);
   const V = makeViews(T);
+  V.hooks = hooks; // os desenhos das ameaças perguntam aos ganchos qual imagem usar
   const U = makeUtil(T);
   hooks.U = U;
   installRolls(T, hooks, V, U);
