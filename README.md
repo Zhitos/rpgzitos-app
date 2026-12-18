@@ -174,6 +174,11 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   pista é revelada sozinha e vai para o Diário. O Mestre **arrasta os cartões** para organizar o quadro (no celular, segura o cartão
   um instante e arrasta) e todos veem cada cartão onde ele deixou; "Arrumar quadro" refaz as colunas. A pista oculta tem papel
   próprio com o carimbo "Só você vê".
+  A cena pode ter **vários quadros** (Mansão, Cidade, Suspeitos…): o Mestre cria, renomeia, escolhe quais os jogadores veem e
+  chama todos para um quadro. Cada **tipo de pista tem campos próprios** (Pessoa: relação com o caso e onde achar; Objeto: quem
+  tinha, onde foi achado e para que serve; Testemunho: quem falou e quão confiável é; etc.). Uma pista revelada pode ter uma
+  **camada extra** que só abre com um teste ("Aprofundar"). Os **fios têm rótulo e cor** (ex.: "suspeita" em dourado) e cartões
+  com o mesmo **grupo** ficam numa faixa com nome que o Mestre arrasta inteira.
 - **Efeitos automáticos**: origem, poderes e trilha que mudam números da ficha (PV, PE e SAN máximos, Defesa, deslocamento, RD,
   limite de PE, perícias de resistência, dano de arma por tipo, margem de ameaça) entram na conta sozinhos. A aba Habilidades tem uma
   chave geral e uma chave por efeito, mostra o que cada um muda e de onde vem; a ficha e a rolagem do ataque também dizem a origem do bônus.

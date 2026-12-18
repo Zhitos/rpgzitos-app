@@ -46,7 +46,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     exported: new Date().toISOString(),
     sys,
     campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400) },
-    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main' },
+    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined } })),
     tokens: tokens.map((t) => ({
@@ -92,10 +92,41 @@ const cleanNpc = (n) => ({
 // idMap (opcional): id antigo -> id novo, para a importação refazer as ligações
 export function cleanClue(cl, idMap = null) {
   const st = ['hid', 'lock', 'rev'].includes(cl?.st) ? cl.st : 'hid';
-  const lk = (Array.isArray(cl?.lk) ? cl.lk : []).map((x) => (idMap ? idMap.get(String(x)) : typeof x === 'string' ? x : '')).filter((x) => typeof x === 'string' && x && x.length < 80).slice(0, 8);
-  // x: posição no quadro (0 a 1 da largura livre), y: pixels desde o topo; -1 = ainda sem lugar (o quadro arruma sozinho)
+  const mapId = (x) => (idMap ? idMap.get(String(x)) : typeof x === 'string' ? x : '');
+  const lk = (Array.isArray(cl?.lk) ? cl.lk : []).map(mapId).filter((x) => typeof x === 'string' && x && x.length < 80).slice(0, 8);
+  // fios: rótulo e cor de cada ligação (guardado na pista de onde o fio sai)
+  const lkx = {};
+  if (cl?.lkx && typeof cl.lkx === 'object') {
+    for (const k of Object.keys(cl.lkx).slice(0, 20)) {
+      const to = mapId(k);
+      const v = cl.lkx[k] || {};
+      const l = str(v.l, 20), c = LINE_COLORS.includes(v.c) ? v.c : '';
+      if (to && lk.includes(to) && (l || c)) lkx[to] = { l, c };
+    }
+  }
+  // campos extras por tipo de pista (descrição curta, uma linha cada)
+  const f = {};
+  if (cl?.f && typeof cl.f === 'object') for (const k of Object.keys(cl.f).slice(0, 8)) if (/^[a-z]{1,12}$/.test(k)) { const v = str(cl.f[k], 300); if (v) f[k] = v; }
+  // camada extra: uma segunda parte da pista, que só abre com um teste
+  const L = cl?.layer;
+  const layer = L && typeof L === 'object' && str(L.text, 2000).trim() ? { text: str(L.text, 2000), sk: /^[a-z]{3,20}$/.test(L.sk || '') ? L.sk : 'investigacao', df: num(L.df, 0, 99, 12) } : null;
+  // lugar no quadro: x de 0 a 1 da largura livre, y em pixels; -1 = ainda sem lugar (o quadro arruma sozinho)
   const pos = (v, lo, hi) => (v === null || v === '' || !Number.isFinite(+v) || +v < 0 ? -1 : Math.round(Math.min(hi, Math.max(lo, +v)) * 1000) / 1000);
-  return { st, once: !!cl?.once, sk: /^[a-z]{3,20}$/.test(cl?.sk || '') ? cl.sk : '', df: num(cl?.df, 0, 99, 0), hide: !!cl?.hide, lk, cat: str(cl?.cat, 24), x: pos(cl?.x, 0, 1), y: pos(cl?.y, 0, 6000) };
+  return {
+    st, once: !!cl?.once, sk: /^[a-z]{3,20}$/.test(cl?.sk || '') ? cl.sk : '', df: num(cl?.df, 0, 99, 0), hide: !!cl?.hide,
+    lk, lkx, cat: str(cl?.cat, 24), f, layer,
+    bd: /^[a-z0-9]{1,12}$/.test(cl?.bd || '') ? cl.bd : '', gp: str(cl?.gp, 30).trim(),
+    x: pos(cl?.x, 0, 1), y: pos(cl?.y, 0, 6000),
+  };
+}
+const LINE_COLORS = ['#b5121b', '#c99a12', '#2f6f8f', '#2f8f4f'];
+
+// quadros de uma cena de investigação (nome e lista de quadros; o quadro "main" é sempre o principal)
+export function cleanInv(inv) {
+  const boards = (Array.isArray(inv?.boards) ? inv.boards : []).slice(0, 12)
+    .map((b) => ({ id: /^[a-z0-9]{1,12}$/.test(b?.id || '') && b.id !== 'main' ? b.id : '', name: str(b?.name, 40).trim(), hid: !!b?.hid }))
+    .filter((b) => b.id && b.name);
+  return { title: str(inv?.title, 60), intro: str(inv?.intro, 400), boards, mainHid: !!inv?.mainHid };
 }
 
 // ctx: { rid, cleanChar, sysOk(id), uidOk(uid), me, imgId(chave)->idDoArquivoNovoOu'' }
@@ -115,7 +146,7 @@ export function buildImport(data, ctx) {
   scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog), mist: cleanMist(s?.mist) }));
 
   const st = data.state || {};
-  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog), mist: cleanMist(st.mist), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog), mist: cleanMist(st.mist), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
 
   for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
     const id = 'rpgc:' + rid(12);

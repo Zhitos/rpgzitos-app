@@ -1478,7 +1478,7 @@ function mount(root, api) {
       if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
       else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
       else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
-      else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); T.go('invest'); }
+      else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd; T.go('invest'); }
     },
     destroy() {
       clearTimeout(memTimer);

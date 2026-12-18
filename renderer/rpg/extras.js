@@ -733,7 +733,7 @@ export function installExtras(T) {
   function viewEntry(e) {
     const img = h('img', { class: 'rt-handimg', hidden: true, alt: '' });
     if (e.img) api.fileUrl(e.img, api.gm()).then((u) => u && ((img.src = u), (img.hidden = false)));
-    return T.modal(e.title, h('div', 'rt-wiz', h('div', 'rt-row', h('span', 'rt-tag', e.t === 'sessao' ? `Sessão${e.n ? ' ' + e.n : ''}` : e.t === 'pista' ? 'Pista' + (e.cl?.cat ? ' · ' + e.cl.cat : '') : 'Handout')), img, e.text ? T.prose(e.text) : h('div', 'muted', 'Sem texto.')), { wide: !!e.img });
+    return T.modal(e.title, h('div', 'rt-wiz', h('div', 'rt-row', h('span', 'rt-tag', e.t === 'sessao' ? `Sessão${e.n ? ' ' + e.n : ''}` : e.t === 'pista' ? 'Pista' + (e.cl?.cat ? ' · ' + e.cl.cat : '') : 'Handout')), img, e.text ? T.prose(e.text) : h('div', 'muted', 'Sem texto.'), ...(e.t === 'pista' ? T.sysx?.clueExtra?.(e) || [] : [])), { wide: !!e.img });
   }
   T.showHandout = (id, fromNet) => {
     const e = api.get(id);

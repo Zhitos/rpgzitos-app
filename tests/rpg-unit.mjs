@@ -155,5 +155,20 @@ const FG = await import(P + 'fog.js');
   ok(w.x === 1 && w.y === 6000, 'lugar fora do quadro é limitado');
   ok(B.cleanClue({ st: 'hid', x: 'abc', y: null }).x === -1, 'lugar inválido vira -1');
 }
+{
+  const c = B.cleanClue({ st: 'rev', lkx: { a: { l: 'suspeita', c: '#c99a12' }, zz: { l: 'x' } }, lk: ['a', 'b'], f: { rel: 'Irmã do dono', '1x': 'nope', ha: '' }, layer: { text: 'Segredo', sk: 'ocultismo', df: 15 }, bd: 'mansao', gp: 'Suspeitos' });
+  ok(c.lkx.a?.l === 'suspeita' && c.lkx.a?.c === '#c99a12', 'fio guarda rótulo e cor');
+  ok(!c.lkx.zz, 'rótulo de fio que não existe é descartado');
+  ok(c.f.rel === 'Irmã do dono' && !c.f['1x'] && !c.f.ha, 'campos do tipo: só chaves válidas e valores preenchidos');
+  ok(c.layer?.text === 'Segredo' && c.layer.sk === 'ocultismo' && c.layer.df === 15, 'camada extra guarda texto, perícia e DT');
+  ok(B.cleanClue({ st: 'rev', layer: { text: '   ' } }).layer === null, 'camada sem texto não existe');
+  ok(c.bd === 'mansao' && c.gp === 'Suspeitos', 'quadro e grupo guardados');
+  ok(B.cleanClue({ bd: 'Mansão!' }).bd === '', 'nome de quadro inválido vira principal');
+  const cut = B.cleanClue({ lk: ['x'], lkx: { x: { c: '#fff' } } }, new Map([['x', 'rpgd:new']]));
+  ok(cut.lk[0] === 'rpgd:new' && !cut.lkx['rpgd:new'], 'importação: fio com cor fora da paleta é descartado');
+  const inv = B.cleanInv({ title: 'Caso', boards: [{ id: 'main', name: 'Oi' }, { id: 'mansao', name: 'Mansão' }, { id: '', name: 'x' }] });
+  ok(inv.boards.length === 1 && inv.boards[0].id === 'mansao' && inv.title === 'Caso', 'quadros da cena: sem o principal e sem nomes vazios');
+  ok(B.cleanInv({ boards: [{ id: 'a1', name: 'A', hid: 1 }], mainHid: 1 }).boards[0].hid === true && B.cleanInv({ mainHid: 1 }).mainHid === true, 'quadro escondido dos jogadores é guardado');
+}
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);
