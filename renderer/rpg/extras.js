@@ -98,7 +98,7 @@ export function installExtras(T) {
     const bag = imageBag(withImages);
     const sys = systemOf(cp.sys);
     const chars = inCp('rpgc', cp.id).map((r) => ({ id: r.id, uid: r.uid, ownerName: userName(r.uid), d: sys.cleanChar(r.d) }));
-    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id), hb: inCp('rpgh', cp.id).filter((r) => !r.del && r.d) }, bag.key);
+    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => !r.del && r.d) }, bag.key);
     const { images, missing } = await bag.collect();
     pack.images = images;
     const text = JSON.stringify(pack);
@@ -656,7 +656,7 @@ export function installExtras(T) {
   // Aparece na aba Mestre e no menu flutuante da mesa. "to" vazio = todos os jogadores.
   T.reqControls = (compact) => {
     const D = T.D;
-    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [] });
+    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [], opp: '', oppK: 'perc' });
     const opts = T.sysx?.reqOptions?.() || [['Perícias', D.skills.map((s) => [s.id, s.n])], ['Atributos', R.AT.map((a) => [a.id, a.n])]];
     const box = h('div', 'rt-reqctl' + (compact ? ' compact' : ''));
     const fillBox = (...kids) => box.replaceChildren(...kids.flat().filter((x) => x != null && x !== false));
@@ -672,20 +672,49 @@ export function installExtras(T) {
       rq.to = rq.to.filter((u) => pl.some((p) => p.uid === u));
       const rolled = q ? T.recs('rpgr').filter((r) => r.d?.req === q.id) : [];
       const label = (id) => opts.flatMap((g) => g[1]).find((o) => o[0] === id)?.[1] || 'Teste';
+      // teste oposto (Ordem Paranormal): uma ameaça do mapa rola na hora e o total dela vira a DT
+      const npcs = T.sysx?.oppRoll ? T.infos().filter((i) => !i.char && i.tok?.npc) : [];
+      if (rq.opp && !npcs.some((i) => i.id === rq.opp)) rq.opp = '';
+      const oppInf = npcs.find((i) => i.id === rq.opp);
+      const oppOpts = oppInf ? T.sysx.oppChoices(oppInf) : [];
+      if (oppInf && !oppOpts.some(([k]) => k === rq.oppK)) rq.oppK = oppOpts[0][0];
+      // fila: quem já rolou (com o resultado) e quem falta
+      const want = q ? (q.to?.length ? q.to : pl.map((p) => p.uid)) : [];
+      const lastOf = (uid) => rolled.filter((r) => r.uid === uid).sort((a, b) => b.ts - a.ts)[0];
+      const resTag = (r) => (r.d.tie ? h('em', 'tie', 'empate') : r.d.ok === true ? h('em', 'ok', 'passou') : r.d.ok === false ? h('em', 'bad', 'falhou') : null);
+      const queue = q && h('div', 'rt-reqq',
+        want.map((uid) => {
+          const r = lastOf(uid);
+          return h('div', 'rt-reqq-i' + (r ? ' done' : ''), h('b', null, pl.find((p) => p.uid === uid)?.label || T.userName(uid)), r ? h('span', null, ic('check'), `rolou ${r.d.total}`, resTag(r)) : h('span', 'muted', 'falta rolar'));
+        }),
+        rolled.filter((r) => !want.includes(r.uid)).map((r) => h('div', 'rt-reqq-i done', h('b', null, r.d.who || T.userName(r.uid)), h('span', null, ic('check'), `rolou ${r.d.total}`, resTag(r)))),
+        !want.length && !rolled.length ? h('div', 'muted', 'Ninguém rolou ainda.') : null);
       fillBox(
         h('div', 'rt-row', h('select', { class: 'rt-sel grow', onchange: (e) => (rq.sk = e.target.value) }, opts.map(([g, list]) => h('optgroup', { label: g }, list.map(([id, n]) => h('option', { value: id, selected: id === rq.sk }, n))))),
-          h('label', 'rt-f inline', h('span', null, T.sysx ? 'DT' : 'Dificuldade'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, oninput: (e) => (rq.df = R.int(e.target.value)) }))),
+          h('label', 'rt-f inline', h('span', null, T.sysx ? 'DT' : 'Dificuldade'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, disabled: !!oppInf, title: oppInf ? 'No teste oposto a DT é o resultado da ameaça' : '', oninput: (e) => (rq.df = R.int(e.target.value)) }))),
+        npcs.length ? h('div', 'rt-fld', h('label', null, 'Teste oposto (opcional)'),
+          h('div', 'rt-row',
+            h('select', { class: 'rt-sel grow', onchange: (e) => { rq.opp = e.target.value; draw(); } }, h('option', { value: '' }, 'Sem oposição: DT fixa'), npcs.map((i) => h('option', { value: i.id, selected: rq.opp === i.id }, `Contra ${i.name}`))),
+            oppInf && h('select', { class: 'rt-sel', onchange: (e) => (rq.oppK = e.target.value) }, oppOpts.map(([k, l]) => h('option', { value: k, selected: rq.oppK === k }, l)))),
+          oppInf && note(`${oppInf.name} rola ao enviar o pedido; o total vira a DT. Empate não conta como passar.`)) : null,
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), T.sysx ? 'Esconder a DT' : 'Esconder a dificuldade'),
         h('div', 'rt-fld', h('label', null, 'Quem rola'),
           h('div', 'rt-chips', btn('rt-chip' + (!rq.to.length ? ' on' : ''), 'users', 'Todos', () => { rq.to = []; draw(); }),
             pl.map((p) => btn('rt-chip' + (rq.to.includes(p.uid) ? ' on' : ''), null, p.label, () => { rq.to = rq.to.includes(p.uid) ? rq.to.filter((u) => u !== p.uid) : [...rq.to, p.uid]; draw(); }))),
           !pl.length ? note('Nenhum jogador com agente ainda: o pedido vai para todos.') : null),
         h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Pedir o teste', () => {
-          T.putState({ req: { id: R.rid(8), sk: rq.sk, df: rq.df, hide: rq.hide, to: [...rq.to].slice(0, 30), ts: Date.now() } });
+          const req = { id: R.rid(8), sk: rq.sk, df: rq.df, hide: rq.hide, to: [...rq.to].slice(0, 30), ts: Date.now() };
+          if (oppInf) {
+            const o = T.sysx.oppRoll(oppInf, rq.oppK, rq.hide);
+            req.df = o.total;
+            req.opp = { n: String(oppInf.name).slice(0, 40), k: String(o.label).slice(0, 30) };
+          }
+          T.putState({ req });
           api.toast(rq.to.length ? `Pedido enviado a ${rq.to.length} jogador(es)` : 'Pedido enviado: cada jogador vê um botão para rolar');
           setTimeout(draw, 50);
         }), !!q && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); setTimeout(draw, 50); })),
-        q && h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.df ? ` · ${T.sysx ? 'DT' : 'Dificuldade'} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`), rolled.length ? h('div', 'muted', 'Já rolaram: ' + rolled.map((r) => r.d.who || T.userName(r.uid)).join(', ')) : h('div', 'muted', 'Ninguém rolou ainda.')));
+        q && h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.opp ? ` contra ${q.opp.n} (${q.opp.k})` : ''}${q.df ? ` · ${T.sysx ? 'DT' : 'Dificuldade'} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`),
+          want.length ? h('div', 'muted', `${want.filter((u) => lastOf(u)).length} de ${want.length} já rolaram`) : null, queue));
     };
     draw();
     return box;
@@ -766,7 +795,7 @@ export function installExtras(T) {
   // ------------------------------------------------------------ diário e handouts
   const myEntries = () =>
     T.recs('rpgd')
-      .filter((e) => gm() || (e.rev && (!e.to?.length || e.to.includes(me.id))))
+      .filter((e) => e.t !== 'pn' && (gm() || (e.rev && (!e.to?.length || e.to.includes(me.id)))))
       .sort((a, b) => (b.t === 'sessao' ? (b.n || 0) - (a.n || 0) : 0) || (b.ts || 0) - (a.ts || 0));
   function viewEntry(e) {
     const img = h('img', { class: 'rt-handimg', hidden: true, alt: '' });

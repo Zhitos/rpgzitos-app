@@ -59,8 +59,8 @@ export function installBook(T, hooks, V) {
       ['origens', 'Origens', () => D.origens, (o) => o.n, (o) => `${o.sk.map(V.skName).join(' · ')}${o.src === 'sh' ? ' · Sobrevivendo' : ''}`, V.origem],
       ['classes', 'Classes', () => D.classes, (c) => c.n, (c) => (c.src === 'sh' ? 'Sobrevivendo ao Horror' : 'Livro de Regras'), V.classe],
       ['pericias', 'Perícias', () => D.skills, (s) => s.n, (s) => `${O.AT_BY[O.SK_BY[s.id].at].n}${s.tr ? ' · só treinados' : ''}`, (s) => h('div', 'rt-entry op-entry', h('div', 'rt-entry-h', h('b', null, s.n), h('span', 'rt-tag', O.AT_BY[O.SK_BY[s.id].at].s), s.tr ? h('span', 'rt-tag', 'só treinados') : null, s.ca ? h('span', 'rt-tag', 'penalidade de carga') : null), T.prose(s.x))],
-      ['poderes', 'Poderes', () => [...D.poderesGerais.map((p) => ({ ...p, _g: 'Geral' })), ...D.poderesParanormais.map((p) => ({ ...p, _g: `Paranormal · ${O.ELEM[p.el]?.n || ''}` })), ...D.classes.flatMap((c) => (c.pod || []).map((p) => ({ ...p, _g: `Poder de ${c.n.toLowerCase()}` })))], (p) => p.n, (p) => p._g + (p.req ? ' · ' + p.req : ''), (p) => V.poder({ ...p, el: p._g.startsWith('Parano') ? p.el : '' })],
-      ['rituais', 'Rituais', () => D.rituais, (r) => r.n, (r) => `${r.ci}º círculo · ${O.ritualElems(r)}`, V.ritual],
+      ['poderes', 'Poderes', () => [...D.poderesGerais.filter((p) => !p.hbw).map((p) => ({ ...p, _g: 'Geral' })), ...D.poderesParanormais.filter((p) => !p.hbw).map((p) => ({ ...p, _g: `Paranormal · ${O.ELEM[p.el]?.n || ''}` })), ...D.classes.flatMap((c) => (c.pod || []).map((p) => ({ ...p, _g: `Poder de ${c.n.toLowerCase()}` })))], (p) => p.n, (p) => p._g + (p.req ? ' · ' + p.req : ''), (p) => V.poder({ ...p, el: p._g.startsWith('Parano') ? p.el : '' })],
+      ['rituais', 'Rituais', () => D.rituais.filter((r) => !r.hbw), (r) => r.n, (r) => `${r.ci}º círculo · ${O.ritualElems(r)}`, V.ritual],
       ['armas', 'Armas', () => E.armas, (w) => w.n, (w) => `${w.d} · crít. ${w.c} · cat. ${w.cat}`, V.arma],
       ['protecoes', 'Proteções', () => [...E.protecoes, ...E.modProt.map((m) => ({ ...m, _mod: 1 }))], (p) => (p._mod ? 'Mod.: ' + p.n : p.n), (p) => (p._mod ? 'Modificação de proteção' : `Defesa +${p.df} · cat. ${p.cat}`), (p) => V.item(p)],
       ['itens', 'Equipamento', () => [...E.geral.flatMap((g) => g.it.map((i) => ({ ...i, _g: g.g }))), ...E.municao.map((m) => ({ ...m, _g: 'Munição' })), ...E.modAcc.map((m) => ({ ...m, _g: 'Mod. de acessório' })), ...E.modArmas.map((m) => ({ ...m, _g: 'Mod. de arma' }))], (i) => i.n, (i) => i._g + (i.cat != null ? ' · cat. ' + i.cat : ''), V.item],
@@ -70,13 +70,20 @@ export function installBook(T, hooks, V) {
   };
 
   // lista com busca + detalhe; serve ao Livro e à aba Homebrew (cada uma com o seu estado e as suas categorias)
-  function compendium(body, L, cats, { cls, ph, first, empty }) {
+  function compendium(body, L, cats, { cls, ph, first, empty, tools, actions }) {
     if (!cats.some((c) => c.id === L.cat)) L.cat = cats[0].id;
     const list = h('div', 'rt-pick-list');
     const detail = h('div', 'rt-pick-detail');
     // várias listas (poderes, proteções, equipamento) são remontadas a cada chamada: o item escolhido é achado pela chave, não pela identidade do objeto
     const keyOf = (c, it) => `${c.id}|${c.title(it)}|${c.sub(it)}`;
     const draw = () => {
+      // item recém-salvo: escolhido pelo id
+      if (L.selId) {
+        const c0 = cats.find((x) => x.id === L.selCat);
+        const it0 = c0?.get().find((it) => it.id === L.selId);
+        if (it0) L.selKey = keyOf(c0, it0);
+        L.selId = '';
+      }
       const nq = norm(L.q);
       const use = nq.length >= 2 ? cats.filter((c) => c.id !== first) : cats.filter((c) => c.id === L.cat);
       const res = [];
@@ -87,14 +94,14 @@ export function installBook(T, hooks, V) {
       fill(list, ...res.slice(0, 300).map(([it, c]) => h('button', { class: 'rt-pick-i' + (L.selKey === keyOf(c, it) ? ' on' : ''), onclick: () => { L.selKey = keyOf(c, it); L.selCat = c.id; draw(); } }, h('b', null, c.title(it)), h('small', null, `${nq.length >= 2 ? c.label + ' · ' : ''}${c.sub(it)}`))), res.length > 300 ? h('div', 'muted', `Mais ${res.length - 300} resultados: refine a busca`) : null, !res.length ? h('div', 'muted', 'Nada encontrado.') : null);
       const c = cats.find((x) => x.id === L.selCat);
       const cur = L.selKey && c ? c.get().find((it) => keyOf(c, it) === L.selKey) : null;
-      if (cur) fill(detail, c.view(cur));
+      if (cur) fill(detail, actions?.(c.id, cur), c.view(cur));
       else if (L.cat === first && nq.length < 2) fill(detail, cats.find((x) => x.id === first).view());
       else fill(detail, h('div', 'rt-empty', empty));
     };
     fill(body, h('div', 'rt-livro op-livro ' + cls,
       h('div', 'rt-cats', cats.map((c) => h('button', { class: 'rt-cat' + (L.cat === c.id ? ' on' : ''), onclick: () => { L.cat = c.id; L.q = ''; L.selKey = ''; L.selCat = ''; T.renderTab(); } }, c.label, c.id !== first && h('em', null, c.get().length)))),
       h('div', 'rt-pick',
-        h('div', 'rt-pick-top', h('input', { class: 'rt-in grow', placeholder: ph, value: L.q, oninput: (e) => { L.q = e.target.value; draw(); } })),
+        h('div', 'rt-pick-top', h('input', { class: 'rt-in grow', placeholder: ph, value: L.q, oninput: (e) => { L.q = e.target.value; draw(); } }), tools?.()),
         h('div', 'rt-pick-body', list, detail))));
     draw();
   }
@@ -107,21 +114,24 @@ export function installBook(T, hooks, V) {
   const hbSub = (x) => [x.fonte, x.autor?.n && 'por ' + x.autor.n].filter(Boolean).join(' · ');
   const HB_CATS = () => {
     const D = T.D;
-    const H = D.homebrew || {};
+    const H = hooks.homebrew?.() || {};
+    const own = T.isOwner();
     const arr = (k) => (Array.isArray(H[k]) ? H[k].filter((x) => x && x.n) : []);
     const about = () => h('div', 'rt-entry op-entry op-hbabout',
       h('div', 'rt-entry-h', h('b', null, 'Homebrew'), h('span', 'rt-tag hbw', 'Comunidade')),
       h('p', null, 'Criaturas e regras feitas pela comunidade de Ordem Paranormal. Não fazem parte dos livros oficiais: use se a mesa gostar. Cada item mostra de onde veio e, quando há, quem criou.'),
       h('p', null, 'As ameaças daqui também ficam na aba Mestre, com a marca "Homebrew", prontas para pôr no mapa ou somar a um encontro.'),
-      Object.keys(H.fontes || {}).length ? h('div', 'op-hbfontes', h('h4', null, 'Fontes'), Object.keys(H.fontes).map((f) => h('span', 'rt-chip', f, h('em', null, String(arr('ameacas').filter((m) => m.fonte === f).length + arr('rituais').filter((m) => m.fonte === f).length))))) : null);
+      own ? h('p', null, 'Você é o Mestre: pode editar qualquer item (inclusive a fonte e o autor), criar novos, esconder os que a mesa não usa, exportar tudo num arquivo e importar o arquivo de outra mesa. As mudanças valem para o grupo inteiro.') : h('p', 'muted', 'Só o Mestre muda o homebrew. Você pode exportar tudo num arquivo.'),
+      Object.keys(H.fontes || {}).length ? h('div', 'op-hbfontes', h('h4', null, 'Fontes'), Object.keys(H.fontes).map((f) => h('span', 'rt-chip', f, h('em', null, String(['ameacas', 'rituais', 'poderes', 'itens'].reduce((n, k) => n + arr(k).filter((m) => m.fonte === f).length, 0)))))) : null,
+      own && hooks.hiddenHomebrew?.().length ? h('div', 'op-hbfontes', h('h4', null, 'Escondidos pelo Mestre'), hooks.hiddenHomebrew().map((x) => h('span', 'rt-chip', x.it.n, T.btn('rt-link', null, 'trazer de volta', () => hooks.unhideHomebrew(x.rec))))) : null);
     return [
       ['sobre', 'Sobre', () => [], () => '', () => '', about],
       ['ameacas', 'Ameaças', () => D.ameacas.filter((m) => m.hbw).sort((a, b) => a.n.localeCompare(b.n)), (m) => m.n, (m) => `VD ${m.vd}${O.ELEM[m.el] ? ' · ' + O.ELEM[m.el].n : ''} · ${hbSub(m)}`, (m) => V.ameaca(m)],
-      arr('rituais').length && ['rituais', 'Rituais', () => arr('rituais'), (r) => r.n, (r) => `${r.ci || '?'}º círculo · ${hbSub(r)}`, (r) => V.ritual(r)],
-      arr('poderes').length && ['poderes', 'Poderes', () => arr('poderes'), (p) => p.n, hbSub, (p) => V.poder(p)],
-      arr('itens').length && ['itens', 'Itens', () => arr('itens'), (i) => i.n, hbSub, (i) => V.item(i)],
+      (own || arr('rituais').length) && ['rituais', 'Rituais', () => arr('rituais').sort((a, b) => a.n.localeCompare(b.n)), (r) => r.n, (r) => `${r.ci || '?'}º círculo · ${hbSub(r)}`, (r) => V.ritual({ ...r, hbw: 1, img: [] })],
+      (own || arr('poderes').length) && ['poderes', 'Poderes', () => arr('poderes').sort((a, b) => a.n.localeCompare(b.n)), (p) => p.n, (p) => [p.el && p.el !== 'geral' ? 'Paranormal' : 'Geral', hbSub(p)].filter(Boolean).join(' · '), (p) => V.poder({ ...p, hbw: 1 })],
+      (own || arr('itens').length) && ['itens', 'Itens', () => arr('itens').sort((a, b) => a.n.localeCompare(b.n)), (i) => i.n, (i) => [i.tipo, hbSub(i)].filter(Boolean).join(' · '), (i) => V.item({ ...i, hbw: 1 })],
     ].filter(Boolean).map(([id, label, get, title, sub, view]) => ({ id, label, get, title, sub, view }));
   };
   S.homebrew ||= { cat: 'ameacas', q: '', selKey: '', selCat: '' };
-  hooks.renderHomebrew = (body) => compendium(body, S.homebrew, HB_CATS(), { cls: 'op-homebrew', ph: 'Buscar no homebrew…', first: 'sobre', empty: 'Escolha uma criatura ao lado ou busque pelo nome.' });
+  hooks.renderHomebrew = (body) => compendium(body, S.homebrew, HB_CATS(), { cls: 'op-homebrew', ph: 'Buscar no homebrew…', first: 'sobre', empty: 'Escolha um item ao lado ou busque pelo nome.', tools: hooks.homebrewTools, actions: hooks.homebrewActions });
 }

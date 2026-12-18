@@ -43,10 +43,15 @@ export function installGrimorio(T, hooks, V, U) {
     const ok = approved().sort((a, b) => (a.ts || 0) - (b.ts || 0));
     O.registerElements([...ok.filter((r) => r.t === 'elem').map((r) => ({ id: O.elemId(r.d.n), n: r.d.n, c: r.d.c, img: elImg(r.d.sym, r.d.symu || r.uid) })), ...ok.map(elOf).filter(Boolean)]);
     const author = (r) => T.userName(r.uid);
-    D.rituais = [...B.rituais, ...ok.filter((r) => r.t === 'ritual').map((r) => ({ ...r.d, id: r.id, el: r.d.el || [], img: [], hb: 1, by: author(r), nel: undefined, sym: undefined, symf: /^f:[a-z0-9]{6,40}$/i.test(r.d.sym || '') ? r.d.sym : '', symu: r.d.symu || r.uid }))];
+    // homebrew do grupo: rituais e poderes entram nas listas da ficha, com a marca Homebrew
+    const HB = hooks.homebrew?.() || {};
+    const hbTag = (x) => ({ hbw: 1, fonte: x.fonte, autor: x.autor });
+    const hbRit = (HB.rituais || []).map((r) => ({ ...r, ...hbTag(r), img: [], el: r.el || [] }));
+    const hbPw = (HB.poderes || []).map((p) => ({ n: p.n, x: p.x, req: p.req || '', el: p.el || 'geral', ...hbTag(p) }));
+    D.rituais = [...B.rituais, ...hbRit, ...ok.filter((r) => r.t === 'ritual').map((r) => ({ ...r.d, id: r.id, el: r.d.el || [], img: [], hb: 1, by: author(r), nel: undefined, sym: undefined, symf: /^f:[a-z0-9]{6,40}$/i.test(r.d.sym || '') ? r.d.sym : '', symu: r.d.symu || r.uid }))];
     const pw = ok.filter((r) => r.t === 'poder');
-    D.poderesGerais = [...B.ger, ...pw.filter((r) => r.d.cat === 'geral').map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', hb: 1, by: author(r) }))];
-    D.poderesParanormais = [...B.par, ...pw.filter((r) => r.d.cat === 'paranormal').map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', el: r.d.el?.[0] || 'geral', hb: 1, by: author(r) }))];
+    D.poderesGerais = [...B.ger, ...hbPw.filter((p) => p.el === 'geral'), ...pw.filter((r) => r.d.cat === 'geral').map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', hb: 1, by: author(r) }))];
+    D.poderesParanormais = [...B.par, ...hbPw.filter((p) => p.el !== 'geral'), ...pw.filter((r) => r.d.cat === 'paranormal').map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', el: r.d.el?.[0] || 'geral', hb: 1, by: author(r) }))];
     for (const c of D.classes) c.pod = [...(B.cls[c.id] || []), ...pw.filter((r) => r.d.cat === c.id).map((r) => ({ n: r.d.n, x: r.d.x, req: r.d.req || '', hb: 1, by: author(r) }))];
     // habilidades aprovadas entram na classe: com NEX (ou estágio) a ficha dá ao chegar lá; sem, valem sempre ("geral")
     const hb = ok.filter((r) => r.t === 'hab');

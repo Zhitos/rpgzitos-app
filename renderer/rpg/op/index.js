@@ -11,6 +11,7 @@ import { installGrimorio } from './grimorio.js';
 import { installRolls } from './rolls.js';
 import { installAmeacas } from './ameacas.js';
 import { installInvest } from './invest.js';
+import { installHomebrew } from './homebrew.js';
 
 export function installOp(T) {
   const hooks = installMesa(T);
@@ -21,6 +22,7 @@ export function installOp(T) {
   installRolls(T, hooks, V, U);
   installSheet(T, hooks, V, U);
   installWizard(T, hooks, V, U);
+  installHomebrew(T, hooks, V);
   installBook(T, hooks, V);
   installGrimorio(T, hooks, V, U);
   installAmeacas(T, hooks, V, U);

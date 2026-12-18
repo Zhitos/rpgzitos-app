@@ -590,7 +590,7 @@ const newer = (a, b) => !b || a.v > b.v || (a.v === b.v && String(a.by) > String
 
 function validRec(r) {
   if (!r || typeof r !== 'object' || !KINDS.has(r.k) || typeof r.id !== 'string' || r.id.length > 80 || !Number.isFinite(r.v)) return false;
-  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgn' ? 24000 : r.k === 'rpgk' ? 16000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
+  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgn' || r.k === 'rpgx' ? 24000 : r.k === 'rpgk' ? 16000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
 }
 function seed() {
   merge(
@@ -889,8 +889,9 @@ function permitted(r, cur) {
       return campaignGm(by, of) && (!r.cp || r.cp === of);
     }
     case 'rpgn': // cena
-    case 'rpgd': // diário e handouts
       return gmOfRec(by, r, cur);
+    case 'rpgd': // diário e handouts; "pn" são as anotações de um jogador no quadro de investigação (só ele escreve)
+      return gmOfRec(by, r, cur) || ((r.t === 'pn' || (!!r.del && cur?.t === 'pn')) && r.uid === by && (!cur || (cur.uid === by && cur.t === 'pn')));
     case 'rpgh': // ritual ou habilidade criado por um jogador: ele só cria/edita como "pendente"; o Mestre aprova ou recusa
       return gmOfRec(by, r, cur) || (r.uid === by && (!cur || cur.uid === by) && (!!r.del || r.st === 'pend'));
     case 'rpgc': // o jogador edita a própria ficha, mas o NEX (ou estágio) depois de criada só o Mestre muda

@@ -47,6 +47,75 @@ export function installInvest(T, hooks, V, U) {
   const layerAtt = (e) => T.recs('rpgr').filter((r) => r.d?.clue === e.id && r.d.layer);
   const layerOpen = (e) => layerAtt(e).some((r) => r.d.ok);
 
+  // ---------------------------------------------------------- anotações e ligações de cada jogador
+  // Um registro por jogador e campanha (rpgd tipo "pn"): notas por pista e fios próprios. Só o dono escreve.
+  // Na tela dos outros jogadores não aparece; o Mestre vê se quiser (botão "Anotações dos jogadores").
+  const pnId = (uid) => `rpgd:pn-${S.cp.replace(/[^a-z0-9]/gi, '').slice(-16)}-${String(uid).replace(/[^a-z0-9]/gi, '').slice(0, 24)}`;
+  const pnRecs = () => T.recs('rpgd').filter((r) => !r.del && r.t === 'pn' && r.uid && r.id === pnId(r.uid));
+  const pnData = (r) => {
+    const d = r?.d || {};
+    const n = d.n && typeof d.n === 'object' ? Object.fromEntries(Object.entries(d.n).filter(([k, v]) => /^rpgd:/.test(k) && typeof v === 'string' && v.trim()).slice(0, 80).map(([k, v]) => [k, v.slice(0, 500)])) : {};
+    const lk = (Array.isArray(d.lk) ? d.lk : []).filter((x) => Array.isArray(x) && /^rpgd:/.test(x[0]) && /^rpgd:/.test(x[1]) && x[0] !== x[1]).slice(0, 60).map(([a, b, l, c]) => [a, b, String(l || '').slice(0, 20), LINE_COLORS.some(([k]) => k === c) ? c : '']);
+    return { n, lk };
+  };
+  const myPn = () => pnData(pnRecs().find((r) => r.uid === me.id));
+  function savePn(d) {
+    const rec = { k: 'rpgd', id: pnId(me.id), cp: S.cp, t: 'pn', uid: me.id, d: pnData({ d }), ts: Date.now() };
+    if (JSON.stringify(rec).length > 11000) return api.toast('Suas anotações deste caso estão grandes demais: encurte ou apague algumas'), false;
+    api.put(rec);
+    return true;
+  }
+  // de quem são as anotações que aparecem: o jogador vê as próprias; o Mestre as de quem escolher (ou de ninguém)
+  const peekUids = () => {
+    if (!gm()) return [me.id];
+    const p = S.invPeek || '';
+    return p === '*' ? pnRecs().map((r) => r.uid) : p ? [p] : [];
+  };
+  const shownPn = () => {
+    const want = new Set(peekUids());
+    return pnRecs().filter((r) => want.has(r.uid)).map((r) => ({ uid: r.uid, ...pnData(r) }));
+  };
+  const userColor = (uid) => api.user?.(uid)?.color || '#2f6f8f';
+  function noteBox(e) {
+    const d = myPn();
+    const v = { text: d.n[e.id] || '' };
+    const box = h('div', 'op-hbform');
+    const m = T.modal('Sua anotação', box);
+    fill(box, h('div', 'op-hbscroll',
+      h('p', 'muted', `Sobre "${st(e) === 'lock' && !gm() ? 'Pista trancada' : e.title}". Só você vê (e o Mestre, se ele quiser olhar).`),
+      h('textarea', { class: 'rt-in', rows: 5, maxLength: 500, placeholder: 'O que você acha, suspeitas, perguntas…', oninput: (ev) => (v.text = ev.target.value) }, v.text),
+      h('div', 'op-hbfoot',
+        d.n[e.id] && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => { delete d.n[e.id]; if (savePn(d)) m.close(); }),
+        h('span', 'grow'), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close()),
+        btn('rt-btn primary', 'check', 'Salvar', () => { const t = v.text.trim(); if (t) d.n[e.id] = t; else delete d.n[e.id]; if (savePn(d)) m.close(); }))));
+    box.querySelector('textarea')?.focus();
+  }
+  const titleFor = (e) => (st(e) === 'lock' && !gm() ? 'Pista trancada' : e?.title || 'Pista');
+  function linkBox(a, b) {
+    S.invLink = '';
+    const d = myPn();
+    const i = d.lk.findIndex(([x, y]) => (x === a.id && y === b.id) || (x === b.id && y === a.id));
+    const cur = i >= 0 ? d.lk[i] : null;
+    const v = { l: cur?.[2] || '', c: cur?.[3] || '' };
+    const box = h('div', 'op-hbform');
+    const m = T.modal(cur ? 'Sua ligação' : 'Ligar pistas', box);
+    const draw = () => fill(box, h('div', 'op-hbscroll',
+      h('p', null, h('b', null, titleFor(a)), ' ↔ ', h('b', null, titleFor(b))),
+      h('label', 'op-fld', h('span', null, 'Rótulo (opcional)'), h('input', { class: 'rt-in', maxLength: 20, value: v.l, placeholder: 'ex.: mesmo símbolo', oninput: (ev) => (v.l = ev.target.value) })),
+      h('div', 'op-chips', LINE_COLORS.map(([c, n]) => h('button', { type: 'button', class: 'op-chip' + (v.c === c ? ' on' : ''), title: n, onclick: () => { v.c = v.c === c ? '' : c; draw(); } }, h('i', { class: 'op-swatch', style: { background: c } })))),
+      h('small', 'muted', 'Seu fio aparece tracejado e só para você (e para o Mestre, se ele quiser olhar).'),
+      h('div', 'op-hbfoot',
+        cur && btn('rt-btn ghost danger', 'trash-2', 'Desfazer ligação', () => { d.lk.splice(i, 1); if (savePn(d)) { m.close(); T.renderTab(); } }),
+        h('span', 'grow'), btn('rt-btn ghost', 'x', 'Cancelar', () => { m.close(); T.renderTab(); }),
+        btn('rt-btn primary', 'check', cur ? 'Salvar' : 'Ligar', () => {
+          const row = [a.id, b.id, v.l.trim(), v.c];
+          if (cur) d.lk[i] = row; else d.lk.push(row);
+          if (d.lk.length > 60) return api.toast('Você já tem 60 ligações neste caso');
+          if (savePn(d)) { m.close(); T.renderTab(); }
+        }))));
+    draw();
+  }
+
   // ---------------------------------------------------------- quadros da cena
   const curBd = () => (boardsOf().some((b) => b.id === S.invBd) ? S.invBd : 'main');
   const saveBoards = (boards) => { T.putState({ inv: { ...sceneOf(), boards } }); T.renderTab(); };
@@ -206,6 +275,7 @@ export function installInvest(T, hooks, V, U) {
   }
 
   // ---------------------------------------------------------- o cartão
+  const notesOf = (e) => shownPn().filter((p) => p.n[e.id]).map((p) => [p.uid, p.n[e.id]]);
   const pinColor = (e) => ({ hid: '#555', lock: '#c99a12', rev: '#b5121b' }[st(e)]);
   function card(e) {
     const cl = clean(e.cl);
@@ -233,6 +303,7 @@ export function installInvest(T, hooks, V, U) {
           e.text && h('p', 'op-clue-x', e.text.length > 150 ? e.text.slice(0, 150) + '…' : e.text),
           open && h('div', 'op-clue-layer', h('small', null, 'Mais a descobrir'), h('p', 'op-clue-x', lay.text))),
       metas.length ? h('small', 'op-clue-meta', ic('search'), metas.join(' · ')) : null,
+      ...notesOf(e).map(([uid, t]) => h('div', { class: 'op-pnote', style: { '--pc': userColor(uid) } }, gm() && h('b', null, T.userName(uid)), h('span', null, t))),
       h('div', 'op-clue-act',
         locked && !gm() && btn('rt-btn primary sm', 'search', tries.length ? 'Tentar de novo' : 'Investigar', () => investigate(e), cl.once ? 'Só uma tentativa por agente' : ''),
         locked && !gm() && tries.length ? h('span', { class: 'rt-tag ' + (tries[tries.length - 1].d.ok ? 'good' : 'bad') }, tries[tries.length - 1].d.ok ? 'Passou' : 'Falhou') : null,
@@ -241,7 +312,16 @@ export function installInvest(T, hooks, V, U) {
         gm() && cl.st !== 'rev' && btn('rt-chip', 'eye', 'Revelar', () => reveal(e), 'Abre a pista para todos agora'),
         gm() && cl.st === 'rev' && btn('rt-chip', 'eye-off', 'Esconder', () => put(e, {}, { st: 'hid' }), 'Volta a ficar só com você'),
         gm() && cl.st === 'hid' && btn('rt-chip', 'lock', 'Trancar', () => put(e, {}, { st: 'lock', sk: cl.sk || 'investigacao', df: cl.df || 12, lt: Date.now() }), 'Os jogadores passam a ver o cartão fechado'),
+        !gm() && btn('rt-chip', 'pencil', myPn().n[e.id] ? 'Nota' : 'Anotar', () => noteBox(e), 'Sua anotação sobre esta pista (só você vê)'),
+        !gm() && btn('rt-chip' + (S.invLink === e.id ? ' on' : ''), 'link', S.invLink === e.id ? 'Escolha a outra' : 'Ligar', () => { S.invLink = S.invLink === e.id ? '' : e.id; T.renderTab(); }, 'Ligar esta pista a outra com um fio seu'),
         gm() && btn('rt-chip', 'pencil', null, () => edit(e), 'Editar')));
+    if (!gm() && S.invLink && S.invLink !== e.id) el.addEventListener('click', (ev) => {
+      if (ev.target.closest('button')) return;
+      ev.stopPropagation();
+      const a = all().find((x) => x.id === S.invLink);
+      if (a) linkBox(a, e);
+    }, true);
+    if (S.invLink === e.id) el.classList.add('linksrc');
     if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved) T.showHandout?.(e.id); });
     return el;
   }
@@ -286,6 +366,33 @@ export function installInvest(T, hooks, V, U) {
           t.setAttribute('class', 'op-thr-l');
           t.style.fill = col;
           t.textContent = lx.l;
+          svg.append(t);
+        }
+      }
+    }
+    // fios dos jogadores (tracejados): o jogador vê os seus; o Mestre os de quem escolher olhar
+    for (const p of shownPn()) {
+      for (const [x, y, l, c] of p.lk) {
+        const a = pos.get(x), b = pos.get(y);
+        if (!a || !b) continue;
+        const col = c || userColor(p.uid);
+        const sag = 26 + Math.min(40, Math.hypot(a[0] - b[0], a[1] - b[1]) / 8);
+        const cy = Math.max(a[1], b[1]) + sag;
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', `M${a[0]},${a[1]} Q${(a[0] + b[0]) / 2},${cy} ${b[0]},${b[1]}`);
+        path.setAttribute('class', 'pl');
+        path.style.stroke = col;
+        if (gm()) { const tt = document.createElementNS(NS, 'title'); tt.textContent = T.userName(p.uid); path.append(tt); }
+        svg.append(path);
+        const lab = gm() ? [T.userName(p.uid), l].filter(Boolean).join(': ') : l;
+        if (lab) {
+          const t = document.createElementNS(NS, 'text');
+          t.setAttribute('x', (a[0] + b[0]) / 2);
+          t.setAttribute('y', 0.25 * a[1] + 0.5 * cy + 0.25 * b[1] + 4);
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('class', 'op-thr-l pl');
+          t.style.fill = col;
+          t.textContent = lab;
           svg.append(t);
         }
       }
@@ -496,9 +603,15 @@ export function installInvest(T, hooks, V, U) {
           T.renderTab();
         }, 'Põe os cartões deste quadro em ordem, em colunas'),
         gm() && btn('rt-btn ghost', 'screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); api.send({ t: 'goto', tab: 'invest', bd }); api.toast('Todos foram levados a este quadro'); }, 'Abre este quadro na tela dos jogadores'),
+        gm() && pnRecs().length ? h('select', { class: 'rt-sel op-peek', title: 'Ver as anotações e os fios que os jogadores fizeram', onchange: (ev) => { S.invPeek = ev.target.value; T.renderTab(); } },
+          h('option', { value: '' }, 'Anotações dos jogadores: não mostrar'), h('option', { value: '*', selected: S.invPeek === '*' }, 'Anotações de todos'),
+          pnRecs().map((r) => h('option', { value: r.uid, selected: S.invPeek === r.uid }, `Anotações de ${T.userName(r.uid)}`))) : null,
         h('span', 'op-inv-count', `${allList.filter((x) => st(x) === 'rev').length} revelada(s)${allList.some((x) => st(x) === 'lock') ? ` · ${allList.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)),
       gm() && list.length ? h('small', 'op-inv-hint', 'Arraste os cartões para organizar (no celular, segure um instante e arraste). Arraste pelo nome de um grupo para mover o grupo inteiro. Todos veem os cartões onde você deixar.') : null);
-    fill(body, h('div', 'op-invest', head, boardRow, board));
+    if (S.invLink && !list.some((e) => e.id === S.invLink)) S.invLink = '';
+    const linking = !gm() && S.invLink ? h('div', 'op-linkbar', ic('link'), h('span', null, `Escolha outra pista para ligar a "${titleFor(all().find((x) => x.id === S.invLink))}"`), btn('rt-chip', 'x', 'Cancelar', () => { S.invLink = ''; T.renderTab(); })) : null;
+    if (linking) board.classList.add('linking');
+    fill(body, h('div', 'op-invest', head, boardRow, linking, board));
     redraw();
     if (gm()) enableDrag(board, list, redraw);
     new ResizeObserver(redraw).observe(board);

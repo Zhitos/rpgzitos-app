@@ -256,7 +256,7 @@ export function installMesa(T) {
     const sk = O.SK_BY[q.sk];
     const name = sk ? sk.n : O.AT_BY[q.sk]?.n || 'Teste';
     fill(el, 
-      h('span', null, ic('crown'), h('b', null, 'O Mestre pediu: '), `teste de ${name}${q.df && !q.hide ? ` (DT ${q.df})` : ''}`),
+      h('span', null, ic('crown'), h('b', null, 'O Mestre pediu: '), q.opp ? `teste de ${name} contra ${q.opp.n} (${q.opp.k})${q.df && !q.hide ? `: precisa de ${q.df}` : ''}` : `teste de ${name}${q.df && !q.hide ? ` (DT ${q.df})` : ''}`),
       btn('rt-btn primary', 'dices', 'Rolar', () => {
         const inf = T.infos().find((i) => i.char?.id === c?.id);
         let d;
@@ -267,6 +267,13 @@ export function installMesa(T) {
           d = roll20({ label: sk.n, n: s.dice, parts, df: q.df || undefined, tok: inf });
         } else d = roll20({ label: 'Teste de ' + name, n: c?.d.at[q.sk] ?? 1, df: q.df || undefined, tok: inf });
         d.req = q.id;
+        // teste oposto: empatar não é passar nem falhar; a mesa desempata
+        if (q.opp && d.total === q.df) {
+          delete d.ok;
+          d.eff = `Empate com ${q.opp.n}: desempate pela regra da mesa`;
+          d.tie = 1;
+        }
+        if (q.opp) d.notes = [...(d.notes || []), `Teste oposto contra ${q.opp.n} (${q.opp.k})`];
         if (q.hide) {
           delete d.df;
           delete d.ok;
@@ -430,6 +437,54 @@ export function installMesa(T) {
     T.log(d, S.secret);
     T.renderDock();
   }
+
+  // ------------------------------------------------------------ ações rápidas de uma ameaça (menu ao lado do token)
+  const QUICK_CONDS = ['caido', 'agarrado', 'desprevenido', 'atordoado', 'cego', 'enredado', 'lento', 'vulneravel', 'sangrando', 'emchamas'];
+  hooks.tokQuick = (inf, close) => {
+    const q = (S.quickUi ||= { n: '', all: false });
+    const mon = inf.mon || {};
+    const infos = T.infos();
+    const tgt = infos.find((i) => i.id === S.target && i.id !== inf.id) || null;
+    // alvos prováveis: quem está do outro lado (agentes contra inimigos), à vista e de pé
+    const foes = infos.filter((i) => i.id !== inf.id && T.tokVisible(i.tok) && !i.down && (inf.side === 'e' ? i.side !== 'e' : i.side === 'e'))
+      .sort((a, b) => O.metersBetween(inf, a) - O.metersBetween(inf, b)).slice(0, 8);
+    const pick = (i) => { S.target = S.target === i.id ? '' : i.id; T.refreshSel(); };
+    const num = h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 9999, value: q.n, placeholder: '0', 'aria-label': 'Quantos pontos', oninput: (e) => (q.n = e.target.value) });
+    const hit = (sign) => {
+      const v = O.clamp(O.int(num.value), 0, 9999);
+      if (!v) return api.toast('Escreva quantos pontos');
+      const cur = T.info(api.get(inf.id));
+      if (!cur) return close();
+      hooks.setVital(cur, 'pv', cur.pv - sign * v);
+      if (sign > 0) hooks.afterDamage(cur, v);
+      T.note(sign > 0 ? `${cur.name} sofreu ${v} de dano.` : `${cur.name} recuperou ${v} PV.`, 'sys');
+      q.n = '';
+    };
+    num.onkeydown = (e) => { if (e.key === 'Enter') hit(1); };
+    const conds = T.condList().filter((c) => q.all || QUICK_CONDS.includes(c.id));
+    return [
+      h('div', 'rt-quick-h', h('b', null, inf.name), h('span', 'muted', `PV ${inf.pv}/${inf.pvMax} · Def ${inf.def}`), btn('rt-ib', 'x', null, close, 'Fechar')),
+      h('div', 'rt-quick-bar', h('i', { style: { width: O.clamp((100 * inf.pv) / inf.pvMax, 0, 100) + '%' } })),
+      h('div', 'rt-quick-row', num, btn('rt-btn primary sm', 'heart', 'Dano', () => hit(1), 'Tira estes PV (Enter também)'), btn('rt-btn ghost sm', 'plus', 'Curar', () => hit(-1), 'Devolve estes PV')),
+      h('div', 'rt-quick-s', 'Atacar', tgt ? h('span', 'rt-tgt', ic('target'), `${tgt.name} · Def ${tgt.def}`) : h('span', 'muted', ' escolha o alvo')),
+      foes.length ? h('div', 'rt-quick-chips', foes.map((i) => btn('rt-chip' + (i.id === S.target ? ' on' : ''), null, i.name, () => pick(i), `${O.metersBetween(inf, i).toLocaleString('pt-BR')} m`))) : null,
+      (mon.atk || []).length ? h('div', 'rt-quick-atk', mon.atk.map((w) => h('button', { class: 'rt-act atk', disabled: !tgt, title: tgt ? `Atacar ${tgt.name}: ${w.a?.[0] || 1}d20 +${w.a?.[1] || 0}` : 'Escolha o alvo primeiro', onclick: () => hooks.attack(T.info(api.get(inf.id)) || inf, w, T.info(api.get(tgt.id)) || tgt) }, ic('swords'), h('span', null, h('b', null, w.n), h('small', null, `${w.d}${w.tp ? ' ' + w.tp : ''}`))))) : h('div', 'muted', 'Sem ataques na ficha.'),
+      h('div', 'rt-quick-s', 'Condições', btn('rt-link', null, q.all ? 'menos' : 'todas', () => { q.all = !q.all; T.refreshSel(); })),
+      h('div', 'rt-quick-chips', conds.map((c) => { const on = inf.conds.includes(c.id); return btn('rt-chip' + (on ? ' on' : ''), null, c.n, () => { const cur = T.info(api.get(inf.id)); if (cur) T.setConds(cur, on ? cur.conds.filter((x) => x !== c.id) : [...cur.conds, c.id]); }, (c.x || '').slice(0, 300)); })),
+      h('div', 'rt-quick-s', 'Testes'),
+      h('div', 'rt-quick-chips', [['perc', 'Percepção'], ['fort', 'Fortitude'], ['ref', 'Reflexos'], ['von', 'Vontade']].map(([k, l]) => btn('rt-chip', 'dices', l, () => npcTest(T.info(api.get(inf.id)) || inf, k, l), `${mon[k]?.[0] || 1}d20 +${mon[k]?.[1] || 0}`))),
+    ];
+  };
+
+  // ------------------------------------------------------------ teste oposto: a ameaça rola primeiro e o total vira a DT do pedido
+  hooks.oppChoices = (inf) => [['perc', 'Percepção'], ['ini', 'Iniciativa'], ['fort', 'Fortitude'], ['ref', 'Reflexos'], ['von', 'Vontade'], ...(inf?.mon?.per || []).map((p) => ['per:' + p.n, p.n])];
+  hooks.oppRoll = (inf, key, secret) => {
+    const label = hooks.oppChoices(inf).find(([k]) => k === key)?.[1] || 'Teste';
+    const [n, b] = key.startsWith('per:') ? (inf.mon?.per || []).find((p) => 'per:' + p.n === key)?.a || [1, 0] : inf.mon?.[key] || [1, 0];
+    const d = roll20({ label: `${label} (teste oposto)`, n, parts: b ? [{ l: 'Bônus', v: b }] : [], tok: inf });
+    T.log(d, secret);
+    return { total: d.total, label };
+  };
 
   // ------------------------------------------------------------ colocar ameaças e personagens
   hooks.addThreat = (m, count = 1, hidden = false, name = '') => {

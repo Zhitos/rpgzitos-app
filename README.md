@@ -156,9 +156,15 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Homebrew**: aba com o conteúdo feito pela comunidade, separado do Livro. Hoje tem 33 criaturas (Comunidade, Culto da
   Criação, Toca dos Monstros, Marcas Fragmentadas e extras), com fonte e crédito do autor. Elas também aparecem na aba Mestre
   com a marca **Homebrew** (as do livro levam a marca **Livro**) e têm filtro próprio. Veja "Como adicionar homebrew".
+  O **Mestre edita** qualquer item na própria aba (inclusive a fonte e o autor), **cria** ameaças, rituais, poderes e itens,
+  **esconde** o que a mesa não usa (e traz de volta em "Sobre"), volta um item editado **ao original**, **exporta** tudo
+  num arquivo e **importa** o arquivo de outra mesa (mostra antes o que é novo e o que muda). Vale para o grupo inteiro,
+  em todas as campanhas. Rituais e poderes homebrew entram nas listas da ficha com a marca Homebrew.
 - **Livro** do jogo (regras resumidas, origens, classes, perícias, poderes, rituais, armas, proteções, equipamento,
   condições e **ameaças**) com busca. Cada ameaça traz a descrição, atributos, defesas, ataques, habilidades com o texto
-  completo e o Enigma de Medo (quando o livro dá um). O texto foi tirado dos PDFs com `tools/threats_text.py`.
+  completo, as perícias e o Enigma de Medo (quando o livro dá um). O texto foi tirado dos PDFs com `tools/threats_text.py`
+  (a versão 1.5.0 corrigiu as habilidades cortadas no meio da frase e completou Estrangeiro, Anfitrião, Rascunho,
+  Descontrolado e Predador Sofisticado; o Anfitrião não tem texto de descrição no livro).
 - **Grimório**: aba para **pesquisar** rituais (com o símbolo de cada um), poderes, habilidades de classe, trilhas e
   origens, com filtro por elemento e círculo. **Qualquer jogador pode criar** um **ritual**, uma **habilidade** (de uma
   classe, ganha num NEX ou sempre) ou um **poder** (geral, paranormal ou de classe): a criação fica
@@ -174,7 +180,11 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   e agentes da mesa (+5% de NEX, PP).
 - **Menu flutuante da mesa (Mestre)**: além do ambiente (névoa de guerra e membrana, que agora ficam só aqui), tem
   **Pedir teste** (a todos, a um jogador ou a vários; fica só aqui, em todos os sistemas) e **Sanidade e interlúdio**
-  (efeito de insanidade, dormir e relaxar), para todos ou para os agentes escolhidos.
+  (efeito de insanidade, dormir e relaxar), para todos ou para os agentes escolhidos. O pedido mostra a **fila** de quem já
+  rolou (com o resultado) e de quem falta, e pode ser um **teste oposto**: uma ameaça do mapa rola o teste dela ao enviar
+  e o total vira a DT (empate fica marcado como empate).
+- **Ações rápidas da ameaça (Mestre)**: clicar numa ameaça no mapa abre um menu ao lado do token para dar dano ou curar,
+  escolher o alvo e atacar, ligar condições e rolar Percepção, Fortitude, Reflexos e Vontade, sem abrir a ficha.
 - **Rolagens de tinta**: o registro da mesa mostra cada teste e ataque como uma ficha do livro: d20 em hexágono, o dado
   que valeu em destaque, total em círculo e carimbo (Sucesso, Falha, Acertou, Errou, Crítico), com botão de aplicar dano.
 - **Conjurar**: janela com símbolo, DT, formas (Padrão, Discente, Verdadeiro), custo em PE com barra do que sobra, limite
@@ -191,6 +201,9 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   tinha, onde foi achado e para que serve; Testemunho: quem falou e quão confiável é; etc.). Uma pista revelada pode ter uma
   **camada extra** que só abre com um teste ("Aprofundar"). Os **fios têm rótulo e cor** (ex.: "suspeita" em dourado) e cartões
   com o mesmo **grupo** ficam numa faixa com nome que o Mestre arrasta inteira.
+  Cada **jogador** pode **anotar** qualquer pista que vê (papel amarelo no cartão) e **ligar** pistas com fios próprios,
+  tracejados, com rótulo e cor. Os outros jogadores não veem; o Mestre escolhe se quer ver ("Anotações dos jogadores": de
+  todos ou de um jogador). Como o resto do app, é escondido só na tela.
 - **Efeitos automáticos**: origem, poderes e trilha que mudam números da ficha (PV, PE e SAN máximos, Defesa, deslocamento, RD,
   limite de PE, perícias de resistência, dano de arma por tipo, margem de ameaça) entram na conta sozinhos. A aba Habilidades tem uma
   chave geral e uma chave por efeito, mostra o que cada um muda e de onde vem; a ficha e a rolagem do ataque também dizem a origem do bônus.
@@ -359,7 +372,10 @@ O conteúdo da comunidade fica em `renderer/rpg-op-homebrew.json`, separado dos 
   `enig` para o Enigma de Medo, `img`/`art` para as imagens em `renderer/rpg-op/homebrew/`), com `id` começando em `hw-`,
   `fonte` (aparece como grupo) e `autor` opcional. Extras aceitos: `el2` (elementos secundários), `per` (perícias extras)
   e `sent` (sentidos).
-- **Rituais, poderes e itens**: quando a lista tiver algo, a categoria aparece sozinha na aba Homebrew, no mesmo formato
-  dos do livro.
+- **Rituais** (`ci`, `el`, `ex`, `al`, `tg`, `du`, `re`, `dis`, `ver`, `x`), **poderes** (`el` = `geral` ou o elemento, `req`,
+  `x`) e **itens** (`tipo`, `cat`, `e`, `df`, `x`) aparecem na aba Homebrew; o Mestre vê as quatro listas mesmo vazias.
+- **Pelo app**: o Mestre (dono do grupo) cria, edita e esconde itens na aba Homebrew. Cada mudança é um registro
+  `rpgx:hb:<lista>:<id>` do grupo, que vai por cima do arquivo e chega a todos. "Exportar" baixa tudo neste mesmo formato
+  (com as mudanças); "Importar" lê o arquivo de outra mesa e grava só o que é novo ou diferente.
 - Para importar do formato do site (o pacote `ameacas.json` + `img/`), rode `python3 tools/homebrew_import.py <pasta>`:
   ele pega só as criaturas que não estão nos livros, converte a ficha e reduz as imagens. Rodar de novo atualiza.

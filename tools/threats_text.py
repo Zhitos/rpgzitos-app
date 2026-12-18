@@ -3,7 +3,7 @@
 import json, re, sys, unicodedata
 import pdfplumber
 import os
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'renderer', 'rpg-op.json')
+ROOT = os.environ.get('OP_JSON') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'renderer', 'rpg-op.json')
 BOOKS = {
   None: (os.environ.get('OP_PDF', 'ordem-paranormal-rpg-v1-3.pdf'), 185, 302, 10),
   'sh': (os.environ.get('SH_PDF', 'sobrevivendo-ao-horror-v1_2.pdf'), 125, 170, 0),  # no suplemento a página guardada é a do PDF
@@ -102,6 +102,11 @@ def parse(seg):
         flush_para()
         rest = ' '.join(ln['words'][nb:])
         cur = ('hab', {'t': '', 'n': title_case(name), 'x': [rest] if rest else []}); habs.append(cur[1]); continue
+    # linha que parece de estatística ("DT 15 reduz…", "Vontade DT 30 evita)") mas continua uma frase cortada
+    if cur and cur[0] in ('hab', 'enig') and re.search(r'[a-zà-ÿ]{2,}', t) and not allblack and not re.match(r'(DESLOCAMENTO|TESTE|PERÍCIAS|ATRIBUTOS)\b', t):
+      prev = (cur[1]['x'] if cur[0] == 'hab' else enig)
+      if prev and not re.search(r'[.!?…)”]$', prev[-1].strip()):
+        prev.append(t); continue
     if is_stat(t) or (allblack and not low(t)):
       if cur and cur[0] != 'desc': cur = ('skip', None)
       continue
@@ -121,6 +126,18 @@ def parse(seg):
     if not x or norm(h['n']) in seen: continue
     seen.add(norm(h['n'])); hs.append(dict(h, x=x))
   return '\n\n'.join(uniq), hs, join(enig)
+
+def tidy(x, name):
+  # nome da criatura com letra estilizada no PDF ("EstrangEiro") e legendas de imagem coladas no fim do texto
+  for w in name.split(' '):
+    if len(w) > 3: x = re.sub(r'\b' + re.escape(w) + r'\b', lambda q: w if q.group(0)[1:] != q.group(0)[1:].lower() else q.group(0), x, flags=re.I)
+  x = re.sub(r'\s+([,.;:)])', r'\1', x)
+  x = re.sub(r'\(\s+', '(', x)
+  while True:
+    q = re.search(r'([.!?…)”])\s+((?:[A-ZÀ-Ý][\wÀ-ÿ-]*\s*){1,6})$', x)
+    if not q or re.search(r'[a-zà-ÿ]{2,}\s+[a-zà-ÿ]', q.group(2)): break
+    x = x[:q.start(2)].rstrip()
+  return x
 
 def run(dry):
   data = json.load(open(ROOT))
@@ -203,6 +220,18 @@ def run(dry):
       m['x'] = x
       if enig: m['enig'] = enig[:1500]
       for hh in newh: hh['n'] = re.sub(r' (De|Da|Do|Das|Dos|E|Em|Com|A|O) ', lambda q: ' ' + q.group(1).lower() + ' ', hh['n'])
+      # perícias lidas como habilidade ("Ocultismo" com texto "5 d20 +20") vão para m['per']
+      # linhas de ataque lidas como habilidade (o ataque já está em m['atk'])
+      newh = [hh for hh in newh if not re.match(r'(Corpo a corpo|Distância|À distância)\b', hh.get('x', '')) and not (norm(hh['n']) == 'DANO')]
+      per = []
+      for hh in list(newh):
+        q = re.fullmatch(r'\s*(\d*)\s*d20\s*\+\s*(\d+)\s*', hh.get('x', ''))
+        if q: per.append({'n': hh['n'], 'a': [int(q.group(1) or 1), int(q.group(2))]}); newh.remove(hh)
+      if per: m['per'] = per
+      for hh in newh:
+        if hh.get('x'): hh['x'] = tidy(hh['x'], m['n'])
+      m['x'] = tidy(m['x'], m['n']) if m['x'] else ''
+      if m.get('enig'): m['enig'] = tidy(m['enig'], m['n'])
       m['hab'] = newh
       rep.append(f"{m['n']}: desc {len(x)} · hab {len(habs)} (+{len(old)} só nome) · enigma {'sim' if enig else '—'}")
   if not dry: json.dump(data, open(ROOT, 'w'), ensure_ascii=False, separators=(',', ':'))

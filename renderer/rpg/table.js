@@ -548,11 +548,11 @@ function mount(root, api) {
     renderTab();
     Promise.all([api.loadData(T.sys.data), T.sys.homebrew ? api.loadData(T.sys.homebrew).catch(() => null) : null]).then(([D, HB]) => {
       if (S.cp !== id) return;
-      // homebrew (comunidade): as ameaças entram junto das do livro, marcadas com hbw e a fonte
-      if (HB && !D._hbw) {
+      // homebrew (comunidade): o arquivo é a base; o que o Mestre mudou (registros rpgx:hb) entra por cima em T.sysx.sync
+      if (!D._hbw) {
         D._hbw = true;
-        D.homebrew = HB;
-        if (Array.isArray(HB.ameacas)) D.ameacas = [...D.ameacas, ...HB.ameacas.filter((m) => m && m.n && m.id).map((m) => ({ ...m, hbw: 1, src: 'hbw' }))];
+        D._hbBase = HB || null;
+        D._book = D.ameacas; // só as dos livros
       }
       D.gearBy = new Map((D.gear || []).map((g) => [R.norm(g.n), g]));
       T.D = D;
@@ -651,6 +651,7 @@ function mount(root, api) {
   let M = null; // nós da mesa (mapa, tokens, log, painel)
   function renderMesa() {
     M = { toks: new Map() };
+    S.quick = '';
     M.init = h('div', 'rt-init');
     M.map = h('div', 'rt-map');
     M.grid = h('div', 'rt-grid');
@@ -688,7 +689,7 @@ function mount(root, api) {
       h('div', 'rt-mesa',
         M.init,
         h('div', 'rt-main',
-          h('div', 'rt-mapcol', h('div', 'rt-mapbox', M.wrap, M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req), M.dock),
+          h('div', 'rt-mapcol', (M.box = h('div', 'rt-mapbox', M.wrap, M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req)), M.dock),
           h('div', 'rt-side', h('div', 'rt-side-h', ic('dices'), 'Rolagens da mesa', T.isGm() && btn('rt-link', null, 'Limpar', clearLog)), M.log, M.dice),
         ),
       ),
@@ -1000,11 +1001,13 @@ function mount(root, api) {
   function bindMap() {
     M.wrap.addEventListener('wheel', (e) => {
       e.preventDefault();
+      hideQuick();
       const r = M.wrap.getBoundingClientRect();
       zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
     M.wrap.addEventListener('pointerdown', (e) => {
       const tokEl = e.target.closest('.rt-tok');
+      if (!tokEl || tokEl.dataset.id !== S.quick) hideQuick();
       if (tokEl) return tokDown(e, tokEl);
       if (e.button === 2) {
         S.target = '';
@@ -1113,10 +1116,16 @@ function mount(root, api) {
         } else syncTokens();
         return;
       }
+      const again = S.actor === tok.id && !ev.shiftKey && own;
       if (ev.shiftKey || !own) S.target = S.target === tok.id ? '' : tok.id;
       else S.actor = tok.id;
       if (S.target === S.actor) S.target = '';
       refreshSel();
+      // Mestre clicou numa ameaça: ações rápidas ao lado do token (clicar de novo fecha)
+      if (T.isGm() && own && !ev.shiftKey && tok.npc) {
+        if (again && S.quick === tok.id) hideQuick();
+        else showQuick(tok.id);
+      }
     };
     tokEl.addEventListener('pointermove', move);
     tokEl.addEventListener('pointerup', up);
@@ -1124,7 +1133,42 @@ function mount(root, api) {
   function refreshSel() {
     syncTokens();
     renderDock();
+    if (S.quick) showQuick(S.quick, true);
   }
+  T.refreshSel = refreshSel;
+  // ---- ações rápidas de uma ameaça (Mestre): atacar, dano/cura, condições e testes, sem abrir a ficha
+  function hideQuick() {
+    S.quick = '';
+    M?.quick?.remove();
+    if (M) M.quick = null;
+  }
+  function showQuick(id, keepPos = false, fromNet = false) {
+    if (!M) return;
+    const tok = api.get(id);
+    const n = M.toks?.get(id);
+    if (!tok || !tok.npc || !n || !T.isGm() || !T.sysx?.tokQuick) return hideQuick();
+    // alguém está digitando no menu: não refaz agora (o número digitado não se perde)
+    if (fromNet && M.quick?.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+    const old = M.quick;
+    const box = h('div', { class: 'rt-quick', role: 'dialog', 'aria-label': 'Ações rápidas' }, T.sysx.tokQuick(T.info(tok), hideQuick));
+    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    box.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    if (keepPos && old) { box.style.left = old.style.left; box.style.top = old.style.top; }
+    old?.remove();
+    M.box.append(box);
+    M.quick = box;
+    S.quick = id;
+    if (keepPos && old) return;
+    const br = M.box.getBoundingClientRect(), tr = n.el.getBoundingClientRect();
+    const w = box.offsetWidth, hgt = box.offsetHeight;
+    let x = tr.right - br.left + 10, y = tr.top - br.top - 8;
+    if (x + w > br.width - 8) x = tr.left - br.left - w - 10;
+    x = Math.max(8, Math.min(x, br.width - w - 8));
+    y = Math.max(8, Math.min(y, br.height - hgt - 8));
+    box.style.left = x + 'px';
+    box.style.top = y + 'px';
+  }
+  T.hideQuick = hideQuick;
   function syncTokens() {
     if (!M) return;
     const infos = T.infos();
@@ -1488,6 +1532,8 @@ function mount(root, api) {
       }
       if (S.lobby) return ['rpgm', 'rpgx', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
       if (kinds.has('rpgr')) collectInits();
+      // homebrew do grupo mudou (Mestre editou, criou ou importou): as abas que mostram listas se refazem
+      if (kinds.has('rpgx') && ['homebrew', 'mestre', 'livro', 'grimorio'].includes(S.tab) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) renderTab();
       if (kinds.has('rpgc') || kinds.has('grp') || kinds.has('rpgh') || kinds.has('rpgd')) renderTop(); // rpgh: selo de pendências na aba Mestre; rpgd: aba Investigação
       if (S.tab === 'mesa' && M) {
         if (kinds.has('rpgs') || kinds.has('rpgn')) {
@@ -1502,11 +1548,14 @@ function mount(root, api) {
           syncTokens();
           renderInit();
           renderDock();
+          if (S.quick) showQuick(S.quick, true, true);
         }
         if (kinds.has('rpgr')) {
           renderLog();
           renderReq();
           renderInit();
+          // a fila do "Pedir teste" (quem já rolou e quem falta) acompanha as rolagens
+          if (S.gmPanel === 'req' && !S.env && !M.fogPanel.contains(document.activeElement)) renderFogPanel();
         }
         return;
       }

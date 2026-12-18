@@ -44,7 +44,13 @@ export function installAmeacas(T, hooks, V, U) {
     prevSync?.();
     const D = T.D;
     if (!D) return;
-    const base = (D._ab ||= D.ameacas);
+    // livros + homebrew do grupo (refeito só quando o homebrew muda: os objetos continuam os mesmos)
+    const hb = hooks.homebrew?.();
+    if (D._abHb !== hb || !D._ab) {
+      D._abHb = hb;
+      D._ab = [...(D._book || D.ameacas.filter((m) => !m.hb)), ...(hb?.ameacas || []).map((m) => ({ ...m, hbw: 1, src: 'hbw' }))];
+    }
+    const base = D._ab;
     const mine = recs().sort((a, b) => (a.ts || 0) - (b.ts || 0));
     const list = mine.map((r) => {
       const key = r.id + ':' + (r.v ?? r.ts ?? 0);

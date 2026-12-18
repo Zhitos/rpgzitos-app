@@ -114,4 +114,19 @@ ok(can(inC('rpgn', { id: 'rpgn:c', by: 'gm1' })), 'o dono continua mandando na c
 set({ k: 'rpgx', id: 'rpgx:co', cm: ['co1'], by: 'gm1' });
 ok(can(inC('rpgn', { id: 'rpgn:c', by: 'co1' })), 'declarado de novo, o poder volta');
 
+// anotações do jogador no quadro de investigação (rpgd tipo "pn"): só o dono escreve; não vira pista nem handout
+recs.delete('rpgd:pn1');
+const pn = (extra = {}) => ({ k: 'rpgd', id: 'rpgd:pn1', cp: 'rpgm:A', t: 'pn', uid: 'p1', d: {}, by: 'p1', ...extra });
+ok(can(pn()), 'jogador cria as próprias anotações');
+ok(!can(pn({ by: 'p2' })), 'outro jogador não escreve as anotações de alguém');
+ok(!can(pn({ t: 'pista', title: 'falsa' })), 'jogador não cria pista');
+ok(!can(pn({ t: 'handout' })), 'jogador não cria handout');
+set(pn());
+ok(can(pn({ d: { n: { 'rpgd:a': 'oi' } } })), 'jogador atualiza as próprias anotações');
+ok(!can(pn({ t: 'pista' })), 'jogador não transforma a anotação em pista');
+ok(!can(pn({ uid: 'p2', by: 'p2' })), 'outro jogador não toma o registro');
+ok(can({ k: 'rpgd', id: 'rpgd:pn1', del: true, uid: 'p1', by: 'p1' }), 'jogador apaga as próprias anotações');
+ok(can({ k: 'rpgd', id: 'rpgd:pn1', cp: 'rpgm:A', del: true, by: 'gm1' }), 'o Mestre apaga (ao apagar a campanha)');
+ok(!can({ k: 'rpgd', id: 'rpgd:x9', cp: 'rpgm:A', t: 'pista', title: 'x', by: 'p1' }), 'jogador continua sem criar entradas do diário');
+
 console.log(`\nTUDO CERTO (${n} verificações)`);

@@ -52,10 +52,13 @@ export function makeViews(T) {
   };
   const syms = (r) => (r.img?.length ? h('div', 'op-syms', r.img.map((f) => h('img', { class: 'op-rsym', src: 'rpg-op/rituais/' + f, alt: 'Símbolo de ' + r.n, loading: 'lazy' })))
     : r.symf ? h('div', 'op-syms', fileImg(r.symf, r.symu, 'op-rsym', 'Símbolo de ' + r.n)) : null);
-  const srcTag = (x) => (x.hb ? h('span', 'rt-tag hb', 'Criado na mesa') : x.src === 'sh' ? h('span', 'rt-tag', 'Sobrevivendo ao Horror') : null);
+  const srcTag = (x) => (x.hb ? h('span', 'rt-tag hb', 'Criado na mesa') : x.hbw ? h('span', 'rt-tag hbw', 'Homebrew') : x.src === 'sh' ? h('span', 'rt-tag', 'Sobrevivendo ao Horror') : null);
+  // quem criou e de onde veio (homebrew)
+  const credit = (x) => (x.hbw && (x.fonte || x.autor?.n) ? h('p', 'op-credit', x.fonte ? h('span', null, x.fonte) : null, x.fonte && x.autor?.n ? ' · ' : '', x.autor?.n ? ['Criado por ', /^https:\/\//.test(x.autor.link || '') ? h('a', { href: x.autor.link, target: '_blank', rel: 'noopener noreferrer' }, x.autor.n) : h('b', null, x.autor.n), x.autor.extra ? ` · ${x.autor.extra}` : ''] : null) : null);
   V.ritual = (r) =>
     h('div', 'rt-entry op-entry op-ritual-v',
       h('div', 'rt-entry-h', h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), elems(r.el), srcTag(r), pgRef(r.pg)),
+      credit(r),
       h('div', 'op-ritual-body', syms(r), h('div', 'op-ritual-info',
         meta([`Custo: ${O.CIRCLE_PE[r.ci]} PE`, r.dis && `Discente: +${r.dis} PE`, r.ver && `Verdadeiro: +${r.ver} PE`, r.ex && `Execução: ${r.ex}`, r.al && `Alcance: ${r.al}`, r.tg, r.du && `Duração: ${r.du}`, r.re && `Resistência: ${r.re}`]),
         text(r.x))),
@@ -64,6 +67,7 @@ export function makeViews(T) {
   V.poder = (p) =>
     h('div', 'rt-entry op-entry',
       h('div', 'rt-entry-h', h('b', null, p.n), p.el && p.el !== 'geral' && elems(p.el), srcTag(p), p.req && h('span', 'rt-tag', p.req)),
+      credit(p),
       text(p.x),
       p.af && h('p', 'muted', `Afinidade: ${p.af}`),
     );
@@ -77,7 +81,8 @@ export function makeViews(T) {
 
   V.item = (it) =>
     h('div', 'rt-entry op-entry',
-      h('div', 'rt-entry-h', h('b', null, it.n), it.cat != null && h('span', 'rt-tag', `Cat. ${it.cat}`)),
+      h('div', 'rt-entry-h', h('b', null, it.n), it.cat != null && it.cat !== '' && h('span', 'rt-tag', `Cat. ${it.cat}`), it.tipo && h('span', 'rt-tag', it.tipo), srcTag(it)),
+      credit(it),
       meta([it.e != null && `${it.e} espaço(s)`, it.df != null && `Defesa +${it.df}`]),
       text(it.x),
     );
