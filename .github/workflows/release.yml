@@ -1,5 +1,5 @@
 # Publica uma versão nova quando chega uma tag "v*" (o `npm run release` cria e envia a tag).
-# Monta o instalador do Windows; os apps instalados veem a Release nova sozinhos.
+# Monta o instalador do Windows e o AppImage do Linux; os apps instalados veem a Release nova sozinhos.
 # O APK do Android está DESATIVADO (job "android" abaixo, com `if: false`): para voltar a publicar o APK, apague essa linha
 # e cadastre os secrets ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD.
 name: Release
@@ -60,6 +60,47 @@ jobs:
       - run: npx electron-builder --win nsis --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # App Linux (AppImage). Roda em paralelo ao Windows e publica na mesma Release.
+  # Rodar à mão (aba Actions > Release > Run workflow) monta o AppImage de teste sem publicar nada:
+  # ele fica em "Artifacts" no fim da execução.
+  linux:
+    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:ui
+        env:
+          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+          TURN_API_TOKEN: ${{ secrets.TURN_API_TOKEN }}
+          SFU_URL: ${{ vars.SFU_URL }}
+      - name: Configurar login com Google
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: node scripts/write-oauth.mjs
+      # a pasta bin só tem o programa de som do Windows; no Linux fica vazia
+      - run: mkdir -p bin
+      - name: Montar e publicar o AppImage
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npx electron-builder --linux AppImage --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Montar o AppImage de teste (sem publicar)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: npx electron-builder --linux AppImage --x64 --publish never
+      - name: Guardar o AppImage de teste
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: dist/*.AppImage
 
   # App Android (Capacitor). A chave de assinatura fica nos secrets ANDROID_KEYSTORE_B64 e
   # ANDROID_KEYSTORE_PASSWORD: tem que ser sempre a mesma para a atualização instalar por cima.

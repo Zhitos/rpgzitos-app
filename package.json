@@ -17,7 +17,8 @@
     "test:op": "node tests/op-unit.mjs",
     "test:assets": "node tests/assets-unit.mjs",
     "test:homebrew": "node tests/homebrew-unit.mjs",
-    "build:sysaudio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sysaudio.ps1"
+    "build:sysaudio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sysaudio.ps1",
+    "dist:linux": "npm run build:ui && electron-builder --linux AppImage --x64 --publish never"
   },
   "build": {
     "appId": "app.rpgzitos",
@@ -91,7 +92,24 @@
           "rpgzitos-sysaudio.exe"
         ]
       }
-    ]
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Network;AudioVideo",
+      "synopsis": "Call, chat e mesa de RPG P2P para você e seus amigos",
+      "executableName": "rpgzitos"
+    },
+    "appImage": {
+      "artifactName": "RPGzitos-${version}.${ext}"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
