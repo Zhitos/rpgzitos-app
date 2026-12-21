@@ -24,6 +24,8 @@ do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a 
 
 ## Atualizações
 
+O campo de convite aceita o código (`RPGZITOS-XXXX-…`) e também o link do convite colado inteiro. Antes, colar o link criava uma sala diferente, vazia e sem dono. Um código com tamanho errado agora dá "Código inválido".
+
 Ao trocar de servidor, a tela não mostra mais por um instante o nome "Grupo" e "1 online" antes de carregar o servidor de verdade.
 
 Entrar com um código não cria mais um grupo "Grupo" sem dono quando o grupo ainda não chegou: o app avisa para conferir o código e esperar o dono ficar online.

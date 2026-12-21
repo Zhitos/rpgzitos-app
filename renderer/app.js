@@ -9181,11 +9181,16 @@ function renderMobileNav() {
 
 // ============================================================ entrada
 function parseCode(s) {
+  // aceita o código (RPGZITOS-XXXX-…), o link do convite (…/#RPGZITOS-XXXX-…) e rpgzitos://join/CÓDIGO:
+  // tudo até o último # ou / é descartado. Antes, um link colado deixava "RPGZITOS" dentro da chave e a pessoa
+  // caía, sozinha e sem aviso, numa sala diferente da do grupo.
   const k = String(s || '')
     .toUpperCase()
+    .replace(/[\s#/]+$/, '')
+    .replace(/^[\s\S]*[#/]/, '')
     .replace(/^\s*(RPGZITOS|TOCA)/, '')
     .replace(/[^A-Z0-9]/g, '');
-  return k.length >= 16 ? k : null;
+  return k.length >= 16 && k.length <= 24 ? k : null; // as chaves têm 20; tamanho estranho é código errado
 }
 function newKey() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
