@@ -24,6 +24,8 @@ do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a 
 
 ## Atualizações
 
+Ao trocar de servidor, a tela não mostra mais por um instante o nome "Grupo" e "1 online" antes de carregar o servidor de verdade.
+
 Entrar com um código não cria mais um grupo "Grupo" sem dono quando o grupo ainda não chegou: o app avisa para conferir o código e esperar o dono ficar online.
 
 O app procura versão nova sozinho (ao abrir e a cada 30 minutos), baixa em segundo plano e mostra um botão
