@@ -104,6 +104,7 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   e só depois de confirmar ela vai para os jogadores.
 - **Cenas na mesa**: a etiqueta de cena do mapa mostra **Abrir** ou **Fechar** para a cena escolhida, e quebra linha em telas pequenas. A prévia da imagem de fundo tem o seletor **Cena que recebe a imagem**.
 - **Combate**: o botão **Encerrar combate** fica visível no tema da Ordem Paranormal.
+- **Grade do mapa**: botão na barra do mapa (e a caixa "Mostrar a grade" na aba Mestre) esconde ou mostra a grade de cada cena separadamente.
 - **Paredes e objetos** (botão de tijolos na barra do mapa, só o Mestre): pinte quadrados de **parede**, **objeto** ou **apague**, com
   pincel de 1, 3 ou 5. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam por eles nem param em cima (o arraste
   do jogador é barrado se o caminho cruzar um deles). A **parede** também bloqueia a visão e a luz: quando é revelada ou iluminada

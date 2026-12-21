@@ -774,6 +774,7 @@ function mount(root, api) {
       btn('rt-ib', 'minus', null, () => zoomBy(1 / 1.2), 'Afastar'),
       btn('rt-ib', 'maximize', null, fitMap, 'Ver o mapa inteiro'),
       (M.rulerBtn = btn('rt-ib', 'ruler', null, () => { S.tool = S.tool === 'ruler' ? '' : 'ruler'; M.rulerBtn.classList.toggle('on', S.tool === 'ruler'); M.fogBtn?.classList.remove('on'); renderFogPanel(); }, 'Régua: arraste no mapa para medir em metros')),
+      T.isGm() && (M.gridBtn = btn('rt-ib' + (T.map().nogrid ? '' : ' on'), 'square', null, () => T.putMap({ nogrid: !T.map().nogrid }), 'Mestre: mostrar ou esconder a grade desta cena (vale para todos que veem a cena)')),
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
       T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
@@ -1243,6 +1244,7 @@ function mount(root, api) {
     M.map.style.height = (m.rows || 20) * CELL + 'px';
     M.grid.style.backgroundSize = `${CELL}px ${CELL}px`;
     M.grid.classList.toggle('off', !!m.nogrid);
+    M.gridBtn?.classList.toggle('on', !m.nogrid);
     // mudou o tamanho da grade: enquadra o mapa de novo
     const dims = (m.cols || 30) + 'x' + (m.rows || 20);
     if (M.dims && M.dims !== dims) requestAnimationFrame(fitMap);
