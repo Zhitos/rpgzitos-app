@@ -9,6 +9,19 @@ Baixe o `RPGzitos-Setup-x.y.z.exe` da [última Release](https://github.com/Zhito
 O Windows pode avisar "O Windows protegeu o computador" porque o app não tem assinatura digital: clique em
 **Mais informações → Executar assim mesmo**.
 
+### Linux
+
+Baixe o `RPGzitos-x.y.z.AppImage` da mesma Release, dê permissão e abra:
+
+```bash
+chmod +x RPGzitos-*.AppImage
+./RPGzitos-*.AppImage
+```
+
+O AppImage se atualiza sozinho como o app do Windows. Se não abrir: em Ubuntu 22.04 ou mais novo instale o FUSE
+(`sudo apt install libfuse2`; no 24.04, `libfuse2t64`), e se aparecer erro de *sandbox* (comum no Ubuntu 24.04) abra com
+`./RPGzitos-*.AppImage --no-sandbox`. O som do PC na stream por programa existe só no Windows; no resto o app funciona igual.
+
 Na primeira vez, um cria o grupo e manda o código `RPGZITOS-…` para os outros, que escolhem **Entrar com convite**.
 
 ### Android
@@ -230,6 +243,9 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   pista é revelada sozinha e vai para o Diário. O Mestre **arrasta os cartões** para organizar o quadro (no celular, segura o cartão
   um instante e arrasta) e todos veem cada cartão onde ele deixou; "Arrumar quadro" refaz as colunas. A pista oculta tem papel
   próprio com o carimbo "Só você vê".
+  O quadro tem **pan e zoom como o mapa da mesa**: arraste o fundo para mover, use a roda do mouse (ou a pinça no celular)
+  para dar zoom e o botão de enquadrar para ver tudo. Os cartões ficam no mesmo lugar em qualquer tela (não amontoam ao
+  diminuir a janela). Os jogadores veem a aba e todos os quadros que o Mestre não escondeu, mesmo vazios, e sempre voltam a eles.
   A cena pode ter **vários quadros** (Mansão, Cidade, Suspeitos…): o Mestre cria, renomeia, escolhe quais os jogadores veem e
   chama todos para um quadro. Cada **tipo de pista tem campos próprios** (Pessoa: relação com o caso e onde achar; Objeto: quem
   tinha, onde foi achado e para que serve; Testemunho: quem falou e quão confiável é; etc.). Uma pista revelada pode ter uma
@@ -382,7 +398,8 @@ npm run release
 ```
 
 Isso sobe a versão (1.0.0 → 1.0.1), cria a tag e envia para o GitHub. O workflow
-`.github/workflows/release.yml` monta o instalador e publica a Release; os apps instalados se atualizam sozinhos.
+`.github/workflows/release.yml` monta o instalador do Windows e o AppImage do Linux e publica a Release; os apps instalados se atualizam sozinhos.
+Para testar só o Linux sem publicar nada, rode o workflow **Release** à mão (aba Actions → Run workflow): o AppImage fica em *Artifacts*.
 
 ## Créditos
 

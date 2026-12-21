@@ -3291,3 +3291,24 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 .rt .rt-init-act .rt-btn.danger { background: var(--red); color: #fff; }
 .rt-init-act { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .rt-init .rt-btn { white-space: nowrap; }
+
+/* ======================================================================== 1.6.13: quadro de investigação com pan e zoom (como o mapa da mesa) */
+.op-invest { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.op-board { display: block; position: relative; flex: 1 1 auto; min-height: 300px; padding: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #1b110c; border: 4px solid #25160f; border-radius: 3px; box-shadow: inset 0 0 70px #000b, 4px 4px 0 #0007; z-index: 0; }
+.op-board.panning { cursor: grabbing; }
+.op-world { position: absolute; left: 0; top: 0; width: 1700px; transform-origin: 0 0; box-shadow: 0 0 0 4px #25160f, 0 0 80px #000d; background: radial-gradient(circle at 20% 30%, #6a4a36 0 1.5px, transparent 2.5px) 0 0 / 17px 17px, radial-gradient(circle at 70% 80%, #2b1a11 0 1.5px, transparent 2.5px) 0 0 / 23px 23px, radial-gradient(ellipse at center, #5a3d2b, #3a261a); }
+/* o cartão tem o mesmo tamanho em qualquer tela: quem muda é o zoom */
+.op-world .op-clue { width: 215px; padding: 20px 13px 11px; }
+.op-world .op-clue-t { font-size: 18px; } .op-world .op-clue-x { font-size: 13px; }
+.op-world .op-clue.gm, .op-world .op-clue { cursor: inherit; }
+.op-world .op-clue.gm { cursor: grab; }
+.op-world .op-clue.dragging { cursor: grabbing; }
+.op-board-empty { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px 12px; text-align: center; color: #e9dcc5; pointer-events: none; }
+.op-zoombar { position: absolute; right: 10px; bottom: 10px; z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #000a; border: 1px solid #f6dd9555; border-radius: 8px; cursor: default; }
+.op-zoombar em { min-width: 40px; text-align: center; font: 400 11px var(--f-lbl); font-style: normal; letter-spacing: .06em; color: #f6dd95; }
+.op-zoombar .rt-ib { color: #f6dd95; }
+@media (max-width: 640px) {
+  .op-inv-hint { display: none; }
+  .op-board { min-height: 380px; }
+  .op-zoombar { right: 6px; bottom: 6px; }
+}

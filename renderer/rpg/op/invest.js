@@ -39,7 +39,8 @@ export function installInvest(T, hooks, V, U) {
   // (um quadro escondido pelo Mestre some inteiro da tela dos jogadores)
   const seen = (e) => gm() || (!bdHidden(bdOf(e)) && (st(e) === 'lock' || (st(e) === 'rev' && e.rev && (!e.to?.length || e.to.includes(me.id)))));
   const visible = () => all().filter(seen);
-  hooks.investVisible = () => gm() || visible().length > 0;
+  // a aba aparece para todos assim que o Mestre monta uma investigação num quadro aberto (mesmo que as pistas ainda estejam escondidas)
+  hooks.investVisible = () => gm() || (!!(sceneOf().title || sceneOf().intro) && boardsOf().some((b) => !b.hid)) || all().some((e) => !bdHidden(bdOf(e)));
   hooks.investBadge = () => (gm() ? 0 : visible().filter((e) => st(e) === 'lock' && !mine(e).length).length);
   // testes da pista (a camada extra tem as tentativas dela, marcadas à parte)
   const attempts = (e) => T.recs('rpgr').filter((r) => r.d?.clue === e.id && !r.d.layer && (r.ts || 0) > (clean(e.cl).lt || 0));
@@ -315,32 +316,29 @@ export function installInvest(T, hooks, V, U) {
         !gm() && btn('rt-chip', 'pencil', myPn().n[e.id] ? 'Nota' : 'Anotar', () => noteBox(e), 'Sua anotação sobre esta pista (só você vê)'),
         !gm() && btn('rt-chip' + (S.invLink === e.id ? ' on' : ''), 'link', S.invLink === e.id ? 'Escolha a outra' : 'Ligar', () => { S.invLink = S.invLink === e.id ? '' : e.id; T.renderTab(); }, 'Ligar esta pista a outra com um fio seu'),
         gm() && btn('rt-chip', 'pencil', null, () => edit(e), 'Editar')));
+    const panned = () => !!el.closest('.op-board')?.dataset.moved;
     if (!gm() && S.invLink && S.invLink !== e.id) el.addEventListener('click', (ev) => {
-      if (ev.target.closest('button')) return;
+      if (ev.target.closest('button') || panned()) return;
       ev.stopPropagation();
       const a = all().find((x) => x.id === S.invLink);
       if (a) linkBox(a, e);
     }, true);
     if (S.invLink === e.id) el.classList.add('linksrc');
-    if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved) T.showHandout?.(e.id); });
+    if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved && !panned()) T.showHandout?.(e.id); });
     return el;
   }
 
   // ---------------------------------------------------------- fios (com rótulo e cor)
-  function strings(board, list) {
-    board.querySelector('.op-strings')?.remove();
-    const br = board.getBoundingClientRect();
-    if (!br.width) return;
+  function strings(world, list) {
+    world.querySelector('.op-strings')?.remove();
+    if (!world.offsetWidth) return;
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'op-strings');
-    svg.setAttribute('width', board.scrollWidth);
-    svg.setAttribute('height', board.scrollHeight);
+    svg.setAttribute('width', world.offsetWidth);
+    svg.setAttribute('height', world.offsetHeight);
     const pos = new Map();
-    board.querySelectorAll('.op-clue').forEach((c) => {
-      const r = c.getBoundingClientRect();
-      pos.set(c.dataset.id, [r.left - br.left + board.scrollLeft + r.width / 2, r.top - br.top + board.scrollTop + 12]);
-    });
+    world.querySelectorAll('.op-clue').forEach((c) => pos.set(c.dataset.id, [c.offsetLeft + c.offsetWidth / 2, c.offsetTop + 12]));
     const byId = new Map(list.map((e) => [e.id, clean(e.cl)]));
     const done = new Set();
     for (const e of list) {
@@ -397,18 +395,19 @@ export function installInvest(T, hooks, V, U) {
         }
       }
     }
-    board.prepend(svg);
+    world.prepend(svg);
   }
 
   // ---------------------------------------------------------- posição, arrastar e grupos
-  // Cada cartão guarda x (0 a 1 da largura livre do quadro) e y (pixels). Cartão sem lugar entra na primeira vaga livre.
-  function layout(board, list) {
-    const W = board.clientWidth;
-    board.querySelectorAll('.op-grp').forEach((n) => n.remove());
-    const cards = [...board.querySelectorAll('.op-clue')];
-    if (!W || !cards.length) return;
-    const small = W < 500;
-    const pad = small ? 10 : 24, gap = small ? 12 : 24;
+  // O quadro é um "mundo" de tamanho fixo (WORLD_W de largura) dentro de uma janela com pan e zoom, como o mapa da mesa.
+  // Cada cartão guarda x (0 a 1 da largura livre do mundo) e y (pixels do mundo): em qualquer tela fica no mesmo lugar.
+  // Cartão sem lugar entra na primeira vaga livre.
+  const WORLD_W = 1700, ZMIN = 0.2, ZMAX = 2.5;
+  function layout(world, list) {
+    world.querySelectorAll('.op-grp').forEach((n) => n.remove());
+    const cards = [...world.querySelectorAll('.op-clue')];
+    if (!cards.length) { world.style.height = '0px'; return; }
+    const pad = 24, gap = 24, W = WORLD_W;
     const cl = new Map(list.map((e) => [e.id, clean(e.cl)]));
     const cw = cards[0].offsetWidth;
     const free = Math.max(0, W - cw);
@@ -437,15 +436,16 @@ export function installInvest(T, hooks, V, U) {
       end = Math.max(end, colY[k] + c.offsetHeight);
       colY[k] += c.offsetHeight + gap + 6;
     }
-    board.style.minHeight = Math.max(360, end + pad + 14) + 'px';
-    frames(board, list);
+    // sobra de espaço embaixo para o Mestre ter onde soltar cartões novos
+    world.style.height = Math.max(900, end + 320) + 'px';
+    frames(world, list);
   }
   // grupo: faixa tracejada com o nome, em volta dos cartões do mesmo grupo
-  function frames(board, list) {
+  function frames(world, list) {
     const groups = new Map();
     for (const e of list) {
       const g = clean(e.cl).gp;
-      const c = g && board.querySelector(`.op-clue[data-id="${e.id}"]`);
+      const c = g && world.querySelector(`.op-clue[data-id="${e.id}"]`);
       if (!c) continue;
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(c);
@@ -455,16 +455,16 @@ export function installInvest(T, hooks, V, U) {
       const R = Math.max(...els.map((c) => c.offsetLeft + c.offsetWidth)), B = Math.max(...els.map((c) => c.offsetTop + c.offsetHeight));
       const label = h('span', { class: 'op-grp-t', title: gm() ? 'Arraste pelo nome para mover o grupo inteiro' : '' }, name);
       const fr = h('div', { class: 'op-grp', 'data-grp': name, style: { left: L - 14 + 'px', top: T0 - 40 + 'px', width: R - L + 28 + 'px', height: B - T0 + 54 + 'px' } }, label);
-      board.prepend(fr);
-      if (gm()) enableGroupDrag(label, fr, els, board, list);
+      world.prepend(fr);
+      if (gm()) enableGroupDrag(label, fr, els, world, list);
     }
   }
   // guarda o lugar dos cartões: os que ainda estavam sem lugar (auto) e os indicados em "els"
-  function savePlaces(board, list, els = []) {
-    const free = Math.max(1, board.clientWidth - (board.querySelector('.op-clue')?.offsetWidth || 0));
+  function savePlaces(world, list, els = []) {
+    const free = Math.max(1, WORLD_W - (world.querySelector('.op-clue')?.offsetWidth || 0));
     const extra = new Set(els);
     const ups = [];
-    board.querySelectorAll('.op-clue').forEach((c) => {
+    world.querySelectorAll('.op-clue').forEach((c) => {
       const e = list.find((x) => x.id === c.dataset.id);
       if (!e) return;
       if (c.dataset.auto !== '1' && !extra.has(c)) return;
@@ -472,10 +472,14 @@ export function installInvest(T, hooks, V, U) {
     });
     ups.forEach(([e, p]) => put(e, {}, p));
   }
-  function enableGroupDrag(label, fr, els, board, list) {
+  // a vista atual do quadro (por quadro): onde está e quanto de zoom. "auto" = ainda enquadra sozinho
+  const viewOf = (bd) => ((S.invView ||= {})[`${S.cp}|${bd}`] ||= { z: 1, x: 0, y: 0, auto: true });
+  function enableGroupDrag(label, fr, els, world, list) {
     label.addEventListener('pointerdown', (ev) => {
       if (ev.button > 0) return;
       ev.preventDefault();
+      ev.stopPropagation(); // não deixa o quadro começar a arrastar junto
+      const z = viewOf(world.dataset.bd).z || 1;
       const sx = ev.clientX, sy = ev.clientY;
       const starts = els.map((c) => [c, c.offsetLeft, c.offsetTop]);
       const fl = fr.offsetLeft, ft = fr.offsetTop;
@@ -483,11 +487,11 @@ export function installInvest(T, hooks, V, U) {
       const minT = Math.min(...starts.map((s) => s[2]));
       let on = false;
       const move = (m) => {
-        let dx = m.clientX - sx, dy = m.clientY - sy;
-        if (!on && Math.hypot(dx, dy) < 5) return;
+        let dx = (m.clientX - sx) / z, dy = (m.clientY - sy) / z;
+        if (!on && Math.hypot(dx * z, dy * z) < 5) return;
         on = true;
         // o grupo não sai do quadro (nem pela esquerda, nem pela direita, nem por cima)
-        dx = clamp(dx, 14 - minL, board.clientWidth - 14 - maxR);
+        dx = clamp(dx, 14 - minL, WORLD_W - 14 - maxR);
         dy = Math.max(dy, 40 - minT);
         starts.forEach(([c, l, t]) => { c.style.left = l + dx + 'px'; c.style.top = t + dy + 'px'; c.dataset.moved = '1'; });
         fr.style.left = fl + dx + 'px';
@@ -499,64 +503,151 @@ export function installInvest(T, hooks, V, U) {
         window.removeEventListener('pointercancel', up);
         if (!on) return;
         setTimeout(() => starts.forEach(([c]) => delete c.dataset.moved), 120);
-        savePlaces(board, list, els);
+        savePlaces(world, list, els);
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
     });
   }
-  function enableDrag(board, list, redraw) {
-    board.querySelectorAll('.op-clue').forEach((c) => {
-      c.addEventListener('pointerdown', (ev) => {
-        if (ev.button > 0 || ev.target.closest('button, input, textarea, select, a')) return;
-        const touch = ev.pointerType !== 'mouse';
-        const sx = ev.clientX, sy = ev.clientY, left0 = c.offsetLeft, top0 = c.offsetTop;
-        let on = false, timer = 0;
-        const start = () => {
-          on = true;
-          c.classList.add('dragging');
-          try { c.setPointerCapture(ev.pointerId); } catch { /* o ponteiro já saiu */ }
-        };
-        const stop = () => {
-          clearTimeout(timer);
-          window.removeEventListener('pointermove', move);
-          window.removeEventListener('pointerup', up);
-          window.removeEventListener('pointercancel', up);
-          window.removeEventListener('touchmove', noScroll);
-        };
-        const noScroll = (t) => { if (on && t.cancelable) t.preventDefault(); };
-        const move = (m) => {
-          const dx = m.clientX - sx, dy = m.clientY - sy;
-          if (!on) {
-            if (Math.hypot(dx, dy) < (touch ? 9 : 5)) return;
-            if (touch) return stop(); // no celular, mexer antes de segurar é rolar a tela
-            start();
-          }
-          m.preventDefault();
-          const free = Math.max(0, board.clientWidth - c.offsetWidth);
-          const ny = clamp(top0 + dy, 0, 6000);
-          c.style.left = clamp(left0 + dx, 0, free) + 'px';
-          c.style.top = ny + 'px';
-          board.style.minHeight = Math.max(parseFloat(board.style.minHeight) || 0, ny + c.offsetHeight + 24) + 'px';
-          strings(board, list);
-        };
-        const up = () => {
-          stop();
-          if (!on) return;
-          c.classList.remove('dragging');
-          c.dataset.moved = '1';
-          setTimeout(() => { delete c.dataset.moved; }, 120);
-          savePlaces(board, list, [c]);
-          redraw();
-        };
+
+  // ---------------------------------------------------------- mover e dar zoom (igual ao mapa da mesa)
+  // Fundo arrastado move o quadro; roda do mouse ou pinça dá zoom; o Mestre arrasta os cartões
+  // (no celular, segura um instante). Devolve { apply, fit, zoomAt } para os botões e para o redesenho.
+  function bindView(vp, world, view, list, redraw) {
+    const label = vp.querySelector('.op-zoombar em');
+    const apply = () => {
+      const r = vp.getBoundingClientRect();
+      // sempre sobra um pedaço do quadro na tela, para não perder o caminho de volta
+      view.x = clamp(view.x, 100 - WORLD_W * view.z, Math.max(100 - WORLD_W * view.z, r.width - 100));
+      view.y = clamp(view.y, 100 - world.offsetHeight * view.z, Math.max(100 - world.offsetHeight * view.z, r.height - 100));
+      world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
+      if (label) label.textContent = Math.round(view.z * 100) + '%';
+    };
+    const fit = () => {
+      const r = vp.getBoundingClientRect();
+      const cs = [...world.querySelectorAll('.op-clue')];
+      if (!r.width) return;
+      if (!cs.length) { Object.assign(view, { z: 1, x: 0, y: 0 }); return apply(); }
+      // inclui as faixas de grupo (o nome fica acima do primeiro cartão)
+      const bx = [...cs, ...world.querySelectorAll('.op-grp')];
+      const L = Math.min(...bx.map((c) => c.offsetLeft)), T0 = Math.min(...bx.map((c) => c.offsetTop - (c.classList.contains('op-grp') ? 14 : 0)));
+      const R = Math.max(...bx.map((c) => c.offsetLeft + c.offsetWidth)), B = Math.max(...bx.map((c) => c.offsetTop + c.offsetHeight));
+      const m = 30;
+      const z = clamp(Math.min(r.width / (R - L + 2 * m), r.height / (B - T0 + 2 * m)), 0.4, 1);
+      view.z = z;
+      view.x = (R - L + 2 * m) * z > r.width ? m - L * z : (r.width - (R - L) * z) / 2 - L * z;
+      view.y = m - T0 * z;
+      apply();
+    };
+    const zoomAt = (f, cx, cy) => {
+      const r = vp.getBoundingClientRect();
+      cx = cx == null ? r.width / 2 : cx - r.left;
+      cy = cy == null ? r.height / 2 : cy - r.top;
+      const z = clamp(view.z * f, ZMIN, ZMAX);
+      view.x = cx - ((cx - view.x) * z) / view.z;
+      view.y = cy - ((cy - view.y) * z) / view.z;
+      view.z = z;
+      view.auto = false;
+      apply();
+    };
+    vp.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY); }, { passive: false });
+
+    const ptrs = new Map();
+    let st = null, pinch = null, timer = 0;
+    const startCard = () => {
+      if (!st?.card || st.on) return;
+      st.on = true;
+      view.auto = false;
+      st.card.classList.add('dragging');
+      try { st.card.setPointerCapture(st.id); } catch { /* o ponteiro já saiu */ }
+    };
+    const endState = (save) => {
+      clearTimeout(timer);
+      if (!st) return;
+      const { card, on, pan } = st;
+      st = null;
+      if (card && on) {
+        card.classList.remove('dragging');
+        if (save) {
+          card.dataset.moved = '1';
+          setTimeout(() => delete card.dataset.moved, 120);
+          savePlaces(world, list, [card]);
+        } else redraw();
+      }
+      if (on || pan) { vp.dataset.moved = '1'; setTimeout(() => delete vp.dataset.moved, 150); }
+      vp.classList.remove('panning');
+    };
+    function move(ev) {
+      const p = ptrs.get(ev.pointerId);
+      if (!p) return;
+      p.x = ev.clientX;
+      p.y = ev.clientY;
+      if (pinch) {
+        if (ptrs.size < 2) return;
+        const [a, b] = [...ptrs.values()];
+        const r = vp.getBoundingClientRect();
+        const z = clamp((pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) || 1)) / pinch.d, ZMIN, ZMAX);
+        const wx = (pinch.mx - r.left - pinch.vx) / pinch.z, wy = (pinch.my - r.top - pinch.vy) / pinch.z;
+        view.z = z;
+        view.x = (a.x + b.x) / 2 - r.left - wx * z;
+        view.y = (a.y + b.y) / 2 - r.top - wy * z;
+        view.auto = false;
+        apply();
+        return;
+      }
+      if (!st || ev.pointerId !== st.id) return;
+      const dx = ev.clientX - st.sx, dy = ev.clientY - st.sy;
+      if (!st.on && !st.pan) {
+        if (Math.hypot(dx, dy) < (st.touch ? 9 : 5)) return;
+        if (st.card && !st.touch) startCard();
+        else { clearTimeout(timer); st.pan = true; view.auto = false; vp.classList.add('panning'); }
+      }
+      if (st.on) {
+        ev.preventDefault();
+        const c = st.card;
+        const ny = clamp(st.top0 + dy / view.z, 0, 6000);
+        c.style.left = clamp(st.left0 + dx / view.z, 0, Math.max(0, WORLD_W - c.offsetWidth)) + 'px';
+        c.style.top = ny + 'px';
+        world.style.height = Math.max(parseFloat(world.style.height) || 0, ny + c.offsetHeight + 320) + 'px';
+        strings(world, list);
+      } else if (st.pan) {
+        view.x = st.vx + dx;
+        view.y = st.vy + dy;
+        apply();
+      }
+    }
+    function up(ev) {
+      ptrs.delete(ev.pointerId);
+      if (pinch && ptrs.size < 2) pinch = null;
+      if (st && ev.pointerId === st.id) endState(ev.type === 'pointerup');
+      if (!ptrs.size) {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      }
+    }
+    vp.addEventListener('pointerdown', (ev) => {
+      if (ev.button > 0 || ev.target.closest('button, input, textarea, select, a, .op-zoombar, .op-grp-t')) return;
+      ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (ptrs.size === 1) {
         window.addEventListener('pointermove', move, { passive: false });
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', up);
-        window.addEventListener('touchmove', noScroll, { passive: false });
-        if (touch) timer = setTimeout(start, 280); // segurar um instante e então arrastar
-      });
+      }
+      if (ptrs.size === 2) {
+        endState(false); // o segundo dedo cancela o arraste e vira pinça
+        const [a, b] = [...ptrs.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: view.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, vx: view.x, vy: view.y };
+        return;
+      }
+      if (ptrs.size > 2 || pinch) return;
+      const card = gm() ? ev.target.closest('.op-clue') : null;
+      const touch = ev.pointerType !== 'mouse';
+      st = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y, card, touch, left0: card?.offsetLeft, top0: card?.offsetTop, on: false, pan: false };
+      if (card && touch) timer = setTimeout(startCard, 280); // segurar um instante e então arrastar
     });
+    return { apply, fit, zoomAt };
   }
 
   // ---------------------------------------------------------- a tela
@@ -564,15 +655,30 @@ export function installInvest(T, hooks, V, U) {
     autoReveal();
     const sc = sceneOf();
     const allList = visible();
+    const bds = boardsOf();
+    // o jogador vê todos os quadros que o Mestre não escondeu, mesmo vazios (senão não teria como voltar a eles)
+    const open = bds.filter((b) => gm() || !b.hid);
     let bd = curBd();
-    if (!gm() && bdHidden(bd)) bd = boardsOf().find((b) => !b.hid && allList.some((e) => bdOf(e) === b.id))?.id || 'main';
+    if (!gm() && bdHidden(bd)) bd = (open.find((b) => allList.some((e) => bdOf(e) === b.id)) || open[0] || bds[0]).id;
     const count = (b) => allList.filter((e) => bdOf(e) === b.id).length;
     const list = allList.filter((e) => bdOf(e) === bd);
-    const board = h('div', 'op-board', list.length ? list.map(card) : h('div', 'op-board-empty', ic('search'), h('b', null, gm() ? 'Nenhuma pista neste quadro' : 'Nada para investigar por enquanto'), h('span', null, gm() ? 'Crie cartões de pista: oculta, trancada (pede um teste) ou já revelada. Os revelados vão para o Diário.' : 'Quando o Mestre abrir uma investigação, os cartões aparecem aqui.')));
-    const redraw = () => { layout(board, list); strings(board, list); };
-    const shownBoards = boardsOf().filter((b) => gm() || (!b.hid && (count(b) > 0 || b.id === bd)));
-    const boardRow = (gm() || shownBoards.length > 1) && h('div', 'op-boards',
-      shownBoards.map((b) => h('button', { type: 'button', class: 'op-bd' + (b.id === bd ? ' on' : '') + (gm() && b.hid ? ' hid' : ''), title: gm() && b.hid ? 'Os jogadores não veem este quadro' : '', onclick: () => { S.invBd = b.id; T.renderTab(); } }, gm() && b.hid ? ic('eye-off') : null, b.name, h('em', null, String(count(b))))),
+    const view = viewOf(bd);
+    const world = h('div', { class: 'op-world', 'data-bd': bd }, list.map(card));
+    const emptyMsg = gm()
+      ? ['Nenhuma pista neste quadro', 'Crie cartões de pista: oculta, trancada (pede um teste) ou já revelada. Os revelados vão para o Diário.']
+      : !open.length ? ['O Mestre ainda não abriu nenhum quadro', 'Quando ele abrir, os cartões aparecem aqui.']
+      : ['Nenhuma pista à vista neste quadro por enquanto', 'Quando o Mestre mostrar ou trancar uma pista aqui, o cartão aparece. Os outros quadros continuam nas abas acima.'];
+    const board = h('div', 'op-board',
+      world,
+      list.length ? null : h('div', 'op-board-empty', ic('search'), h('b', null, emptyMsg[0]), h('span', null, emptyMsg[1])),
+      h('div', 'op-zoombar',
+        btn('rt-ib', 'plus', null, () => ctl.zoomAt(1.2), 'Aproximar'),
+        btn('rt-ib', 'minus', null, () => ctl.zoomAt(1 / 1.2), 'Afastar'),
+        h('em', null, '100%'),
+        btn('rt-ib', 'maximize', null, () => { view.auto = true; ctl.fit(); }, 'Ver o quadro inteiro')));
+    const redraw = () => { layout(world, list); strings(world, list); if (view.auto) ctl.fit(); else ctl.apply(); };
+    const boardRow = (gm() || open.length > 1) && h('div', 'op-boards',
+      open.map((b) => h('button', { type: 'button', class: 'op-bd' + (b.id === bd ? ' on' : '') + (gm() && b.hid ? ' hid' : ''), title: gm() && b.hid ? 'Os jogadores não veem este quadro' : '', onclick: () => { S.invBd = b.id; T.renderTab(); } }, gm() && b.hid ? ic('eye-off') : null, b.name, h('em', null, String(count(b))))),
       gm() && btn('rt-chip', 'plus', 'Novo quadro', () => askName('Novo quadro', '', (name) => {
         const id = Math.random().toString(36).slice(2, 8);
         S.invBd = id;
@@ -600,6 +706,7 @@ export function installInvest(T, hooks, V, U) {
         gm() && btn('rt-btn ghost', 'refresh', 'Arrumar quadro', async () => {
           if (!list.length || !(await window.askConfirm('Arrumar todos os cartões deste quadro em colunas? Os lugares que você escolheu serão refeitos.', { ok: 'Arrumar' }))) return;
           list.forEach((e) => put(e, {}, { x: -1, y: -1 }));
+          view.auto = true;
           T.renderTab();
         }, 'Põe os cartões deste quadro em ordem, em colunas'),
         gm() && btn('rt-btn ghost', 'screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); api.send({ t: 'goto', tab: 'invest', bd }); api.toast('Todos foram levados a este quadro'); }, 'Abre este quadro na tela dos jogadores'),
@@ -607,15 +714,17 @@ export function installInvest(T, hooks, V, U) {
           h('option', { value: '' }, 'Anotações dos jogadores: não mostrar'), h('option', { value: '*', selected: S.invPeek === '*' }, 'Anotações de todos'),
           pnRecs().map((r) => h('option', { value: r.uid, selected: S.invPeek === r.uid }, `Anotações de ${T.userName(r.uid)}`))) : null,
         h('span', 'op-inv-count', `${allList.filter((x) => st(x) === 'rev').length} revelada(s)${allList.some((x) => st(x) === 'lock') ? ` · ${allList.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)),
-      gm() && list.length ? h('small', 'op-inv-hint', 'Arraste os cartões para organizar (no celular, segure um instante e arraste). Arraste pelo nome de um grupo para mover o grupo inteiro. Todos veem os cartões onde você deixar.') : null);
+      list.length ? h('small', 'op-inv-hint', gm()
+        ? 'Arraste o fundo para mover e use a roda (ou a pinça) para dar zoom. Arraste os cartões para organizar (no celular, segure e arraste) e o nome de um grupo para mover o grupo. Todos veem os cartões onde você deixar.'
+        : 'Arraste o fundo para mover o quadro e use a roda do mouse (ou a pinça) para dar zoom.') : null);
     if (S.invLink && !list.some((e) => e.id === S.invLink)) S.invLink = '';
     const linking = !gm() && S.invLink ? h('div', 'op-linkbar', ic('link'), h('span', null, `Escolha outra pista para ligar a "${titleFor(all().find((x) => x.id === S.invLink))}"`), btn('rt-chip', 'x', 'Cancelar', () => { S.invLink = ''; T.renderTab(); })) : null;
     if (linking) board.classList.add('linking');
     fill(body, h('div', 'op-invest', head, boardRow, linking, board));
+    const ctl = bindView(board, world, view, list, () => { layout(world, list); strings(world, list); });
     redraw();
-    if (gm()) enableDrag(board, list, redraw);
-    new ResizeObserver(redraw).observe(board);
-    board.querySelectorAll('img').forEach((i) => i.addEventListener('load', redraw));
+    new ResizeObserver(() => { if (view.auto) ctl.fit(); else ctl.apply(); }).observe(board);
+    world.querySelectorAll('img').forEach((i) => i.addEventListener('load', redraw));
     setTimeout(redraw, 400);
   };
   return hooks;
