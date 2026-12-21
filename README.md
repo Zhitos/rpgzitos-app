@@ -24,11 +24,13 @@ do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a 
 
 ## Atualizações
 
+**Conexão em redes difíceis (4G, CGNAT):** sem o servidor de apoio TURN da Cloudflare, quem está nessas redes pode não conseguir conectar. Ele entra no app pelos *secrets* `TURN_KEY_ID` e `TURN_API_TOKEN` do repositório no GitHub (Settings > Secrets and variables > Actions), lidos na hora do build da Release.
+
 O campo de convite aceita o código (`RPGZITOS-XXXX-…`) e também o link do convite colado inteiro. Antes, colar o link criava uma sala diferente, vazia e sem dono. Um código com tamanho errado agora dá "Código inválido".
 
 Ao trocar de servidor, a tela não mostra mais por um instante o nome "Grupo" e "1 online" antes de carregar o servidor de verdade.
 
-Entrar com um código não cria mais um grupo "Grupo" sem dono quando o grupo ainda não chegou: o app avisa para conferir o código e esperar o dono ficar online.
+Quem entra com um código ainda sem ninguém conectado recebe, depois de 20 segundos, um aviso para conferir o código e se a outra pessoa está online.
 
 O app procura versão nova sozinho (ao abrir e a cada 30 minutos), baixa em segundo plano e mostra um botão
 verde **Reiniciar** na barra de cima. Se ninguém clicar, a atualização é instalada quando o app for fechado.

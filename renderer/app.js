@@ -9309,14 +9309,17 @@ async function start() {
   for (const r of saved) if (validRec(r)) recs.set(r.id, r);
   loadLogger();
   for (const r of recs.values()) clock = Math.max(clock, Math.min(r.v, Date.now()));
-  // o grupo padrão ('Grupo', sem dono) só nasce quando você CRIA um servidor (ou numa sala antiga que já tinha dados).
-  // Quem entra com um código ainda não recebeu nada do grupo: não inventar um grupo sem dono.
   const fresh = store.get('newSrv:' + R.hash, null);
-  if (fresh || recs.size) seed();
+  seed(); // canais padrão (geral e Sala da galera): quem entra por código precisa deles para abrir o #geral até o grupo chegar
   await turnReady;
   connectRoom();
   rememberServer({});
-  if (!fresh && !recs.has('grp')) setTimeout(() => { if (!recs.has('grp') || recs.get('grp').by === '') toast('Ainda não chegou o grupo. Ele só aparece quando o dono (ou alguém que já está nele) estiver online. Confira o código com quem te mandou.'); }, 20000);
+  // 20 s depois, ainda sem ninguém e sem ter recebido o grupo de ninguém: avisa em vez de parecer um grupo normal
+  if (!fresh) {
+    setTimeout(() => {
+      if (!peers.size && recs.get('grp')?.by === '') toast('Ninguém conectou ainda. Confira o código com quem te mandou e veja se a pessoa está online. Em rede de celular (4G/CGNAT) a conexão pode falhar.');
+    }, 20000);
+  }
   if (fresh) {
     store.del('newSrv:' + R.hash);
     put({ k: 'grp', id: 'grp', name: cleanName(fresh.name) || `Servidor de ${me.name}`, owner: me.id });
