@@ -24,6 +24,8 @@ do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a 
 
 ## Atualizações
 
+Entrar com um código não cria mais um grupo "Grupo" sem dono quando o grupo ainda não chegou: o app avisa para conferir o código e esperar o dono ficar online.
+
 O app procura versão nova sozinho (ao abrir e a cada 30 minutos), baixa em segundo plano e mostra um botão
 verde **Reiniciar** na barra de cima. Se ninguém clicar, a atualização é instalada quando o app for fechado.
 
