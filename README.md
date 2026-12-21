@@ -24,7 +24,7 @@ do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a 
 
 ## Atualizações
 
-**Conexão em redes difíceis (4G, CGNAT):** sem o servidor de apoio TURN da Cloudflare, quem está nessas redes pode não conseguir conectar. Ele entra no app pelos *secrets* `TURN_KEY_ID` e `TURN_API_TOKEN` do repositório no GitHub (Settings > Secrets and variables > Actions), lidos na hora do build da Release.
+**Conexão em redes difíceis (4G, CGNAT):** sem o servidor de apoio TURN da Cloudflare, quem está nessas redes pode não conseguir conectar. Ele entra no app pelos *secrets* `TURN_KEY_ID` e `TURN_API_TOKEN` do repositório no GitHub (Settings > Secrets and variables > Actions), lidos na hora do build da Release. A chave certa é a de **Realtime → TURN Server → Create** na Cloudflare (ela mostra *Turn Token ID* e *API Token*); o app "Serverless SFU" é outro produto e não serve. Se a chave falhar, o app avisa na tela com o motivo (ex.: HTTP 401).
 
 O campo de convite aceita o código (`RPGZITOS-XXXX-…`) e também o link do convite colado inteiro. Antes, colar o link criava uma sala diferente, vazia e sem dono. Um código com tamanho errado agora dá "Código inválido".
 

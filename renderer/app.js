@@ -1235,6 +1235,8 @@ const DEFAULT_STUN = [
   { urls: 'stun:stun.l.google.com:19302' },
 ];
 const turnServers = [];
+let turnProblem = ''; // motivo da última falha ao buscar o TURN ('' = sem falha)
+let turnWarned = false;
 const TURN_TTL = 48 * 3600;
 const livePcs = new Set();
 let reconnectingNetUntil = 0;
@@ -1395,6 +1397,7 @@ async function refreshTurn() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const { iceServers } = await r.json();
     setTurn(iceServers);
+    turnProblem = '';
     store.set('turn', { exp: Date.now() + TURN_TTL * 1000, servers: turnServers });
     if (!hadTurn && turnServers.length && room && settings.netMode !== 'p2p') {
       for (const pc of livePcs) {
@@ -1408,6 +1411,12 @@ async function refreshTurn() {
     }
   } catch (err) {
     console.warn('TURN indisponível', err);
+    turnProblem = String(err?.message || err);
+    // sem isso a falha só aparecia no console e ninguém sabia por que o amigo não conectava
+    if (!turnWarned && !turnServers.length) {
+      turnWarned = true;
+      toast(`Servidor de apoio (TURN) não funcionou (${turnProblem}). Quem está em 4G/5G pode não conectar. Confira a chave TURN da Cloudflare (Realtime → TURN Server).`);
+    }
   }
 }
 const turnReady = Promise.race([refreshTurn(), new Promise((r) => setTimeout(r, 1800))]);
@@ -9317,7 +9326,10 @@ async function start() {
   // 20 s depois, ainda sem ninguém e sem ter recebido o grupo de ninguém: avisa em vez de parecer um grupo normal
   if (!fresh) {
     setTimeout(() => {
-      if (!peers.size && recs.get('grp')?.by === '') toast('Ninguém conectou ainda. Confira o código com quem te mandou e veja se a pessoa está online. Em rede de celular (4G/CGNAT) a conexão pode falhar.');
+      if (!peers.size && recs.get('grp')?.by === '') {
+        const why = turnProblem ? ` O servidor de apoio (TURN) falhou: ${turnProblem}.` : !TURN.id ? ' Esta versão veio sem chave de servidor de apoio (TURN).' : !turnServers.length ? ' O servidor de apoio (TURN) ainda não respondeu.' : '';
+        toast('Ninguém conectou ainda. Confira o código com quem te mandou e veja se a pessoa está online. Em rede de celular (4G/CGNAT) a conexão pode falhar.' + why);
+      }
     }, 20000);
   }
   if (fresh) {
