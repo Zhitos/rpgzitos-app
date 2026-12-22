@@ -61,11 +61,15 @@ ok(BASE.rituais.length >= 56 && !badRit.length, `os ${BASE.rituais.length} ritua
 ok(!BASE.rituais.some((r) => BOOK.rituais.some((b) => O.norm(b.n) === O.norm(r.n))) && new Set(BASE.rituais.map((r) => r.id)).size === BASE.rituais.length, 'nenhum ritual homebrew repete o livro nem o id de outro');
 ok(BASE.rituais.every((r) => /Discente \(\+/.test(r.x) === !!r.dis && /Verdadeiro \(\+/.test(r.x) === !!r.ver), 'custo discente e verdadeiro bate com o texto');
 
+const imgs = BASE.rituais.flatMap((r) => O.ritualImgs({ ...r, hbw: 1 }));
+ok(imgs.length === 26 && imgs.every((f) => fs.existsSync(ROOT + 'renderer/' + f)), 'os 26 símbolos do pacote existem');
+
 // símbolo do ritual: vem dentro do arquivo e vira imagem do grupo
 const SIMB = 'data:image/webp;base64,UklGRg==';
 const base2 = H.mergeHomebrew(BASE, []);
-const r0 = BASE.rituais[0];
-const pSym = H.planImport(base2, { rituais: [{ ...r0, simbolo: SIMB }, { n: 'Ritual Novo', simbolo: SIMB }, { ...BASE.rituais[1], simbolo: 'data:text/html;base64,PGI+' }] });
+const semImg = BASE.rituais.filter((r) => !r.img);
+const r0 = semImg[0];
+const pSym = H.planImport(base2, { rituais: [{ ...r0, simbolo: SIMB }, { n: 'Ritual Novo', simbolo: SIMB }, { ...semImg[1], simbolo: 'data:text/html;base64,PGI+' }] });
 ok(pSym.upd.length === 1 && pSym.upd[0].simb === SIMB && pSym.add.length === 1 && pSym.add[0].simb === SIMB, 'importar: símbolo entra no ritual que não tem; imagem de outro tipo é ignorada');
 const withSym = H.mergeHomebrew(BASE, [{ id: 'rpgx:hb:rituais:' + r0.id, cat: 'rituais', d: { ...r0, symf: 'f:abcdef123456', symu: 'u1' }, ts: 1 }]);
 ok(withSym.rituais.find((r) => r.id === r0.id).symf === 'f:abcdef123456', 'o símbolo do grupo fica no ritual');

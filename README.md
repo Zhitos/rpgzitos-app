@@ -441,8 +441,8 @@ O conteúdo da comunidade fica em `renderer/rpg-op-homebrew.json`, separado dos 
   `rpgx:hb:<lista>:<id>` do grupo, que vai por cima do arquivo e chega a todos. "Exportar" baixa tudo neste mesmo formato
   (com as mudanças); "Importar" lê o arquivo de outra mesa e grava só o que é novo ou diferente.
 - **Símbolo de ritual**: o Mestre envia a imagem no formulário do ritual. No arquivo exportado ela vai em `simbolo` (uma imagem
-  `data:` de até 400 mil caracteres); ao importar, o app guarda a imagem no grupo. Os símbolos da wiki não têm licença livre
-  indicada: por isso não estão no repositório e chegam por um arquivo separado, só para a mesa.
+  `data:` de até 400 mil caracteres); ao importar, o app guarda a imagem no grupo. Os 26 símbolos que vêm no pacote (`ritual-*.webp`)
+  são da wiki de Ordem Paranormal, que não indica licença para eles: os direitos são dos autores.
 - Os rituais da fonte "Wiki Ordem Paranormal" são texto adaptado de
   [Rituais](https://ordemparanormal.fandom.com/wiki/Rituais), sob CC BY-SA. A última linha de cada um diz o que veio da wiki e o
   que é sugestão de regra.

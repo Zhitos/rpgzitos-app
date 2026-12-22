@@ -3761,7 +3761,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-armadura-diabolica.webp"
+   ]
   },
   {
    "id": "hw-assombracao-forcada",
@@ -3782,7 +3785,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-assombracao-forcada.webp"
+   ]
   },
   {
    "id": "hw-bencao-maldita",
@@ -3804,7 +3810,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-bencao-maldita.webp"
+   ]
   },
   {
    "id": "hw-blackout",
@@ -3891,7 +3900,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-capturar-momento.webp"
+   ]
   },
   {
    "id": "hw-cartas-do-destino",
@@ -3956,7 +3968,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-chama-de-protecao.webp"
+   ]
   },
   {
    "id": "hw-cicatrizacao-em-area",
@@ -4060,7 +4075,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-dama-de-sangue.webp"
+   ]
   },
   {
    "id": "hw-derreter-criaturas-de-sangue",
@@ -4082,7 +4100,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-derreter-criaturas-de-sangue.webp"
+   ]
   },
   {
    "id": "hw-destruicao-temporal",
@@ -4104,7 +4125,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-destruicao-temporal.webp"
+   ]
   },
   {
    "id": "hw-disparo-de-energia",
@@ -4148,7 +4172,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-dissipar-espiritos.webp"
+   ]
   },
   {
    "id": "hw-distorcer-o-tempo",
@@ -4192,7 +4219,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-espelho.webp"
+   ]
   },
   {
    "id": "hw-explosao",
@@ -4215,7 +4245,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-explosao.webp"
+   ]
   },
   {
    "id": "hw-flashback",
@@ -4280,7 +4313,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-graduacao.webp"
+   ]
   },
   {
    "id": "hw-gritos",
@@ -4323,7 +4359,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-ilusao.webp"
+   ]
   },
   {
    "id": "hw-ilusao-lacerante",
@@ -4365,7 +4404,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-imersao.webp"
+   ]
   },
   {
    "id": "hw-impulso-de-eletricidade",
@@ -4429,7 +4471,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-labirinto-mental.webp"
+   ]
   },
   {
    "id": "hw-leitura-psiquica",
@@ -4451,7 +4496,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-leitura-psiquica.webp"
+   ]
   },
   {
    "id": "hw-levitacao",
@@ -4539,7 +4587,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-mapa-sanguineo.webp"
+   ]
   },
   {
    "id": "hw-onda-de-choque",
@@ -4605,7 +4656,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-paralisia-de-sangue.webp"
+   ]
   },
   {
    "id": "hw-passagem-de-conhecimento",
@@ -4627,7 +4681,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-passagem-de-conhecimento.webp"
+   ]
   },
   {
    "id": "hw-passagem-de-sangue",
@@ -4669,7 +4726,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-passagem-expandido.webp"
+   ]
   },
   {
    "id": "hw-pavor-anormal",
@@ -4692,7 +4752,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-pavor-anormal.webp"
+   ]
   },
   {
    "id": "hw-poluicao-mental",
@@ -4799,7 +4862,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-rajada-caotica.webp"
+   ]
   },
   {
    "id": "hw-reacao",
@@ -4822,7 +4888,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-reacao.webp"
+   ]
   },
   {
    "id": "hw-sentir-atraves",
@@ -4845,7 +4914,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-sentir-atraves.webp"
+   ]
   },
   {
    "id": "hw-sugada-mortal",
@@ -4866,7 +4938,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-sugada-mortal.webp"
+   ]
   },
   {
    "id": "hw-toque-da-morte",
@@ -4931,7 +5006,10 @@
     "n": "editores da wiki",
     "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
     "extra": "Texto adaptado da wiki, licença CC BY-SA"
-   }
+   },
+   "img": [
+    "rpg-op/homebrew/ritual-vampirismo.webp"
+   ]
   }
  ],
  "poderes": [],
