@@ -3746,7 +3746,7 @@
    "n": "Armadura de Sangue Diabólica",
    "el": [
     "sangue",
-    "conhecimento"
+    "intencao"
    ],
    "ci": 3,
    "ex": "padrão",
@@ -3755,7 +3755,7 @@
    "du": "cena",
    "re": "",
    "dis": 1,
-   "x": "O sangue cobre o alvo como uma armadura viva, que não ocupa espaço e se soma a outras proteções. Ele recebe +5 na Defesa e resistência a balístico, corte, impacto e perfuração 5. Discente (+1 PE): contra o primeiro ataque que o alvo receber, o bônus na Defesa é +10 em vez de +5. Requer 3º círculo.\n\nOrigem: Hexatombe. Usado por Juan (Henri), ao levar um tiro pelas costas. Na mesa original: 6 PD, +1 PD para aprimorar. Usa Sangue com Intenção, a mistura de Sangue e Conhecimento. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "x": "O sangue cobre o alvo como uma armadura viva, que não ocupa espaço e se soma a outras proteções. Ele recebe +5 na Defesa e resistência a balístico, corte, impacto e perfuração 5. Discente (+1 PE): contra o primeiro ataque que o alvo receber, o bônus na Defesa é +10 em vez de +5. Requer 3º círculo.\n\nOrigem: Hexatombe. Usado por Juan (Henri), ao levar um tiro pelas costas. Na mesa original: 6 PD, +1 PD para aprimorar. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
    "fonte": "Wiki Ordem Paranormal",
    "autor": {
     "n": "editores da wiki",
