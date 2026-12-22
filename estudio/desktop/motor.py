@@ -37,7 +37,11 @@ CLIMA = {
 PASSOS = {"rapido": 500, "normal": 1250, "caprichado": 2000}
 LADO = {"rapido": 768, "normal": 768, "caprichado": 1024}
 CAMADAS_TEXTO = (9, 18, 27)
+PASSOS_AO_PARAR = 250  # parado depois disso, o treino é guardado como está
 
+# o Python isolado não procura módulos na pasta do programa
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.modules.setdefault("motor", sys.modules[__name__])
 saida = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
 # no Windows, uma leitura parada na entrada padrão trava quem consultar essa entrada (o torch consulta ao carregar):
 # a conversa passa para um descritor próprio e a entrada padrão vira vazia
@@ -76,6 +80,21 @@ class Motor:
         self.camadas = camadas
         self.pipe = None
         self.qual = None  # (modelo, treino) carregados na placa
+        self.som = None
+
+    @property
+    def musica(self):
+        if not self.som:
+            from motor_musica import Musica
+
+            self.som = Musica(self)
+        return self.som
+
+    def criar_musica(self, p, passo):
+        return self.musica.gerar(p, passo)
+
+    def treinar_musica(self, p, passo):
+        return self.musica.treinar(p, passo)
 
     # ------------------------------------------------------------ placa e modelos
     def placa(self):
@@ -109,13 +128,13 @@ class Motor:
     def estado(self, p, passo):
         return {"placa": self.placa(), "rapido": self.tem(RAPIDO), "base": self.tem(BASE)}
 
-    def baixar(self, repo, passo, titulo):
+    def baixar(self, repo, passo, titulo, filtro=None):
         if self.tem(repo):
             return
         from huggingface_hub import HfApi, snapshot_download
 
         # o texto e o decodificador são iguais nas duas versões: da Base só falta o transformer
-        filtro = PASTAS if repo == RAPIDO else ["transformer/*", "scheduler/*", "model_index.json"]
+        filtro = filtro or PASTAS if repo != BASE else ["transformer/*", "scheduler/*", "model_index.json"]
         destino, total, fim, erro = self.pasta(repo), 0, threading.Event(), []
         try:
             from fnmatch import fnmatch
@@ -151,9 +170,14 @@ class Motor:
             raise Aviso("O download do modelo parou. Tente de novo: ele continua de onde estava.")
         (destino / "completo").write_text("1")
 
-    def limpar(self):
+    def limpar_imagem(self):
         self.pipe = self.qual = None
         self.folga()
+
+    def limpar(self):
+        self.limpar_imagem()
+        if self.som:
+            self.som.limpar()
 
     def folga(self):
         import torch
@@ -187,6 +211,8 @@ class Motor:
         from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2KleinPipeline, Flux2Transformer2DModel
 
         self.dev()
+        if self.som:
+            self.som.limpar()
         fino = p.get("qualidade") == "caprichada"
         self.baixar(RAPIDO, passo, "Baixando o modelo de imagem")
         if fino:
@@ -248,6 +274,16 @@ class Motor:
         with safe_open(str(f), "pt") as s:
             info = json.loads((s.metadata() or {}).get("rpgzitos", "{}"))
         return {**info, "id": id_, "arquivo": f, "gatilho": info.get("gatilho", "")}
+
+    def guardar_treino(self, pesos, info):
+        import torch
+        from safetensors.torch import save_file
+
+        id_, pasta = f"t{int(time.time() * 1000)}", self.dados / "treinos"
+        pasta.mkdir(parents=True, exist_ok=True)
+        save_file({n: t.detach().to(torch.float16).cpu().contiguous() for n, t in pesos.items()}, str(pasta / f"{id_}.tmp"), metadata={"rpgzitos": json.dumps(info, ensure_ascii=False)})
+        os.replace(pasta / f"{id_}.tmp", pasta / f"{id_}.safetensors")
+        return id_
 
     # ------------------------------------------------------------ treinar
     def treinar(self, p, passo):
@@ -359,20 +395,13 @@ class Motor:
                 falta = (time.time() - t0) / max(1, feito - 3) * (total - feito) if feito > 9 else None
                 resta = "" if falta is None else f", falta{'m' if falta >= 90 else ''} cerca de {max(1, round(falta / 60))} min" if falta < 5400 else f", faltam cerca de {falta / 3600:.1f} h".replace(".", ",")
                 passo(f"Aprendendo o estilo: passo {feito} de {total}{resta}", 0.08 + 0.9 * feito / total)
-        if interrompido and feito < 250:
+        if interrompido and feito < PASSOS_AO_PARAR:
             del tr, otim
             self.folga()
             raise Parado()
         passo("Guardando o treino", 0.99)
-        from safetensors.torch import save_file
-
-        id_ = f"t{int(time.time())}"
         info = {"nome": p["nome"][:60], "tipo": p["tipo"], "gatilho": gatilho, "imagens": len(p["fotos"]), "passos": feito, "lado": lado, "criado": int(time.time() * 1000), "modelo": "FLUX.2-klein-4B"}
-        pasta = self.dados / "treinos"
-        pasta.mkdir(parents=True, exist_ok=True)
-        pesos = {f"transformer.{n}": t.detach().to(torch.float16).cpu().contiguous() for n, t in get_peft_model_state_dict(tr).items()}
-        save_file(pesos, str(pasta / f"{id_}.tmp"), metadata={"rpgzitos": json.dumps(info, ensure_ascii=False)})
-        os.replace(pasta / f"{id_}.tmp", pasta / f"{id_}.safetensors")
+        id_ = self.guardar_treino({f"transformer.{n}": t for n, t in get_peft_model_state_dict(tr).items()}, info)
         del tr, otim, treinaveis
         self.folga()
         return {"id": id_, **info, "perda": sum(perdas[-50:]) / len(perdas[-50:])}
@@ -400,7 +429,7 @@ def main():
         parar.clear()
         passo = lambda t, v, i=p["id"]: dizer(id=i, passo=t, v=round(v, 4))
         try:
-            if p["acao"] not in ("estado", "gerar", "treinar"):
+            if p["acao"] not in ("estado", "gerar", "treinar", "criar_musica", "treinar_musica"):
                 raise Aviso("Pedido desconhecido.")
             dizer(id=p["id"], ok=getattr(motor, p["acao"])(p, passo))
         except Parado as e:

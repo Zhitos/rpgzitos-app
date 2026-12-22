@@ -1,4 +1,4 @@
-"""Prova o motor de IA do Studio (estudio/desktop/motor.py) sem placa de vídeo: cria modelos FLUX.2 minúsculos e aleatórios,
+"""Prova o motor de IA do Studio (estudio/desktop/motor.py) sem placa de vídeo: cria modelos FLUX.2 e ACE-Step minúsculos e aleatórios,
 treina, gera e cancela pela mesma conversa de linhas JSON que o aplicativo usa. Não mede qualidade nem velocidade.
 Uso: python tests/studio-motor.py (no ambiente com os pacotes de estudio/desktop/versao.json)"""
 import json
@@ -8,13 +8,16 @@ import subprocess
 import sys
 import tempfile
 import threading
+import wave
 from pathlib import Path
 
+import numpy as np
 import torch
-from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2Transformer2DModel
+from diffusers import AceStepConditionEncoder, AceStepTransformer1DModel, AutoencoderKLFlux2, AutoencoderOobleck, FlowMatchEulerDiscreteScheduler, Flux2Transformer2DModel
 from PIL import Image, ImageDraw
+from safetensors.torch import save_file
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
-from transformers import PreTrainedTokenizerFast, Qwen3Config, Qwen3ForCausalLM
+from transformers import PreTrainedTokenizerFast, Qwen3Config, Qwen3ForCausalLM, Qwen3Model
 
 MOTOR = Path(__file__).parent.parent / "estudio/desktop/motor.py"
 
@@ -34,6 +37,23 @@ def modelos(pasta):
     Qwen3ForCausalLM(Qwen3Config(intermediate_size=16, hidden_size=16, num_hidden_layers=30, num_attention_heads=2, num_key_value_heads=2, vocab_size=300, max_position_embeddings=512)).save_pretrained(r / "text_encoder")
     AutoencoderKLFlux2(sample_size=32, down_block_types=("DownEncoderBlock2D",) * 4, up_block_types=("UpDecoderBlock2D",) * 4, block_out_channels=(4,) * 4, layers_per_block=1, latent_channels=4, norm_num_groups=1).save_pretrained(r / "vae")
     FlowMatchEulerDiscreteScheduler(use_dynamic_shifting=True).save_pretrained(r / "scheduler")
+    # ACE-Step no formato do repositório oficial, para provar também a conversão
+    a, c = pasta / "Ace-Step1.5", dict(hidden_size=32, intermediate_size=64, num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2, head_dim=8, in_channels=24, audio_acoustic_hidden_dim=8, patch_size=2, rope_theta=10000.0, attention_bias=False, attention_dropout=0.0, rms_norm_eps=1e-6, sliding_window=16, layer_types=["sliding_attention", "full_attention"], text_hidden_dim=16, timbre_hidden_dim=8, num_lyric_encoder_hidden_layers=1, num_timbre_encoder_hidden_layers=1)
+    (a / "acestep-v15-turbo").mkdir(parents=True)
+    (a / "acestep-v15-turbo/config.json").write_text(json.dumps(c))
+    so = lambda ks: {k: c[k] for k in ks.split()}
+    comuns = "hidden_size intermediate_size num_attention_heads num_key_value_heads head_dim rope_theta sliding_window layer_types "
+    tr = AceStepTransformer1DModel(**so(comuns + "num_hidden_layers in_channels audio_acoustic_hidden_dim patch_size"))
+    ce = AceStepConditionEncoder(**so(comuns.replace("layer_types ", "") + "text_hidden_dim timbre_hidden_dim num_lyric_encoder_hidden_layers num_timbre_encoder_hidden_layers"))
+    pesos = {("null_condition_emb" if k == "null_condition_emb" else pre + k): v for pre, m in (("decoder.", tr), ("encoder.", ce)) for k, v in m.state_dict().items() if k != "silence_latent"}
+    for novo, velho in (("proj_in_conv.", "proj_in.1."), ("proj_out_conv.", "proj_out.1."), (".to_q.", ".q_proj."), (".to_k.", ".k_proj."), (".to_v.", ".v_proj."), (".to_out.0.", ".o_proj."), (".norm_q.", ".q_norm."), (".norm_k.", ".k_norm.")):
+        pesos = {k.replace(novo, velho): v for k, v in pesos.items()}
+    save_file({k: v.contiguous().clone() for k, v in pesos.items()} | {"tokenizer.x": torch.zeros(1)}, a / "acestep-v15-turbo/model.safetensors")
+    torch.save(torch.randn(1, 8, 15000), a / "acestep-v15-turbo/silence_latent.pt")
+    AutoencoderOobleck(encoder_hidden_size=16, downsampling_ratios=[8, 8, 30], channel_multiples=[1, 1, 1], decoder_channels=8, decoder_input_channels=8, sampling_rate=48000).save_pretrained(a / "vae")
+    tk.save_pretrained(a / "Qwen3-Embedding-0.6B")
+    Qwen3Model(Qwen3Config(intermediate_size=16, hidden_size=16, num_hidden_layers=2, num_attention_heads=2, num_key_value_heads=2, vocab_size=300, max_position_embeddings=4096)).save_pretrained(a / "Qwen3-Embedding-0.6B")
+    (a / "completo").write_text("1")
 
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -87,6 +107,21 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     (tmp / "9.png").write_text("isto não é imagem")
     assert pede(**{**treino, "fotos": [*fotos, {"arquivo": str(tmp / "9.png")}]})["erro"]
     assert pede(acao="estado")["ok"], "não voltou depois de um erro"
+
+    musicas = []
+    for i, el in enumerate(["sangue", "sangue", "morte"]):
+        s = (np.sin(np.arange(48000 * (12 + i)) * (0.02 + 0.01 * i)) * 9000).astype("<i2")
+        np.stack([s, s], 1).tofile(tmp / f"{i}.pcm")
+        musicas.append({"arquivo": str(tmp / f"{i}.pcm"), "elemento": el, "nomeElemento": el.title(), "texto": "dark cinematic horror score", "bpm": 120, "tom": "A minor"})
+    r = pede(acao="treinar_musica", nome="Mesa", ritmo="rapido", passos=12, trecho=10, musicas=musicas)
+    ts = r["ok"]["treinos"]
+    assert [(t["elemento"], t["imagens"]) for t in ts] == [("sangue", 2), ("morte", 1)], r
+    assert pede(parar_em="passo 5 ", acao="treinar_musica", nome="Mesa", ritmo="rapido", passos=5000, trecho=10, musicas=musicas).get("parado"), "não parou"
+    for usar in (None, ts[0]["id"], ts[1]["id"]):
+        r = pede(acao="criar_musica", texto="slow dark drone", bpm=70, tom="D minor", duracao=12, treino=usar)
+        with wave.open(r["ok"]["musicas"][0]) as w:
+            assert (w.getnchannels(), w.getframerate()) == (2, 48000) and 5 < w.getnframes() / 48000 <= 16, w.getparams()
+    assert pede(acao="gerar", tipo="item", texto="adaga", quantas=1, tamanho=[96, 96])["ok"], "não voltou para as imagens"
     p.stdin.close()
     assert p.wait(20) == 0, "não fechou junto com o aplicativo"
-print("motor do Studio: treinar, parar, gerar com e sem treino e erros: ok")
+print("motor do Studio: treinar, parar, gerar com e sem treino, músicas e erros: ok")

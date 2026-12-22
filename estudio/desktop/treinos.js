@@ -11,9 +11,9 @@ export async function conferirTreino(arquivo) {
     const n = Number(b.readBigUInt64LE()); if (n < 2 || n > 2e7 || n + 8 > size) return null;
     const c = Buffer.alloc(n); await f.read(c, 0, n, 8);
     const { __metadata__: m, ...pesos } = JSON.parse(c.toString('utf8')), i = JSON.parse(m?.rpgzitos || 'null'), nomes = Object.keys(pesos);
-    if (!i || !['npc', 'item', 'fundo', 'mapa'].includes(i.tipo) || !nomes.length || !nomes.every((k) => /^transformer\..+\.lora_[AB]\.weight$/.test(k))) return null;
+    if (!i || !['npc', 'item', 'fundo', 'mapa', 'musica'].includes(i.tipo) || !nomes.length || !nomes.every((k) => /^transformer\..+\.lora_[AB]\.weight$/.test(k))) return null;
     if (Math.max(...nomes.map((k) => pesos[k].data_offsets[1])) + n + 8 !== size) return null; // download pela metade
-    return { nome: String(i.nome || 'Treino').slice(0, 60), tipo: i.tipo, imagens: +i.imagens || 0, criado: +i.criado || 0 };
+    return { nome: String(i.nome || 'Treino').slice(0, 60), tipo: i.tipo, elemento: String(i.elemento || '').slice(0, 20), imagens: +i.imagens || 0, criado: +i.criado || 0 };
   } catch { return null; } finally { await f?.close(); }
 }
 export async function listarTreinos(pasta) {

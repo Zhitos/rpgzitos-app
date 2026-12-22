@@ -28,7 +28,7 @@ const python = () => process.env.STUDIO_PYTHON || path.join(pastaIA(), 'python-i
 const marca = () => path.join(pastaIA(), 'instalado.txt');
 const instalado = () => { try { return !!process.env.STUDIO_PYTHON || (fs.readFileSync(marca(), 'utf8') === VERSAO_IA && fs.existsSync(python())); } catch { return false; } };
 
-let janela, ocupado = '';
+let janela, ocupado = '', pastaSons = '';
 const contar = (t, v) => { if (janela && !janela.isDestroyed()) { janela.webContents.send('passo', t, v); janela.setProgressBar(v > 0 && v < 1 ? v : 2); } };
 const registro = () => fs.openSync(path.join(DADOS, 'ia.log'), 'a');
 
@@ -96,7 +96,7 @@ async function instalar() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'item', 'fundo', 'mapa'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'item', 'fundo', 'mapa'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
 const API = {
   async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion() }; },
   async pasta() {
@@ -118,10 +118,26 @@ const API = {
       try {
         const fotos = [];
         for (const [i, f] of o.fotos.entries()) { const arquivo = path.join(d, `${i}.img`); await fsp.writeFile(arquivo, Buffer.from(f.dados)); fotos.push({ arquivo, legenda: String(f.legenda || '').slice(0, 300) }); }
-        return await pedir('treinar', { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', ritmo: ['rapido', 'normal', 'caprichado'].includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
+        return await pedir('treinar', { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
       } finally { await fsp.rm(d, { recursive: true, force: true }); }
     });
   },
+  async criarMusica(o) {
+    const r = await trabalhar('a criação de música', () => pedir('criar_musica', { texto: String(o.texto).slice(0, 1200), bpm: +o.bpm || null, tom: o.tom ? String(o.tom).slice(0, 12) : null, duracao: +o.duracao || 60, treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: 1 }));
+    return r ? fsp.readFile(r.musicas[0]) : null;
+  },
+  // uma por vez: várias músicas abertas juntas não cabem na memória
+  async guardarSom(dados) {
+    pastaSons ||= await fsp.mkdtemp(path.join(app.getPath('temp'), 'studio-sons-'));
+    const id = `${++numero}.pcm`; await fsp.writeFile(path.join(pastaSons, id), Buffer.from(dados)); return id;
+  },
+  async treinarMusica(o) {
+    if (!Array.isArray(o.musicas) || !o.musicas.length || !o.musicas.every((m) => /^\d+\.pcm$/.test(m.som))) throw ERRO('Adicione músicas antes de treinar.');
+    try {
+      return await trabalhar('o treino', () => pedir('treinar_musica', { nome: String(o.nome).slice(0, 60), ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', musicas: o.musicas.map((m) => ({ arquivo: path.join(pastaSons, m.som), elemento: String(m.elemento).slice(0, 20), nomeElemento: String(m.nomeElemento).slice(0, 20), texto: String(m.texto).slice(0, 1200), bpm: +m.bpm || null, tom: m.tom ? String(m.tom).slice(0, 12) : null })) }));
+    } finally { await API.largarSons(); }
+  },
+  async largarSons() { const d = pastaSons; pastaSons = ''; if (d) await fsp.rm(d, { recursive: true, force: true }); },
   async parar() { if (instalador) { instalador.parado = true; matar(instalador); } else ia?.stdin.write('{"acao":"parar"}\n'); },
   treinos: () => listarTreinos(tr()),
   async exportar(id) {
