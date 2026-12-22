@@ -37,6 +37,8 @@ do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a 
 
 ## RPGzitos Studio
 
+**[Baixar o Studio para Windows](https://github.com/Zhitos/rpgzitos-app/releases/tag/studio)**. É um programa separado: não vem junto com o RPGzitos.
+
 Um app à parte, na pasta [`estudio/`](estudio/LEIA-ME.md): você escreve a ideia de uma missão e ele monta cenas, personagens,
 mapas, pistas, música e sons com o conteúdo do próprio RPGzitos, sem internet e sem serviço pago. O resultado entra na mesa
 por **Importar campanha**. No aplicativo de PC, uma IA local também cria artes e aprende o estilo das suas imagens (placa NVIDIA de 12 GB).

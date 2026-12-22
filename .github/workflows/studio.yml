@@ -5,7 +5,7 @@ name: Studio
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['estudio/**', 'scripts/build-estudio.mjs', 'scripts/build-studio-pc.mjs', 'tests/estudio-unit.mjs', 'tests/studio-motor.py', '.github/workflows/studio.yml']
+    paths: ['estudio/**', 'scripts/build-estudio.mjs', 'scripts/build-studio-pc.mjs', 'tests/estudio-unit.mjs', 'tests/studio-motor.py', 'tests/studio-voz.py', 'studio.js', 'tests/abrir-studio-unit.mjs', 'renderer/rpg/fog.js', '.github/workflows/studio.yml']
 
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:ui
-      - run: npm run test:estudio
+      - run: npm run test:estudio && npm run test:abrir-studio
       - run: npm run estudio:pc -- --instalador
       - uses: actions/upload-artifact@v4
         with:
@@ -53,4 +53,24 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $env:PYTHONUTF8 = '1'
           & $py tests/studio-motor.py
+          exit $LASTEXITCODE
+      - name: Testar a instalação da voz
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $uv = "$PWD/estudio/desktop/dist/app/recursos/uv.exe"
+          $voz = (Get-Content estudio/desktop/versao.json -Raw | ConvertFrom-Json).voz
+          & $uv venv --clear --managed-python --python 3.12 "$env:RUNNER_TEMP/voz"
+          if ($LASTEXITCODE) { exit 1 }
+          $py = "$env:RUNNER_TEMP/voz/Scripts/python.exe"
+          $p = $voz.pacotes
+          & $uv pip install --python $py --torch-backend cu130 --dry-run @p
+          if ($LASTEXITCODE) { exit 1 }
+          & $uv pip install --python $py --torch-backend auto @p
+          if ($LASTEXITCODE) { exit 1 }
+          & $uv pip install --python $py --no-deps $voz.biblioteca
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PYTHONUTF8 = '1'
+          & $py tests/studio-voz.py
           exit $LASTEXITCODE

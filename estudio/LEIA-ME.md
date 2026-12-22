@@ -37,9 +37,25 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
 - **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
+- **Voz:** Qwen3-TTS, licença Apache 2.0. A descrição da pessoa inventa uma voz, e as falas seguintes repetem esse timbre. Não há campo para
+  enviar a voz de alguém. Roda num Python separado (`python-voz`, `motor_voz.py`), instalado na primeira gravação: mais 18 GB livres.
 - **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
 - **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
   uma tag `v*` para o Studio: ela publica o RPGzitos.
+- **Publicar:** troque o `run` em `desktop/publicar.json` pelo número da execução aprovada do workflow Studio. O workflow **Publicar
+  Studio** confere e envia o instalador para a Release `studio`. Aumente `versao` em `desktop/versao.json` antes, senão quem já instalou não recebe.
+- **Botão no RPGzitos:** `studio.js`, na raiz, abre o Studio instalado ou leva ao instalador dessa Release.
+
+## Partes da missão
+
+| Arquivo | O que faz |
+| --- | --- |
+| `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. A IA repinta por cima da planta, então as paredes continuam no lugar |
+| `vivo.js` | Chuva, névoa, luz falhando e outros efeitos da apresentação |
+| `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores |
+| `ameacas.js` | Ficha, habilidades e pedido de arte a partir da descrição de uma criatura |
+| `campanha.js` | Missões ligadas: lê o resumo da sessão, traz de volta quem sobrou e junta tudo num arquivo |
+| `vozes.js` | Voz e falas de cada pessoa, e a narração das cenas |
 
 ## Na mesa
 
@@ -48,7 +64,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 - **Token** ajusta e baixa um PNG redondo ou só com a figura. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
-  colocadas pela aba Mestre (o arquivo de campanha não guarda a ficha delas em token); os nomes vão nas notas da missão.
+  colocadas pela aba Mestre; as **Ameaças suas** vão com ficha e arte. Os nomes vão nas notas da missão.
 - **Baixar tudo** junta textos, imagens (JPG), músicas e sons (WAV) num `.zip`. Todos os sons têm menos de 15 s, o limite
   da soundboard.
 - **Campanha como contexto** lê uma campanha exportada do RPGzitos para citar os personagens e as cenas que o grupo já viveu.
