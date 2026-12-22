@@ -52,7 +52,7 @@ export function portao(corpo) {
   const e = h('section', { hidden: true }), A = andamento(); let parar = false; corpo.hidden = true;
   const onde = h('p', {}), bi = h('button', { type: 'button', class: 'primary', onclick: async () => { parar = false; bi.disabled = bo.disabled = true; bp.hidden = false; try { await motor.instalar(A.passo, () => parar); } catch (x) { avisar(x.message); onde.textContent = x.message; } bi.disabled = bo.disabled = false; bp.hidden = true; A.fim(); portoes.forEach((f) => f()); } }, 'Instalar a IA');
   const bo = h('button', { type: 'button', onclick: async () => { try { if (await motor.pasta()) portoes.forEach((f) => f()); } catch (x) { avisar(x.message); } } }, 'Escolher outra pasta'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
-  e.append(h('h2', {}, 'Instale a IA para começar'), h('p', {}, 'Ela roda no seu computador e não cobra nada. Precisa de placa NVIDIA com 12 GB de memória de vídeo, internet e 35 GB livres. Os modelos de imagem são baixados na primeira arte e no primeiro treino.'), onde, h('div', { class: 'linha' }, bi, bo, bp), A.e);
+  e.append(h('h2', {}, 'Instale a IA para começar'), h('p', {}, 'Ela roda no seu computador e não cobra nada. Precisa de placa NVIDIA com 12 GB de memória de vídeo, internet e 45 GB livres. Os modelos de imagem são baixados na primeira arte e no primeiro treino.'), onde, h('div', { class: 'linha' }, bi, bo, bp), A.e);
   const ver = async () => { const s = await motor.estado(); e.hidden = s.instalado; corpo.hidden = !s.instalado; if (!s.instalado) onde.textContent = `Pasta: ${s.pasta} (${s.livre} GB livres)`; };
   portoes.push(ver); ver(); return h('div', {}, e, corpo);
 }

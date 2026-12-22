@@ -82,7 +82,7 @@ function rodarUv(args, texto, de, ate) {
 }
 async function instalar() {
   const raiz = pastaIA(); await fsp.mkdir(raiz, { recursive: true });
-  if ((await livre(raiz)) < 35) throw ERRO('A IA precisa de 35 GB livres. Libere espaço ou escolha outra pasta.');
+  if ((await livre(raiz)) < 45) throw ERRO('A IA precisa de 45 GB livres. Libere espaço ou escolha outra pasta.');
   matar(ia); ia = null; await fsp.rm(marca(), { force: true });
   const venv = path.join(raiz, 'python-ia');
   if (!(await rodarUv(['venv', '--clear', '--managed-python', '--python', '3.12', venv], 'Preparando a IA', 0.01, 0.08))) return false;

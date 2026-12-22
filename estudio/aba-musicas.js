@@ -54,7 +54,7 @@ export function abaMusicas(raiz, ctx) {
     const ia = E.modo === 'ia';
     criador.replaceChildren(
       escolha('mModo', 'Como criar', COMO, E.modo, (v) => { E.modo = v; gravar(); pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
-      h('p', { class: 'dica' }, ia ? (motor.demo ? 'A IA compõe com instrumentos de verdade, mas só no PC. Aqui você ouve a versão simples.' : 'Compõe no seu computador, com instrumentos de verdade. Usa o som que você treinou para o elemento.') : 'Feita por síntese, na hora e em qualquer aparelho.'),
+      h('p', { class: 'dica' }, ia ? (motor.demo ? 'A IA compõe com som de instrumentos, mas só no PC. Aqui você ouve a versão simples.' : 'Compõe no seu computador, com som de instrumentos. Usa o som que você treinou para o elemento.') : 'Feita por síntese, na hora e em qualquer aparelho.'),
       escolha('mEl', 'Elemento', [...ELEMENTOS.op, ...ELEMENTOS.d2t], el, (v) => { el = v; estilo = undefined; pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       escolha('mCl', 'Clima', CLIMAS, clima, (v) => { clima = v; pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       h('p', { class: 'intro' }, JEITO[el], ref && ` Seguindo ${ref.n} ${ref.n === 1 ? 'música sua' : 'músicas suas'}: por volta de ${ref.bpm} batidas por minuto.`),

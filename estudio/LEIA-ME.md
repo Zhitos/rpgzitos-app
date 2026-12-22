@@ -26,9 +26,11 @@ O workflow **Studio** monta o instalador em cada pull request que mexe aqui; ele
 RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instalador e outro canal de atualização.
 
 - **Primeiro uso:** em Criar arte, **Instalar a IA**. O [uv](https://github.com/astral-sh/uv) que vem no instalador baixa o
-  Python e as bibliotecas. Os modelos vêm na primeira arte e no primeiro treino. Ao todo, conte com 35 GB.
+  Python e as bibliotecas. Os modelos vêm na primeira arte e no primeiro treino. Ao todo, conte com 45 GB.
 - **Placa:** NVIDIA com 12 GB. O texto e o desenhista passam pela placa um de cada vez para caber.
 - **Modelo:** FLUX.2 [klein] 4B, licença Apache 2.0. O treino (LoRA) é feito na versão Base e vale nas duas qualidades.
+- **Músicas:** ACE-Step 1.5 turbo, licença MIT. O pedido sai de `pedido-musica.js` (elemento, clima e controles) e é o mesmo texto
+  usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.
 - **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
 - **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
   uma tag `v*` para o Studio: ela publica o RPGzitos.
@@ -75,11 +77,12 @@ O comando também cria `estudio/dist/link.html`, a versão para publicar num lin
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
 | `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
+| `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
 | `aba-musicas.js`, `medir.js` | aba Músicas e a medição das músicas de referência |
 | `app.js`, `index.html`, `estilo.css` | a tela |
 | `desktop/main.js`, `preload.js`, `treinos.js` | janela do PC, instalação da IA, arquivos de treino |
-| `desktop/motor.py` | gera imagens e treina na placa de vídeo |
+| `desktop/motor.py`, `motor_musica.py` | geram imagens e músicas e treinam na placa de vídeo |
 | `desktop/versao.json` | versão do app, da IA e do uv |
 
 A mesma semente gera sempre a mesma missão, arte e música: guardar uma missão é guardar só texto e números.
