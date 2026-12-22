@@ -1,0 +1,34 @@
+# RPGzitos Estúdio
+
+Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, três
+músicas e os sons de cada lugar. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
+rituais, origens, criaturas, símbolos e ilustrações. Não usa internet, chave nem serviço pago.
+
+## Usar
+
+```bash
+npm ci --ignore-scripts
+npm run estudio        # cria estudio/dist/RPGzitos-Estudio.html
+```
+
+Abra o `RPGzitos-Estudio.html` com dois cliques. As missões ficam guardadas no navegador.
+
+- **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
+  campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
+  colocadas pela aba Mestre (o arquivo de campanha não guarda a ficha delas em token); os nomes vão nas notas da missão.
+- **Baixar tudo** junta textos, imagens (JPG), músicas e sons (WAV) num `.zip`. Todos os sons têm menos de 15 s, o limite
+  da soundboard.
+- **Campanha como contexto** lê uma campanha exportada do RPGzitos para citar os personagens e as cenas que o grupo já viveu.
+
+## Arquivos
+
+| Arquivo | O que faz |
+| --- | --- |
+| `missao.js`, `lexico.js` | lê a ideia, escolhe as ameaças e escreve a missão |
+| `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
+| `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
+| `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
+| `app.js`, `index.html`, `estilo.css` | a tela |
+
+A mesma semente gera sempre a mesma missão, arte e música: guardar uma missão é guardar só texto e números.
+Testes: `npm run test:estudio`.

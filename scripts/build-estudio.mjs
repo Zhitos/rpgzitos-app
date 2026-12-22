@@ -1,0 +1,32 @@
+// Monta o RPGzitos Estúdio num arquivo só (estudio/dist/RPGzitos-Estudio.html), que abre com dois cliques e sem internet:
+// código, dados do RPG e as imagens usadas vão embutidos. Rode com: npm run estudio
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
+
+const RAIZ = fileURLToPath(new URL('../', import.meta.url)), E = RAIZ + 'estudio/', R = RAIZ + 'renderer/';
+const json = (f) => JSON.parse(fs.readFileSync(R + f, 'utf8'));
+const junta = (f) => buildSync({ entryPoints: [E + f], bundle: true, minify: true, format: 'iife', target: 'chrome120', write: false, charset: 'utf8' }).outputFiles[0].text;
+const uri = (f, tipo) => `data:${tipo};base64,${fs.readFileSync(f).toString('base64')}`;
+const so = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]]));
+
+const op = json('rpg-op.json'), hb = json('rpg-op-homebrew.json'), d2t = json('rpg-data.json');
+const usadas = new Set(['rpg-op/tex/paper.jpg', 'rpg-op/tex/sangue_bg.jpg', ...op.elementos.map((e) => e.img)]);
+for (const a of [...op.ameacas, ...hb.ameacas]) if (a.art || a.img) usadas.add(a.art || a.img);
+for (const r of op.rituais) if (r.img?.[0]) usadas.add('rpg-op/rituais/' + r.img[0]);
+const img = {};
+for (const f of usadas) if (fs.existsSync(R + f)) img[f] = uri(R + f, f.endsWith('.jpg') ? 'image/jpeg' : 'image/webp'); else console.warn('sem imagem:', f);
+const dados = {
+  op: { ameacas: op.ameacas, rituais: op.rituais.map((r) => so(r, ['n', 'el', 'ci', 'x', 'img'])), origens: op.origens.map((o) => ({ n: o.n })), insanidade: op.insanidade, gerador: op.gerador },
+  hb: { ameacas: hb.ameacas }, d2t: { monsters: d2t.monsters, races: d2t.races.map((x) => ({ n: x.n })), classes: d2t.classes.map((x) => ({ n: x.n })) }, img,
+};
+// "<" escapado: nada nos dados ou no código fecha a etiqueta <script> antes da hora
+const cod = (t) => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+const fonte = [R + 'vendor', RAIZ + 'node_modules/@fontsource-variable/inter/files'].filter((d) => fs.existsSync(d)).flatMap((d) => fs.readdirSync(d).filter((f) => /^inter-latin-.*(normal|wght).*\.woff2$|^inter-latin\.woff2$/.test(f)).map((f) => path.join(d, f)))[0];
+const troca = { '/*CSS*/': fs.readFileSync(E + 'estilo.css', 'utf8').replace('/*FONTE*/', () => (fonte ? `@font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url(${uri(fonte, 'font/woff2')}) format('woff2'); }` : '')), '<!--ICONE-->': `<link rel="icon" href="${uri(R + 'icon.png', 'image/png')}">`, '<!--LOGO-->': `<img src="${uri(R + 'icon.png', 'image/png')}" alt="">`, '/*DADOS*/': JSON.stringify(dados).replace(/</g, '\\u003c'), '/*WORKER*/': cod(junta('som-worker.js')), '/*APP*/': cod(junta('app.js')) };
+let html = fs.readFileSync(E + 'index.html', 'utf8');
+for (const [k, v] of Object.entries(troca)) html = html.replace(k, () => v);
+fs.mkdirSync(E + 'dist', { recursive: true });
+fs.writeFileSync(E + 'dist/RPGzitos-Estudio.html', html);
+console.log(`estudio/dist/RPGzitos-Estudio.html: ${(html.length / 1048576).toFixed(1)} MB, ${Object.keys(img).length} imagens${fonte ? '' : ' (sem a fonte Inter: rode npm ci antes)'}`);

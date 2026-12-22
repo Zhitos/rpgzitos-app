@@ -35,6 +35,12 @@ celular e abra. O Android pede para permitir instalar apps do navegador: permita
 do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a call continua (aparece a notificação
 "Na call"). Quando sai versão nova, aparece um botão verde para baixar; é só instalar por cima.
 
+## RPGzitos Estúdio (gerador de missões)
+
+Um app à parte, na pasta [`estudio/`](estudio/LEIA-ME.md): você escreve a ideia de uma missão e ele monta cenas, personagens,
+mapas, pistas, música e sons com o conteúdo do próprio RPGzitos, sem internet e sem serviço pago. O resultado entra na mesa
+por **Importar campanha**.
+
 ## Atualizações
 
 **Conexão em redes difíceis (4G, CGNAT):** sem o servidor de apoio TURN da Cloudflare, quem está nessas redes pode não conseguir conectar. Ele entra no app pelos *secrets* `TURN_KEY_ID` e `TURN_API_TOKEN` do repositório no GitHub (Settings > Secrets and variables > Actions), lidos na hora do build da Release. A chave certa é a de **Realtime → TURN Server → Create** na Cloudflare (ela mostra *Turn Token ID* e *API Token*); o app "Serverless SFU" é outro produto e não serve. Se a chave falhar, o app avisa na tela com o motivo (ex.: HTTP 401).

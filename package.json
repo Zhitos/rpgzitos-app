@@ -17,6 +17,8 @@
     "test:op": "node tests/op-unit.mjs",
     "test:assets": "node tests/assets-unit.mjs",
     "test:homebrew": "node tests/homebrew-unit.mjs",
+    "test:estudio": "node tests/estudio-unit.mjs",
+    "estudio": "node scripts/build-estudio.mjs",
     "build:sysaudio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sysaudio.ps1",
     "dist:linux": "npm run build:ui && electron-builder --linux AppImage --x64 --publish never"
   },

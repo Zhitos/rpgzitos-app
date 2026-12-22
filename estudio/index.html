@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob:">
+<title>RPGzitos Estúdio</title>
+<!--ICONE--><style>/*CSS*/</style>
+</head>
+<body>
+<aside id="lado">
+  <header><!--LOGO--><b>Estúdio</b></header>
+  <form id="ideia">
+    <label for="fTexto">Ideia da missão</label>
+    <textarea id="fTexto" rows="7" maxlength="1500" placeholder="Ex.: crianças somem num hospital abandonado em Curitiba, e o Dr. Augusto fazia rituais de sangue no porão"></textarea>
+    <p class="ajuda">Cite lugar, pessoas e ameaças do RPGzitos pelo nome, e elas entram na missão.</p>
+    <div class="par"><div><label for="fSis">Sistema</label><select id="fSis"></select></div><div><label for="fNivel">Nível</label><select id="fNivel"></select></div></div>
+    <div class="par"><div><label for="fElem">Elemento</label><select id="fElem"></select></div><div><label for="fCenas">Cenas</label><select id="fCenas"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div></div>
+    <label for="fCamp">Campanha como contexto</label>
+    <div id="camp"></div><input type="file" id="fCamp" accept=".json,application/json">
+    <button class="primary" type="submit">Criar missão</button>
+  </form>
+  <section id="salvas" aria-label="Missões guardadas"></section>
+</aside>
+<main id="palco" tabindex="-1"></main>
+<footer id="tocador" hidden></footer>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script type="application/json" id="dados">/*DADOS*/</script>
+<script type="text/plain" id="oficina">/*WORKER*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
