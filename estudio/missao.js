@@ -4,7 +4,7 @@ import { buscar } from './banco.js';
 import { sorte, hash, norm } from './sorte.js';
 import { docTexto } from './documentos.js';
 import { noAcervo } from './ameacas.js';
-import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS, CLIMA, ELEMENTOS, ELEM_RX } from './lexico.js';
+import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS, CLIMA, CLIMA_D2T, ELEMENTOS, ELEM_RX, ELEM_RX_D2T } from './lexico.js';
 
 export const NIVEIS = [['iniciante', 'Iniciante', 0, 40], ['medio', 'Médio', 60, 140], ['avancado', 'Avançado', 150, 260], ['epico', 'Épico', 280, 999]];
 export const SISTEMAS = [['op', 'Ordem Paranormal'], ['d2t', 'd2Trinities']];
@@ -57,7 +57,7 @@ export function lerIdeia(ideia, sis, lista) {
   const tema = TEMAS.map((x) => [x, t.match(new RegExp(x.rx.source, 'g'))?.length || 0]).sort((a, b) => b[1] - a[1])[0];
   // ameaça citada pelo nome (o nome mais longo ganha: "Zumbi de Sangue Bestial" antes de "Zumbi de Sangue")
   const citada = lista.filter((a) => a.n.length > 3 && (temPalavra(t, norm(a.n)) || temPalavra(t, norm(a.n) + 's'))).sort((a, b) => b.n.length - a.n.length)[0] || null;
-  const elem = ELEMENTOS[sis].map(([id]) => [id, t.match(new RegExp(ELEM_RX[id].source, 'g'))?.length || 0]).sort((a, b) => b[1] - a[1])[0];
+  const elem = ELEMENTOS.map(([id]) => [id, t.match(new RegExp((sis === 'op' ? ELEM_RX : ELEM_RX_D2T)[id].source, 'g'))?.length || 0]).sort((a, b) => b[1] - a[1])[0];
   return { lugar, gen, nomeLugar, cidade, pessoa, tema: tema[1] ? tema[0] : null, citada, elemento: elem[1] ? elem[0] : '' };
 }
 
@@ -147,8 +147,8 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
 
   // tema, elemento e ameaças
   const tema = li.tema || r.um(antes ? TEMAS.filter((t) => t.id !== antes.tema) : TEMAS), volta = antes?.ameaca && !li.citada && lista.find((a) => a.id === antes.ameaca);
-  let el = op.elemento || (volta && antes.elemento) || (li.citada?.el && ELEMENTOS[sis].some(([id]) => id === li.citada.el) ? li.citada.el : '') || li.elemento;
-  if (!el) el = r.um(ELEMENTOS[sis])[0];
+  let el = op.elemento || (volta && antes.elemento) || (li.citada?.el && ELEMENTOS.some(([id]) => id === li.citada.el) ? li.citada.el : '') || li.elemento;
+  if (!el) el = r.um(ELEMENTOS)[0];
   const nivel = NIVEIS.find((n) => n[0] === op.nivel) || NIVEIS[1];
   const ordem = [...lista].sort((a, b) => a.nd - b.nd);
   const naFaixa = sis === 'op' ? lista.filter((a) => a.nd >= nivel[2] && a.nd <= nivel[3]) : ordem.slice(Math.floor((ordem.length * NIVEIS.indexOf(nivel)) / 4.6), Math.ceil((ordem.length * (NIVEIS.indexOf(nivel) + 1.6)) / 4.6));
@@ -198,7 +198,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
     out.forEach((i) => usadas.add(i));
     return out;
   };
-  const contexto = `${nomeLugar} ${lug.id} ${ELEMENTOS[sis].find((e) => e[0] === el)[1]} ${chefe.n}`;
+  const contexto = `${nomeLugar} ${lug.id} ${ELEMENTOS.find((e) => e[0] === el)[1]} ${chefe.n}`;
   const seus = pessoas.filter((p) => !p.volta && p.papel !== li.pessoa?.papel && ['tes', 'sus', 'ali'].includes(p.papel));
   doBanco(['personagem'], 2, contexto).filter((i) => i.n).forEach((i, k) => {
     const p = seus[k]; if (!p) return;
@@ -230,7 +230,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   const meio = r.varios(resto.filter((c) => c !== ultimo), atos.length - 2);
   const locais = [entrada, ...meio, ultimo];
   const h0 = r.int(0, 1);
-  const clima = r.varios(CLIMA[el], 3);
+  const clima = r.varios((sis === 'op' ? CLIMA : CLIMA_D2T)[el], 3);
   const dt = (sis === 'op' ? 15 : 8) + NIVEIS.indexOf(nivel) * (sis === 'op' ? 5 : 2);
   const nCap = capanga ? r.int(2, 4) : 0;
   const pistaTxt = r.varios(tema.pistas, 3);
@@ -279,10 +279,10 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
 
   const fichas = [chefe, ...(capanga && cenas.some((c) => c.ameacas.includes(capanga.id)) ? [capanga] : [])].map((a, i) => ({
     id: a.id, n: a.n, papel: i ? 'Capangas' : 'Ameaça principal', el: a.el, nd: sis === 'op' ? a.nd : 0, pv: a.pv, def: a.def, desl: a.desl, tam: a.tam, tipo: a.tipo, vul: semPonto(a.vul).replace(/ e$/, ''), atk: a.atk.slice(0, 3), hab: a.hab.slice(0, 4).map((h) => h.n), img: a.img, art: a.art, x: frase(a), fonte: a.fonte, ...(a.ficha ? { ficha: a.ficha } : {}), ...(a.foto ? { foto: a.foto } : {}),
-    porque: i ? 'Fraca o bastante para vir em grupo antes do confronto.' : a.ficha ? 'Criada por você.' : a === volta && !li.citada ? `Escapou em “${antes.titulo}” e voltou.` : li.citada ? 'Você citou essa ameaça na ideia.' : a.el === el ? `É do elemento ${ELEMENTOS[sis].find((e) => e[0] === el)[1]} e combina com a ideia.` : 'É a que mais combina com a ideia nesse nível.',
+    porque: i ? 'Fraca o bastante para vir em grupo antes do confronto.' : a.ficha ? 'Criada por você.' : a === volta && !li.citada ? `Escapou em “${antes.titulo}” e voltou.` : li.citada ? 'Você citou essa ameaça na ideia.' : a.el === el ? `É do elemento ${ELEMENTOS.find((e) => e[0] === el)[1]} e combina com a ideia.` : 'É a que mais combina com a ideia nesse nível.',
   }));
 
-  const elNome = ELEMENTOS[sis].find((e) => e[0] === el)[1];
+  const elNome = ELEMENTOS.find((e) => e[0] === el)[1];
   const titulo = r.chance(0.55) ? r.um(tema.titulos) : `${maius(r.um(['a noite', 'o segredo', 'a dívida', 'o silêncio']))} ${v.dL}${li.nomeLugar || r.chance(0.5) ? '' : ' ' + proprio}`;
   const m = {
     v: 1, semente, criada: 0, sis, op: { ...op, antes: undefined, ideia, campanha: camp }, titulo, ideia, elemento: el, elNome, nivel: nivel[0], nivelNome: nivel[1],

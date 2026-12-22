@@ -6,7 +6,7 @@ import { cor } from './visual.js';
 import { ELEMENTOS } from './lexico.js';
 import { pedidoTema, tomIngles } from './pedido-musica.js';
 
-const CH = 'rpgzitos-studio-temas', NOMES = new Map([...ELEMENTOS.op, ...ELEMENTOS.d2t]);
+const CH = 'rpgzitos-studio-temas', NOMES = new Map(ELEMENTOS);
 let T = {}, ouvintes = [], C = null;
 try { T = JSON.parse(localStorage.getItem(CH) || '{}'); } catch { /* começa vazio */ }
 const mudou = () => { try { localStorage.setItem(CH, JSON.stringify(T)); } catch { avisar('Não deu para guardar os temas neste aparelho.'); } ouvintes.forEach((f) => f()); };

@@ -13,7 +13,6 @@ const carregar = (src) => new Promise((ok) => { const i = new Image(); i.onload 
 // cor: tom do elemento; céu e sombra puxam para ele, a luz é o oposto morno ou frio
 const PALETA = {
   sangue: ['#c3202a', '#1b0a10', '#f0a070'], morte: ['#8fa38c', '#0f1513', '#dfe6c4'], conhecimento: ['#d8a823', '#17120a', '#ffe2a0'], energia: ['#a63fd0', '#120a20', '#8fe6ff'], medo: ['#aebbd2', '#0d1017', '#f2f5ff'],
-  sombra: ['#7a63b8', '#0e0b18', '#cdbcff'], fogo: ['#ef6a2c', '#1c0c08', '#ffd08a'], gelo: ['#6fb6dc', '#0a131c', '#e2f6ff'], natureza: ['#67a85a', '#0b140d', '#e6efa8'], arcano: ['#4f8be8', '#0a0f1e', '#b8dcff'],
 };
 export const corDe = (el) => (PALETA[el] || PALETA.morte)[0];
 function paleta(el, hora) {

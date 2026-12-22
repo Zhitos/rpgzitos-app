@@ -2,7 +2,7 @@
 import { h, avisar, limpo, baixar } from './tela.js';
 import { PERFIS, CONTROLES, SONS, somNome, somRepete, wav } from './som.js';
 import { medir, resumir, lugarDaPasta } from './medir.js';
-import { ELEMENTOS } from './lexico.js';
+import { ELEMENTOS, elementoAtual } from './lexico.js';
 import { secaoTemas, temaDe, aoMudarTemas, baseDoTema, baseDe, abrirSom, DONO, AVISO_DONO } from './aba-temas.js';
 import { pedidoMusica, CONTEXTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo, cor } from './visual.js';
@@ -11,12 +11,12 @@ import { motor, treinosDe, aoMudarTreinos, recarregar, andamento } from './aba-i
 export const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
 const JEITO = {
   morte: 'Lenta e arrastada, com uma distorção leve.', sangue: 'Intensa, com percussão forte e acelerada.', conhecimento: 'Sussurros, sinos e notas longas.', energia: 'Sons elétricos, falhas e ritmo imprevisível.', medo: 'Quase silêncio, graves profundos e tensão.',
-  sombra: 'Lenta e baixa, com sussurros.', fogo: 'Rápida, com tambores.', gelo: 'Espaçada, com sinos.', natureza: 'Tambores e piano.', arcano: 'Sinos e um pouco de eletricidade.',
 };
 const AMOSTRAS = [['morte', 'tensao'], ['sangue', 'confronto'], ['conhecimento', 'tensao'], ['energia', 'confronto'], ['medo', 'tensao']];
 const CH = 'rpgzitos-studio-som';
 let E = { perfis: {}, refs: [], usar: true, feitas: [], modo: 'ia' };
 try { E = { ...E, ...JSON.parse(localStorage.getItem(CH) || '{}') }; } catch { /* começa do padrão */ }
+for (const x of E.feitas) x.op.elemento = elementoAtual(x.op.elemento); for (const x of E.refs) x.elemento = elementoAtual(x.elemento);
 const gravar = () => { try { localStorage.setItem(CH, JSON.stringify(E)); } catch { avisar('Não deu para guardar os ajustes de som neste aparelho.'); } };
 const refDe = (el, humor) => { const l = E.refs.filter((x) => x.elemento === el); const c = l.filter((x) => x.clima === humor); return resumir(c.length ? c : l.filter((x) => !x.clima)); };
 // junta o que o grupo ajustou ao pedido de uma música
@@ -39,7 +39,7 @@ export async function comporIA({ elemento, clima, extra = '', contexto = '', dur
 
 export function abaMusicas(raiz, ctx) {
   let fino = false, el = 'morte', clima = 'tensao', extra = '', contexto = '', seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
-  const nomes = new Map([...ELEMENTOS.op, ...ELEMENTOS.d2t]);
+  const nomes = new Map(ELEMENTOS);
   const criador = h('div'), lista = h('div'), refs = h('div');
   const botao = (ch, nome, op) => ctx.botaoSom(ch, 'musica', nome, () => ['musica', op()], true, true);
   const salvarWav = (nome, op) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await baixar(`${limpo(nome)}.wav`, new Blob([wav(await ctx.compor('musica', op()))], { type: 'audio/wav' })); } catch { avisar('Não deu para compor essa música. Tente de novo.'); } b.disabled = false; };
@@ -68,7 +68,7 @@ export function abaMusicas(raiz, ctx) {
     criador.replaceChildren(
       escolha('mModo', 'Como criar', COMO, E.modo, (v) => { E.modo = v; gravar(); pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       h('p', { class: 'dica' }, ia ? (motor.demo ? 'A IA compõe com som de instrumentos, mas só no PC. Aqui você ouve a versão simples.' : 'Compõe no seu computador, com som de instrumentos. Usa o som que você treinou para o elemento.') : 'Feita por síntese, na hora e em qualquer aparelho.'),
-      escolha('mEl', 'Elemento', [...ELEMENTOS.op, ...ELEMENTOS.d2t], el, (v) => { el = v; estilo = undefined; pintarCriador(); if (!E.feitas.length) pintarLista(); criador.querySelector(`[value=${v}]`).focus(); }),
+      escolha('mEl', 'Elemento', ELEMENTOS, el, (v) => { el = v; estilo = undefined; pintarCriador(); if (!E.feitas.length) pintarLista(); criador.querySelector(`[value=${v}]`).focus(); }),
       escolha('mCl', 'Clima', CLIMAS, clima, (v) => { clima = v; pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       h('p', { class: 'intro' }, JEITO[el], ref && ` Seguindo ${ref.n} ${ref.n === 1 ? 'música sua' : 'músicas suas'}: por volta de ${ref.bpm} batidas por minuto.`),
       ...(ia ? camposIA() : []),

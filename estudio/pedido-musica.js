@@ -8,8 +8,6 @@ const SOM = {
   conhecimento: 'distant bells, glass textures, whispering choir pads without words, long sustained notes, ancient forbidden mystery',
   energia: 'glitchy electric synths, crackling static, unstable arpeggios, irregular rhythm, chaotic neon tension',
   medo: 'near silence, deep sub bass rumble, sparse dissonant strings, vast emptiness, creeping dread',
-  sombra: 'dark ambient pads, low breathing textures, hidden menace', fogo: 'tribal drums, burning brass, fierce heat', gelo: 'icy bells, frozen high strings, wide cold space',
-  natureza: 'wooden percussion, hand drums, soft piano, deep forest', arcano: 'shimmering bells, celesta, subtle magical synths',
 };
 const CENA = {
   exploracao: 'investigation scene, curious and uneasy, steady soft pulse', tensao: 'suspense scene, slowly rising tension, no release',

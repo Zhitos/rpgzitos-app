@@ -34,8 +34,7 @@ QUADRO = {
 CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",
     "conhecimento": "Luz dourada, símbolos antigos, velas e mistério.", "energia": "Luz roxa e azul elétrica, faíscas e distorções.",
-    "medo": "Quase sem luz, névoa branca, vazio e silêncio.", "sombra": "Penumbra violeta.", "fogo": "Luz de brasas, laranja e quente.",
-    "gelo": "Luz azul fria, geada e neve.", "natureza": "Luz verde filtrada por folhas.", "arcano": "Brilho azul mágico, runas.",
+    "medo": "Quase sem luz, névoa branca, vazio e silêncio.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
 ESTILO = "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática."

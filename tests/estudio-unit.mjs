@@ -212,5 +212,14 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(missoes.every((q) => q.cenas.every((c) => [...efeitosDe(q, c)].every((e) => EFEITOS.some(([id]) => id === e)))), 'cena viva: só efeitos que existem');
 }
 
+// ------------------------------------------------------------ elementos: só os que existem no RPGzitos
+{
+  const { ELEMENTOS, elementoAtual, atualizarMissao, CLIMA, CLIMA_D2T } = await import('../estudio/lexico.js'), { ELEM } = await import('../renderer/rpg/op/rules.js'), ids = ELEMENTOS.map(([id]) => id);
+  ok(ids.join() === Object.keys(ELEM).filter((k) => ELEM[k].base).join() && ELEMENTOS.every(([id, n]) => ELEM[id].n === n), 'elementos: os mesmos do RPGzitos');
+  ok(missoes.every((m) => ids.includes(m.elemento)) && ids.every((id) => CLIMA[id] && CLIMA_D2T[id]), 'elementos: toda missão usa um deles, nos dois sistemas');
+  ok(criarMissao(D, { ideia: 'Neve e frio cercam a vila', sis: 'd2t' }, 'e').elemento === 'morte' && criarMissao(D, { ideia: 'Um mago perdeu as runas', sis: 'd2t' }, 'e').elemento === 'conhecimento', 'elementos: a ideia medieval também escolhe');
+  const v = atualizarMissao({ elemento: 'gelo', elNome: 'Gelo', op: { elemento: 'gelo' }, ameacas: [{ ficha: { el: 'fogo' } }] }); ok(v.elemento === 'morte' && v.elNome === 'Morte' && v.op.elemento === 'morte' && v.ameacas[0].ficha.el === 'sangue' && elementoAtual('medo') === 'medo', 'elementos: missão antiga passa para um elemento que existe');
+}
+
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

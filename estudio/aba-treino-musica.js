@@ -4,7 +4,7 @@ import { ELEMENTOS } from './lexico.js';
 import { medir, lugarDaPasta } from './medir.js';
 import { frase, tomIngles, CONTEXTOS } from './pedido-musica.js';
 
-const NOMES = new Map([...ELEMENTOS.op, ...ELEMENTOS.d2t]);
+const NOMES = new Map(ELEMENTOS);
 const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
 export const ACEITA = /\.(mp3|wav|ogg|flac|m4a|opus|aac)$/i;
 

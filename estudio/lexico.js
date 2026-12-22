@@ -303,18 +303,31 @@ export const CLIMA = {
   conhecimento: ['Quem lê qualquer coisa aqui sente que já leu antes.', 'Há letras gravadas onde ninguém alcançaria.', 'O silêncio parece esperar uma resposta.'],
   energia: ['Os pelos do braço se levantam.', 'As cores tremem nas bordas.', 'Os aparelhos ligam e desligam no ritmo de uma respiração.'],
   medo: ['Ninguém consegue dizer o que há de errado, e todos sentem.', 'As sombras estão no lugar certo, mas no tamanho errado.', 'Cada um do grupo ouve o próprio nome.'],
-  fogo: ['O ar treme de calor.', 'Há cinza morna sobre tudo.', 'As pedras estalam.'],
-  gelo: ['A respiração vira névoa.', 'O gelo cresceu em desenhos retos demais.', 'O metal gruda na pele.'],
-  natureza: ['Raízes atravessaram a pedra.', 'O cheiro é de terra revirada.', 'Folhas se viram para acompanhar o grupo.'],
-  sombra: ['As tochas iluminam menos do que deveriam.', 'As sombras chegam um passo antes de seus donos.', 'O escuro tem peso.'],
-  arcano: ['As runas acendem quando alguém mente.', 'O ar tem gosto de tempestade.', 'Pequenos objetos flutuam a um dedo do chão.'],
 };
-export const ELEMENTOS = {
-  op: [['sangue', 'Sangue', '#c3202a'], ['morte', 'Morte', '#8d9a8c'], ['conhecimento', 'Conhecimento', '#d8a823'], ['energia', 'Energia', '#a63fd0'], ['medo', 'Medo', '#d5dbe6']],
-  d2t: [['sombra', 'Sombra', '#7a63b8'], ['fogo', 'Fogo', '#ef6a2c'], ['gelo', 'Gelo', '#8fd0ee'], ['natureza', 'Natureza', '#67a85a'], ['arcano', 'Arcano', '#4f8be8']],
+// o mesmo, para mesas sem aparelhos nem luz elétrica
+export const CLIMA_D2T = {
+  sangue: ['Há um gosto de ferro no ar.', 'O calor é de corpo, não de clima.', 'As feras da região se calaram todas ao mesmo tempo.'],
+  morte: ['A poeira cai devagar demais.', 'O frio gruda o metal na pele.', 'Tudo que é de madeira envelheceu mais do que deveria.'],
+  conhecimento: ['As runas acendem quando alguém mente.', 'Há letras gravadas onde ninguém alcançaria.', 'Quem lê qualquer coisa aqui sente que já leu antes.'],
+  energia: ['Os pelos do braço se levantam.', 'O ar tem gosto de tempestade.', 'Pequenos objetos flutuam a um dedo do chão.'],
+  medo: ['As tochas iluminam menos do que deveriam.', 'As sombras chegam um passo antes de seus donos.', 'Cada um do grupo ouve o próprio nome.'],
 };
+// só os elementos que existem no RPGzitos (renderer/rpg/op/rules.js); valem para os dois sistemas
+export const ELEMENTOS = [['sangue', 'Sangue', '#c3202a'], ['morte', 'Morte', '#8d9a8c'], ['conhecimento', 'Conhecimento', '#d8a823'], ['energia', 'Energia', '#a63fd0'], ['medo', 'Medo', '#d5dbe6']];
+// até a 0.3 o Studio tinha cinco elementos próprios: o que foi salvo com eles passa para o mais parecido
+const ANTIGOS = { sombra: 'medo', fogo: 'sangue', gelo: 'morte', natureza: 'sangue', arcano: 'conhecimento' };
+export const elementoAtual = (el) => ANTIGOS[el] || el;
+export function atualizarMissao(m) {
+  if (m.op?.elemento) m.op.elemento = elementoAtual(m.op.elemento);
+  if (ANTIGOS[m.elemento]) { m.elemento = ANTIGOS[m.elemento]; m.elNome = ELEMENTOS.find(([id]) => id === m.elemento)[1]; }
+  for (const a of m.ameacas || []) if (a.ficha?.el) a.ficha.el = elementoAtual(a.ficha.el);
+  return m;
+}
 export const ELEM_RX = {
   sangue: /sangue|carne|fome|dor\b|furia|obsess|violen/, morte: /morte|morto|tempo|cadaver|podre|velh|cinza|lodo|enterr/, conhecimento: /conhecimento|livro|segredo|sigilo|biblioteca|palavra|simbolo|pesquisa/,
   energia: /energia|eletric|caos|luz|radio|tecnolog|raio|sinal|computador|celular/, medo: /medo|pesadelo|pavor|terror|sonho/,
-  sombra: /sombra|treva|escur|morto|espectro|demonio|imp\b|fantasma/, fogo: /fogo|chama|magma|vulc|queim|dragao/, gelo: /gelo|neve|inverno|frio|nevasca/, natureza: /floresta|planta|raiz|fera|animal|druid|lobo|pantano|veneno/, arcano: /magi|mago|runa|golem|homunculo|feitic|arcan|cristal/,
+};
+export const ELEM_RX_D2T = {
+  sangue: /sangue|carne|fome|furia|violen|fogo|chama|queim|dragao|fera|animal|lobo/, morte: /morte|morto|cadaver|podre|velh|cinza|enterr|gelo|neve|inverno|frio|esquelet|espectro/, conhecimento: /conhecimento|livro|segredo|biblioteca|simbolo|magi|mago|runa|golem|homunculo|feitic|arcan/,
+  energia: /energia|caos|luz|raio|tempestade|cristal|vulc|magma/, medo: /medo|pesadelo|pavor|terror|sonho|sombra|treva|escur|demonio|imp\b|fantasma/,
 };

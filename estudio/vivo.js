@@ -1,13 +1,13 @@
 // Cena viva: chuva, névoa, cinzas e luz por cima da imagem, na tela dos jogadores e na prévia do Mestre.
 export const EFEITOS = [['chuva', 'Chuva'], ['nevoa', 'Névoa'], ['luz', 'Luz falhando'], ['raio', 'Relâmpago'], ['cinza', 'Cinzas'], ['neve', 'Neve'], ['zoom', 'Câmera lenta']];
-const COR = { sangue: '255,96,70', morte: '190,190,170', conhecimento: '255,205,110', energia: '190,130,255', medo: '225,230,240', fogo: '255,150,60' };
+const COR = { sangue: '255,96,70', morte: '190,190,170', conhecimento: '255,205,110', energia: '190,130,255', medo: '225,230,240' };
 
 // o que combina com a cena: os sons do lugar, a hora e o elemento já dizem
 export function efeitosDe(M, c) {
   if (!c) return ['zoom'];
   const fora = ['floresta', 'mar', 'cemiterio', 'rua'].includes(c.mapa.tipo), l = ['zoom'];
   if (c.sons.includes('chuva')) l.push('chuva'); if (c.sons.some((s) => /trov/.test(s))) l.push('raio');
-  if (M.elemento === 'gelo') l.push('neve'); else if (['sangue', 'morte', 'fogo'].includes(M.elemento) && ['revelacao', 'confronto'].includes(c.ato)) l.push('cinza');
+  if (fora && /\b(neve|nevasca|gelo|inverno)\b/i.test(`${M.ideia} ${c.leitura}`)) l.push('neve'); else if (['sangue', 'morte'].includes(M.elemento) && ['revelacao', 'confronto'].includes(c.ato)) l.push('cinza');
   if (M.elemento === 'medo' || ['cemiterio', 'mar', 'floresta', 'caverna'].includes(c.mapa.tipo) || c.hora === 'madrugada') l.push('nevoa');
   if (!fora && c.mapa.tipo !== 'caverna' && (M.elemento === 'energia' || ['investigacao', 'revelacao'].includes(c.ato))) l.push('luz');
   return l;
