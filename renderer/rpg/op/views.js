@@ -50,7 +50,7 @@ export function makeViews(T) {
     api.fileUrl(id, uid).then((u) => u && ((img.src = u), (img.hidden = false)));
     return img;
   };
-  const syms = (r) => (r.img?.length ? h('div', 'op-syms', r.img.map((f) => h('img', { class: 'op-rsym', src: 'rpg-op/rituais/' + f, alt: 'Símbolo de ' + r.n, loading: 'lazy' })))
+  const syms = (r) => (O.ritualImgs(r).length ? h('div', 'op-syms', O.ritualImgs(r).map((f) => h('img', { class: 'op-rsym', src: f, alt: 'Símbolo de ' + r.n, loading: 'lazy' })))
     : r.symf ? h('div', 'op-syms', fileImg(r.symf, r.symu, 'op-rsym', 'Símbolo de ' + r.n)) : null);
   const srcTag = (x) => (x.hb ? h('span', 'rt-tag hb', 'Criado na mesa') : x.hbw ? h('span', 'rt-tag hbw', 'Homebrew') : x.src === 'sh' ? h('span', 'rt-tag', 'Sobrevivendo ao Horror') : null);
   // quem criou e de onde veio (homebrew)

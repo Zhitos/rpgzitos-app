@@ -177,7 +177,7 @@ export function installWizard(T, hooks, V, U) {
       let el = '';
       const listBox = h('div', 'op-cards');
       const draw = () => {
-        fill(listBox, ...all.filter((r) => !el || r.el.includes(el)).map((r) => h('button', { class: 'op-card ritual' + (W.rit.includes(r.n) ? ' on' : ''), style: { '--c': O.ELEM[r.el[0]]?.c }, onclick: () => { W.rit = W.rit.includes(r.n) ? W.rit.filter((x) => x !== r.n) : W.rit.length < need ? [...W.rit, r.n] : W.rit; render(); } }, r.img?.[0] ? h('img', { class: 'op-card-sym', src: 'rpg-op/rituais/' + r.img[0], alt: '', loading: 'lazy' }) : null, h('b', null, r.n), h('small', null, `${O.ritualElems(r)} · ${r.ex || ''}`), h('em', null, r.x?.slice(0, 90) + (r.x?.length > 90 ? '…' : '')))));
+        fill(listBox, ...all.filter((r) => !el || r.el.includes(el)).map((r) => h('button', { class: 'op-card ritual' + (W.rit.includes(r.n) ? ' on' : ''), style: { '--c': O.ELEM[r.el[0]]?.c }, onclick: () => { W.rit = W.rit.includes(r.n) ? W.rit.filter((x) => x !== r.n) : W.rit.length < need ? [...W.rit, r.n] : W.rit; render(); } }, O.ritualImgs(r)[0] ? h('img', { class: 'op-card-sym', src: O.ritualImgs(r)[0], alt: '', loading: 'lazy' }) : r.symf ? V.fileImg(r.symf, r.symu, 'op-card-sym', ''): null, h('b', null, r.n), h('small', null, `${O.ritualElems(r)} · ${r.ex || ''}${r.hbw ? ' · Homebrew' : ''}`), h('em', null, r.x?.slice(0, 90) + (r.x?.length > 90 ? '…' : '')))));
       };
       draw();
       return [
@@ -283,7 +283,7 @@ export function installWizard(T, hooks, V, U) {
       W.rit = [];
       if (ritualsNeeded()) {
         const els = shuffle(['sangue', 'morte', 'conhecimento', 'energia']).slice(0, 1 + Math.floor(Math.random() * 2));
-        const pool = shuffle(D.rituais.filter((x) => x.ci === 1 && !x.hb));
+        const pool = shuffle(D.rituais.filter((x) => x.ci === 1 && !x.hb && !x.hbw));
         W.rit = [...pool.filter((x) => x.el.some((e) => els.includes(e))), ...pool].map((x) => x.n).filter((n, i, a) => a.indexOf(n) === i).slice(0, ritualsNeeded());
       }
       // equipamento de Recruta: uma arma, proteção leve para quem pode, e dois ou três itens úteis

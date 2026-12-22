@@ -127,7 +127,7 @@ export function installBook(T, hooks, V) {
     return [
       ['sobre', 'Sobre', () => [], () => '', () => '', about],
       ['ameacas', 'Ameaças', () => D.ameacas.filter((m) => m.hbw).sort((a, b) => a.n.localeCompare(b.n)), (m) => m.n, (m) => `VD ${m.vd}${O.ELEM[m.el] ? ' · ' + O.ELEM[m.el].n : ''} · ${hbSub(m)}`, (m) => V.ameaca(m)],
-      (own || arr('rituais').length) && ['rituais', 'Rituais', () => arr('rituais').sort((a, b) => a.n.localeCompare(b.n)), (r) => r.n, (r) => `${r.ci || '?'}º círculo · ${hbSub(r)}`, (r) => V.ritual({ ...r, hbw: 1, img: [] })],
+      (own || arr('rituais').length) && ['rituais', 'Rituais', () => arr('rituais').sort((a, b) => a.n.localeCompare(b.n)), (r) => r.n, (r) => `${r.ci || '?'}º círculo · ${hbSub(r)}`, (r) => V.ritual({ ...r, hbw: 1 })],
       (own || arr('poderes').length) && ['poderes', 'Poderes', () => arr('poderes').sort((a, b) => a.n.localeCompare(b.n)), (p) => p.n, (p) => [p.el && p.el !== 'geral' ? 'Paranormal' : 'Geral', hbSub(p)].filter(Boolean).join(' · '), (p) => V.poder({ ...p, hbw: 1 })],
       (own || arr('itens').length) && ['itens', 'Itens', () => arr('itens').sort((a, b) => a.n.localeCompare(b.n)), (i) => i.n, (i) => [i.tipo, hbSub(i)].filter(Boolean).join(' · '), (i) => V.item({ ...i, hbw: 1 })],
     ].filter(Boolean).map(([id, label, get, title, sub, view]) => ({ id, label, get, title, sub, view }));

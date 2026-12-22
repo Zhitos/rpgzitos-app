@@ -33,7 +33,8 @@ const hb = H.mergeHomebrew(BASE, recs);
 const ed = hb.ameacas.find((m) => m.id === id0);
 ok(ed.fonte === 'Corrigida' && ed._edited && !ed._orig, 'edição troca o item e marca como editado');
 ok(!hb.ameacas.some((m) => m.id === BASE.ameacas[1].id) && hb.ameacas.length === BASE.ameacas.length - 1, 'esconder tira da lista');
-ok(hb.rituais.length === 1 && hb.rituais[0].n === 'Chama Fria' && !hb.rituais[0]._orig, 'item novo entra');
+const novo = hb.rituais.find((r) => r.id === 'hl-chama');
+ok(hb.rituais.length === BASE.rituais.length + 1 && novo?.n === 'Chama Fria' && !novo._orig, 'item novo entra');
 ok(hb.itens.length === 0, 'registro apagado não conta');
 ok(hb.fontes.Corrigida && hb.fontes['Toca dos Monstros'], 'fontes juntam as do arquivo e as novas');
 
@@ -48,6 +49,34 @@ ok(plan.upd[0].d.id === ex.ameacas[0].id && /^hi-/.test(plan.add[0].d.id), 'ids:
 ok(H.planImport(hb, { nada: 1 }) === null && H.planImport(hb, 'x') === null, 'arquivo sem listas: recusado');
 const big = H.cleanHb('ameacas', BASE.ameacas.reduce((a, b) => (JSON.stringify(b).length > JSON.stringify(a).length ? b : a)));
 ok(JSON.stringify({ k: 'rpgx', id: 'rpgx:hb:ameacas:' + big.id, cat: 'ameacas', d: big, v: 1, ts: 1, by: 'x' }).length < 24000, 'o maior item cabe num registro');
+
+// rituais do arquivo: ficha completa, sem repetir o livro
+const BOOK = JSON.parse(fs.readFileSync(ROOT + 'renderer/rpg-op.json', 'utf8'));
+const O = await import(ROOT + 'renderer/rpg/op/rules.js');
+const badRit = BASE.rituais.filter((r) => {
+  const c = H.cleanHb('rituais', r);
+  return !c || c.id !== r.id || c.x !== r.x || c.el.length !== r.el.length || !r.el.every((e) => O.ELEM[e]) || c.dis !== (r.dis || 0) || c.ver !== (r.ver || 0) || !['ex', 'al', 'tg', 'du', 're'].every((k) => c[k] === r[k]);
+});
+ok(BASE.rituais.length >= 56 && !badRit.length, `os ${BASE.rituais.length} rituais do arquivo passam pela limpeza intactos` + badRit.map((r) => ' ' + r.n).join());
+ok(!BASE.rituais.some((r) => BOOK.rituais.some((b) => O.norm(b.n) === O.norm(r.n))) && new Set(BASE.rituais.map((r) => r.id)).size === BASE.rituais.length, 'nenhum ritual homebrew repete o livro nem o id de outro');
+ok(BASE.rituais.every((r) => /Discente \(\+/.test(r.x) === !!r.dis && /Verdadeiro \(\+/.test(r.x) === !!r.ver), 'custo discente e verdadeiro bate com o texto');
+
+const imgs = BASE.rituais.flatMap((r) => O.ritualImgs({ ...r, hbw: 1 }));
+ok(imgs.length === 26 && imgs.every((f) => fs.existsSync(ROOT + 'renderer/' + f)), 'os 26 símbolos do pacote existem');
+
+// símbolo do ritual: vem dentro do arquivo e vira imagem do grupo
+const SIMB = 'data:image/webp;base64,UklGRg==';
+const base2 = H.mergeHomebrew(BASE, []);
+const semImg = BASE.rituais.filter((r) => !r.img);
+const r0 = semImg[0];
+const pSym = H.planImport(base2, { rituais: [{ ...r0, simbolo: SIMB }, { n: 'Ritual Novo', simbolo: SIMB }, { ...semImg[1], simbolo: 'data:text/html;base64,PGI+' }] });
+ok(pSym.upd.length === 1 && pSym.upd[0].simb === SIMB && pSym.add.length === 1 && pSym.add[0].simb === SIMB, 'importar: símbolo entra no ritual que não tem; imagem de outro tipo é ignorada');
+const withSym = H.mergeHomebrew(BASE, [{ id: 'rpgx:hb:rituais:' + r0.id, cat: 'rituais', d: { ...r0, symf: 'f:abcdef123456', symu: 'u1' }, ts: 1 }]);
+ok(withSym.rituais.find((r) => r.id === r0.id).symf === 'f:abcdef123456', 'o símbolo do grupo fica no ritual');
+ok(H.planImport(withSym, { rituais: [{ ...r0, simbolo: SIMB }] }).upd.length === 0, 'importar de novo não troca o símbolo que já existe');
+const up = H.planImport(withSym, { rituais: [{ ...r0, x: 'Texto novo' }] }).upd[0];
+ok(up.d.symf === 'f:abcdef123456' && up.d.x === 'Texto novo', 'atualizar o texto mantém o símbolo');
+ok(H.cleanHb('rituais', { n: 'Chama', symf: 'javascript:x' }).symf === undefined && H.cleanHb('rituais', { n: 'Chama', img: ['../x.webp'] }).img === undefined, 'símbolo só de arquivo do grupo ou do pacote');
 
 console.log(fails ? `\nFALHOU ${fails}` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);

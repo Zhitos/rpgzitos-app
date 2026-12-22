@@ -11,6 +11,10 @@ const cut = (v, n) => String(v ?? '').slice(0, n).trim();
 const num = (v, d, a, b) => O.clamp(O.int(v, d), a, b);
 const pair = (p, d = [1, 0]) => [num(p?.[0], d[0], 0, 12), num(p?.[1], d[1], -30, 99)];
 const elemOk = (e) => typeof e === 'string' && /^[a-z0-9-]{1,24}$/.test(e) ? e : '';
+const FILE_RE = /^f:[a-z0-9]{6,40}$/i;
+// símbolo que viaja dentro do arquivo de homebrew (o app guarda a imagem no grupo ao importar)
+const SYM_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+export const symData = (v) => (typeof v === 'string' && v.length <= 400_000 && SYM_RE.test(v) ? v : '');
 const TAMS = ['Minúsculo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Colossal'];
 export const slugId = (n, pre = 'hl') => `${pre}-${O.norm(String(n || '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || O.rid(6).toLowerCase()}`;
 
@@ -60,6 +64,9 @@ export function cleanHb(cat, d) {
       ex: cut(d.ex, 40), al: cut(d.al, 60), tg: cut(d.tg, 120), du: cut(d.du, 60), re: cut(d.re, 80),
       dis: num(d.dis, 0, 0, 20), ver: num(d.ver, 0, 0, 30), x: cut(d.x, 4000),
     });
+    const img = (Array.isArray(d.img) ? d.img : [d.img]).filter(O.assetImg).slice(0, 5);
+    if (img.length) o.img = img;
+    if (FILE_RE.test(d.symf || '')) { o.symf = d.symf; o.symu = cut(d.symu, 80); }
   } else if (cat === 'poderes') {
     Object.assign(o, { el: elemOk(d.el) || 'geral', req: cut(d.req, 120), x: cut(d.x, 3000) });
   } else if (cat === 'itens') {
@@ -96,6 +103,13 @@ export function exportHomebrew(hb) {
   const strip = (x) => Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith('_')));
   return { _sobre: 'Homebrew de Ordem Paranormal exportado do RPGzitos. Importe pela aba Homebrew.', fontes: Object.fromEntries(Object.keys(hb.fontes || {}).map((f) => [f, {}])), ...Object.fromEntries(HB_KEYS.map((k) => [k, (hb[k] || []).map(strip)])) };
 }
+
+const toDataUrl = (blob) => new Promise((res) => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result));
+  fr.onerror = () => res('');
+  fr.readAsDataURL(blob);
+});
 
 export function installHomebrew(T, hooks, V) {
   const { h, api, S, btn, ic, fill } = T;
@@ -202,6 +216,12 @@ export function installHomebrew(T, hooks, V) {
           ...origin(),
           h('div', 'op-grid3', fld('Execução', txt(v, 'ex', 'padrão', 40)), fld('Alcance', txt(v, 'al', 'curto', 60)), fld('Alvo / área', txt(v, 'tg', 'Alvo: 1 ser', 120)), fld('Duração', txt(v, 'du', 'cena', 60)), fld('Resistência', txt(v, 're', 'Vontade anula', 80))),
           h('div', 'op-grid3', fld('Discente (+PE)', numb(v, 'dis', 0, 20)), fld('Verdadeiro (+PE)', numb(v, 'ver', 0, 30))),
+          h('span', 'op-sub', 'Símbolo'),
+          h('div', 'op-symrow',
+            h('div', 'op-symprev', v.symf ? V.fileImg(v.symf, v.symu, 'op-rsym', 'Símbolo') : O.ritualImgs({ ...v, hbw: 1 })[0] ? h('img', { class: 'op-rsym', src: O.ritualImgs({ ...v, hbw: 1 })[0], alt: 'Símbolo' }) : h('span', 'op-symnone', 'sem imagem')),
+            h('div', 'op-symact',
+              btn('rt-btn primary sm', 'image', v.symf ? 'Trocar imagem' : 'Adicionar imagem', () => T.pickImage((fid) => { v.symf = fid; v.symu = T.me.id; draw(); }, 2), 'PNG, JPG ou WebP de até 2 MB; traço preto com fundo transparente fica melhor'),
+              v.symf && btn('rt-chip', 'x', 'Tirar', () => { delete v.symf; delete v.symu; draw(); }))),
           h('span', 'op-sub', 'Efeito'),
           area(v, 'x', 'O que o ritual faz, e as versões discente e verdadeira', 4000, 6),
         ];
@@ -281,12 +301,31 @@ export function installHomebrew(T, hooks, V) {
   hooks.unhideHomebrew = (r) => { api.put({ k: 'rpgx', id: r.id, cat: r.cat, del: true, ts: Date.now() }); after(); };
 
   // ---------------------------------------------------------- exportar e importar
-  hooks.exportHomebrew = () => {
+  hooks.exportHomebrew = async () => {
     const data = exportHomebrew(hooks.homebrew());
+    // o símbolo enviado pelo grupo vai dentro do arquivo, para a outra mesa também ver
+    for (const r of data.rituais) {
+      if (!r.symf) continue;
+      const blob = await Promise.resolve(api.getBlob(r.symf, r.symu)).catch(() => null);
+      const url = blob ? symData(await toDataUrl(blob)) : '';
+      if (url) r.simbolo = url;
+      delete r.symf; delete r.symu;
+    }
     const n = HB_KEYS.reduce((s, k) => s + data[k].length, 0);
     api.download('homebrew-ordem-paranormal.json', new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
     api.toast(`Homebrew exportado: ${n} itens`);
   };
+  async function saveImport(list) {
+    for (const x of list) {
+      if (x.simb) {
+        const [head, b64] = x.simb.split(',');
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        x.d.symf = await api.addFile(new File([bytes], 'simbolo', { type: head.slice(5, head.indexOf(';')) }));
+        x.d.symu = T.me.id;
+      }
+      putItem(x.cat, x.d);
+    }
+  }
   // lê o arquivo de outra mesa e mostra o que muda antes de gravar
   hooks.importHomebrew = () => {
     if (!canEdit()) return api.toast('Só o Mestre (ou quem ele liberou) importa homebrew');
@@ -300,18 +339,21 @@ export function installHomebrew(T, hooks, V) {
       const plan = planImport(hooks.homebrew(), data);
       if (!plan) return api.toast('Não achei ameaças, rituais, poderes nem itens nesse arquivo');
       const total = plan.add.length + plan.upd.length;
+      const nSym = [...plan.add, ...plan.upd].filter((x) => x.simb).length;
       const m = T.modal('Importar homebrew', h('div', 'rt-wiz op-hbimport',
         h('p', null, total ? `O arquivo "${f.name}" traz:` : `Tudo o que "${f.name}" traz já está no homebrew do grupo.`),
         HB_KEYS.map((k) => {
           const a = plan.add.filter((x) => x.cat === k).length, u = plan.upd.filter((x) => x.cat === k).length;
           return a || u ? h('div', 'op-ab', h('b', null, { ameacas: 'Ameaças', rituais: 'Rituais', poderes: 'Poderes', itens: 'Itens' }[k]), h('span', null, [a && `${a} nova(s)`, u && `${u} com mudanças (substitui a versão do grupo)`].filter(Boolean).join(' · '))) : null;
         }),
+        nSym ? h('p', 'muted', `${nSym} símbolo(s) de ritual vêm junto e ficam guardados no grupo.`) : null,
         plan.bad ? h('p', 'muted', `${plan.bad} item(ns) sem nome ou com dados quebrados ficaram de fora.`) : null,
         total ? btn('rt-btn primary', 'check', `Importar ${total} item(ns)`, () => {
           m.close();
-          for (const x of [...plan.add, ...plan.upd]) putItem(x.cat, x.d);
-          api.toast(`Homebrew importado: ${total} item(ns)`);
-          after();
+          saveImport([...plan.add, ...plan.upd]).then(() => {
+            api.toast(`Homebrew importado: ${total} item(ns)`);
+            after();
+          }).catch(() => api.toast('Não consegui guardar todas as imagens. Importe o arquivo de novo.'));
         }) : btn('rt-btn', 'x', 'Fechar', () => m.close())));
     };
     inp.click();
@@ -348,16 +390,23 @@ export function planImport(hb, data) {
     for (const raw of arr) {
       const d = cleanHb(k, raw);
       if (!d) { bad++; continue; }
+      // o símbolo enviado num grupo não existe no outro: só vale o que veio dentro do arquivo
+      const simb = k === 'rituais' ? symData(raw.simbolo) : '';
+      delete d.symf; delete d.symu;
       const same = cur.find((x) => (d.id && x.id === d.id) || O.norm(x.n) === O.norm(d.n));
       if (same) {
         d.id = same.id;
-        if (strip(cleanHb(k, same) || {}) !== strip(d)) upd.push({ cat: k, d });
+        const was = cleanHb(k, same) || {};
+        const sym = was.symf ? { symf: was.symf, symu: was.symu } : null;
+        delete was.symf; delete was.symu;
+        const addSym = simb && !sym && !was.img; // quem já tem símbolo fica com o seu
+        if (addSym || strip(was) !== strip(d)) upd.push({ cat: k, d: { ...d, ...sym }, ...(addSym ? { simb } : {}) });
         continue;
       }
       if (!d.id) d.id = slugId(d.n, 'hi');
       while (cur.some((x) => x.id === d.id)) d.id = slugId(d.n, 'hi') + '-' + O.rid(3).toLowerCase();
       cur.push(d);
-      add.push({ cat: k, d });
+      add.push({ cat: k, d, ...(simb ? { simb } : {}) });
     }
   }
   return seen ? { add, upd, bad } : null;

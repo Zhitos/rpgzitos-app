@@ -305,7 +305,7 @@ export function installSheet(T, hooks, V, U) {
         const dt = O.ritualDt(d, der, r);
         const warn = r.ci > maxC;
         return h('div', { class: 'op-ritual', style: { '--c': O.ELEM[r.el[0]]?.c } },
-          h('div', 'op-r-h', r.img?.[0] ? h('img', { class: 'op-card-sym', src: 'rpg-op/rituais/' + r.img[0], alt: '', loading: 'lazy' }) : r.symf ? V.fileImg(r.symf, r.symu, 'op-card-sym', r.n) : null, h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), V.elems(r.el), V.srcTag(r), warn && h('span', 'rt-tag bad', 'acima do seu círculo')),
+          h('div', 'op-r-h', O.ritualImgs(r)[0] ? h('img', { class: 'op-card-sym', src: O.ritualImgs(r)[0], alt: '', loading: 'lazy' }) : r.symf ? V.fileImg(r.symf, r.symu, 'op-card-sym', r.n) : null, h('b', null, r.n), h('span', 'rt-tag', `${r.ci}º círculo`), V.elems(r.el), V.srcTag(r), warn && h('span', 'rt-tag bad', 'acima do seu círculo')),
           h('div', 'op-r-m', [`${O.ritualCost(r)} PE`, `DT ${dt}`, r.ex, r.al, r.du, r.re && `Resistência: ${r.re}`].filter(Boolean).map((x) => h('span', null, x))),
           h('p', null, r.x),
           h('div', 'op-row',
