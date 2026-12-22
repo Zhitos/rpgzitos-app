@@ -10,11 +10,19 @@ async function cru(f, limite) {
   for (let k = 0; k < n; k++) { s[2 * k] = Math.max(-1, Math.min(1, e[k])) * 32767; s[2 * k + 1] = Math.max(-1, Math.min(1, d[k])) * 32767; }
   return new Uint8Array(s.buffer);
 }
+const abertas = (l = []) => Promise.all(l.map(async (b) => (b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : b)));
 export const motorPC = P ? {
   estado: P.estado, pasta: P.pasta, exportar: P.exportar, importar: P.importar, apagarTreino: P.apagar,
   instalar: (passo, parou) => com(passo, P.instalar, parou),
   treinos: async () => (await P.treinos()).map((t) => ({ ...t, quando: new Date(t.criado).toLocaleDateString('pt-BR') })),
-  gerar: async (op, ctx, passo, parou) => (await com(passo, () => P.gerar(op), parou)).map((b) => new Blob([b], { type: 'image/png' })),
+  gerar: async (op, ctx, passo, parou) => (await com(passo, async () => P.gerar({ ...op, referencias: await abertas(op.referencias) }), parou)).map((b) => new Blob([b], { type: 'image/png' })),
+  // cada item do lote tem uma chave; aoFazer(chave, blob) roda assim que a imagem fica pronta
+  gerarLote: async (op, passo, parou, aoFazer) => {
+    const feitas = [];
+    P.aoFazer((chave, b) => feitas.push(aoFazer(chave, new Blob([b], { type: 'image/png' }))));
+    try { return await com(passo, async () => { const lote = []; for (const q of op.lote) lote.push({ ...q, referencias: await abertas(q.referencias) }); return P.gerarLote({ ...op, lote }); }, parou); } finally { await Promise.allSettled(feitas); P.aoFazer(null); }
+  },
+  recortar: async (blobs, passo, parou) => { const r = await com(passo, async () => P.recortar(await abertas(blobs)), parou); return r && r.map((b) => new Blob([b], { type: 'image/png' })); },
   // devolve uma lista: quase sempre com uma música só
   musica: async ({ base, ...op }, passo, parou) => {
     try {

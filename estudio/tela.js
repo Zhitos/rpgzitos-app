@@ -14,7 +14,7 @@ let sumir;
 export const avisar = (t, acao) => { clearTimeout(sumir); $('#aviso').replaceChildren(t, ...(acao ? [h('button', { class: 'texto', onclick: () => { acao[1](); $('#aviso').replaceChildren(); } }, acao[0])] : [])); sumir = setTimeout(() => $('#aviso').replaceChildren(), acao ? 8000 : 4000); };
 export const limpo = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, '-').trim().slice(0, 60) || 'arquivo';
 // no link do Claude, a página só salva arquivo pedindo ao aplicativo em volta (e ele não aceita .wav solto)
-const claude = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : null;
+const claude = typeof globalThis.claude?.use === 'function' ? globalThis.claude.use('downloads').catch(() => null) : null;
 export async function baixar(nome, blob) {
   if (!claude) return baixarAqui(nome, blob);
   if (nome.endsWith('.wav')) [nome, blob] = [nome.replace(/wav$/, 'zip'), zip([[nome, new Uint8Array(await blob.arrayBuffer())]])];

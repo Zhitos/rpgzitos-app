@@ -138,5 +138,28 @@ for (const sis of ['op', 'd2t']) {
   ok(!volta.err && volta.cenas.length && !/undefined|\[object/.test(missaoTexto(criarMissao(D, { ideia: '', sis, nivel: 'medio', cenas: 4, campanha: volta }, 'c'))), `${sis}: a campanha serve de contexto`);
 }
 ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
+// --- criar tudo, apresentação e tokens
+{
+  const { planejar, PARTES } = await import('../estudio/producao.js'), { quadros, trilhaDa } = await import('../estudio/apresentar.js'), { limites, enquadrar } = await import('../estudio/tokens.js');
+  const m = structuredClone(missoes[0]), tudo = Object.fromEntries(PARTES.map(([p]) => [p, true])), fotos = new Map(), tem = (id) => fotos.get(id) || null, l = planejar(m, tudo, false, tem);
+  const conta = (p, x = l) => x.filter((i) => i.parte === p).length;
+  ok(conta('npc') === m.pessoas.length && conta('fundo') === m.cenas.length && conta('mapa') === m.cenas.length && conta('token') === m.pessoas.length && conta('musica') === 3, 'criar tudo: a missão nova pede cada parte uma vez');
+  ok(new Set(l.map((x) => x.chave)).size === l.length && l.filter((x) => x.tipo).every((x) => x.texto.length > 20 && !/undefined|null/.test(x.texto)), 'criar tudo: chaves únicas e descrições completas');
+  ok(l.filter((x) => x.parte === 'momento').every((x) => x.rostos.length && x.rostos.length < 3 && x.rostos.every((r) => l.findIndex((y) => y.chave === r.de) < l.indexOf(x))), 'criar tudo: o retrato vem antes da cena que repete o rosto');
+  ok(l.filter((x) => x.parte === 'npc').every((x) => !m.pessoas.some((p) => x.texto.includes(p.n))), 'criar tudo: o nome não vai para a descrição do retrato');
+  for (const p of m.pessoas) { p.foto = 'f' + p.id; fotos.set(p.foto, { id: p.foto, rec: 1 }); } for (const c of m.cenas) { c.foto = 'a' + c.id; c.fotoMapa = 'b' + c.id; c.momento = 'c' + c.id; for (const k of [c.foto, c.fotoMapa, c.momento]) fotos.set(k, {}); } m.trilha[0].arquivo = 'x';
+  ok(planejar(m, tudo, false, tem).map((x) => x.chave).join() === 't:t2,t:t3', 'criar tudo: continua só do que falta');
+  fotos.delete(m.pessoas[0].foto); ok(planejar(m, { npc: true }, false, tem).length === 1, 'criar tudo: imagem apagada da Biblioteca volta para a lista');
+  ok(planejar(m, { momento: true }, true, tem).every((x) => x.rostos.every((r) => r.foto && tem(r.foto))), 'criar tudo: rosto pronto é reaproveitado');
+  const q = quadros(m), nomes = m.ameacas.map((a) => a.n);
+  ok(q[0].ch === 'capa' && new Set(q.map((x) => x.ch)).size === q.length && m.pistas.every((k) => q.some((x) => x.ch === 'pista:' + k.id)), 'apresentar: tudo aparece uma vez');
+  ok(q.every((x) => !nomes.includes(x.legenda)) && q.filter((x) => /^(ameaca|cena):/.test(x.ch)).every((x) => x.aviso), 'apresentar: ameaça é surpresa e não mostra o nome');
+  ok(trilhaDa(m, m.cenas.at(-1)).humor === 'confronto' && trilhaDa(m, m.cenas[0]).humor === 'exploracao', 'apresentar: música certa para a cena');
+  const d = new Uint8Array(20 * 10 * 4); for (let y = 3; y < 8; y++) for (let x = 6; x < 15; x++) d[(y * 20 + x) * 4 + 3] = 255;
+  ok(JSON.stringify(limites(d, 20, 10)) === '{"x":6,"y":3,"w":9,"a":5}' && limites(new Uint8Array(800), 20, 10).w === 20, 'token: acha a figura no meio da transparência');
+  const e = enquadrar({ w: 300, a: 600 }, false, 512); ok(e.x >= 0 && e.y >= 0 && e.x + e.w <= 512 && e.y + e.a <= 512, 'token: criatura cabe inteira');
+  const quem = m.cenas.flatMap((c) => c.pessoas)[0], p = B.parseBackup(JSON.stringify(campanha(m, { ['token:' + quem]: { type: 'image/jpeg', data: 'AAAA' } }))); ok(!p.err && p.data.tokens.some((t) => t.img === 'token:' + quem), 'token: vai com a missão para o RPGzitos');
+}
+
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

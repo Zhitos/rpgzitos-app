@@ -28,6 +28,7 @@
     <span class="rotulo" id="rImg">Suas imagens</span>
     <div id="imagens" role="group" aria-labelledby="rImg"></div>
     </details>
+    <label class="marcar" id="lTudo" hidden><input type="checkbox" id="fTudo"> Já criar artes e músicas com IA</label>
     <button class="primary" type="submit">Criar missão</button>
   </form>
   <section id="salvas" aria-label="Missões guardadas"></section>
@@ -42,8 +43,12 @@
 <footer id="tocador" hidden></footer>
 <dialog id="ideias" aria-labelledby="iTit"></dialog>
 <dialog id="galeria" aria-labelledby="gTit"></dialog>
+<dialog id="token" aria-labelledby="tkTit"></dialog>
+<dialog id="producao" aria-labelledby="pTit"></dialog>
+<dialog id="apresentar" aria-labelledby="aTit"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
 <script type="application/json" id="dados">/*DADOS*/</script>
+<!--EXEMPLO-->
 <script type="text/plain" id="oficina">/*WORKER*/</script>
 <script>/*APP*/</script>
 </body>

@@ -201,6 +201,7 @@ async function silhueta(nome, p) {
 }
 export const recorte = async (a, figura, p) => (a.art && (await figura(a.art))) || (a.img && (await figura(a.img))) || silhueta(a.n, p);
 
+export { paleta };
 const acabamento = async (g, r, w, h, p, figura, sis) => {
   nevoa(g, r, w, h, mix(p.cor, p.luz, 0.4), 0.3, h * 0.66, h * 0.4);
   const tex = sis === 'op' && (await figura('rpg-op/tex/sangue_bg.jpg')); if (tex) { g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.34; g.filter = 'grayscale(1) contrast(1.5)'; g.drawImage(tex, 0, 0, w, h); g.restore(); }
@@ -240,6 +241,7 @@ export async function pintarCena(o, figura) {
 
 // ------------------------------------------------------------ retratos: rosto em duas luzes, meio na sombra
 export async function pintarRetrato(q, o, figura) {
+  // o.semFundo: só a pessoa, com transparência, para o token
   const [w, h] = TELA.retrato, [cv, g] = folha(w, h), r = sorte('rosto' + q.arte), p = paleta(o.elemento, 'noite'), fem = q.g === 'f', of = norm(q.oficio);
   g.fillStyle = degrade(g, 0, 0, w, h, mix(p.meio, p.cor, 0.35), p.fundo); g.fillRect(0, 0, w, h); g.save(); g.globalAlpha = 0.6; g.drawImage(tingir(nuvem(r, 240, 300, 5), p.preto), 0, 0, w, h); g.restore();
   const simb = o.sis === 'op' && (await figura(`rpg-op/elementos/${o.elemento}.webp`)); if (simb) { 
@@ -247,6 +249,7 @@ export async function pintarRetrato(q, o, figura) {
     m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); k.globalCompositeOperation = 'destination-in'; k.fillStyle = m; k.fillRect(0, 0, 540, 505);
     g.save(); g.globalAlpha = 0.24; g.drawImage(t, w / 2 - 270, 40); g.restore();
   } luz(g, w * 0.2, h * 0.3, 420, p.luz, 0.35);
+  if (o.semFundo) g.clearRect(0, 0, w, h);
   const velho = /aposentad|vi[uú]v|coveiro|benzedeira|veterano|eremita|padre|abade|mordomo|faroleiro/.test(of) || r.chance(0.22), pele = r.um(['#e0b08c', '#c98e66', '#a86c48', '#7d4d33', '#5b3828', '#d9a57c', '#b97a55']), cab = velho ? r.um(['#a8a7a5', '#8b8885', '#c6c2bb']) : r.um(['#1c1614', '#2d1d15', '#4a2c1b', '#6d4526', '#15151a', '#7a3520', '#8c6a3c']), S = mix(pele, p.fundo, 0.72), Lz = mix(pele, p.luz, 0.34), cx = w / 2 + r.entre(-8, 8), y0 = 330, L = r.entre(108, 122) - (fem ? 8 : 0), A = r.entre(142, 156), queixo = fem ? r.entre(0.34, 0.44) : r.entre(0.46, 0.62), lado = 1;
   const roupa = r.um(o.sis === 'd2t' ? ['#4a3a2c', '#3a4438', '#4a2f34', '#33394a'] : ['#2c3038', '#3b332c', '#33403c', '#45303a', '#262a30']), R2 = mix(roupa, p.fundo, 0.65);
   const cabeca = () => { g.beginPath(); g.moveTo(cx - L, y0 - 20); g.bezierCurveTo(cx - L * 1.04, y0 - A * 1.12, cx + L * 1.04, y0 - A * 1.12, cx + L, y0 - 20); g.bezierCurveTo(cx + L * 0.99, y0 + A * 0.5, cx + L * (queixo + 0.24), y0 + A * 0.82, cx + L * queixo * 0.62, y0 + A); g.quadraticCurveTo(cx, y0 + A * 1.07, cx - L * queixo * 0.62, y0 + A); g.bezierCurveTo(cx - L * (queixo + 0.24), y0 + A * 0.82, cx - L * 0.99, y0 + A * 0.5, cx - L, y0 - 20); g.closePath(); };
@@ -278,7 +281,7 @@ export async function pintarRetrato(q, o, figura) {
   if (veu) { g.fillStyle = degrade(g, cx - L * 1.4, 0, cx + L * 1.4, 0, mix(p.perto, p.luz, 0.14), p.preto); g.beginPath(); g.moveTo(cx - L * 1.5, y0 + 330); g.bezierCurveTo(cx - L * 1.6, y0 - A * 1.6, cx + L * 1.6, y0 - A * 1.6, cx + L * 1.5, y0 + 330); g.lineTo(cx + L * 0.72, y0 + 250); g.bezierCurveTo(cx + L * 1.12, y0 + 60, cx + L * 1.12, y0 - A * 0.86, cx, y0 - A * 0.84); g.bezierCurveTo(cx - L * 1.12, y0 - A * 0.86, cx - L * 1.12, y0 + 60, cx - L * 0.72, y0 + 250); g.fill(); }
   // contraluz do elemento no lado escuro
   g.save(); g.globalCompositeOperation = 'screen'; g.strokeStyle = rgba(p.cor, 0.75); g.lineWidth = 5; g.filter = 'blur(2px)'; g.beginPath(); g.moveTo(cx + L * 0.99, y0 - 60); g.bezierCurveTo(cx + L * 1.02, y0 + A * 0.4, cx + L * (queixo + 0.26), y0 + A * 0.8, cx + L * queixo * 0.7, y0 + A * 0.98); g.stroke(); g.restore();
-  await acabamento(g, r, w, h, p, figura, o.sis);
+  if (!o.semFundo) await acabamento(g, r, w, h, p, figura, o.sis);
   return cv;
 }
 

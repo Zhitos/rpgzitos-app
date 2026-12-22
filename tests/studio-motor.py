@@ -23,7 +23,26 @@ from transformers import PreTrainedTokenizerFast, Qwen3Config, Qwen3ForCausalLM,
 MOTOR = Path(__file__).parent.parent / "estudio/desktop/motor.py"
 
 
+def recortador(pasta):
+    """Um ONNX mínimo, escrito à mão (sem o pacote onnx): média das três cores, no formato de entrada e saída do BiRefNet."""
+    def n(v):
+        s = b""
+        while v > 127:
+            s, v = s + bytes([v & 127 | 128]), v >> 7
+        return s + bytes([v])
+
+    c = lambda campo, d: n(campo << 3 | 2) + n(len(d := d.encode() if isinstance(d, str) else d)) + d
+    i = lambda campo, v: n(campo << 3) + n(v)
+    valor = lambda nome, canais: c(1, nome) + c(2, c(1, i(1, 1) + c(2, b"".join(c(1, i(1, x)) for x in (1, canais, 1024, 1024)))))
+    no = c(1, "entra") + c(2, "sai") + c(4, "ReduceMean") + c(5, c(1, "axes") + i(8, 1) + i(20, 7))
+    f = pasta / "BiRefNet_lite-ONNX/onnx/model.onnx"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(i(1, 8) + c(7, c(1, no) + c(2, "g") + c(11, valor("entra", 3)) + c(12, valor("sai", 1))) + c(8, i(2, 13)))
+    (pasta / "BiRefNet_lite-ONNX/completo").write_text("1")
+
+
 def modelos(pasta):
+    recortador(pasta)
     r, b = pasta / "FLUX.2-klein-4B", pasta / "FLUX.2-klein-base-4B"
     torch.manual_seed(0)
     for d in (r, b):
@@ -73,7 +92,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     relogio = threading.Timer(300, p.kill)
     relogio.daemon = True
     relogio.start()
-    n = 0
+    n, feitas = 0, []
 
     def manda(o):
         p.stdin.write(json.dumps(o) + "\n")
@@ -88,6 +107,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             r = json.loads(linha)
             if "passo" in r:
                 passos.append(r["v"])
+                if r.get("feita"):
+                    feitas.append(r["feita"])
                 if parar_em and re.search(parar_em, r["passo"]):
                     manda({"acao": "parar"})
                     parar_em = None
@@ -105,6 +126,21 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     for qualidade, usar in (("rapida", None), ("rapida", id_), ("caprichada", id_)):
         r = pede(acao="gerar", tipo="npc", texto="freira", elemento="sangue", qualidade=qualidade, quantas=2, treino=usar, tamanho=[96, 128])
         assert [Image.open(f).size for f in r["ok"]["imagens"]] == [(96, 128)] * 2, r
+    # lote: cada imagem é avisada assim que sai, e a segunda usa o rosto da primeira
+    lote = [{"chave": "a", "tipo": "npc", "texto": "freira", "elemento": "sangue", "tamanho": [96, 128]}, {"chave": "b", "tipo": "momento", "texto": "freira na capela", "treino": id_, "referencias": [{"de": "a"}, fotos[0]["arquivo"]], "tamanho": [128, 96]}]
+    for qualidade in ("rapida", "caprichada"):
+        feitas.clear()
+        r = pede(acao="gerar", lote=lote, qualidade=qualidade)
+        assert [f["chave"] for f in feitas] == ["a", "b"] and [Image.open(f["arquivo"]).size for f in feitas] == [(96, 128), (128, 96)], (r, feitas)
+    clara = Image.new("RGB", (300, 400), "black")
+    ImageDraw.Draw(clara).rectangle((100, 100, 200, 300), fill="white")
+    clara.save(tmp / "clara.png")
+    r = pede(acao="recortar", arquivos=[str(tmp / "clara.png")])
+    im = Image.open(r["ok"]["imagens"][0])
+    assert im.mode == "RGBA" and im.size == (300, 400) and im.getpixel((150, 200))[3] > 200 > 60 > im.getpixel((10, 10))[3], (r, im.getpixel((150, 200)), im.getpixel((10, 10)))
+    Image.new("RGB", (300, 400), "black").save(tmp / "vazia.png")
+    assert "Não encontrei uma figura" in pede(acao="recortar", arquivos=[str(tmp / "vazia.png")])["erro"]
+    assert pede(acao="recortar", arquivos=[str(tmp / "9.txt")])["erro"]
     assert "não está mais aqui" in pede(acao="gerar", tipo="npc", texto="x", treino="../x")["erro"]
     assert pede(acao="treinar", nome="x", tipo="npc", ritmo="rapido", fotos=[])["erro"]
     (tmp / "9.png").write_text("isto não é imagem")

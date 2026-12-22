@@ -30,6 +30,9 @@ const instalado = () => { try { return !!process.env.STUDIO_PYTHON || (fs.readFi
 
 let janela, ocupado = '', pastaSons = '';
 const contar = (t, v) => { if (janela && !janela.isDestroyed()) { janela.webContents.send('passo', t, v); janela.setProgressBar(v > 0 && v < 1 ? v : 2); } };
+// uma imagem do lote ficou pronta: vai logo para a tela, que guarda na missão
+let entregas = [];
+const entregar = (f) => entregas.push(fsp.readFile(f.arquivo).then((b) => { if (janela && !janela.isDestroyed()) janela.webContents.send('feita', f.chave, b); }));
 const registro = () => fs.openSync(path.join(DADOS, 'ia.log'), 'a');
 
 // ------------------------------------------------------------ processos da IA
@@ -47,6 +50,7 @@ function ligar() {
   createInterface({ input: p.stdout }).on('line', (l) => {
     let r; try { r = JSON.parse(l); } catch { return; }
     if (!pedido || r.id !== pedido.id) return;
+    if (r.feita) entregar(r.feita);
     if (r.passo) return contar(r.passo, r.v);
     const q = pedido; pedido = null;
     if (r.parado && ia === p) { ia = null; p.stdin.end(); } // recomeça limpa no próximo pedido
@@ -96,7 +100,14 @@ async function instalar() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'item', 'fundo', 'mapa'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app.getPath('temp'), nome)); try { return await fn(d); } finally { await fsp.rm(d, { recursive: true, force: true }); } };
+// referências: até duas imagens de rosto, vindas da tela ou de outra arte do mesmo lote
+async function pedidoArte(o, d, n) {
+  const referencias = [];
+  for (const [k, r] of (Array.isArray(o.referencias) ? o.referencias.slice(0, 2) : []).entries()) { if (r?.de) { referencias.push({ de: String(r.de).slice(0, 40) }); continue; } const f = path.join(d, `${n}-${k}.img`); await fsp.writeFile(f, Buffer.from(r)); referencias.push(f); }
+  return { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), referencias };
+}
 const API = {
   async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion() }; },
   async pasta() {
@@ -107,9 +118,26 @@ const API = {
   },
   instalar: () => trabalhar('a instalação da IA', instalar),
   async gerar(o) {
-    const q = { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 800), treino: o.treino && idBom(o.treino) ? o.treino : '', qualidade: o.qualidade === 'caprichada' ? 'caprichada' : 'rapida', quantas: Math.min(4, Math.max(1, +o.quantas || 1)) };
-    const r = await trabalhar('a criação de arte', () => pedir('gerar', q));
-    return r ? Promise.all(r.imagens.map((f) => fsp.readFile(f))) : [];
+    return comPasta('studio-arte-', async (d) => {
+      const r = await trabalhar('a criação de arte', async () => pedir('gerar', { ...(await pedidoArte(o, d, 0)), qualidade: o.qualidade === 'caprichada' ? 'caprichada' : 'rapida' }));
+      return r ? Promise.all(r.imagens.map((f) => fsp.readFile(f))) : [];
+    });
+  },
+  // a missão inteira de uma vez: cada imagem chega à tela pelo aviso 'feita', e o que ficou pronto vale mesmo se parar no meio
+  async gerarLote(o) {
+    if (!Array.isArray(o.lote) || !o.lote.length || o.lote.length > 60) throw ERRO('Não há nada para criar.');
+    return comPasta('studio-arte-', (d) => trabalhar('a criação da missão', async () => {
+      const lote = []; for (const [i, q] of o.lote.entries()) lote.push({ ...(await pedidoArte(q, d, i)), chave: String(q.chave).slice(0, 40), quantas: 1 });
+      entregas = [];
+      try { return !!(await pedir('gerar', { lote, qualidade: o.qualidade === 'caprichada' ? 'caprichada' : 'rapida' })); } finally { await Promise.allSettled(entregas); }
+    }));
+  },
+  async recortar(l) {
+    if (!Array.isArray(l) || !l.length || l.length > 60) throw ERRO('Escolha uma imagem para recortar.');
+    return comPasta('studio-recorte-', (d) => trabalhar('o recorte', async () => {
+      const arquivos = []; for (const [i, b] of l.entries()) { const f = path.join(d, `${i}.img`); await fsp.writeFile(f, Buffer.from(b)); arquivos.push(f); }
+      const r = await pedir('recortar', { arquivos }); return r ? Promise.all(r.imagens.map((f) => fsp.readFile(f))) : null;
+    }));
   },
   async treinar(o) {
     if (!Array.isArray(o.fotos) || o.fotos.length < 5 || o.fotos.length > 1000) throw ERRO('Adicione de 5 a 1000 imagens.');
@@ -165,9 +193,15 @@ function abrir() {
   janela = new BrowserWindow({ width: 1360, height: 860, minWidth: 420, minHeight: 560, backgroundColor: '#0e0f12', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'), show: false, webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false } });
   const pagina = path.join(__dirname, 'index.html'), url = pathToFileURL(pagina).href;
   janela.once('ready-to-show', () => janela.show());
-  janela.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+  // a tela dos jogadores é uma segunda janela, vazia, que a própria página preenche; ela não recebe a ponte com o computador
+  janela.webContents.setWindowOpenHandler(({ url: u, frameName }) => {
+    if (frameName === 'jogadores' && (!u || u === 'about:blank')) return { action: 'allow', overrideBrowserWindowOptions: { width: 1280, height: 720, minWidth: 320, minHeight: 200, title: 'RPGzitos Studio: jogadores', backgroundColor: '#000000', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'), webPreferences: { preload: '', sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+    if (/^https:\/\//.test(u)) shell.openExternal(u);
+    return { action: 'deny' };
+  });
   janela.webContents.on('will-navigate', (e) => { if (e.url.split('#')[0] !== url) e.preventDefault(); });
   janela.on('close', (e) => { if (ocupado && dialog.showMessageBoxSync(janela, { type: 'warning', buttons: ['Continuar aqui', 'Fechar mesmo assim'], cancelId: 0, defaultId: 0, message: `Fechar interrompe ${ocupado}.` }) === 0) e.preventDefault(); });
+  janela.on('closed', () => BrowserWindow.getAllWindows().forEach((w) => w.close()));
   janela.loadFile(pagina);
 }
 if (!app.requestSingleInstanceLock()) app.quit();

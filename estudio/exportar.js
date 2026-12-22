@@ -15,7 +15,7 @@ export function campanha(m, img = {}, brutos = {}) {
     for (let y = 5; y < ROWS - 3; y += 2) for (let x = 7; x < COLS - 6; x += 2) if (M[y][x] === 1) vagas.push([x, y]);
     let fila = 0;
     const lugar = () => { const [x, y] = c.tela === 'arte' ? [3 + ((fila * 3) % 27), 15 - 2 * Math.floor(fila++ / 9)] : vagas.splice(Math.floor(vagas.length / 2), 1)[0] || [15, 10]; return { x, y, sz: 1, hid: true, sc: sc(i) }; };
-    for (const id of c.pessoas) { const p = m.pessoas.find((q) => q.id === id); tokens.push({ ...lugar(), side: 'n', img: tem('rosto:' + id), npc: { n: p.n, src: p.rotulo, pv: 10, pvMax: 10, df: m.sis === 'op' ? 10 : 8, ds: m.sis === 'op' ? 9 : 6 } }); }
+    for (const id of c.pessoas) { const p = m.pessoas.find((q) => q.id === id); tokens.push({ ...lugar(), side: 'n', img: tem('token:' + id) || tem('rosto:' + id), npc: { n: p.n, src: p.rotulo, pv: 10, pvMax: 10, df: m.sis === 'op' ? 10 : 8, ds: m.sis === 'op' ? 9 : 6 } }); }
     // a ficha das ameaças de Ordem Paranormal não cabe no token do arquivo de campanha: elas entram pela aba Mestre
     for (const id of c.ameacas) { const a = brutos[id]; if (a) for (let k = 0; k < c.qtd; k++) tokens.push({ ...lugar(), side: 'e', npc: { n: c.qtd > 1 ? `${a.n} ${k + 1}` : a.n, src: a.n, at: a.at, pv: a.pv, pvMax: a.pv, pm: a.pm, pmMax: a.pm, df: a.df, ds: a.ds, rd: a.rd, atk: a.atk, ab: a.ab } }); }
   });

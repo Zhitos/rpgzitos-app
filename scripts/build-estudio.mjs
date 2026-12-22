@@ -30,8 +30,11 @@ let html = fs.readFileSync(E + 'index.html', 'utf8');
 for (const [k, v] of Object.entries(troca)) html = html.replace(k, () => v);
 // a versão para publicar num link do Claude: a política de segurança é a do próprio site, e a descrição ajuda a busca
 const web = html.replace(/<!--CSP-->.*?<!--\/CSP-->/s, '').replace('<!--BUSCA-->', '<meta name="claude:search" content="Gerador de missões de RPG em português. A pessoa escreve uma ideia e recebe cenas com arte e mapa, personagens com retrato, ameaças, itens, pistas, música e sons. Também importa um banco de ideias e imagens próprias. Página escura, com capa ilustrada e um formulário ao lado.">');
-html = html.replace(/<!--(BUSCA|\/?CSP)-->/g, '');
+html = html.replace(/<!--(BUSCA|EXEMPLO|\/?CSP)-->/g, '');
 fs.mkdirSync(E + 'dist', { recursive: true });
 fs.writeFileSync(E + 'dist/RPGzitos-Studio.html', html);
-fs.writeFileSync(E + 'dist/link.html', web);
+// EXEMPLO=pasta com missao.json e os arquivos dela: a prévia ganha uma missão feita pela IA de verdade
+const EX = process.env.EXEMPLO; let exemplo = '';
+if (EX) { const m = JSON.parse(fs.readFileSync(path.join(EX, 'missao.json'), 'utf8')), T = { jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg' }; exemplo = `<script type="application/json" id="exemplo">${JSON.stringify({ m, arquivos: Object.fromEntries(fs.readdirSync(EX).filter((f) => T[f.split('.')[1]]).map((f) => [f.split('.')[0], uri(path.join(EX, f), T[f.split('.')[1]])])) }).replace(/</g, '\\u003c')}</script>`; }
+fs.writeFileSync(E + 'dist/link.html', web.replace('<!--EXEMPLO-->', () => exemplo));
 console.log(`estudio/dist/RPGzitos-Studio.html: ${(html.length / 1048576).toFixed(1)} MB, ${Object.keys(img).length} imagens${fonte ? '' : ' (sem a fonte Inter: rode npm ci antes)'}`);

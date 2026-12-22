@@ -20,12 +20,14 @@ from pathlib import Path
 
 RAPIDO = "black-forest-labs/FLUX.2-klein-4B"
 BASE = "black-forest-labs/FLUX.2-klein-base-4B"
+RECORTE = "onnx-community/BiRefNet_lite-ONNX"  # separa a figura do fundo; licença MIT
 PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/*", "model_index.json"]
-TAMANHO = {"npc": (832, 1216), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896)}
+TAMANHO = {"npc": (832, 1216), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
-    "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima.",
+    "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
+    "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
     "mapa": "Mapa de batalha de RPG visto exatamente de cima, câmera reta apontada para o chão, planta do lugar sem teto, chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
 }
 CLIMA = {
@@ -34,6 +36,8 @@ CLIMA = {
     "medo": "Quase sem luz, névoa branca, vazio e silêncio.", "sombra": "Penumbra violeta.", "fogo": "Luz de brasas, laranja e quente.",
     "gelo": "Luz azul fria, geada e neve.", "natureza": "Luz verde filtrada por folhas.", "arcano": "Brilho azul mágico, runas.",
 }
+# sem treino, todas as artes de uma missão precisam parecer do mesmo livro
+ESTILO = "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática."
 PASSOS = {"rapido": 500, "normal": 1250, "caprichado": 2000}
 LADO = {"rapido": 768, "normal": 768, "caprichado": 1024}
 CAMADAS_TEXTO = (9, 18, 27)
@@ -206,6 +210,24 @@ class Motor:
         return out
 
     # ------------------------------------------------------------ gerar
+    def frase(self, q, treino):
+        gente = len(q.get("referencias") or [])
+        rosto = {0: "", 1: "A mesma pessoa da imagem de referência, com exatamente o mesmo rosto, cabelo, idade e tom de pele."}.get(gente, "As mesmas pessoas das imagens de referência, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele.")
+        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO, rosto, QUADRO[q["tipo"]], q["texto"].strip().rstrip(".") + ".", CLIMA.get(q.get("elemento"), "")] if x)
+
+    def referencia(self, f):
+        from PIL import Image, ImageOps
+
+        im = ImageOps.exif_transpose(Image.open(f))
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            im = Image.alpha_composite(Image.new("RGBA", im.size, (24, 24, 26, 255)), im)
+        im = im.convert("RGB")
+        im.thumbnail((768, 768), Image.LANCZOS)  # maior que isso só gasta memória da placa
+        return im
+
+    # p é um pedido, ou traz vários em "lote": os textos são lidos de uma vez, e cada imagem é avisada assim que fica pronta.
+    # As referências são arquivos ou {"de": chave} de uma imagem feita antes no mesmo lote.
     def gerar(self, p, passo):
         import torch
         from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2KleinPipeline, Flux2Transformer2DModel
@@ -213,20 +235,20 @@ class Motor:
         self.dev()
         if self.som:
             self.som.limpar()
+        lote = p.get("lote") or [p]
         fino = p.get("qualidade") == "caprichada"
         self.baixar(RAPIDO, passo, "Baixando o modelo de imagem")
         if fino:
             self.baixar(BASE, passo, "Baixando o modelo caprichado")
-        tipo, repo = p["tipo"], BASE if fino else RAPIDO
-        treino = self.ler_treino(p["treino"]) if p.get("treino") else None
-        frase = " ".join(x for x in [f"{treino['gatilho']}." if treino else "", QUADRO[tipo], p["texto"].strip().rstrip(".") + ".", CLIMA.get(p.get("elemento"), "")] if x)
-        passo("Lendo a descrição", 0.02)
+        repo = BASE if fino else RAPIDO
+        treinos = [self.ler_treino(q["treino"]) if q.get("treino") else None for q in lote]
+        passo("Lendo a descrição" if len(lote) == 1 else "Lendo as descrições", 0.02)
         if self.qual and self.qual[0] != repo:
             self.limpar()
         elif self.pipe:
             self.pipe.to("cpu")
             self.folga()
-        textos = self.ler_textos([frase, ""] if fino else [frase])
+        textos = self.ler_textos([self.frase(q, t) for q, t in zip(lote, treinos)] + ([""] if fino else []))
         if not self.pipe:
             passo("Carregando o modelo", 0.08)
             tr = Flux2Transformer2DModel.from_pretrained(self.pasta(repo) / "transformer", torch_dtype=self.tipo())
@@ -234,34 +256,71 @@ class Motor:
             self.pipe = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(self.pasta(RAPIDO) / "scheduler"), vae=vae, text_encoder=None, tokenizer=None, transformer=tr, is_distilled=not fino)
             self.pipe.set_progress_bar_config(disable=True)
             self.qual = (repo, None)
-        chave = treino["id"] if treino else None
-        if self.qual[1] != chave:
-            if self.qual[1]:
-                self.pipe.unload_lora_weights()
-            if treino:
-                from safetensors.torch import load_file
-
-                self.pipe.load_lora_weights(load_file(str(treino["arquivo"])))
-            self.qual = (repo, chave)
         self.pipe.to(self.dev())
-        w, h = p.get("tamanho") or TAMANHO[tipo]
-        n, q, saidas = int(p.get("quantas", 1)), 28 if fino else 4, []
         pasta = self.dados / "criadas"
         pasta.mkdir(parents=True, exist_ok=True)
-        for i in range(max(1, min(4, n))):
-            semente = random.randrange(2**31)
+        quantas = [max(1, min(4, int(q.get("quantas", 1)))) for q in lote]
+        total, q_passos, saidas, por_chave = sum(quantas), 28 if fino else 4, [], {}
+        for k, q in enumerate(lote):
+            treino = treinos[k]
+            chave = treino["id"] if treino else None
+            if self.qual[1] != chave:
+                if self.qual[1]:
+                    self.pipe.unload_lora_weights()
+                if treino:
+                    from safetensors.torch import load_file
 
-            def conta(pipe, k, t, kw, i=i):
+                    self.pipe.load_lora_weights(load_file(str(treino["arquivo"])))
+                self.qual = (repo, chave)
+            w, h = q.get("tamanho") or p.get("tamanho") or TAMANHO[q["tipo"]]
+            refs = [self.referencia(por_chave[f["de"]] if isinstance(f, dict) else f) for f in q.get("referencias") or []]
+            for _ in range(quantas[k]):
+                semente, i = random.randrange(2**31), len(saidas)
+
+                def conta(pipe, n, t, kw, i=i):
+                    conferir()
+                    passo(f"Desenhando {i + 1} de {total}", 0.12 + 0.86 * (i + (n + 1) / q_passos) / total)
+                    return kw
+
                 conferir()
-                passo(f"Desenhando {i + 1} de {n}", 0.12 + 0.86 * (i + (k + 1) / q) / n)
-                return kw
+                extra = {"negative_prompt_embeds": textos[-1].to(self.dev())} if fino else {}
+                im = self.pipe(image=refs or None, prompt_embeds=textos[k].to(self.dev()), width=w, height=h, num_inference_steps=q_passos, guidance_scale=4.0 if fino else 1.0, generator=torch.Generator("cpu").manual_seed(semente), callback_on_step_end=conta, **extra).images[0]
+                f = pasta / f"{int(time.time() * 1000)}-{semente}.png"
+                im.save(f)
+                saidas.append(str(f))
+                if q.get("chave"):
+                    por_chave[q["chave"]] = str(f)
+                    passo(f"Desenhando {i + 1} de {total}", 0.12 + 0.86 * (i + 1) / total, feita={"chave": q["chave"], "arquivo": str(f)})
+        return {"imagens": saidas}
 
+    # ------------------------------------------------------------ recortar
+    def recortar(self, p, passo):
+        """Tira o fundo de cada arquivo e devolve PNGs com transparência. Roda no processador: leva poucos segundos e não disputa a placa."""
+        import numpy as np
+        import onnxruntime
+        from PIL import Image, ImageOps
+
+        self.baixar(RECORTE, passo, "Baixando o recortador", ["onnx/model.onnx", "config.json"])
+        passo("Recortando", 0.02)
+        modelo = onnxruntime.InferenceSession(str(self.pasta(RECORTE) / "onnx/model.onnx"), providers=["CPUExecutionProvider"])
+        pasta, saidas = self.dados / "criadas", []
+        pasta.mkdir(parents=True, exist_ok=True)
+        media, desvio = np.array([0.485, 0.456, 0.406], np.float32), np.array([0.229, 0.224, 0.225], np.float32)
+        for i, f in enumerate(p["arquivos"]):
             conferir()
-            extra = {"negative_prompt_embeds": textos[1].to(self.dev())} if fino else {}
-            im = self.pipe(prompt_embeds=textos[0].to(self.dev()), width=w, height=h, num_inference_steps=q, guidance_scale=4.0 if fino else 1.0, generator=torch.Generator("cpu").manual_seed(semente), callback_on_step_end=conta, **extra).images[0]
-            f = pasta / f"{int(time.time() * 1000)}-{semente}.png"
-            im.save(f)
-            saidas.append(str(f))
+            im = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
+            x = (np.asarray(im.resize((1024, 1024), Image.BILINEAR), np.float32) / 255 - media) / desvio
+            m = modelo.run(None, {modelo.get_inputs()[0].name: x.transpose(2, 0, 1)[None]})[-1].reshape(1024, 1024)
+            if m.min() < 0 or m.max() > 1:
+                m = 1 / (1 + np.exp(-m))
+            if (m > 0.5).mean() < 0.01:
+                raise Aviso("Não encontrei uma figura para recortar nesta imagem. Use uma com a pessoa ou o objeto em destaque.")
+            alfa = Image.fromarray((m * 255).astype("uint8")).resize(im.size, Image.BICUBIC)
+            im.putalpha(alfa)
+            g = pasta / f"{int(time.time() * 1000)}-{i}-recorte.png"
+            im.save(g)
+            saidas.append(str(g))
+            passo(f"Recortando {i + 1} de {len(p['arquivos'])}", 0.05 + 0.95 * (i + 1) / len(p["arquivos"]))
         return {"imagens": saidas}
 
     # ------------------------------------------------------------ treinos guardados
@@ -427,9 +486,9 @@ def main():
     dizer(pronto=True)
     while (p := fila.get()) is not None:
         parar.clear()
-        passo = lambda t, v, i=p["id"]: dizer(id=i, passo=t, v=round(v, 4))
+        passo = lambda t, v, i=p["id"], **k: dizer(id=i, passo=t, v=round(v, 4), **k)
         try:
-            if p["acao"] not in ("estado", "gerar", "treinar", "criar_musica", "treinar_musica"):
+            if p["acao"] not in ("estado", "gerar", "recortar", "treinar", "criar_musica", "treinar_musica"):
                 raise Aviso("Pedido desconhecido.")
             dizer(id=p["id"], ok=getattr(motor, p["acao"])(p, passo))
         except Parado as e:

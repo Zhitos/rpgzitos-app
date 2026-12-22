@@ -33,10 +33,19 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.
 - **Tema e música de base:** o áudio vira um desenho de melodia e ritmo (peças `audio_tokenizer` do ACE-Step) que a IA segue nos primeiros
   passos e depois solta. O tema entra em alguns pontos da trilha; a música de base, do começo ao fim. O tema viaja dentro do treino exportado.
+- **Criar tudo com IA:** `producao.js` lista o que falta na missão e manda as artes num lote só (`gerarLote`): os textos são lidos de
+  uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
+- **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
+- **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
 - **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
 - **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
   uma tag `v*` para o Studio: ela publica o RPGzitos.
 
+## Na mesa
+
+- **Apresentar** abre o painel do Mestre. **Abrir a tela dos jogadores** cria uma segunda janela só com a imagem, para a TV ou a
+  transmissão; **Tela cheia aqui** usa a mesma tela. Setas passam, B apaga. Ameaças são "surpresa": o avanço pula, e o nome não aparece.
+- **Token** ajusta e baixa um PNG redondo ou só com a figura. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
   colocadas pela aba Mestre (o arquivo de campanha não guarda a ficha delas em token); os nomes vão nas notas da missão.
@@ -60,7 +69,7 @@ o resto aparece em cada cena como "Das suas ideias". Uma ameaça sua entra como 
 
 ## Suas imagens
 
-Em **Suas imagens** há quatro tipos: NPCs, itens, mapas (vistos de cima, onde os tokens andam) e cenas (vistas de frente, para mostrar aos jogadores). O nome do arquivo diz onde cada uma entra ("padre", "hospital
+Em **Suas imagens** há cinco tipos: NPCs, itens, mapas (vistos de cima, onde os tokens andam), cenas (vistas de frente, para mostrar aos jogadores) e cenas com personagens, que só entram quando alguém escolhe. O nome do arquivo diz onde cada uma entra ("padre", "hospital
 corredor", "adaga de osso"); em qualquer arte, **Trocar** escolhe outra à mão. A cena recebe a cor do elemento e as
 ameaças. O mapa preenche as 30 x 20 casas. Na mesa, a cena abre no mapa; dá para trocar pela vista de frente em cada uma.
 Imagem recortada (com transparência) ganha um fundo pintado.
@@ -68,6 +77,7 @@ Imagem recortada (com transparência) ganha um fundo pintado.
 Missões, ideias e imagens ficam no navegador. **Salvar cópia** junta tudo num arquivo que **Abrir cópia** lê em outro aparelho.
 
 O comando também cria `estudio/dist/link.html`, a versão para publicar num link do Claude (a política de segurança é a do site).
+Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganha uma missão feita pela IA. Essa pasta fica fora do repositório.
 
 ## Arquivos
 
@@ -79,6 +89,9 @@ O comando também cria `estudio/dist/link.html`, a versão para publicar num lin
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
 | `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
+| `producao.js` | criar tudo com IA: a lista do que falta e o andamento |
+| `tokens.js` | tokens redondos e recortados |
+| `apresentar.js` | painel do Mestre e tela dos jogadores |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
