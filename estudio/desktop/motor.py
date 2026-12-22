@@ -28,7 +28,7 @@ QUADRO = {
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
     "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
-    "mapa": "Mapa de batalha de RPG visto exatamente de cima, câmera reta apontada para o chão, planta do lugar sem teto, chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
+    "mapa": "Mapa de batalha para mesa de RPG, projeção ortográfica exatamente de cima, a 90 graus, como uma planta baixa pintada, sem perspectiva. As paredes aparecem só como faixas grossas e escuras vistas pelo topo, nunca de frente; móveis e objetos também são vistos pelo topo, planos no chão. Chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
 }
 CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",

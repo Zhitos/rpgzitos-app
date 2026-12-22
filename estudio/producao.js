@@ -12,7 +12,10 @@ const frase = (t) => String(t || '').trim().replace(/[.\s]+$/, '');
 const PELE = ['pele clara', 'pele negra', 'pele morena', 'pele negra retinta', 'traços indígenas', 'pele clara com sardas', 'traços asiáticos', 'pele parda'];
 const CABELO = { f: ['cabelo crespo curto', 'cabelo liso preto comprido', 'cabelo cacheado castanho', 'cabelo castanho ondulado', 'cabelo raspado', 'tranças longas', 'cabelo escuro na altura do queixo'], m: ['cabelo crespo curto e sem barba', 'cabeça raspada e barba cheia', 'cabelo cacheado e bigode', 'cabelo comprido preso', 'cabelo liso penteado para o lado, sem barba', 'cabelo curto e barba curta', 'careca, sem barba'] };
 const idade = (p, n) => (/criança|menin/i.test(p.oficio) ? 10 : /estagi|estudante|jovem/i.test(p.oficio) ? 20 : /aposentad|viúv|benzedeira|coveiro|abade/i.test(p.oficio) ? 70 : [28, 35, 42, 51, 60, 68][n % 6]);
-export const retrato = (p) => { const n = p.arte >>> 0, g = p.g === 'f' ? 'f' : 'm', i = idade(p, n), q = i < 14 ? (g === 'f' ? 'Uma menina' : 'Um menino') : g === 'f' ? 'Uma mulher' : 'Um homem'; return `${q} de ${i} anos, ${p.oficio}, ${PELE[(n >>> 5) % PELE.length]}${i < 14 || /cabelo/.test(p.aparencia) ? '' : `, ${CABELO[g][(n >>> 10) % 7]}${i > 58 ? ', fios grisalhos' : ''}`}. Tem ${frase(p.aparencia)}`; };
+const genero = (p, i) => (i < 14 ? (p.g === 'f' ? 'uma menina' : 'um menino') : p.g === 'f' ? 'uma mulher' : 'um homem');
+const quem = (p) => { const n = p.arte >>> 0, g = p.g === 'f' ? 'f' : 'm', i = idade(p, n); return `${genero(p, i)} de ${i} anos, ${p.oficio}, ${PELE[(n >>> 5) % PELE.length]}${i < 14 || /cabelo/.test(p.aparencia) ? '' : `, ${CABELO[g][(n >>> 10) % 7]}${i > 58 ? ', fios grisalhos' : ''}`}`; };
+// sapato no pedido faz a IA desenhar o corpo inteiro, com o rosto pequeno
+export const retrato = (p) => { const q = quem(p); return `${q[0].toUpperCase()}${q.slice(1)}${/sapatos/.test(p.aparencia) ? '' : `. Tem ${frase(p.aparencia)}`}`; };
 export const lugar = (M, c) => `${c.n}, ${M.lugar.n}, ${c.hora}. ${frase(c.leitura)}`;
 
 // a lista do que falta fazer. quer: { npc: true, ... }; tem(id): a imagem ainda existe
@@ -24,7 +27,7 @@ export function planejar(M, quer, refazer, tem) {
   if (quer.momento) for (const c of M.cenas) if (falta(c.momento)) {
     // o rosto vem do retrato pronto ou do que está sendo feito agora; sem nenhum dos dois, não há o que repetir
     const g = c.pessoas.map((id) => M.pessoas.find((p) => p.id === id)).filter((p) => p && (novas.has(p.id) || (p.foto && tem(p.foto)))).slice(0, 2);
-    if (g.length) l.push({ parte: 'momento', tipo: 'momento', chave: 'momento:' + c.id, nome: c.n, rostos: g.map((p) => (novas.has(p.id) ? { de: 'rosto:' + p.id } : { foto: p.foto })), texto: `${lugar(M, c)}. Estão ali ${g.map((p, i) => `${p.oficio}${g.length > 1 ? `, a pessoa da ${i ? 'segunda' : 'primeira'} imagem` : ', a pessoa da imagem'}`).join(', e ')}` });
+    if (g.length) l.push({ parte: 'momento', tipo: 'momento', chave: 'momento:' + c.id, nome: c.n, rostos: g.map((p) => (novas.has(p.id) ? { de: 'rosto:' + p.id } : { foto: p.foto })), texto: `${lugar(M, c)}. ${g.map((p, i) => `${g.length > 1 ? (i ? 'À direita está ' : 'À esquerda está ') : 'Ali está '}${novas.has(p.id) ? quem(p) : `${genero(p, idade(p, p.arte >>> 0))}, ${p.oficio}`}, a pessoa da ${g.length > 1 ? (i ? 'segunda ' : 'primeira ') : ''}imagem`).join('. ')}` });
   }
   if (quer.token) for (const p of M.pessoas) if (novas.has(p.id) || (p.foto && tem(p.foto) && (refazer || !tem(p.foto).rec) && !tem(p.foto).alfa)) l.push({ parte: 'token', chave: 'token:' + p.id, nome: p.n });
   if (quer.musica) for (const t of M.trilha) if (refazer || !t.arquivo) l.push({ parte: 'musica', chave: 't:' + t.id, nome: t.n });
