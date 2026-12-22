@@ -3369,3 +3369,10 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 @media (max-width: 640px) { .op-mini { left: 6px; bottom: 6px; } }
 .op-filter-n { padding: 2px 9px; border-radius: 99px; background: #000a; color: #f6dd95; }
 .op-filter-n:empty { display: none; }
+/* v1.6.19: pôr jogador na cena */
+.rt-placelist { display: flex; flex-direction: column; gap: 5px; max-height: 300px; overflow-y: auto; }
+.rt-placeit { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: inherit; text-align: left; cursor: pointer; }
+.rt-placeit:hover { border-color: var(--accent); }
+.rt-placeit.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel-2)); }
+.rt-placeit .muted { font-size: 12px; }
+.rt-mapbox.placing .rt-mapwrap { cursor: crosshair; }

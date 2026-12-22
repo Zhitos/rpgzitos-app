@@ -814,11 +814,12 @@ function mount(root, api) {
   const paneOk = (id) => (T.isGm() ? scOk(id) : T.canSeeScene(id, me.id));
   const paneName = (id) => (T.isGm() ? T.sceneLabel(id) : T.sceneNameOf(id));
   function paneHead(sl) {
-    const sig = paneScenes().map((id) => id + paneName(id)).join('|') + '#' + sl.sc;
+    const used = new Set(S.slots.filter((x) => x !== sl).map((x) => x.sc)); // cada cena aparece em um painel só
+    const sig = paneScenes().map((id) => id + paneName(id)).join('|') + '#' + sl.sc + '#' + [...used].join(',');
     if (sl.hsig === sig) return;
     sl.hsig = sig;
     const sel = h('select', { class: 'rt-sel', title: 'Cena mostrada neste painel', onchange: (e) => { sl.sc = e.target.value; sl.hsig = ''; renderPane(sl); requestAnimationFrame(() => runIn(sl, fitMap)); savePanes(); } },
-      paneScenes().map((id) => h('option', { value: id, selected: id === sl.sc }, paneName(id))));
+      paneScenes().map((id) => h('option', { value: id, selected: id === sl.sc, disabled: used.has(id) }, paneName(id) + (used.has(id) ? ' (já na tela)' : ''))));
     sl.head.replaceChildren(ic('image'), sel, btn('rt-ib sm', 'maximize-2', null, () => activatePane(sl), 'Ativar este painel: as ferramentas e os menus passam a valer para ele'), btn('rt-ib sm', 'x', null, () => closePane(sl), 'Fechar este painel'));
   }
   function layoutPanes() {
@@ -854,6 +855,13 @@ function mount(root, api) {
     if (act.sc !== T.scId()) act.sc = T.scId(); // a cena do painel ativo é sempre a da mesa
     let dropped = false;
     for (const sl of [...S.slots]) if (sl !== act && !paneOk(sl.sc)) { S.slots.splice(S.slots.indexOf(sl), 1); dropped = true; }
+    // a mesma cena em dois painéis não pode: o painel ativo trocou para a cena de outro painel, esse outro sai
+    const seen = new Set([act.sc]);
+    for (const sl of [...S.slots]) {
+      if (sl === act) continue;
+      if (seen.has(sl.sc)) { S.slots.splice(S.slots.indexOf(sl), 1); dropped = true; } else seen.add(sl.sc);
+    }
+    if (dropped || S.slots.some((x) => x.hsig && !x.hsig.endsWith('#' + S.slots.filter((y) => y !== x).map((y) => y.sc).join(',')))) layoutPanes();
     if (dropped) {
       S.slotAct = S.slots.indexOf(act);
       layoutPanes();
@@ -865,7 +873,9 @@ function mount(root, api) {
     if (!M) return;
     if (S.slots.length >= MAXP) return api.toast(`No máximo ${MAXP} painéis`);
     const shown = new Set(S.slots.map((x) => x.sc));
-    sc = sc || paneScenes().find((id) => !shown.has(id)) || T.scId();
+    if (sc && shown.has(sc)) return; // a cena já está em outro painel
+    sc = sc || paneScenes().find((id) => !shown.has(id));
+    if (!sc) return api.toast('Todas as cenas que você pode ver já estão na tela');
     const nd = mkPaneNodes();
     const sl = { sc, n: nd, view: { x: 20, y: 20, z: 1 }, head: h('div', 'rt-panetag') };
     nd.slot = sl;
@@ -957,9 +967,12 @@ function mount(root, api) {
     if (!sv || !Array.isArray(sv.l) || sv.l.length < 2) return;
     const act = Number.isInteger(sv.a) && sv.a >= 0 && sv.a < sv.l.length ? sv.a : 0;
     // o painel ativo fica na posição que tinha; os outros voltam se a cena ainda existe e este usuário pode vê-la
-    const ids = sv.l.slice(0, MAXP);
-    const first = ids.slice(0, act).filter((id) => typeof id === 'string' && paneOk(id)).length;
-    const rest = ids.filter((id, i) => i !== act && typeof id === 'string' && paneOk(id));
+    const ids = [...new Set(sv.l.slice(0, MAXP).filter((id) => typeof id === 'string'))];
+    // o painel ativo mostra a cena da mesa agora; se ela estava em outro painel, ocupa o lugar dele
+    const cur = T.scId();
+    const at = ids.includes(cur) ? ids.indexOf(cur) : Math.min(act, ids.length - 1);
+    const first = ids.slice(0, at).filter((id) => id !== cur && paneOk(id)).length;
+    const rest = ids.filter((id, i) => id !== cur && (ids.includes(cur) || i !== at) && paneOk(id));
     if (!rest.length) return;
     for (const id of rest) addPane(id);
     // o painel que era o ativo volta para a posição que tinha entre os outros
@@ -992,6 +1005,7 @@ function mount(root, api) {
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
       T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
+      T.isGm() && (M.placeBtn = btn('rt-ib' + (S.gmPanel === 'place' ? ' on' : ''), 'user-plus', null, () => toggleGmPanel('place'), 'Mestre: pôr um jogador na cena, onde você clicar (se ele estava em outra cena, sai de lá)')),
       T.isGm() && (M.buildBtn = btn('rt-ib' + (S.gmPanel === 'build' ? ' on' : ''), 'brick-wall', null, () => toggleGmPanel('build'), 'Mestre: pôr parede e objeto na cena (bloqueiam a passagem; a parede também bloqueia a visão e a luz)')),
       T.isGm() && (M.reqBtn = btn('rt-ib' + (S.gmPanel === 'req' ? ' on' : ''), 'crown', null, () => toggleGmPanel('req'), 'Pedir um teste: a todos, a um jogador ou a vários')),
       T.isGm() && T.sysx?.restControls && (M.sanBtn = btn('rt-ib' + (S.gmPanel === 'san' ? ' on' : ''), 'moon', null, () => toggleGmPanel('san'), 'Sanidade e interlúdio: efeito de insanidade, dormir e relaxar')),
@@ -1328,11 +1342,14 @@ function mount(root, api) {
     }
     if (S.gmPanel === 'build') S.tool = 'wall';
     else if (S.tool === 'wall') S.tool = ''; // fechou o painel: o pincel de paredes desliga junto
+    if (S.gmPanel === 'place') S.tool = 'place';
+    else if (S.tool === 'place') { S.tool = ''; S.placeCid = ''; }
     syncGmBtns();
     renderFogPanel();
   }
   function syncGmBtns() {
     M?.buildBtn?.classList.toggle('on', S.gmPanel === 'build');
+    M?.placeBtn?.classList.toggle('on', S.gmPanel === 'place');
     M?.reqBtn?.classList.toggle('on', S.gmPanel === 'req');
     M?.sanBtn?.classList.toggle('on', S.gmPanel === 'san');
   }
@@ -1375,11 +1392,11 @@ function mount(root, api) {
     if (M.fogPanel.hidden) return;
     const keep = M.fogPanel.scrollTop;
     if (!S.env && S.gmPanel) {
-      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : [ic('moon'), 'Sanidade e interlúdio'];
+      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'place' ? [ic('user-plus'), 'Pôr jogador na cena'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : [ic('moon'), 'Sanidade e interlúdio'];
       M.fogPanel.classList.remove('min');
       M.fogPanel.replaceChildren(
         h('div', 'rt-env-h', h('b', null, ...title), h('span', 'grow'), btn('rt-link', null, 'Fechar', () => toggleGmPanel(S.gmPanel))),
-        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'build' ? [T.sceneSelect(), T.buildControls(true)] : S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
+        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'build' ? [T.sceneSelect(), T.buildControls(true)] : S.gmPanel === 'place' ? placeControls() : S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
       M.fogPanel.scrollTop = keep;
       return;
     }
@@ -1397,6 +1414,50 @@ function mount(root, api) {
     M.fogPanel.scrollTop = keep;
   }
   T.renderFogPanel = renderFogPanel;
+  // ---- pôr jogador na cena: o Mestre escolhe o personagem e clica no mapa. Personagem de jogador fica em UMA cena
+  // só: se estava em outra, sai de lá. Criaturas e NPCs do Mestre não passam por aqui e podem estar em várias cenas.
+  const playerChars = () => T.chars().filter((c) => c.uid && !T.isGmUid(c.uid)).sort((a, b) => String(a.d.name || '').localeCompare(String(b.d.name || '')));
+  const tokOfChar = (cid) => T.recs('rpgk').filter((t) => t.cid === cid);
+  function placeControls() {
+    M?.box?.classList.toggle('placing', !!S.placeCid);
+    const list = playerChars();
+    const sc = T.scId();
+    if (S.placeCid && !list.some((c) => c.id === S.placeCid)) S.placeCid = '';
+    const sel = list.find((c) => c.id === S.placeCid);
+    return [
+      h('p', 'rt-env-note', sel ? h('span', null, 'Clique no mapa para pôr ', h('b', null, sel.d.name || 'o personagem'), ` em ${T.sceneNameOf(sc)}.`) : `Escolha um jogador e clique no mapa de ${T.sceneNameOf(sc)}. Se ele estava em outra cena, sai de lá.`),
+      list.length
+        ? h('div', 'rt-placelist', list.map((c) => {
+          const at = tokOfChar(c.id).map((t) => t.sc || 'main');
+          const where = !at.length ? 'fora do mapa' : at.includes(sc) ? 'nesta cena' : 'em ' + T.sceneNameOf(at[0]);
+          return h('button', { class: 'rt-placeit' + (S.placeCid === c.id ? ' on' : ''), type: 'button', onclick: () => { S.placeCid = S.placeCid === c.id ? '' : c.id; S.tool = 'place'; renderFogPanel(); } },
+            h('b', null, c.d.name || 'Sem nome'), h('span', 'muted', `${T.userName(c.uid)} · ${where}`));
+        }))
+        : h('p', 'muted', 'Nenhum jogador tem ficha nesta campanha ainda.'),
+      S.placeCid && btn('rt-link', null, 'Cancelar', () => { S.placeCid = ''; renderFogPanel(); }),
+    ];
+  }
+  function placeAt(e) {
+    e.preventDefault();
+    const c = T.charById(S.placeCid);
+    if (!c) { S.placeCid = ''; return renderFogPanel(); }
+    const sc = T.scId();
+    const p = toMap(e);
+    const olds = tokOfChar(c.id);
+    const keep = olds.find((t) => (t.sc || 'main') === sc) || olds[0];
+    const sz = keep?.sz || 1;
+    const x = Math.floor(p.x - (sz - 1) / 2), y = Math.floor(p.y - (sz - 1) / 2);
+    const spot = T.isFree(x, y, sz, keep?.id || '', sc) ? { x, y } : T.findFree(x, y, sz, keep?.id || '', sc);
+    if (!spot) return api.toast('Não há quadrado livre nesta cena');
+    if (keep) api.put({ ...keep, sc, ...spot });
+    else api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc, uid: c.uid, cid: c.id, ...spot, sz: 1, side: 'a' });
+    // o mesmo personagem em outra cena (ou repetido) sai: jogador fica numa cena só
+    for (const t of olds) if (t !== keep) api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true });
+    if (!T.canSeeScene(sc, c.uid)) api.toast(`${c.d.name || 'O personagem'} foi posto aqui, mas esta cena está fechada para ${T.userName(c.uid)}: abra a cena para ele ver`);
+    S.placeCid = '';
+    M?.box?.classList.remove('placing');
+    setTimeout(() => { renderFogPanel(); T.refreshScene?.(); }, 60);
+  }
   // pinta com o dedo/mouse: revela ou cobre quadrados e grava ao soltar
   function fogDown(e) {
     const fc = T.fogCtx();
@@ -1470,13 +1531,17 @@ function mount(root, api) {
     M.dims = dims;
     if (m.img && M.imgId !== m.img) {
       M.imgId = m.img;
+      // guarda o <img> deste painel: quando a imagem chega, M já pode ser de outro painel (vários painéis)
+      const bg = M.bg;
+      bg.dataset.want = m.img;
       api.fileUrl(m.img, api.gm()).then((url) => {
-        if (!url || M.imgId !== m.img) return;
-        M.bg.src = url;
-        M.bg.hidden = false;
+        if (!url || bg.dataset.want !== m.img) return;
+        bg.src = url;
+        bg.hidden = false;
       });
     } else if (!m.img) {
       M.imgId = '';
+      M.bg.dataset.want = '';
       M.bg.hidden = true;
     }
     applyView();
@@ -1504,6 +1569,7 @@ function mount(root, api) {
       if (S.tool === 'mist' && T.isGm() && e.button === 0) return mistDown(e);
       if (S.tool === 'dark' && T.isGm() && e.button === 0) return darkDown(e);
       if (S.tool === 'wall' && T.isGm() && e.button === 0) return blkDown(e);
+      if (S.tool === 'place' && S.placeCid && T.isGm() && e.button === 0) return placeAt(e);
       M.wrap.setPointerCapture(e.pointerId);
       const start = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y, p: toMap(e) };
       const ruler = S.tool === 'ruler' || e.shiftKey;
