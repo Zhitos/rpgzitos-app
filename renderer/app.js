@@ -1393,7 +1393,13 @@ window.RTCPeerConnection = RpgzitosPeerConnection;
 
 async function refreshTurn() {
   const hadTurn = turnServers.length > 0;
-  const cached = store.get('turn', null);
+  let cached = store.get('turn', null);
+  // credenciais guardadas de outra chave (a chave TURN mudou numa versão nova): não valem mais, pede outras
+  if (cached && TURN.id && cached.kid !== TURN.id.slice(0, 8)) {
+    store.del('turn');
+    setTurn([]);
+    cached = null;
+  }
   if (cached?.exp > Date.now() && cached?.servers?.length) setTurn(cached.servers);
   if (!TURN.id) return;
   if (cached?.exp > Date.now() + 24 * 3600e3 && turnServers.length) return;
@@ -1408,7 +1414,7 @@ async function refreshTurn() {
     setTurn(iceServers);
     turnProblem = '';
     try { renderPresence(); } catch {}
-    store.set('turn', { exp: Date.now() + TURN_TTL * 1000, servers: turnServers });
+    store.set('turn', { exp: Date.now() + TURN_TTL * 1000, servers: turnServers, kid: TURN.id.slice(0, 8) });
     if (!hadTurn && turnServers.length && room && settings.netMode !== 'p2p') {
       for (const pc of livePcs) {
         try {
