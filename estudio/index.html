@@ -18,12 +18,15 @@
     <div class="par"><div><label for="fElem">Elemento</label><select id="fElem"></select></div><div><label for="fCenas">Cenas</label><select id="fCenas"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div></div>
     <label for="fCamp">Campanha como contexto</label>
     <div id="camp"></div><input type="file" id="fCamp" accept=".json,application/json">
+    <label for="fBanco">Banco de ideias</label>
+    <div id="banco"></div><input type="file" id="fBanco" multiple accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv,application/json">
     <button class="primary" type="submit">Criar missão</button>
   </form>
   <section id="salvas" aria-label="Missões guardadas"></section>
 </aside>
 <main id="palco" tabindex="-1"></main>
 <footer id="tocador" hidden></footer>
+<dialog id="ideias" aria-labelledby="iTit"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
 <script type="application/json" id="dados">/*DADOS*/</script>
 <script type="text/plain" id="oficina">/*WORKER*/</script>

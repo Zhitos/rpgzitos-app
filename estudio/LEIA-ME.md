@@ -20,11 +20,26 @@ Abra o `RPGzitos-Estudio.html` com dois cliques. As missões ficam guardadas no 
   da soundboard.
 - **Campanha como contexto** lê uma campanha exportada do RPGzitos para citar os personagens e as cenas que o grupo já viveu.
 
+## Banco de ideias
+
+Em **Banco de ideias**, importe as suas (vários arquivos de uma vez, até 50 mil ideias). Ficam guardadas só no navegador. Em
+cada missão, as que têm mais a ver com o pedido entram no lugar certo; sem ideia escrita, a missão parte de uma do banco.
+
+| Formato | Como escrever |
+| --- | --- |
+| CSV (Excel, Google Planilhas) | primeira linha com `tipo`, `nome`, `texto` e, se quiser, `tags` |
+| TXT ou MD | uma ideia por linha, por item de lista ou por parágrafo; `Pista: …` ou um título `# Pistas` diz o tipo |
+| JSON | lista de textos ou de objetos com `tipo`, `nome` e `texto` |
+
+Tipos: missão, gancho, personagem, lugar, cena, ameaça, pista, item. Os ganchos, pistas e personagens substituem os sorteados;
+o resto aparece em cada cena como "Das suas ideias". Uma ameaça sua entra como texto, sem ficha nem ilustração.
+
 ## Arquivos
 
 | Arquivo | O que faz |
 | --- | --- |
 | `missao.js`, `lexico.js` | lê a ideia, escolhe as ameaças e escreve a missão |
+| `banco.js` | lê as ideias importadas e acha as que combinam |
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
 | `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |

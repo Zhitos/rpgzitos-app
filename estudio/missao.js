@@ -1,5 +1,6 @@
 // Da ideia à missão. Contas puras (sem tela): lê a ideia, procura no conteúdo do RPGzitos o que combina com ela e
 // monta cenas, personagens, ameaças, pistas, trilha e sons. Nada sai daqui para a internet.
+import { buscar } from './banco.js';
 import { sorte, hash, norm } from './sorte.js';
 import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS, CLIMA, ELEMENTOS, ELEM_RX } from './lexico.js';
 
@@ -114,10 +115,12 @@ const TESTES = {
 };
 const HORAS = ['fim de tarde', 'noite', 'madrugada', 'amanhecer'];
 
-// op: { ideia, sis, elemento, nivel, cenas, campanha }
-export function criarMissao(D, op, semente = 'a') {
+// op: { ideia, sis, elemento, nivel, cenas, campanha }; banco: indexar(ideias do grupo), opcional
+export function criarMissao(D, op, semente = 'a', banco = null) {
   const sis = op.sis === 'd2t' ? 'd2t' : 'op';
-  const ideia = String(op.ideia || '').trim().slice(0, 1500);
+  let ideia = String(op.ideia || '').trim().slice(0, 1500);
+  // sem ideia escrita, a missão parte de uma do banco
+  if (!ideia && banco?.ideias.length) { const r0 = sorte(semente + 'banco'), l = banco.ideias.filter((i) => i.t === 'missao' || i.t === 'gancho'), q = r0.um(l.length ? l : banco.ideias); ideia = `${q.n ? semPonto(q.n) + '. ' : ''}${q.x}`.slice(0, 1500); }
   const r = sorte([semente, sis, ideia, op.elemento, op.nivel, op.cenas].join('|'));
   const lista = acervo(D)[sis];
   const li = lerIdeia(ideia, sis, lista);
@@ -170,6 +173,23 @@ export function criarMissao(D, op, semente = 'a') {
   const nCenas = Math.min(6, Math.max(3, +op.cenas || 4));
   const papeis = nCenas > 4 ? ['vit', 'cul', 'tes', 'sus', 'ali'] : ['vit', 'cul', 'tes', 'sus'];
   const pessoas = papeis.map(pessoa);
+  // ideias do grupo que têm a ver com esta missão; quanto mais parecida, mais chance de entrar
+  const usadas = new Set();
+  const doBanco = (tipos, quantas, extra = '') => {
+    if (!banco) return [];
+    const l = buscar(banco, `${ideia} ${extra}`, 40, (i) => tipos.includes(i.t) && !usadas.has(i) && !ideia.includes(i.x.slice(0, 200)));
+    const out = l.filter(([, n]) => n >= l[0][1] * 0.35).map(([i, n]) => [i, n * r.entre(0.7, 1.3)]).sort((a, b) => b[1] - a[1]).slice(0, quantas).map(([i]) => i);
+    out.forEach((i) => usadas.add(i));
+    return out;
+  };
+  const contexto = `${nomeLugar} ${lug.id} ${ELEMENTOS[sis].find((e) => e[0] === el)[1]} ${chefe.n}`;
+  const seus = pessoas.filter((p) => p.papel !== li.pessoa?.papel && ['tes', 'sus', 'ali'].includes(p.papel));
+  doBanco(['personagem'], 2, contexto).filter((i) => i.n).forEach((i, k) => {
+    const p = seus[k]; if (!p) return;
+    const fem = /\b(ela|mulher|menina|senhora|velha|irma|mae|filha|esposa|bruxa|doutora|dra)\b/.test(norm(`${i.n} ${i.x}`)) || (!/\b(ele|homem|menino|senhor|velho|irmao|pai|filho|padre|doutor|dr)\b/.test(norm(`${i.n} ${i.x}`)) && /a$/.test(norm(i.n.split(/\s/)[0])));
+    Object.assign(p, { n: i.n.slice(0, 60), g: fem ? 'f' : 'm', arte: hash(semente + i.n), nota: i.x });
+    if (p.papel !== 'tes') p.rotulo = p.rotulo.slice(0, -1) + (fem ? 'a' : 'o');
+  });
   if (sis === 'op' && D.op?.insanidade?.length) pessoas[2].segredo += ` Desde então: ${r.um(D.op.insanidade).replace(/^./, (c) => c.toLowerCase())}`;
   const v = {
     ...Object.fromEntries(pessoas.map((p) => [p.papel, p])), V: `${chefe.tipo === 'Criatura' ? 'criatura' : 'ameaça'} ${chefe.n}`,
@@ -182,7 +202,8 @@ export function criarMissao(D, op, semente = 'a') {
   const heroi = camp?.herois?.length ? r.um(camp.herois) : '';
   const antes = camp?.diario?.length ? r.um(camp.diario) : null;
   const tab = D.op?.gerador || {};
-  const gancho = sis === 'op' ? r.um(tab.gancho || ['Um pedido de ajuda de um conhecido']) : r.um(['Um cartaz de recompensa rasgado ao meio', 'Um mensageiro que chegou sem a mensagem', 'Uma dívida cobrada em nome de um morto', 'Um pedido de ajuda de um conhecido']);
+  const [meuGancho] = doBanco(['gancho'], 1, contexto);
+  const gancho = meuGancho ? meuGancho.x : sis === 'op' ? r.um(tab.gancho || ['Um pedido de ajuda de um conhecido']) : r.um(['Um cartaz de recompensa rasgado ao meio', 'Um mensageiro que chegou sem a mensagem', 'Uma dívida cobrada em nome de um morto', 'Um pedido de ajuda de um conhecido']);
   const virada = sis === 'op' ? r.um(tab.reviravolta || ['A criatura é uma vítima']) : r.um(['O aliado é o culpado', 'A criatura é uma vítima', 'Há duas ameaças, não uma', 'A solução exige sacrifício']);
 
   // cenas
@@ -219,9 +240,16 @@ export function criarMissao(D, op, semente = 'a') {
     };
   });
 
+  // o resto do banco vira inspiração, cada ideia na cena em que mais combina
+  for (const c of cenas) {
+    const l = doBanco(c.ato === 'confronto' ? ['ameaca', 'item', 'cena', 'lugar', 'ideia', 'missao'] : ['lugar', 'cena', 'item', 'ideia', 'missao'], 2, `${contexto} ${c.n} ${c.leitura}`);
+    if (l.length) c.banco = l.map((i) => ({ n: i.n, x: i.x, t: i.t }));
+  }
+
   // pistas: três do tema e uma tirada do próprio acervo (ritual do elemento ou fraqueza da ameaça)
   const onde = cenas.slice(0, -1);
   const pistas = pistaTxt.map((x, i) => ({ id: 'k' + (i + 1), n: ['Rastro', 'Ligação', 'Prova principal'][i], x: cz(sis === 'd2t' ? antigo(x) : x), cena: onde[i % onde.length].id, img: '' }));
+  doBanco(['pista'], 2, contexto).forEach((i, k) => Object.assign(pistas[k], { x: i.x.slice(0, 700), n: i.n || pistas[k].n }));
   const rit = sis === 'op' ? (D.op?.rituais || []).filter((x) => x.el?.includes(el) && x.img?.length && x.ci <= 1 + NIVEIS.indexOf(nivel)) : [];
   if (rit.length) {
     const q = r.um(rit);
@@ -255,8 +283,8 @@ export function missaoTexto(m) {
   const nome = (id) => m.pessoas.find((p) => p.id === id)?.n || m.ameacas.find((a) => a.id === id)?.n || id;
   return [
     `# ${m.titulo}`, '', m.resumo, '', `- Elemento: ${m.elNome}`, `- Nível: ${m.nivelNome}`, `- Gancho: ${m.gancho}`, `- Prazo: ${m.prazo}`, '', '## O que está acontecendo (só o Mestre)', '', m.verdade, '', `Reviravolta: ${m.virada}`, '', '## Cenas',
-    ...m.cenas.flatMap((c, i) => ['', `### ${i + 1}. ${c.n} (${c.atoNome.toLowerCase()}, ${c.hora})`, '', `> ${c.leitura}`, '', c.mestre, '', `Testes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}`, `Presentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}`]),
-    '', '## Personagens', ...m.pessoas.flatMap((p) => ['', `### ${p.n}`, `${p.rotulo}, ${p.oficio} (${p.origem}). Aparência: ${p.aparencia}. ${maius(p.jeito)}.`, `Segredo: ${p.segredo}`]),
+    ...m.cenas.flatMap((c, i) => ['', `### ${i + 1}. ${c.n} (${c.atoNome.toLowerCase()}, ${c.hora})`, '', `> ${c.leitura}`, '', c.mestre, ...(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${b.x}`), '', `Testes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}`, `Presentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}`]),
+    '', '## Personagens', ...m.pessoas.flatMap((p) => ['', `### ${p.n}`, `${p.rotulo}, ${p.oficio} (${p.origem}). Aparência: ${p.aparencia}. ${maius(p.jeito)}.`, `Segredo: ${p.segredo}`, ...(p.nota ? [`Das suas ideias: ${p.nota}`] : [])]),
     '', '## Ameaças', ...m.ameacas.flatMap((a) => ['', `### ${a.n}`, `${a.papel}. ${a.nd ? `VD ${a.nd}, ` : ''}PV ${a.pv}, Defesa ${a.def}. Ataques: ${a.atk.join('; ') || 'nenhum'}. Habilidades: ${a.hab.join(', ') || 'nenhuma'}.`]),
     '', '## Pistas', ...m.pistas.map((p) => `- **${p.n}** (${m.cenas.find((c) => c.id === p.cena)?.n}): ${p.x}`), '',
   ].join('\n');

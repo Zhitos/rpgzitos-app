@@ -32,6 +32,30 @@ ok(par() === par(), 'a mesma semente gera a mesma missão');
 ok(criarMissao(D, { ideia: ideias[1], sis: 'op', nivel: 'medio', cenas: 4, elemento: '' }, 'z').elemento === 'sangue', 'o elemento vem da ideia');
 ok(/Augusto Reis/.test(par()), 'a pessoa citada na ideia entra na missão');
 
+// --- banco de ideias
+const { lerIdeias, juntar, indexar, buscar } = await import(ROOT + 'estudio/banco.js');
+const le = (n, t) => lerIdeias(n, t).ideias?.map((i) => [i.t, i.n, i.x].join('/'));
+const igual = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), msg + (JSON.stringify(a) === JSON.stringify(b) ? '' : ' ' + JSON.stringify(a)));
+igual(le('a.csv', '\ufefftipo;nome;texto\r\nPista;Bilhete;"Diz ""fuja""; e só"\r\nNPC;Ana;Medo de água'), ['pista/Bilhete/Diz "fuja"; e só', 'personagem/Ana/Medo de água'], 'CSV do Excel, com aspas');
+igual(le('a.csv', 'Um poço que responde\nUm trem vazio'), ['ideia//Um poço que responde', 'ideia//Um trem vazio'], 'CSV de uma coluna');
+igual(le('a.txt', '# Pistas\n- Um anel\n- Um mapa\n- Uma carta\n\nPersonagens:\n- Bento: coveiro mudo'), ['pista//Um anel', 'pista//Um mapa', 'pista//Uma carta', 'personagem/Bento/coveiro mudo'], 'TXT com títulos e listas');
+igual(le('a.txt', 'Um poço que responde\nLugar: capela sem porta'), ['ideia//Um poço que responde', 'lugar//capela sem porta'], 'TXT com uma ideia por linha');
+igual(le('a.md', '## O Poço\n\nEle responde.\nSempre mente.\n\n## O Trem\n\nChega vazio.\nSai cheio.'), ['ideia/O Poço/Ele responde.\nSempre mente.', 'ideia/O Trem/Chega vazio.\nSai cheio.'], 'MD com um título por ideia');
+igual(le('a.json', JSON.stringify({ monstros: [{ nome: 'Rastejo', descricao: 'Anda no teto' }], ganchos: ['Uma carta sem selo'] })), ['ameaca/Rastejo/Anda no teto', 'gancho//Uma carta sem selo'], 'JSON por categoria');
+ok(lerIdeias('a.xlsx', 'PK').err && lerIdeias('a.json', '{').err && lerIdeias('a.txt', ' ').err, 'arquivo que não dá para ler avisa');
+const mil = [];
+const [q1, q2, q3] = [['farol', 'escola', 'mina', 'trem', 'mercado', 'teatro', 'ponte', 'fazenda'], ['some', 'canta', 'sangra', 'acorda', 'espera', 'mente'], ['padre', 'relojoeiro', 'menina', 'soldado', 'viúva', 'carteiro', 'médico']];
+for (let i = 0; i < 12000; i++) mil.push({ n: '', x: `No ${q1[i % 8]} ${i}, alguém ${q2[i % 6]} por causa do ${q3[i % 7]}`, t: ['ideia', 'pista', 'cena', 'lugar'][i % 4], g: '' });
+mil.push({ n: 'Irmã Celeste', x: 'Freira do hospital que esconde rituais de sangue', t: 'personagem', g: '' }, { n: '', x: 'Uma maca de hospital com sangue ainda quente', t: 'pista', g: '' }, { n: '', x: 'O hospital liga para o grupo, mas a linha foi cortada há anos', t: 'gancho', g: '' });
+const t0 = Date.now(), bk = indexar(juntar([], [...mil, ...mil]).ideias), t1 = Date.now();
+const mb = criarMissao(D, { ideia: ideias[1], sis: 'op', nivel: 'medio', cenas: 5, elemento: '' }, 'b', bk), t2 = Date.now();
+ok(bk.ideias.length === mil.length, 'repetidas não entram duas vezes');
+ok(t1 - t0 < 5000 && t2 - t1 < 1500, `banco de ${mil.length} ideias: indexa em ${t1 - t0} ms, missão em ${t2 - t1} ms`);
+ok(mb.pessoas.some((p) => p.n === 'Irmã Celeste' && p.g === 'f') && mb.pistas.some((p) => /maca/.test(p.x)) && /linha foi cortada/.test(mb.gancho), 'as ideias que combinam entram na missão');
+ok(!('banco' in mb.op) && JSON.stringify(mb).length < 30000, 'a missão guardada não carrega o banco inteiro');
+ok(criarMissao(D, { ideia: '', sis: 'op', nivel: 'medio', cenas: 4 }, 'b', bk).ideia.length > 10, 'sem ideia escrita, parte do banco');
+ok(buscar(bk, 'relojoeiro farol', 5).every(([i]) => /relojoeiro|farol/.test(i.x)), 'a busca acha pelas palavras');
+
 // --- mapas: dá para andar por todas as casas livres
 const partido = [];
 for (const tipo of ['interno', 'caverna', 'floresta', 'mar', 'cemiterio', 'rua']) for (let s = 0; s < 40; s++) {
