@@ -42,7 +42,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 - **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
 - **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
   uma tag `v*` para o Studio: ela publica o RPGzitos.
-- **Publicar:** troque o `run` em `desktop/publicar.json` pelo número da execução aprovada do workflow Studio. O workflow **Publicar
+- **Publicar:** troque `run` (número da execução aprovada do workflow Studio) e `versao` em `desktop/publicar.json`. O workflow **Publicar
   Studio** confere e envia o instalador para a Release `studio`. Aumente `versao` em `desktop/versao.json` antes, senão quem já instalou não recebe.
 - **Botão no RPGzitos:** `studio.js`, na raiz, abre o Studio instalado ou leva ao instalador dessa Release.
 

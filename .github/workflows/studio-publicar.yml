@@ -32,7 +32,8 @@ jobs:
           [ "$nome" = Studio ] && [ "$fim" = success ] || { echo "a execução $run não é um Studio aprovado"; exit 1; }
           gh run download "$run" -n RPGzitos-Studio-Windows -D pacote
           cd pacote
-          exe=$(ls RPGzitos-Studio-Setup-*.exe)
+          exe="RPGzitos-Studio-Setup-$(jq -er .versao ../estudio/desktop/publicar.json).exe"
+          [ -f "$exe" ] || { echo "a execução $run não montou a versão pedida:"; ls; exit 1; }
           grep -qF "$(openssl dgst -sha512 -binary "$exe" | base64 -w0)" latest.yml
           cat > notas.md <<'FIM'
           O RPGzitos Studio cria missões, mapas, artes e músicas para as mesas. É um programa separado do RPGzitos e precisa ser baixado e instalado à parte.
