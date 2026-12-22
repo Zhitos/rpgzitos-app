@@ -1,12 +1,12 @@
 # Publica o instalador do RPGzitos Studio na Release "studio", para baixar sem conta no GitHub.
-# Só roda quando estudio/desktop/publicar.json muda: "run" é o número da execução do workflow Studio que montou e testou o instalador.
+# Só roda quando este arquivo ou estudio/desktop/publicar.json muda: "run" é o número da execução do workflow Studio que montou e testou o instalador.
 # A Release é um pré-lançamento e nunca vira a "latest", então não mexe na atualização automática do RPGzitos.
 name: Publicar Studio
 
 on:
   push:
     branches: [main, claude/project-thread-5n2bm5]
-    paths: ['estudio/desktop/publicar.json']
+    paths: ['estudio/desktop/publicar.json', '.github/workflows/studio-publicar.yml']
 
 permissions:
   contents: write
@@ -43,10 +43,12 @@ jobs:
 
           Versão de teste.
           FIM
+          printf '\nMontado do código %s.\n' "$sha" >> notas.md
+          # o robô não pode criar tag num código que muda workflows, por isso a tag fica na main e o código vai nas notas
           if gh release view studio >/dev/null 2>&1; then
             gh release edit studio --prerelease --latest=false --title 'RPGzitos Studio (programa separado)' --notes-file notas.md
           else
-            gh release create studio --prerelease --latest=false --target "$sha" --title 'RPGzitos Studio (programa separado)' --notes-file notas.md
+            gh release create studio --prerelease --latest=false --target main --title 'RPGzitos Studio (programa separado)' --notes-file notas.md
           fi
           # o latest.yml vai por último: o Studio instalado só vê a versão nova quando o instalador já está lá
           gh release upload studio "$exe" --clobber
