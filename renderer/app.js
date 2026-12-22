@@ -1,4 +1,5 @@
 import { joinRoom, selfId } from 'trystero';
+import * as TRY from 'trystero';
 import { TURN, SFU_URL as SFU_URL_BUILD } from './turn.gen.js';
 import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
@@ -40,6 +41,10 @@ import {
   MessageSquare,
   Paperclip,
   Search,
+  StickyNote,
+  Map as MapIcon,
+  ArrowRight,
+  Columns2,
   Upload,
   FaceSlightlySmilingPlus,
   Hash,
@@ -232,6 +237,10 @@ const ICONS = {
   loader: LoaderCircle,
   paperclip: Paperclip,
   search: Search,
+  'sticky-note': StickyNote,
+  map: MapIcon,
+  'arrow-right': ArrowRight,
+  'columns-2': Columns2,
   upload: Upload,
   x: X,
   'bell-ring': BellRing,
@@ -1398,6 +1407,7 @@ async function refreshTurn() {
     const { iceServers } = await r.json();
     setTurn(iceServers);
     turnProblem = '';
+    try { renderPresence(); } catch {}
     store.set('turn', { exp: Date.now() + TURN_TTL * 1000, servers: turnServers });
     if (!hadTurn && turnServers.length && room && settings.netMode !== 'p2p') {
       for (const pc of livePcs) {
@@ -1412,6 +1422,12 @@ async function refreshTurn() {
   } catch (err) {
     console.warn('TURN indisponível', err);
     turnProblem = String(err?.message || err);
+    // a Cloudflare recusou a chave (apagada, trocada ou token errado): as credenciais guardadas também não valem mais
+    if (/HTTP (400|401|403)/.test(turnProblem)) {
+      store.del('turn');
+      setTurn([]);
+    }
+    try { renderPresence(); } catch {}
     // sem isso a falha só aparecia no console e ninguém sabia por que o amigo não conectava
     if (!turnWarned && !turnServers.length) {
       turnWarned = true;
@@ -6152,7 +6168,7 @@ function renderPeopleList() {
   $('#aloneHint').hidden = friends > 0;
   $('#groupSub').textContent = `${friends + 1} online`;
   $('#connDot').classList.toggle('ok', friends > 0);
-  $('#connText').textContent = friends ? `${friends} ${friends === 1 ? 'amigo conectado' : 'amigos conectados'}` : 'Esperando amigos…';
+  paintConnText(friends);
 }
 
 function renderMeCard() {
@@ -6712,6 +6728,36 @@ function renderHeader() {
   const slow = c.slow && !chCan(me.id, c.id, P.ManageMessages) && !iCan(P.ManageChannel) ? ` · modo lento: ${slowLabel(c.slow)}` : '';
   input.placeholder = canSend ? `Conversar em #${c.name}${slow}` : 'Você não tem permissão para mandar mensagens neste canal';
 }
+
+
+// Sem ninguém conectado, a barra de baixo mostra o que pode estar falhando: servidores de sinalização (relays) e servidor de apoio (TURN)
+function relayInfo() {
+  try {
+    const socks = Object.values(TRY.getRelaySockets?.() || {});
+    return { open: socks.filter((w) => w?.readyState === 1).length, total: socks.length };
+  } catch {
+    return { open: 0, total: 0 };
+  }
+}
+function paintConnText(friends = Math.max(0, peers.size)) {
+  const el = $('#connText');
+  if (!el) return;
+  if (friends) {
+    el.textContent = `${friends} ${friends === 1 ? 'amigo conectado' : 'amigos conectados'}`;
+    el.title = '';
+    return;
+  }
+  const rl = relayInfo();
+  const turnSt = !TURN.id ? 'sem chave no app' : turnProblem ? 'falhou: ' + turnProblem : turnServers.length ? 'ok' : 'ainda não respondeu';
+  const rlTxt = rl.total ? `${rl.open}/${rl.total}` : 'sem dados';
+  el.textContent = `Esperando amigos… · sinal ${rlTxt} · TURN ${turnSt.startsWith('falhou') ? 'falhou' : turnSt}`;
+  el.title =
+    `Servidores de sinalização conectados: ${rlTxt}. Sem nenhum conectado, ninguém encontra ninguém (rede, VPN ou antivírus bloqueando).\n` +
+    `Servidor de apoio (TURN): ${turnSt}${settings.netMode === 'p2p' ? ' · rota Direto P2P (não usa TURN)' : ''}`;
+}
+setInterval(() => {
+  if (typeof room !== 'undefined' && room && !peers.size) paintConnText(0);
+}, 4000);
 
 function renderPresence() {
   renderSidebar();

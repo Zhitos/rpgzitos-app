@@ -103,7 +103,8 @@ export function cleanClue(cl, idMap = null) {
       const to = mapId(k);
       const v = cl.lkx[k] || {};
       const l = str(v.l, 20), c = LINE_COLORS.includes(v.c) ? v.c : '';
-      if (to && lk.includes(to) && (l || c)) lkx[to] = { l, c };
+      const a = v.a ? 1 : 0, w = +v.w === 1 || +v.w === 3 ? +v.w : 0; // seta no fim do fio; espessura: 1 fino, 3 grosso (0 = normal)
+      if (to && lk.includes(to) && (l || c || a || w)) lkx[to] = { l, c, ...(a ? { a } : {}), ...(w ? { w } : {}) };
     }
   }
   // campos extras por tipo de pista (descrição curta, uma linha cada)

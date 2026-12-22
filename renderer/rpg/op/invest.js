@@ -22,6 +22,10 @@ const SK_PICK = ['investigacao', 'percepcao', 'ocultismo', 'tecnologia', 'cienci
 const clean = (cl) => ({ ...cleanClue(cl), once: !!cl?.once, lt: Number.isFinite(+cl?.lt) ? +cl.lt : 0 });
 const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// notas soltas do Mestre (post-it): são pistas com o tipo "Nota", sem teste, e a cor fica em cl.f.cor
+const NOTE = 'Nota';
+const NOTE_COLORS = [['amarelo', '#f6e27a'], ['rosa', '#f3a6b8'], ['azul', '#9fd0ec'], ['verde', '#b5e08f']];
+const noteColor = (cl) => (NOTE_COLORS.find(([k]) => k === cl.f?.cor) || NOTE_COLORS[0])[1];
 
 export function installInvest(T, hooks, V, U) {
   const { h, api, S, ic, btn, me, fill } = T;
@@ -30,8 +34,12 @@ export function installInvest(T, hooks, V, U) {
   const seg = (items, cur, on) => h('div', 'op-seg', items.map(([id, l]) => h('button', { type: 'button', class: 'op-segb' + (cur === id ? ' on' : ''), onclick: () => on(id) }, l)));
 
   const sceneOf = () => T.state().inv || { title: '', intro: '' };
-  const boardsOf = () => [{ id: 'main', name: 'Principal', hid: !!sceneOf().mainHid }, ...(sceneOf().boards || []).filter((b) => b.id !== 'main' && b.id && b.name)];
+  const boardsOf = () => [{ id: 'main', name: 'Principal', hid: !!sceneOf().mainHid, bg: sceneOf().mainBg || '' }, ...(sceneOf().boards || []).filter((b) => b.id !== 'main' && b.id && b.name)];
   const bdHidden = (id) => !!boardsOf().find((b) => b.id === id)?.hid;
+  const bgOf = (id) => {
+    const v = boardsOf().find((b) => b.id === id)?.bg;
+    return typeof v === 'string' && /^[\w:.-]{1,100}$/.test(v) ? v : '';
+  };
   const all = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'pista' && T.cpOf(e) === S.cp).sort((a, b) => (a.ts || 0) - (b.ts || 0));
   const st = (e) => clean(e.cl).st;
   const bdOf = (e) => clean(e.cl).bd || 'main';
@@ -41,7 +49,31 @@ export function installInvest(T, hooks, V, U) {
   const visible = () => all().filter(seen);
   // a aba aparece para todos assim que o Mestre monta uma investigação num quadro aberto (mesmo que as pistas ainda estejam escondidas)
   hooks.investVisible = () => gm() || (!!(sceneOf().title || sceneOf().intro) && boardsOf().some((b) => !b.hid)) || all().some((e) => !bdHidden(bdOf(e)));
-  hooks.investBadge = () => (gm() ? 0 : visible().filter((e) => st(e) === 'lock' && !mine(e).length).length);
+  // "novo": o que o jogador ainda não abriu. Guardado neste aparelho, por campanha. Na primeira vez que a pessoa abre o quadro,
+  // tudo o que já estava nele conta como visto (senão um jogador que chega no meio da campanha veria tudo como novo)
+  const seenKey = () => `rpgz.invseen.${S.cp}.${me.id}`;
+  let seenCache = null, seenFor = '';
+  function seenSet(init = false) {
+    const k = seenKey();
+    if (seenCache && seenFor === k) return seenCache;
+    let arr = null;
+    try { arr = JSON.parse(localStorage.getItem(k) || 'null'); } catch { arr = null; }
+    if (!Array.isArray(arr)) {
+      if (!init) return null;
+      arr = visible().map((e) => e.id);
+      try { localStorage.setItem(k, JSON.stringify(arr.slice(-400))); } catch { /* sem armazenamento */ }
+    }
+    seenFor = k;
+    return (seenCache = new Set(arr.filter((x) => typeof x === 'string')));
+  }
+  const isNew = (e) => !gm() && !!seenSet() && !seenSet().has(e.id);
+  function markSeen(e) {
+    const set = seenSet(true);
+    if (!set || set.has(e.id)) return;
+    set.add(e.id);
+    try { localStorage.setItem(seenKey(), JSON.stringify([...set].slice(-400))); } catch { /* sem armazenamento */ }
+  }
+  hooks.investBadge = () => (gm() ? 0 : visible().filter((e) => (st(e) === 'lock' && !mine(e).length) || isNew(e)).length);
   // testes da pista (a camada extra tem as tentativas dela, marcadas à parte)
   const attempts = (e) => T.recs('rpgr').filter((r) => r.d?.clue === e.id && !r.d.layer && (r.ts || 0) > (clean(e.cl).lt || 0));
   const mine = (e) => attempts(e).filter((r) => r.uid === me.id);
@@ -120,6 +152,9 @@ export function installInvest(T, hooks, V, U) {
   // ---------------------------------------------------------- quadros da cena
   const curBd = () => (boardsOf().some((b) => b.id === S.invBd) ? S.invBd : 'main');
   const saveBoards = (boards) => { T.putState({ inv: { ...sceneOf(), boards } }); T.renderTab(); };
+  const setBg = (bd, id) => {
+    if (bd === 'main') { T.putState({ inv: { ...sceneOf(), mainBg: id } }); T.renderTab(); } else saveBoards((sceneOf().boards || []).map((b) => (b.id === bd ? { ...b, bg: id } : b)));
+  };
 
   // ---------------------------------------------------------- salvar, revelar, trancar
   const put = (e, patch, clPatch = {}) => {
@@ -212,14 +247,16 @@ export function installInvest(T, hooks, V, U) {
             fld('DT', h('input', { class: 'rt-in', type: 'number', min: 1, max: 99, value: v.lay.df, oninput: (ev) => (v.lay.df = O.clamp(+ev.target.value || 12, 1, 99)) })))),
         others.length ? h('div', 'op-fld', h('span', null, 'Ligada a (fio vermelho no quadro)'),
           h('div', 'op-chips', others.map((x) => h('button', { type: 'button', class: 'op-chip' + (v.lk.has(x.id) ? ' on' : ''), onclick: () => { if (v.lk.has(x.id)) { v.lk.delete(x.id); delete v.lkx[x.id]; } else if (v.lk.size < 8) v.lk.add(x.id); draw(); } }, x.title)))) : null,
-        v.lk.size ? h('div', 'op-fld', h('span', null, 'Fios: rótulo e cor (opcional)'),
+        v.lk.size ? h('div', 'op-fld', h('span', null, 'Fios: rótulo, cor, espessura e seta (opcional)'),
           [...v.lk].map((id) => {
             const o = all().find((x) => x.id === id);
             const lx = v.lkx[id] || {};
             return h('div', 'op-linkrow',
               h('b', null, o?.title || 'Pista'),
               h('input', { class: 'rt-in', maxLength: 20, placeholder: 'rótulo, ex.: suspeita', value: lx.l || '', oninput: (ev) => (v.lkx[id] = { ...(v.lkx[id] || {}), l: ev.target.value }) }),
-              h('div', 'op-chips', LINE_COLORS.map(([c, n]) => h('button', { type: 'button', class: 'op-chip' + (lx.c === c ? ' on' : ''), title: n, onclick: () => { v.lkx[id] = { ...(v.lkx[id] || {}), c: lx.c === c ? '' : c }; draw(); } }, h('i', { class: 'op-swatch', style: { background: c } })))));
+              h('div', 'op-chips', LINE_COLORS.map(([c, n]) => h('button', { type: 'button', class: 'op-chip' + (lx.c === c ? ' on' : ''), title: n, onclick: () => { v.lkx[id] = { ...(v.lkx[id] || {}), c: lx.c === c ? '' : c }; draw(); } }, h('i', { class: 'op-swatch', style: { background: c } })))),
+              h('div', 'op-chips', [[1, 'Fino'], [0, 'Normal'], [3, 'Grosso']].map(([w, n]) => h('button', { type: 'button', class: 'op-chip' + ((lx.w || 0) === w ? ' on' : ''), title: 'Espessura do fio', onclick: () => { v.lkx[id] = { ...(v.lkx[id] || {}), w }; draw(); } }, n)),
+                h('button', { type: 'button', class: 'op-chip' + (lx.a ? ' on' : ''), title: 'Põe uma seta no fio, apontando para a pista ligada', onclick: () => { v.lkx[id] = { ...(v.lkx[id] || {}), a: lx.a ? 0 : 1 }; draw(); } }, ic('arrow-right'), 'Seta')));
           })) : null,
         h('small', 'op-note', 'Escondido é só na tela dos jogadores: o RPGzitos não tem servidor, então os dados passam entre os apps.')),
       h('div', 'op-hbfoot',
@@ -278,8 +315,46 @@ export function installInvest(T, hooks, V, U) {
   // ---------------------------------------------------------- o cartão
   const notesOf = (e) => shownPn().filter((p) => p.n[e.id]).map((p) => [p.uid, p.n[e.id]]);
   const pinColor = (e) => ({ hid: '#555', lock: '#c99a12', rev: '#b5121b' }[st(e)]);
+  // nota solta (post-it) do Mestre: só texto e cor, sem teste; os jogadores a veem quando ela está visível
+  function noteEdit(e) {
+    const cl0 = clean(e?.cl);
+    const v = { text: e?.text || '', cor: cl0.f?.cor || NOTE_COLORS[0][0], show: e ? cl0.st === 'rev' : true };
+    const box = h('div', 'op-hbform');
+    const m = T.modal(e ? 'Editar nota' : 'Nova nota', box);
+    const draw = () => fill(box, h('div', 'op-hbscroll',
+      h('label', 'op-fld', h('span', null, 'Texto da nota'), h('textarea', { class: 'rt-in', rows: 4, maxLength: 240, placeholder: 'Ex.: Ninguém entrou pela porta da frente.', oninput: (ev) => (v.text = ev.target.value) }, v.text)),
+      h('div', 'op-fld', h('span', null, 'Cor'), h('div', 'op-chips', NOTE_COLORS.map(([k, c]) => h('button', { type: 'button', class: 'op-chip' + (v.cor === k ? ' on' : ''), title: k, onclick: () => { v.cor = k; draw(); } }, h('i', { class: 'op-swatch', style: { background: c } }))))),
+      h('div', 'op-fld', h('span', null, 'Quem vê'), seg([['rev', 'Os jogadores veem'], ['hid', 'Só eu (rascunho)']], v.show ? 'rev' : 'hid', (id) => { v.show = id === 'rev'; draw(); })),
+      h('div', 'op-hbfoot',
+        e && btn('rt-btn ghost danger', 'trash-2', 'Apagar', async () => { if (await window.askConfirm('Apagar esta nota?', { ok: 'Apagar', danger: true })) { m.close(); api.put({ k: 'rpgd', id: e.id, del: true }); T.renderTab(); } }),
+        h('span', 'grow'), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close()),
+        btn('rt-btn primary', 'check', 'Salvar', () => {
+          const text = v.text.trim().slice(0, 240);
+          if (!text) return api.toast('Escreva o texto da nota');
+          const cl = clean({ st: v.show ? 'rev' : 'hid', cat: NOTE, f: { cor: v.cor }, bd: e ? cl0.bd || curBd() : curBd(), x: cl0.x, y: cl0.y });
+          api.put({ k: 'rpgd', id: e?.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'pista', n: 0, title: text.slice(0, 40), text, rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl });
+          m.close();
+          T.renderTab();
+        }))));
+    draw();
+    box.querySelector('textarea')?.focus();
+  }
+  function noteCard(e, cl) {
+    const rot = ((hash(e.id) % 70) - 35) / 10;
+    const el = h('article', { class: `op-clue op-note ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--nc': noteColor(cl) } },
+      h('i', 'op-tape'),
+      isNew(e) && h('span', 'op-clue-new', 'Novo'),
+      h('p', 'op-note-x', e.text || e.title),
+      gm() && h('div', 'op-clue-act',
+        cl.st === 'hid' ? h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê') : null,
+        btn('rt-chip', cl.st === 'rev' ? 'eye-off' : 'eye', cl.st === 'rev' ? 'Esconder' : 'Mostrar', () => put(e, {}, { st: cl.st === 'rev' ? 'hid' : 'rev' }), 'Mostra ou esconde esta nota dos jogadores'),
+        btn('rt-chip', 'pencil', null, () => noteEdit(e), 'Editar a nota')));
+    el.addEventListener('click', () => { if (!gm() && isNew(e)) { markSeen(e); el.classList.remove('isnew'); el.querySelector('.op-clue-new')?.remove(); } });
+    return el;
+  }
   function card(e) {
     const cl = clean(e.cl);
+    if (cl.cat === NOTE) return noteCard(e, cl);
     const rot = ((hash(e.id) % 70) - 35) / 10; // -3.5 a 3.5 graus
     const sk = O.SK_BY[cl.sk];
     const locked = cl.st === 'lock';
@@ -290,9 +365,9 @@ export function installInvest(T, hooks, V, U) {
     const metas = [];
     if (gm() && locked) metas.push(`${sk?.n || 'Sem perícia'} · DT ${cl.df}${cl.hide ? ' (escondida dos jogadores)' : ''}${attempts(e).length ? ` · ${attempts(e).length} tentativa(s)` : ''}`);
     if (gm() && lay) metas.push(`Camada: ${laySk?.n || '—'} DT ${lay.df}${layerAtt(e).length ? ` · ${layerAtt(e).length} tentativa(s)` : ''}${open ? ' · aberta' : ''}`);
-    const tags = [cl.cat && h('span', 'op-clue-cat', cl.cat), gm() && cl.st === 'hid' && h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê'), gm() && locked && h('span', 'op-clue-stamp lock', ic('lock'), 'Trancada')].filter(Boolean);
+    const tags = [cl.cat && h('span', 'op-clue-cat', cl.cat), isNew(e) && h('span', 'op-clue-new', 'Novo'), gm() && cl.st === 'hid' && h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê'), gm() && locked && h('span', 'op-clue-stamp lock', ic('lock'), 'Trancada')].filter(Boolean);
     const fields = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), cl.f[k]));
-    const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
+    const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
       h('i', 'op-pin'),
       tags.length ? h('div', 'op-clue-tags', tags) : null,
       locked && !gm()
@@ -324,6 +399,8 @@ export function installInvest(T, hooks, V, U) {
       if (a) linkBox(a, e);
     }, true);
     if (S.invLink === e.id) el.classList.add('linksrc');
+    // abrir ou investigar um cartão tira o selo "novo" (o quadro não se redesenha: só some o selo)
+    el.addEventListener('click', () => { if (isNew(e) && !el.closest('.op-board')?.dataset.moved) { markSeen(e); el.classList.remove('isnew'); el.querySelector('.op-clue-new')?.remove(); } });
     if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved && !panned()) T.showHandout?.(e.id); });
     return el;
   }
@@ -348,14 +425,31 @@ export function installInvest(T, hooks, V, U) {
         if (!a || !b || done.has(key)) continue;
         done.add(key);
         // o rótulo e a cor vêm de quem desenhou o fio (ou do outro lado, se só ele tiver)
-        const lx = byId.get(e.id)?.lkx?.[to] || byId.get(to)?.lkx?.[e.id] || {};
+        const own = byId.get(e.id)?.lkx?.[to];
+        const lx = own || byId.get(to)?.lkx?.[e.id] || {};
         const col = lx.c || '#c01822';
+        const sw = lx.w === 1 ? 1.4 : lx.w === 3 ? 4.4 : 2.4;
         const sag = 18 + Math.min(40, Math.hypot(a[0] - b[0], a[1] - b[1]) / 8);
         const cy = Math.max(a[1], b[1]) + sag;
         const p = document.createElementNS(NS, 'path');
         p.setAttribute('d', `M${a[0]},${a[1]} Q${(a[0] + b[0]) / 2},${cy} ${b[0]},${b[1]}`);
         p.style.stroke = col;
+        p.style.strokeWidth = sw + 'px';
         svg.append(p);
+        if (lx.a) {
+          // seta no meio do fio (o fim fica escondido sob o alfinete do cartão), apontando de quem desenhou o fio para a outra pista
+          const cx = (a[0] + b[0]) / 2, t = 0.6;
+          const px = (1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * cx + t * t * b[0], py = (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * cy + t * t * b[1];
+          let tx = 2 * (1 - t) * (cx - a[0]) + 2 * t * (b[0] - cx), ty = 2 * (1 - t) * (cy - a[1]) + 2 * t * (b[1] - cy);
+          if (!own) { tx = -tx; ty = -ty; }
+          const L = Math.hypot(tx, ty) || 1;
+          const ux = tx / L, uy = ty / L, nx = -uy, ny = ux, z = 10 + sw * 2.2;
+          const ah = document.createElementNS(NS, 'polygon');
+          ah.setAttribute('points', `${px + ux * z},${py + uy * z} ${px - ux * z * 0.6 + nx * z * 0.7},${py - uy * z * 0.6 + ny * z * 0.7} ${px - ux * z * 0.6 - nx * z * 0.7},${py - uy * z * 0.6 - ny * z * 0.7}`);
+          ah.setAttribute('class', 'op-arrow');
+          ah.style.fill = col;
+          svg.append(ah);
+        }
         if (lx.l) {
           const t = document.createElementNS(NS, 'text');
           t.setAttribute('x', (a[0] + b[0]) / 2);
@@ -406,7 +500,8 @@ export function installInvest(T, hooks, V, U) {
   function layout(world, list) {
     world.querySelectorAll('.op-grp').forEach((n) => n.remove());
     const cards = [...world.querySelectorAll('.op-clue')];
-    if (!cards.length) { world.style.height = '0px'; return; }
+    const bgh = world.querySelector('.op-bgwrap')?.offsetHeight || 0;
+    if (!cards.length) { world.style.height = bgh + 'px'; return; }
     const pad = 24, gap = 24, W = WORLD_W;
     const cl = new Map(list.map((e) => [e.id, clean(e.cl)]));
     const cw = cards[0].offsetWidth;
@@ -437,7 +532,7 @@ export function installInvest(T, hooks, V, U) {
       colY[k] += c.offsetHeight + gap + 6;
     }
     // sobra de espaço embaixo para o Mestre ter onde soltar cartões novos
-    world.style.height = Math.max(900, end + 320) + 'px';
+    world.style.height = Math.max(900, end + 320, bgh) + 'px';
     frames(world, list);
   }
   // grupo: faixa tracejada com o nome, em volta dos cartões do mesmo grupo
@@ -459,6 +554,25 @@ export function installInvest(T, hooks, V, U) {
       if (gm()) enableGroupDrag(label, fr, els, world, list);
     }
   }
+  // desfazer (Ctrl+Z): guarda os lugares de antes de cada mudança de posição, por quadro (só até fechar o app)
+  const undoList = () => (S.invUndo ||= []);
+  const undoCount = (bd) => undoList().filter((u) => u.cp === S.cp && u.bd === bd).length;
+  function pushUndo(bd, items) {
+    if (!items.length) return;
+    undoList().push({ cp: S.cp, bd, items });
+    if (undoList().length > 40) undoList().shift();
+  }
+  function undo(bd) {
+    const L = undoList();
+    const idx = L.map((u, k) => (u.cp === S.cp && u.bd === bd ? k : -1)).filter((k) => k >= 0).pop();
+    if (idx == null) return api.toast('Nada para desfazer neste quadro');
+    const [u] = L.splice(idx, 1);
+    for (const [id, x, y] of u.items) {
+      const e = all().find((q) => q.id === id);
+      if (e) put(e, {}, { x, y });
+    }
+    api.toast('Movimento desfeito');
+  }
   // guarda o lugar dos cartões: os que ainda estavam sem lugar (auto) e os indicados em "els"
   function savePlaces(world, list, els = []) {
     const free = Math.max(1, WORLD_W - (world.querySelector('.op-clue')?.offsetWidth || 0));
@@ -470,6 +584,7 @@ export function installInvest(T, hooks, V, U) {
       if (c.dataset.auto !== '1' && !extra.has(c)) return;
       ups.push([e, { x: clamp(c.offsetLeft / free, 0, 1), y: clamp(c.offsetTop, 0, 6000) }]);
     });
+    pushUndo(world.dataset.bd, ups.map(([e]) => { const c = clean(e.cl); return [e.id, c.x, c.y]; }));
     ups.forEach(([e, p]) => put(e, {}, p));
   }
   // a vista atual do quadro (por quadro): onde está e quanto de zoom. "auto" = ainda enquadra sozinho
@@ -514,7 +629,7 @@ export function installInvest(T, hooks, V, U) {
   // ---------------------------------------------------------- mover e dar zoom (igual ao mapa da mesa)
   // Fundo arrastado move o quadro; roda do mouse ou pinça dá zoom; o Mestre arrasta os cartões
   // (no celular, segura um instante). Devolve { apply, fit, zoomAt } para os botões e para o redesenho.
-  function bindView(vp, world, view, list, redraw) {
+  function bindView(vp, world, view, list, redraw, onApply) {
     const label = vp.querySelector('.op-zoombar em');
     const apply = () => {
       const r = vp.getBoundingClientRect();
@@ -523,14 +638,16 @@ export function installInvest(T, hooks, V, U) {
       view.y = clamp(view.y, 100 - world.offsetHeight * view.z, Math.max(100 - world.offsetHeight * view.z, r.height - 100));
       world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
       if (label) label.textContent = Math.round(view.z * 100) + '%';
+      onApply?.();
     };
     const fit = () => {
       const r = vp.getBoundingClientRect();
       const cs = [...world.querySelectorAll('.op-clue')];
+      const bgw = world.querySelector('.op-bgwrap');
       if (!r.width) return;
-      if (!cs.length) { Object.assign(view, { z: 1, x: 0, y: 0 }); return apply(); }
-      // inclui as faixas de grupo (o nome fica acima do primeiro cartão)
-      const bx = [...cs, ...world.querySelectorAll('.op-grp')];
+      if (!cs.length && !bgw?.offsetHeight) { Object.assign(view, { z: 1, x: 0, y: 0 }); return apply(); }
+      // inclui as faixas de grupo (o nome fica acima do primeiro cartão) e a imagem de fundo, se houver
+      const bx = [...cs, ...world.querySelectorAll('.op-grp'), ...(bgw?.offsetHeight ? [bgw] : [])];
       const L = Math.min(...bx.map((c) => c.offsetLeft)), T0 = Math.min(...bx.map((c) => c.offsetTop - (c.classList.contains('op-grp') ? 14 : 0)));
       const R = Math.max(...bx.map((c) => c.offsetLeft + c.offsetWidth)), B = Math.max(...bx.map((c) => c.offsetTop + c.offsetHeight));
       const m = 30;
@@ -628,7 +745,7 @@ export function installInvest(T, hooks, V, U) {
       }
     }
     vp.addEventListener('pointerdown', (ev) => {
-      if (ev.button > 0 || ev.target.closest('button, input, textarea, select, a, .op-zoombar, .op-grp-t')) return;
+      if (ev.button > 0 || ev.target.closest('button, input, textarea, select, a, .op-zoombar, .op-grp-t, .op-mini')) return;
       ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (ptrs.size === 1) {
         window.addEventListener('pointermove', move, { passive: false });
@@ -663,22 +780,44 @@ export function installInvest(T, hooks, V, U) {
     const count = (b) => allList.filter((e) => bdOf(e) === b.id).length;
     const list = allList.filter((e) => bdOf(e) === bd);
     const view = viewOf(bd);
-    const world = h('div', { class: 'op-world', 'data-bd': bd }, list.map(card));
+    if (!gm()) seenSet(true); // primeira vez neste aparelho: o que já está no quadro não é novidade
+    const bg = bgOf(bd);
+    const world = h('div', { class: 'op-world' + (bg ? ' bgd' : ''), 'data-bd': bd }, bg ? h('div', 'op-bgwrap', V.fileImg(bg, api.gm(), 'op-bg', '')) : null, list.map(card));
     const emptyMsg = gm()
       ? ['Nenhuma pista neste quadro', 'Crie cartões de pista: oculta, trancada (pede um teste) ou já revelada. Os revelados vão para o Diário.']
       : !open.length ? ['O Mestre ainda não abriu nenhum quadro', 'Quando ele abrir, os cartões aparecem aqui.']
       : ['Nenhuma pista à vista neste quadro por enquanto', 'Quando o Mestre mostrar ou trancar uma pista aqui, o cartão aparece. Os outros quadros continuam nas abas acima.'];
-    const board = h('div', 'op-board',
+    let miniBtn;
+    const mini = h('div', { class: 'op-mini', hidden: S.invMini === false }, h('div', 'op-mini-v'));
+    const board = h('div', { class: 'op-board', tabindex: 0 },
       world,
-      list.length ? null : h('div', 'op-board-empty', ic('search'), h('b', null, emptyMsg[0]), h('span', null, emptyMsg[1])),
+      list.length || bg ? null : h('div', 'op-board-empty', ic('search'), h('b', null, emptyMsg[0]), h('span', null, emptyMsg[1])),
+      mini,
       h('div', 'op-zoombar',
+        (miniBtn = btn('rt-ib' + (S.invMini === false ? '' : ' on'), 'map', null, () => { S.invMini = S.invMini === false; miniBtn.classList.toggle('on', S.invMini !== false); drawMini(); }, 'Mostrar ou esconder o minimapa')),
         btn('rt-ib', 'plus', null, () => ctl.zoomAt(1.2), 'Aproximar'),
         btn('rt-ib', 'minus', null, () => ctl.zoomAt(1 / 1.2), 'Afastar'),
         h('em', null, '100%'),
         btn('rt-ib', 'maximize', null, () => { view.auto = true; ctl.fit(); }, 'Ver o quadro inteiro')));
-    const redraw = () => { layout(world, list); strings(world, list); if (view.auto) ctl.fit(); else ctl.apply(); };
+    // chamado pelo Mestre ("Chamar todos ao quadro"): leva a mesma região e zoom
+    const applyFocus = () => {
+      const f = S.invFocus;
+      if (!f || f.bd !== bd) return false;
+      const r = board.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      S.invFocus = null;
+      view.z = clamp(Math.min(r.width / f.w, r.height / f.h), ZMIN, ZMAX);
+      view.x = r.width / 2 - f.cx * view.z;
+      view.y = r.height / 2 - f.cy * view.z;
+      view.auto = false;
+      ctl.apply();
+      return true;
+    };
+    const redraw = () => { layout(world, list); strings(world, list); applyFilter(); if (applyFocus()) return drawMini(); if (view.auto) ctl.fit(); else ctl.apply(); drawMini(); };
     const boardRow = (gm() || open.length > 1) && h('div', 'op-boards',
       open.map((b) => h('button', { type: 'button', class: 'op-bd' + (b.id === bd ? ' on' : '') + (gm() && b.hid ? ' hid' : ''), title: gm() && b.hid ? 'Os jogadores não veem este quadro' : '', onclick: () => { S.invBd = b.id; T.renderTab(); } }, gm() && b.hid ? ic('eye-off') : null, b.name, h('em', null, String(count(b))))),
+      gm() && btn('rt-chip', 'image', bg ? 'Trocar fundo' : 'Fundo', () => T.pickImage((id) => setBg(bd, id), 6), 'Imagem de fundo deste quadro, no lugar da cortiça (mapa, planta, foto)'),
+      gm() && bg && btn('rt-chip', 'x', null, () => setBg(bd, ''), 'Tirar a imagem de fundo'),
       gm() && btn('rt-chip', 'plus', 'Novo quadro', () => askName('Novo quadro', '', (name) => {
         const id = Math.random().toString(36).slice(2, 8);
         S.invBd = id;
@@ -703,13 +842,17 @@ export function installInvest(T, hooks, V, U) {
           : [h('b', 'op-inv-title ro', sc.title || 'Investigação'), sc.intro ? h('p', 'op-inv-intro ro', sc.intro) : null]),
       h('div', 'op-inv-btns',
         gm() && btn('rt-btn primary', 'plus', 'Nova pista', () => edit(null)),
+        gm() && btn('rt-btn ghost', 'sticky-note', 'Nova nota', () => noteEdit(null), 'Post-it solto no quadro (texto curto e cor), para os jogadores ou só para você'),
+        gm() && (() => { const n = undoCount(bd); const b = btn('rt-btn ghost', 'corner-up-left', n ? `Desfazer (${n})` : 'Desfazer', () => undo(bd), 'Desfaz o último movimento de cartões neste quadro (Ctrl+Z)'); b.disabled = !n; return b; })(),
+        !gm() && allList.some(isNew) && btn('rt-btn ghost', 'check', 'Marcar tudo como visto', () => { allList.forEach(markSeen); T.renderTab(); }, 'Tira o selo "Novo" de todos os cartões'),
         gm() && btn('rt-btn ghost', 'refresh', 'Arrumar quadro', async () => {
           if (!list.length || !(await window.askConfirm('Arrumar todos os cartões deste quadro em colunas? Os lugares que você escolheu serão refeitos.', { ok: 'Arrumar' }))) return;
+          pushUndo(bd, list.map((e) => { const c = clean(e.cl); return [e.id, c.x, c.y]; }));
           list.forEach((e) => put(e, {}, { x: -1, y: -1 }));
           view.auto = true;
           T.renderTab();
         }, 'Põe os cartões deste quadro em ordem, em colunas'),
-        gm() && btn('rt-btn ghost', 'screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); api.send({ t: 'goto', tab: 'invest', bd }); api.toast('Todos foram levados a este quadro'); }, 'Abre este quadro na tela dos jogadores'),
+        gm() && btn('rt-btn ghost', 'screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); const r = board.getBoundingClientRect(); api.send({ t: 'goto', tab: 'invest', bd, v: r.width ? { cx: Math.round((r.width / 2 - view.x) / view.z), cy: Math.round((r.height / 2 - view.y) / view.z), w: Math.round(r.width / view.z), h: Math.round(r.height / view.z) } : undefined }); api.toast('Todos foram levados a este quadro, na mesma região e zoom'); }, 'Abre este quadro na tela dos jogadores, mostrando a mesma região que você está vendo'),
         gm() && pnRecs().length ? h('select', { class: 'rt-sel op-peek', title: 'Ver as anotações e os fios que os jogadores fizeram', onchange: (ev) => { S.invPeek = ev.target.value; T.renderTab(); } },
           h('option', { value: '' }, 'Anotações dos jogadores: não mostrar'), h('option', { value: '*', selected: S.invPeek === '*' }, 'Anotações de todos'),
           pnRecs().map((r) => h('option', { value: r.uid, selected: S.invPeek === r.uid }, `Anotações de ${T.userName(r.uid)}`))) : null,
@@ -720,10 +863,96 @@ export function installInvest(T, hooks, V, U) {
     if (S.invLink && !list.some((e) => e.id === S.invLink)) S.invLink = '';
     const linking = !gm() && S.invLink ? h('div', 'op-linkbar', ic('link'), h('span', null, `Escolha outra pista para ligar a "${titleFor(all().find((x) => x.id === S.invLink))}"`), btn('rt-chip', 'x', 'Cancelar', () => { S.invLink = ''; T.renderTab(); })) : null;
     if (linking) board.classList.add('linking');
-    fill(body, h('div', 'op-invest', head, boardRow, linking, board));
-    const ctl = bindView(board, world, view, list, () => { layout(world, list); strings(world, list); });
+    // busca e filtro: o que não combina fica apagado (os cartões não mudam de lugar)
+    const F = () => (S.invF ||= { q: '', cat: '', st: '' });
+    const searchText = (e) => {
+      const cl = clean(e.cl);
+      if (!gm() && cl.st === 'lock') return `pista trancada ${cl.cat}`;
+      return [e.title, e.text, cl.cat, cl.gp, ...Object.values(cl.f || {})].join(' ');
+    };
+    const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const matches = (e) => {
+      const f = F(), cl = clean(e.cl);
+      if (f.cat && cl.cat !== f.cat) return false;
+      if (f.st && cl.st !== f.st) return false;
+      const q = norm(f.q).trim();
+      return !q || norm(searchText(e)).includes(q);
+    };
+    const countEl = h('span', 'op-filter-n');
+    function applyFilter() {
+      const f = F();
+      const on = !!(f.q.trim() || f.cat || f.st);
+      world.classList.toggle('filtering', on);
+      const by = new Map(list.map((e) => [e.id, e]));
+      let n = 0;
+      world.querySelectorAll('.op-clue').forEach((c) => {
+        const e = by.get(c.dataset.id);
+        const ok = !e || matches(e);
+        c.classList.toggle('dim', on && !ok);
+        if (on && ok) n++;
+      });
+      countEl.textContent = on ? `${n} de ${list.length}` : '';
+    }
+    const filterRow = allList.length ? h('div', 'op-filter',
+      ic('search'),
+      h('input', { class: 'rt-in', type: 'search', placeholder: 'Buscar pista, pessoa, lugar…', value: F().q, maxLength: 60, oninput: (ev) => { F().q = ev.target.value; applyFilter(); drawMini(); } }),
+      h('select', { class: 'rt-sel', title: 'Filtrar pelo tipo', onchange: (ev) => { F().cat = ev.target.value; applyFilter(); drawMini(); } },
+        h('option', { value: '' }, 'Todos os tipos'), [...CATS, NOTE].map((c) => h('option', { value: c, selected: F().cat === c }, c))),
+      gm() && h('select', { class: 'rt-sel', title: 'Filtrar pelo estado', onchange: (ev) => { F().st = ev.target.value; applyFilter(); drawMini(); } },
+        [['', 'Todos os estados'], ['hid', 'Ocultas'], ['lock', 'Trancadas'], ['rev', 'Reveladas']].map(([k, n]) => h('option', { value: k, selected: F().st === k }, n))),
+      countEl,
+      (F().q || F().cat || F().st) && btn('rt-chip', 'x', 'Limpar', () => { S.invF = { q: '', cat: '', st: '' }; T.renderTab(); }, 'Tirar a busca e os filtros')) : null;
+
+    // minimapa: o quadro todo em miniatura, com o retângulo do que está na tela; clicar ou arrastar leva a vista até lá
+    const mm = { sc: 150 / WORLD_W };
+    function miniRect() {
+      const v = mini.querySelector('.op-mini-v');
+      const r = board.getBoundingClientRect();
+      if (!v || !r.width) return;
+      Object.assign(v.style, { left: (-view.x / view.z) * mm.sc + 'px', top: (-view.y / view.z) * mm.sc + 'px', width: (r.width / view.z) * mm.sc + 'px', height: (r.height / view.z) * mm.sc + 'px' });
+    }
+    function drawMini() {
+      mini.hidden = S.invMini === false || (!list.length && !bg);
+      if (mini.hidden) return;
+      const wh = Math.max(world.offsetHeight, 200);
+      mm.sc = Math.min(150 / WORLD_W, 100 / wh);
+      Object.assign(mini.style, { width: WORLD_W * mm.sc + 'px', height: wh * mm.sc + 'px' });
+      mini.querySelectorAll('.op-mini-c').forEach((n) => n.remove());
+      const v = mini.querySelector('.op-mini-v');
+      world.querySelectorAll('.op-clue').forEach((c) => {
+        const d = h('i', { class: 'op-mini-c ' + (c.classList.contains('lock') ? 'lock' : c.classList.contains('hid') ? 'hid' : 'rev') + (c.classList.contains('dim') ? ' dim' : '') });
+        Object.assign(d.style, { left: c.offsetLeft * mm.sc + 'px', top: c.offsetTop * mm.sc + 'px', width: Math.max(3, c.offsetWidth * mm.sc) + 'px', height: Math.max(3, c.offsetHeight * mm.sc) + 'px' });
+        mini.insertBefore(d, v);
+      });
+      miniRect();
+    }
+    mini.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      mini.setPointerCapture(ev.pointerId);
+      const go = (e2) => {
+        const rr = mini.getBoundingClientRect(), br = board.getBoundingClientRect();
+        view.x = br.width / 2 - ((e2.clientX - rr.left) / mm.sc) * view.z;
+        view.y = br.height / 2 - ((e2.clientY - rr.top) / mm.sc) * view.z;
+        view.auto = false;
+        ctl.apply();
+      };
+      go(ev);
+      const up = () => { mini.removeEventListener('pointermove', go); mini.removeEventListener('pointerup', up); mini.removeEventListener('pointercancel', up); };
+      mini.addEventListener('pointermove', go);
+      mini.addEventListener('pointerup', up);
+      mini.addEventListener('pointercancel', up);
+    });
+    // Ctrl+Z desfaz o último movimento de cartões (o Mestre, com o foco no quadro)
+    board.addEventListener('pointerdown', () => board.focus({ preventScroll: true }));
+    board.addEventListener('keydown', (ev) => {
+      if (gm() && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(bd); }
+    });
+
+    fill(body, h('div', 'op-invest', head, boardRow, filterRow, linking, board));
+    const ctl = bindView(board, world, view, list, () => { layout(world, list); strings(world, list); applyFilter(); drawMini(); }, miniRect);
     redraw();
-    new ResizeObserver(() => { if (view.auto) ctl.fit(); else ctl.apply(); }).observe(board);
+    new ResizeObserver(() => { if (applyFocus()) return drawMini(); if (view.auto) ctl.fit(); else ctl.apply(); drawMini(); }).observe(board);
     world.querySelectorAll('img').forEach((i) => i.addEventListener('load', redraw));
     setTimeout(redraw, 400);
   };

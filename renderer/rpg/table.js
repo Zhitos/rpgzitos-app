@@ -147,6 +147,7 @@ function mount(root, api) {
   T.canSeeScene = (id, uid) => T.isOpen(id) && (!T.sceneTo(id).length || T.sceneTo(id).includes(uid));
   T.visibleScenes = (uid) => ['main', ...T.scenes().map((x) => x.id)].filter((id) => T.canSeeScene(id, uid));
   T.scId = () => {
+    if (S.ov) return S.ov; // desenhando um painel que não é o ativo: tudo (mapa, névoa, tokens) lê a cena dele
     if (!S.cp) return 'main';
     if (T.isGm()) return S.gmSc && scOk(S.gmSc) ? S.gmSc : T.activeId();
     const vis = T.visibleScenes(me.id);
@@ -753,26 +754,239 @@ function mount(root, api) {
 
   // ------------------------------------------------------------ aba Mesa
   let M = null; // nós da mesa (mapa, tokens, log, painel)
+  // ---- painéis: a mesa mostra mais de uma cena ao mesmo tempo (até 4), cada painel com seu zoom e seu arraste.
+  // Um painel é o ATIVO: mostra a cena do T.scId() e recebe as ferramentas e os menus. Os outros são desenhados com a cena trocada
+  // à força (S.ov), pelo mesmo código do mapa; clicar neles ativa o painel. Só vale no aparelho de quem montou a tela.
+  const PK = ['box', 'wrap', 'map', 'grid', 'bg', 'layer', 'ruler', 'fog', 'mist', 'blk', 'blkEls', 'dark', 'toks', 'dims', 'imgId', 'scene', 'slot'];
+  const MAXP = 4;
+  function mkPaneNodes() {
+    const n = { toks: new Map(), blkEls: new Map(), dims: '', imgId: '', scene: '' };
+    n.map = h('div', 'rt-map');
+    n.grid = h('div', 'rt-grid');
+    n.bg = h('img', { class: 'rt-mapimg', draggable: false, hidden: true });
+    n.layer = h('div', 'rt-layer');
+    n.ruler = h('div', { class: 'rt-ruler', hidden: true });
+    n.fog = h('canvas', { class: 'rt-fog', hidden: true });
+    n.mist = h('div', { class: 'rt-mist', hidden: true }, h('i', 'rt-mist-a'), h('i', 'rt-mist-b'));
+    n.blk = h('div', { class: 'rt-blk' }); // paredes e objetos: ficam sob a névoa (somem onde ela cobre) e sob os tokens
+    n.dark = h('canvas', { class: 'rt-dark', hidden: true }); // escuridão: por cima de tudo, para escurecer também os tokens
+    n.map.append(n.bg, n.grid, n.mist, n.blk, n.fog, n.layer, n.dark, n.ruler);
+    n.wrap = h('div', { class: 'rt-mapwrap', oncontextmenu: (e) => e.preventDefault() }, n.map);
+    n.box = h('div', 'rt-mapbox', n.wrap);
+    return n;
+  }
+  const activeSlot = () => S.slots[S.slotAct];
+  // o painel ativo vive em M e em S.view; os outros guardam os nós e o zoom neles mesmos (sl.n, sl.view)
+  function loadPane(sl) {
+    for (const k of PK) M[k] = sl.n[k];
+    M.slot = sl;
+    S.view = sl.view;
+  }
+  function savePane(sl) {
+    for (const k of PK) if (k !== 'slot') sl.n[k] = M[k];
+    sl.view = S.view;
+  }
+  // roda fn com M, o zoom e a cena trocados para os do painel (sem mexer no painel ativo)
+  function withPane(sl, fn) {
+    const keep = {};
+    for (const k of PK) keep[k] = M[k];
+    const kv = S.view, ko = S.ov;
+    loadPane(sl);
+    S.ov = sl.sc;
+    T.fogDirty();
+    try {
+      return fn();
+    } finally {
+      savePane(sl);
+      for (const k of PK) M[k] = keep[k];
+      S.view = kv;
+      S.ov = ko;
+      T.fogDirty();
+    }
+  }
+  const runIn = (sl, fn) => (!sl || sl === activeSlot() ? fn() : withPane(sl, fn));
+  function fitSoon() {
+    const sl = M.slot;
+    requestAnimationFrame(() => M && runIn(sl, fitMap));
+  }
+  // cenas que este painel pode mostrar: o Mestre vê todas (as fechadas também), o jogador só as abertas para ele
+  const paneScenes = () => (T.isGm() ? ['main', ...T.scenes().map((x) => x.id)] : T.visibleScenes(me.id));
+  const paneOk = (id) => (T.isGm() ? scOk(id) : T.canSeeScene(id, me.id));
+  const paneName = (id) => (T.isGm() ? T.sceneLabel(id) : T.sceneNameOf(id));
+  function paneHead(sl) {
+    const sig = paneScenes().map((id) => id + paneName(id)).join('|') + '#' + sl.sc;
+    if (sl.hsig === sig) return;
+    sl.hsig = sig;
+    const sel = h('select', { class: 'rt-sel', title: 'Cena mostrada neste painel', onchange: (e) => { sl.sc = e.target.value; sl.hsig = ''; renderPane(sl); requestAnimationFrame(() => runIn(sl, fitMap)); savePanes(); } },
+      paneScenes().map((id) => h('option', { value: id, selected: id === sl.sc }, paneName(id))));
+    sl.head.replaceChildren(ic('image'), sel, btn('rt-ib sm', 'maximize-2', null, () => activatePane(sl), 'Ativar este painel: as ferramentas e os menus passam a valer para ele'), btn('rt-ib sm', 'x', null, () => closePane(sl), 'Fechar este painel'));
+  }
+  function layoutPanes() {
+    if (!M?.stage) return;
+    const act = activeSlot();
+    for (const sl of S.slots) {
+      sl.n.box.classList.toggle('act', sl === act);
+      paneHead(sl);
+    }
+    M.stage.className = 'rt-panes n' + S.slots.length;
+    M.stage.replaceChildren(...S.slots.map((sl) => sl.n.box));
+    M.panesBtn?.classList.toggle('on', S.slots.length > 1);
+  }
+  function renderPane(sl) {
+    if (!M || sl === activeSlot()) return;
+    paneHead(sl);
+    withPane(sl, () => {
+      syncMap();
+      if (M.scene !== S.ov) {
+        M.scene = S.ov;
+        fitSoon();
+      }
+      drawFog();
+      drawMist();
+      drawBlk();
+      drawDark();
+      syncTokens();
+    });
+  }
+  function renderPanes() {
+    if (!M || !S.slots) return;
+    const act = activeSlot();
+    if (act.sc !== T.scId()) act.sc = T.scId(); // a cena do painel ativo é sempre a da mesa
+    let dropped = false;
+    for (const sl of [...S.slots]) if (sl !== act && !paneOk(sl.sc)) { S.slots.splice(S.slots.indexOf(sl), 1); dropped = true; }
+    if (dropped) {
+      S.slotAct = S.slots.indexOf(act);
+      layoutPanes();
+      savePanes();
+    }
+    for (const sl of S.slots) renderPane(sl);
+  }
+  function addPane(sc) {
+    if (!M) return;
+    if (S.slots.length >= MAXP) return api.toast(`No máximo ${MAXP} painéis`);
+    const shown = new Set(S.slots.map((x) => x.sc));
+    sc = sc || paneScenes().find((id) => !shown.has(id)) || T.scId();
+    const nd = mkPaneNodes();
+    const sl = { sc, n: nd, view: { x: 20, y: 20, z: 1 }, head: h('div', 'rt-panetag') };
+    nd.slot = sl;
+    nd.box.append(sl.head);
+    bindMap(nd.wrap);
+    bindPane(sl);
+    S.slots.push(sl);
+    layoutPanes();
+    renderPane(sl);
+    requestAnimationFrame(() => runIn(sl, fitMap));
+    savePanes();
+  }
+  function closePane(sl) {
+    if (S.slots.length < 2) return;
+    const i = S.slots.indexOf(sl);
+    if (i < 0) return;
+    if (sl === activeSlot()) {
+      // fechar o painel ativo passa a mesa para o vizinho
+      activatePane(S.slots[i === 0 ? 1 : i - 1]);
+    }
+    const j = S.slots.indexOf(sl);
+    S.slots.splice(j, 1);
+    S.slotAct = S.slots.indexOf(M.slot);
+    layoutPanes();
+    savePanes();
+  }
+  function activatePane(sl) {
+    const cur = activeSlot();
+    if (!sl || sl === cur || !M) return;
+    hideQuick();
+    savePane(cur);
+    S.slotAct = S.slots.indexOf(sl);
+    loadPane(sl);
+    // as ferramentas e os menus passam para o painel que ficou ativo
+    sl.n.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req);
+    layoutPanes();
+    if (T.isGm()) T.viewScene(sl.sc);
+    else T.pickMyScene(sl.sc);
+    renderPanes();
+    savePanes();
+  }
+  // os painéis que não são o ativo: roda e arraste do mouse mexem só neles; um clique sem arrastar ativa o painel
+  function bindPane(sl) {
+    const w = sl.n.wrap;
+    const isAct = () => activeSlot() === sl;
+    w.addEventListener('wheel', (e) => {
+      if (isAct()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      withPane(sl, () => {
+        const r = M.wrap.getBoundingClientRect();
+        zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+      });
+    }, { passive: false, capture: true });
+    w.addEventListener('dblclick', (e) => { if (!isAct()) e.stopImmediatePropagation(); }, { capture: true });
+    w.addEventListener('pointerdown', (e) => {
+      if (isAct()) return;
+      e.stopImmediatePropagation();
+      if (e.button !== 0) return;
+      const start = { x: e.clientX, y: e.clientY, vx: sl.view.x, vy: sl.view.y };
+      let moved = false;
+      w.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 4) moved = true;
+        if (moved) withPane(sl, () => { S.view.x = start.vx + ev.clientX - start.x; S.view.y = start.vy + ev.clientY - start.y; applyView(); });
+      };
+      const up = () => {
+        w.removeEventListener('pointermove', move);
+        w.removeEventListener('pointerup', up);
+        w.removeEventListener('pointercancel', up);
+        if (!moved) activatePane(sl);
+      };
+      w.addEventListener('pointermove', move);
+      w.addEventListener('pointerup', up);
+      w.addEventListener('pointercancel', up);
+    }, { capture: true });
+  }
+  // a tela montada fica guardada neste aparelho, por campanha
+  const paneKey = () => 'rpgz.panes.' + S.cp;
+  function savePanes() {
+    try {
+      if (S.slots.length < 2) localStorage.removeItem(paneKey());
+      else localStorage.setItem(paneKey(), JSON.stringify({ l: S.slots.map((x) => x.sc), a: S.slotAct }));
+    } catch { /* sem armazenamento: a tela só dura até fechar a mesa */ }
+  }
+  function restorePanes() {
+    let sv = null;
+    try { sv = JSON.parse(localStorage.getItem(paneKey()) || 'null'); } catch { sv = null; }
+    if (!sv || !Array.isArray(sv.l) || sv.l.length < 2) return;
+    const act = Number.isInteger(sv.a) && sv.a >= 0 && sv.a < sv.l.length ? sv.a : 0;
+    // o painel ativo fica na posição que tinha; os outros voltam se a cena ainda existe e este usuário pode vê-la
+    const ids = sv.l.slice(0, MAXP);
+    const first = ids.slice(0, act).filter((id) => typeof id === 'string' && paneOk(id)).length;
+    const rest = ids.filter((id, i) => i !== act && typeof id === 'string' && paneOk(id));
+    if (!rest.length) return;
+    for (const id of rest) addPane(id);
+    // o painel que era o ativo volta para a posição que tinha entre os outros
+    const a = S.slots[0];
+    S.slots.splice(0, 1);
+    S.slots.splice(Math.min(first, S.slots.length), 0, a);
+    S.slotAct = S.slots.indexOf(a);
+    layoutPanes();
+    savePanes();
+  }
   function renderMesa() {
     M = { toks: new Map() };
     S.quick = '';
     M.init = h('div', 'rt-init');
-    M.map = h('div', 'rt-map');
-    M.grid = h('div', 'rt-grid');
-    M.bg = h('img', { class: 'rt-mapimg', draggable: false, hidden: true });
-    M.layer = h('div', 'rt-layer');
-    M.ruler = h('div', { class: 'rt-ruler', hidden: true });
-    M.fog = h('canvas', { class: 'rt-fog', hidden: true });
-    M.mist = h('div', { class: 'rt-mist', hidden: true }, h('i', 'rt-mist-a'), h('i', 'rt-mist-b'));
-    M.blk = h('div', { class: 'rt-blk' }); // paredes e objetos: ficam sob a névoa (somem onde ela cobre) e sob os tokens
-    M.blkEls = new Map();
-    M.dark = h('canvas', { class: 'rt-dark', hidden: true }); // escuridão: por cima de tudo, para escurecer também os tokens
-    M.map.append(M.bg, M.grid, M.mist, M.blk, M.fog, M.layer, M.dark, M.ruler);
-    M.wrap = h('div', { class: 'rt-mapwrap', oncontextmenu: (e) => e.preventDefault() }, M.map);
+    const nd0 = mkPaneNodes();
+    Object.assign(M, nd0);
+    S.slots = [{ sc: T.scId(), n: nd0, view: S.view }];
+    S.slotAct = 0;
+    M.slot = S.slots[0];
+    nd0.slot = M.slot;
+    M.slot.head = h('div', 'rt-panetag');
+    nd0.box.append(M.slot.head);
     M.tools = h('div', 'rt-maptools',
       btn('rt-ib', 'plus', null, () => zoomBy(1.2), 'Aproximar'),
       btn('rt-ib', 'minus', null, () => zoomBy(1 / 1.2), 'Afastar'),
       btn('rt-ib', 'maximize', null, fitMap, 'Ver o mapa inteiro'),
+      (M.panesBtn = btn('rt-ib', 'columns-2', null, () => addPane(), 'Dividir a tela: mostra outra cena ao lado, até 4 painéis (só no seu aparelho). Clique num painel para ativá-lo')),
       (M.rulerBtn = btn('rt-ib', 'ruler', null, () => { S.tool = S.tool === 'ruler' ? '' : 'ruler'; M.rulerBtn.classList.toggle('on', S.tool === 'ruler'); M.fogBtn?.classList.remove('on'); renderFogPanel(); }, 'Régua: arraste no mapa para medir em metros')),
       T.isGm() && (M.gridBtn = btn('rt-ib' + (T.map().nogrid ? '' : ' on'), 'square', null, () => T.putMap({ nogrid: !T.map().nogrid }), 'Mestre: mostrar ou esconder a grade desta cena (vale para todos que veem a cena)')),
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
@@ -787,6 +1001,7 @@ function mount(root, api) {
     M.pv = h('div', { class: 'rt-viewtag', hidden: true });
     M.hint = h('div', 'rt-maphint');
     M.req = h('div', { class: 'rt-req', hidden: true });
+    M.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req);
     M.log = h('div', 'rt-log');
     M.dice = h('form', { class: 'rt-dice', onsubmit: onDiceSubmit },
       (M.diceIn = h('input', { placeholder: T.isGm() ? '2d6+3, ou escreva uma narração' : '2d6+3, ou escreva uma mensagem', maxLength: 300 })),
@@ -798,12 +1013,13 @@ function mount(root, api) {
       h('div', 'rt-mesa',
         M.init,
         h('div', 'rt-main',
-          h('div', 'rt-mapcol', (M.box = h('div', 'rt-mapbox', M.wrap, M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req)), M.dock),
+          h('div', 'rt-mapcol', (M.stage = h('div', 'rt-panes', M.box)), M.dock),
           h('div', 'rt-side', h('div', 'rt-side-h', ic('dices'), 'Rolagens da mesa', T.isGm() && btn('rt-link', null, 'Limpar', clearLog)), M.log, M.dice),
         ),
       ),
     );
-    bindMap();
+    bindMap(M.wrap);
+    bindPane(M.slot);
     syncMap();
     renderScene();
     syncPlayerView();
@@ -819,6 +1035,8 @@ function mount(root, api) {
     renderDock();
     renderReq();
     requestAnimationFrame(() => S.fitted || (fitMap(), (S.fitted = true)));
+    layoutPanes();
+    restorePanes();
   }
   // ---- cena ativa e névoa de guerra
   function renderScene() {
@@ -828,7 +1046,7 @@ function mount(root, api) {
     const cur = T.scId();
     if (cur !== M.scene) {
       M.scene = cur;
-      requestAnimationFrame(fitMap);
+      fitSoon();
     }
     const noScene = T.noScene();
     if (M.wrap) M.wrap.style.visibility = noScene ? 'hidden' : '';
@@ -870,6 +1088,7 @@ function mount(root, api) {
     syncTokens();
     renderInit();
     renderDock();
+    renderPanes();
   };
   T.sceneNameOf = (id) => (id === 'main' ? T.state().sceneName || 'Cena inicial' : api.get(id)?.name || 'Cena');
   // jogadores escolhidos para ver a cena (vazio: todos)
@@ -924,7 +1143,7 @@ function mount(root, api) {
     if (!M?.mist) return;
     const mc = draft ? { ...T.mistCtx(), n: draft.n } : T.mistCtx();
     // Intacta não tem neblina; enquanto o Mestre pinta, ele vê uma prévia fraca de onde fica
-    const preview = mc.lvl === 0 && S.tool === 'mist' && T.isGm() && !T.viewAsPlayer();
+    const preview = !S.ov && mc.lvl === 0 && S.tool === 'mist' && T.isGm() && !T.viewAsPlayer();
     M.mist.hidden = !mc.on || (mc.lvl === 0 && !preview);
     if (M.mist.hidden) return;
     const { cols, rows } = mc;
@@ -1244,10 +1463,10 @@ function mount(root, api) {
     M.map.style.height = (m.rows || 20) * CELL + 'px';
     M.grid.style.backgroundSize = `${CELL}px ${CELL}px`;
     M.grid.classList.toggle('off', !!m.nogrid);
-    M.gridBtn?.classList.toggle('on', !m.nogrid);
+    if (!S.ov) M.gridBtn?.classList.toggle('on', !m.nogrid);
     // mudou o tamanho da grade: enquadra o mapa de novo
     const dims = (m.cols || 30) + 'x' + (m.rows || 20);
-    if (M.dims && M.dims !== dims) requestAnimationFrame(fitMap);
+    if (M.dims && M.dims !== dims) fitSoon();
     M.dims = dims;
     if (m.img && M.imgId !== m.img) {
       M.imgId = m.img;
@@ -1266,14 +1485,14 @@ function mount(root, api) {
     const r = M.wrap.getBoundingClientRect();
     return { x: (e.clientX - r.left - S.view.x) / S.view.z / CELL, y: (e.clientY - r.top - S.view.y) / S.view.z / CELL };
   };
-  function bindMap() {
-    M.wrap.addEventListener('wheel', (e) => {
+  function bindMap(wrap) {
+    wrap.addEventListener('wheel', (e) => {
       e.preventDefault();
       hideQuick();
       const r = M.wrap.getBoundingClientRect();
       zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
-    M.wrap.addEventListener('pointerdown', (e) => {
+    wrap.addEventListener('pointerdown', (e) => {
       const tokEl = e.target.closest('.rt-tok');
       if (!tokEl || tokEl.dataset.id !== S.quick) hideQuick();
       if (tokEl) return tokDown(e, tokEl);
@@ -1304,7 +1523,7 @@ function mount(root, api) {
       M.wrap.addEventListener('pointermove', move);
       M.wrap.addEventListener('pointerup', up);
     });
-    M.wrap.addEventListener('dblclick', (e) => {
+    wrap.addEventListener('dblclick', (e) => {
       if (e.target.closest('.rt-tok')) return;
       const p = toMap(e);
       api.send({ t: 'ping', x: p.x, y: p.y, c: me.color });
@@ -1447,10 +1666,12 @@ function mount(root, api) {
     const infos = T.infos();
     const cur = T.curTok();
     const seen = new Set();
-    // o alvo que sumiu do mapa deixa de ser alvo
-    if (S.target && !infos.some((i) => i.id === S.target)) S.target = '';
-    if (S.actor && !infos.some((i) => i.id === S.actor)) S.actor = '';
-    if (!S.actor) S.actor = infos.find((i) => i.char && i.char.uid === me.id)?.id || '';
+    // o alvo que sumiu do mapa deixa de ser alvo (um painel que não é o ativo não mexe nisso)
+    if (!S.ov) {
+      if (S.target && !infos.some((i) => i.id === S.target)) S.target = '';
+      if (S.actor && !infos.some((i) => i.id === S.actor)) S.actor = '';
+      if (!S.actor) S.actor = infos.find((i) => i.char && i.char.uid === me.id)?.id || '';
+    }
     const actor = infos.find((i) => i.id === S.actor);
     const target = infos.find((i) => i.id === S.target);
     const fl = actor && target ? R.flankers(actor, target, infos).map((f) => f.id) : [];
@@ -1508,7 +1729,7 @@ function mount(root, api) {
       n.el.remove();
       M.toks.delete(id);
     }
-    M.hint.textContent = infos.length ? (T.isGm() ? 'Clique: quem age · Botão direito: alvo · Arraste para mover · Duplo clique: sinalizar' : 'Clique num inimigo para mirar · Arraste o seu token para mover · Duplo clique: sinalizar') : T.isGm() ? 'Mapa vazio. Na aba Mestre você escolhe a imagem e coloca os monstros.' : 'O Mestre ainda não colocou nada no mapa.';
+    if (!S.ov) M.hint.textContent = infos.length ? (T.isGm() ? 'Clique: quem age · Botão direito: alvo · Arraste para mover · Duplo clique: sinalizar' : 'Clique num inimigo para mirar · Arraste o seu token para mover · Duplo clique: sinalizar') : T.isGm() ? 'Mapa vazio. Na aba Mestre você escolhe a imagem e coloca os monstros.' : 'O Mestre ainda não colocou nada no mapa.';
   }
   T.syncTokens = syncTokens;
 
@@ -1822,6 +2043,7 @@ function mount(root, api) {
           renderInit();
           renderDock();
           if (S.quick) showQuick(S.quick, true, true);
+          renderPanes();
         }
         if (kinds.has('rpgr')) {
           renderLog();
@@ -1842,7 +2064,11 @@ function mount(root, api) {
       if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
       else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
       else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
-      else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd; T.go('invest'); }
+      else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd;
+        // o Mestre também manda a região e o zoom que ele está vendo (cx, cy, w, h no "mundo" do quadro)
+        const v = d.v, ok = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
+        S.invFocus = v && ok(v.cx, -500, 4000) && ok(v.cy, -500, 9000) && ok(v.w, 60, 30000) && ok(v.h, 60, 30000) ? { bd: S.invBd || 'main', cx: v.cx, cy: v.cy, w: v.w, h: v.h } : null;
+        T.go('invest'); }
     },
     destroy() {
       clearTimeout(memTimer);

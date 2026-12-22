@@ -135,6 +135,7 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   em **Quem vê**, quais jogadores enxergam cada uma (o personagem de quem é incluído vai junto). Quem tem mais de uma cena aberta troca
   entre elas por um seletor; sem nenhuma cena aberta o jogador vê um aviso. **Só esta** abre uma cena para todos e fecha as outras.
   O Mestre escolhe a cena que está editando (seletor na mesa e no menu do ambiente): névoa, escuridão, paredes e mapa valem para ela.
+- **Várias cenas na tela ao mesmo tempo**: na mesa, o botão de colunas (barra de ferramentas do mapa) divide a tela em **2 a 4 painéis**, cada um mostrando uma cena, com pan e zoom próprios, para montar telas maiores. O painel ativo (contorno dourado) tem todas as ferramentas; clique em outro para ativá-lo. O Mestre escolhe qualquer cena em cada painel; o jogador só vê as cenas abertas e liberadas para ele. A divisão fica salva neste aparelho.
 - **Criatura com vários elementos**: no formulário da criatura (da mesa e do Homebrew) você marca quantos elementos quiser; o primeiro marcado (★) é o principal e define o banner.
 - **Paredes e objetos**: o pincel tem **Ligado/Desligado** e desliga sozinho ao fechar o painel, para não pôr mais nada sem querer.
 - **Ficha de Ordem Paranormal**: PV/PE/SAN atuais ficam visíveis em qualquer tema; condições saem com o **×**; o limite de atributo é 5;
@@ -251,6 +252,11 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   tinha, onde foi achado e para que serve; Testemunho: quem falou e quão confiável é; etc.). Uma pista revelada pode ter uma
   **camada extra** que só abre com um teste ("Aprofundar"). Os **fios têm rótulo e cor** (ex.: "suspeita" em dourado) e cartões
   com o mesmo **grupo** ficam numa faixa com nome que o Mestre arrasta inteira.
+  **Novidades da 1.6.14**: "Chamar todos ao quadro" leva os jogadores também **à mesma região e zoom** que o Mestre está vendo;
+  cada quadro pode ter uma **imagem de fundo** no lugar da cortiça (botão "Fundo"); cartões revelados ganham o selo **Novo** até o
+  jogador abri-los ("Marcar tudo como visto" tira todos); o Mestre solta **notas** (post-its) no quadro; os fios podem ter **seta** e
+  **espessura** (fino, normal, grosso); há **busca e filtro** por tipo e estado (o que não combina fica apagado), um **minimapa**
+  (clique ou arraste nele para navegar) e **Desfazer** (Ctrl+Z) para os movimentos de cartões.
   Cada **jogador** pode **anotar** qualquer pista que vê (papel amarelo no cartão) e **ligar** pistas com fios próprios,
   tracejados, com rótulo e cor. Os outros jogadores não veem; o Mestre escolhe se quer ver ("Anotações dos jogadores": de
   todos ou de um jogador). Como o resto do app, é escondido só na tela.
