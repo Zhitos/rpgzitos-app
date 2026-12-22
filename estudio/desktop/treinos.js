@@ -15,7 +15,7 @@ export async function conferirTreino(arquivo, comTema) {
     const { __metadata__: m, ...pesos } = JSON.parse(c.toString('utf8')), i = JSON.parse(m?.rpgzitos || 'null'), nomes = Object.keys(pesos);
     if (!i || !['npc', 'item', 'fundo', 'mapa', 'musica'].includes(i.tipo) || !nomes.length || !nomes.every((k) => /^transformer\..+\.lora_[AB]\.weight$/.test(k))) return null;
     if (Math.max(...nomes.map((k) => pesos[k].data_offsets[1])) + n + 8 !== size) return null; // download pela metade
-    return { nome: String(i.nome || 'Treino').slice(0, 60), tipo: i.tipo, elemento: String(i.elemento || '').slice(0, 20), imagens: +i.imagens || 0, criado: +i.criado || 0, contextos: Array.isArray(i.contextos) ? i.contextos.slice(0, 12).map(String) : [], ...(comTema && m.tema ? { tema: { nome: String(m.temaNome || 'Tema').slice(0, 80), dados: new Uint8Array(Buffer.from(m.tema, 'base64')) } } : {}) };
+    return { nome: String(i.nome || 'Treino').slice(0, 60), tipo: i.tipo, sis: ['op', 'd2t'].includes(i.sis) ? i.sis : '', elemento: String(i.elemento || '').slice(0, 20), imagens: +i.imagens || 0, criado: +i.criado || 0, contextos: Array.isArray(i.contextos) ? i.contextos.slice(0, 12).map(String) : [], ...(comTema && m.tema ? { tema: { nome: String(m.temaNome || 'Tema').slice(0, 80), dados: new Uint8Array(Buffer.from(m.tema, 'base64')) } } : {}) };
   } catch { return null; } finally { await f?.close(); }
 }
 // copia o treino trocando só o cabeçalho, onde o tema do elemento viaja junto

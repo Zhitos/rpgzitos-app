@@ -3,12 +3,13 @@ import { h, avisar } from './tela.js';
 import { ELEMENTOS } from './lexico.js';
 import { medir, lugarDaPasta } from './medir.js';
 import { frase, tomIngles, CONTEXTOS } from './pedido-musica.js';
+import { sistema } from './sistema.js';
 
 const NOMES = new Map(ELEMENTOS);
 const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
 export const ACEITA = /\.(mp3|wav|ogg|flac|m4a|opus|aac)$/i;
 
-export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarregar }) {
+export function painelMusicas({ motor, doSistema, andamento, escolha, campo, ritmos, recarregar }) {
   let l = [], ritmo = 'normal', el = 'sangue', contexto = '', parar = false, ocupado = false;
   const arq = h('input', { type: 'file', multiple: true, accept: 'audio/*', hidden: true }), pasta = h('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true });
   const lista = h('div'), conta = h('p', {}), est = h('p', { role: 'status' }), A = andamento();
@@ -44,7 +45,7 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
     if (ocupado) return;
     if (!motor.demo) { if (!l.length) return avisar('Adicione as músicas primeiro.'); if (!nome.value.trim()) { nome.focus(); return avisar('Dê um nome ao treino.'); } if (!dono.checked) { dono.focus(); return avisar('Confirme que você pode usar essas músicas.'); } }
     ocupado = true; parar = false; bt.disabled = true; bp.hidden = false;
-    const op = { nome: nome.value.trim(), ritmo, musicas: l.map((m) => ({ f: m.f, elemento: m.elemento, nomeElemento: NOMES.get(m.elemento), contexto: m.contexto, texto: frase(m.elemento, m.clima, undefined, m.extra, m.contexto), bpm: m.bpm, tom: tomIngles(m.tom) })) };
+    const op = { nome: nome.value.trim(), ritmo, sis: sistema(), musicas: l.map((m) => ({ f: m.f, elemento: m.elemento, nomeElemento: NOMES.get(m.elemento), contexto: m.contexto, texto: frase(m.elemento, m.clima, undefined, m.extra, m.contexto), bpm: m.bpm, tom: tomIngles(m.tom) })) };
     try {
       const r = await (motor.demo ? motor.treinar(op, (t, v) => A.passo(`Demonstração: ${t === 'Preparando as imagens' ? 'Ouvindo as músicas' : t === 'Aprendendo o estilo' ? 'Aprendendo o som' : t}`, v), () => parar) : motor.treinarMusica(op, A.passo, () => parar));
       if (r) { await recarregar(); avisar('Treino pronto. Ele já aparece na aba Músicas.'); } else avisar(parar ? 'Treino parado.' : 'É assim que o treino aparece. No PC, o som de cada elemento fica guardado.');
@@ -55,6 +56,6 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
     h('section', {}, h('h2', {}, 'Músicas'), h('p', {}, 'Escolha arquivos que você já tem no aparelho e diga de qual elemento é cada um. Se estiverem em pastas como “Sangue” e “Morte”, o Studio marca sozinho.'),
       escolha('uEl', 'Elemento das próximas músicas', [...NOMES], el, (v) => (el = v)), escolha('uCtx', 'Contexto das próximas músicas', CONTEXTOS, contexto, (v) => (contexto = v)),
       h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar músicas'), h('button', { type: 'button', onclick: () => pasta.click() }, 'Adicionar pasta'), arq, pasta), est, conta, lista),
-    h('section', {}, h('h2', {}, 'Treino das músicas'), h('p', {}, 'Cada elemento vira um treino separado, para um não misturar com o outro. De 5 a 15 músicas por elemento já ensinam bem.'), h('div', { style: 'max-width:480px' }, campo('uNome', 'Nome do treino', nome), escolha('uRitmo', 'Tempo de treino', ritmos, ritmo, (v) => (ritmo = v)),
+    h('section', {}, h('h2', {}, 'Treino das músicas'), h('p', {}, 'Cada elemento vira um treino separado, para um não misturar com o outro. De 5 a 15 músicas por elemento já ensinam bem.'), h('div', { style: 'max-width:480px' }, campo('uNome', 'Nome do treino', nome), doSistema(), escolha('uRitmo', 'Tempo de treino', ritmos, ritmo, (v) => (ritmo = v)),
       h('p', { class: 'dica' }, 'Baixar ou ouvir uma música de graça não dá permissão para treinar com ela. Use músicas suas ou que o autor liberou para isso.'), h('label', { class: 'marcar' }, dono, 'As músicas são minhas ou tenho permissão do autor para treinar'), h('div', { class: 'linha' }, bt, bp), A.e)));
 }

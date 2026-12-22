@@ -7,7 +7,6 @@ import { noAcervo } from './ameacas.js';
 import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS, CLIMA, CLIMA_D2T, ELEMENTOS, ELEM_RX, ELEM_RX_D2T } from './lexico.js';
 
 export const NIVEIS = [['iniciante', 'Iniciante', 0, 40], ['medio', 'Médio', 60, 140], ['avancado', 'Avançado', 150, 260], ['epico', 'Épico', 280, 999]];
-export const SISTEMAS = [['op', 'Ordem Paranormal'], ['d2t', 'd2Trinities']];
 const STOP = new Set('para com uma uns umas dos das que por seu sua seus suas mas mais muito onde quando como esta este isso ela ele eles elas tem ser sao foi era nao sem sob sobre entre ate depois antes cada todo toda todos todas quero missao grupo jogadores personagens agentes'.split(' '));
 const palavras = (s) => [...new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !STOP.has(w)))];
 const raiz = (w) => w.slice(0, Math.max(4, w.length - 2));

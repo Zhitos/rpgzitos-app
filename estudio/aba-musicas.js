@@ -6,6 +6,7 @@ import { ELEMENTOS, elementoAtual } from './lexico.js';
 import { secaoTemas, temaDe, aoMudarTemas, baseDoTema, baseDe, abrirSom, DONO, AVISO_DONO } from './aba-temas.js';
 import { pedidoMusica, CONTEXTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo, cor } from './visual.js';
+import { sistema, aoTrocarSistema, contextoDo } from './sistema.js';
 import { motor, treinosDe, aoMudarTreinos, recarregar, andamento } from './aba-ia.js';
 
 export const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
@@ -28,9 +29,9 @@ export function opMusica(op) {
 // quantos dos oito passos da IA seguem a base
 const FORCAS = [[0.375, 'Leve'], [0.625, 'Média'], [0.875, 'Forte']];
 // treino e base: undefined usa o treino mais novo e o tema daquele elemento; '' e null não usam nada
-export async function comporIA({ elemento, clima, extra = '', contexto = '', duracao = 60, treino, base }, passo, parou = () => false) {
+export async function comporIA({ elemento, clima, extra = '', contexto = '', duracao = 60, treino, base, sis = sistema() }, passo, parou = () => false) {
   if (!(await motor.estado()).instalado) throw new Error('Instale a IA primeiro, em Criar arte.');
-  if (treino === undefined) { await recarregar(); treino = treinosDe('musica', elemento)[0]?.id || ''; }
+  if (treino === undefined) { await recarregar(); treino = treinosDe('musica', elemento, sis)[0]?.id || ''; }
   const ref = E.usar ? refDe(elemento, clima) : null;
   if (base === undefined) base = await baseDoTema(elemento, 0.625);
   const l = await motor.musica({ ...pedidoMusica({ elemento, clima, extra, contexto, duracao, ref: base?.ref || ref, tom: base?.tom, perfil: E.perfis[elemento], s: Math.floor(Math.random() * 6) }), treino, base: base?.base }, passo, parou);
@@ -38,7 +39,7 @@ export async function comporIA({ elemento, clima, extra = '', contexto = '', dur
 }
 
 export function abaMusicas(raiz, ctx) {
-  let fino = false, el = 'morte', clima = 'tensao', extra = '', contexto = '', seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
+  let fino = false, el = 'morte', clima = 'tensao', extra = '', contexto = contextoDo(sistema()), seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
   const nomes = new Map(ELEMENTOS);
   const criador = h('div'), lista = h('div'), refs = h('div');
   const botao = (ch, nome, op) => ctx.botaoSom(ch, 'musica', nome, () => ['musica', op()], true, true);
@@ -130,5 +131,5 @@ export function abaMusicas(raiz, ctx) {
     secaoTemas({ motor, andamento, escolha }),
     h('section', { id: 'refs' }, h('h2', {}, 'Suas músicas como referência'), h('p', {}, 'Escolha arquivos de música que você já tem. O Studio mede ritmo, tom e força aqui no aparelho e usa só esses números: não copia a melodia e não envia nada. Separe em pastas como “Sangue” e “Combate” para ele saber onde usar.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => pasta.click() }, 'Escolher pasta'), h('button', { type: 'button', onclick: () => arq.click() }, 'Escolher músicas'), arq, pasta), est, refs),
     h('section', { id: 'efeitos' }, h('h2', {}, 'Sons'), h('p', {}, 'Efeitos e ambientes para usar na soundboard, todos com menos de 15 segundos.'), h('div', { class: 'sons' }, Object.keys(SONS).map((k) => ctx.botaoSom('s:' + k, 'som', somNome(k), () => ['som', { som: k, s: 5, elemento: el, tam: 'Grande' }], somRepete(k)))))));
-  aoMudarTreinos(pintarCriador); aoMudarTemas(pintarCriador); pintarCriador(); pintarLista(); pintarRefs(); recarregar();
+  aoTrocarSistema((v) => { contexto = contextoDo(v); estilo = undefined; pintarCriador(); }); aoMudarTreinos(pintarCriador); aoMudarTemas(pintarCriador); pintarCriador(); pintarLista(); pintarRefs(); recarregar();
 }

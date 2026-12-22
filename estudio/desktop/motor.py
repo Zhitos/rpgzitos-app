@@ -37,7 +37,10 @@ CLIMA = {
     "medo": "Quase sem luz, névoa branca, vazio e silêncio.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
-ESTILO = "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática."
+ESTILO = {
+    "op": "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática.",
+    "d2t": "Pintura digital realista e detalhada, estilo de livro de RPG de fantasia medieval sombria, com roupas, objetos e construções medievais, luz dramática.",
+}
 PASSOS = {"rapido": 500, "normal": 1250, "caprichado": 2000}
 LADO = {"rapido": 768, "normal": 768, "caprichado": 1024}
 CAMADAS_TEXTO = (9, 18, 27)
@@ -211,11 +214,12 @@ class Motor:
 
     # ------------------------------------------------------------ gerar
     def frase(self, q, treino):
-        gente = len(q.get("referencias") or [])
+        gente, sis = len(q.get("referencias") or []), "d2t" if q.get("sis") == "d2t" else "op"
+        quadro = QUADRO[q["tipo"]].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[q["tipo"]]
         rosto = {0: "", 1: "A mesma pessoa da imagem de referência, com exatamente o mesmo rosto, cabelo, idade e tom de pele."}.get(gente, "As mesmas pessoas das imagens de referência, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele.")
         if gente and q["tipo"] == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
             rosto = "Repinte a planta da imagem de referência com acabamento realista. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
-        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO, rosto, QUADRO[q["tipo"]], q["texto"].strip().rstrip(".") + ".", CLIMA.get(q.get("elemento"), "")] if x)
+        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO[sis], "Mundo de fantasia medieval." if treino and sis == "d2t" else "", rosto, quadro, q["texto"].strip().rstrip(".") + ".", CLIMA.get(q.get("elemento"), "")] if x)
 
     def referencia(self, f):
         from PIL import Image, ImageOps
@@ -461,7 +465,7 @@ class Motor:
             self.folga()
             raise Parado()
         passo("Guardando o treino", 0.99)
-        info = {"nome": p["nome"][:60], "tipo": p["tipo"], "gatilho": gatilho, "imagens": len(p["fotos"]), "passos": feito, "lado": lado, "criado": int(time.time() * 1000), "modelo": "FLUX.2-klein-4B"}
+        info = {"nome": p["nome"][:60], "sis": p.get("sis", ""), "tipo": p["tipo"], "gatilho": gatilho, "imagens": len(p["fotos"]), "passos": feito, "lado": lado, "criado": int(time.time() * 1000), "modelo": "FLUX.2-klein-4B"}
         id_ = self.guardar_treino({f"transformer.{n}": t for n, t in get_peft_model_state_dict(tr).items()}, info)
         del tr, otim, treinaveis
         self.folga()

@@ -109,6 +109,7 @@ Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganh
 | `tokens.js` | tokens redondos e recortados |
 | `apresentar.js` | painel do Mestre e tela dos jogadores |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
+| `sistema.js` | sistema de RPG escolhido no menu (Ordem ou d2Trinities); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |

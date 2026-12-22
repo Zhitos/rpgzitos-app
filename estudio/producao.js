@@ -3,6 +3,7 @@
 import { h, avisar } from './tela.js';
 import { recortarImagens } from './tokens.js';
 import { pedidoArte } from './ameacas.js';
+import { treinoServe } from './sistema.js';
 import { vozesFaltando, gravarFalas } from './vozes.js';
 
 export const PARTES = [
@@ -79,9 +80,9 @@ export async function produzir(M, ctx, motor) {
   try {
     if (motor.demo) for (const x of lista) { if (parar) break; mostra(diz(x), 0.5); await dorme(260); feitos++; }
     else {
-      const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo', criatura: 'npc' }[t] || t))?.id || '';
+      const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo', criatura: 'npc' }[t] || t) && treinoServe(x, M.sis))?.id || '';
       const plantas = new Map(); for (const x of artes) if (x.planta) plantas.set(x.planta, await ctx.plantaDe(M, M.cenas.find((c) => c.id === x.planta)));
-      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => ({ chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: treino(x.tipo), referencias: x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b)) })) },
+      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => ({ sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: treino(x.tipo), referencias: x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b)) })) },
         (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); await ctx.entrou(M, chave, x.nome, blob, !!x.planta); });
       const cortes = lista.filter((x) => x.parte === 'token');
       if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...M.pessoas, ...M.ameacas].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }

@@ -104,10 +104,10 @@ ok(CONTEXTOS.every(([c]) => frase('morte', 'tensao', undefined, '', c).includes(
 {
   const { conferirTreino, copiarTreino } = await import('../estudio/desktop/treinos.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')), a = path.join(d, 'a'), b = path.join(d, 'b'), dados = new Uint8Array([1, 2, 3, 250]);
-  const j = Buffer.from(JSON.stringify({ __metadata__: { rpgzitos: JSON.stringify({ nome: 'Mesa (Sangue)', tipo: 'musica', elemento: 'sangue', imagens: 4, contextos: ['medieval'] }) }, 'transformer.x.lora_A.weight': { dtype: 'F16', shape: [2], data_offsets: [0, 4] } })), n = Buffer.alloc(8); n.writeBigUInt64LE(BigInt(j.length));
+  const j = Buffer.from(JSON.stringify({ __metadata__: { rpgzitos: JSON.stringify({ nome: 'Mesa (Sangue)', tipo: 'musica', sis: 'd2t', elemento: 'sangue', imagens: 4, contextos: ['medieval'] }) }, 'transformer.x.lora_A.weight': { dtype: 'F16', shape: [2], data_offsets: [0, 4] } })), n = Buffer.alloc(8); n.writeBigUInt64LE(BigInt(j.length));
   fs.writeFileSync(a, Buffer.concat([n, j, Buffer.from([9, 8, 7, 6])])); await copiarTreino(a, b, { nome: 'Tema ção', dados });
   const t = await conferirTreino(b, true), f = fs.readFileSync(b);
-  igual([t.elemento, t.contextos, t.tema.nome, [...t.tema.dados], [...f.subarray(-4)], (Number(f.readBigUInt64LE()) + 8) % 8], ['sangue', ['medieval'], 'Tema ção', [1, 2, 3, 250], [9, 8, 7, 6], 0], 'treino exportado leva o elemento, o contexto e o tema');
+  igual([t.sis, t.elemento, t.contextos, t.tema.nome, [...t.tema.dados], [...f.subarray(-4)], (Number(f.readBigUInt64LE()) + 8) % 8], ['d2t', 'sangue', ['medieval'], 'Tema ção', [1, 2, 3, 250], [9, 8, 7, 6], 0], 'treino exportado leva o sistema, o elemento, o contexto e o tema');
   igual((await conferirTreino(a, true)).tema, undefined, 'treino sem tema continua valendo'); fs.rmSync(d, { recursive: true });
 }
 const curtas = Object.fromEntries(['morte', 'sangue', 'conhecimento', 'energia', 'medo'].map((e) => [e, musica({ humor: 'tensao', elemento: e, s: 7, curta: true })]));
@@ -219,6 +219,16 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(missoes.every((m) => ids.includes(m.elemento)) && ids.every((id) => CLIMA[id] && CLIMA_D2T[id]), 'elementos: toda missão usa um deles, nos dois sistemas');
   ok(criarMissao(D, { ideia: 'Neve e frio cercam a vila', sis: 'd2t' }, 'e').elemento === 'morte' && criarMissao(D, { ideia: 'Um mago perdeu as runas', sis: 'd2t' }, 'e').elemento === 'conhecimento', 'elementos: a ideia medieval também escolhe');
   const v = atualizarMissao({ elemento: 'gelo', elNome: 'Gelo', op: { elemento: 'gelo' }, ameacas: [{ ficha: { el: 'fogo' } }] }); ok(v.elemento === 'morte' && v.elNome === 'Morte' && v.op.elemento === 'morte' && v.ameacas[0].ficha.el === 'sangue' && elementoAtual('medo') === 'medo', 'elementos: missão antiga passa para um elemento que existe');
+}
+
+// ---- o sistema escolhido no menu
+{
+  const { sistema, trocarSistema, aoTrocarSistema, treinoServe, contextoDo } = await import('../estudio/sistema.js'), vistos = [];
+  igual(sistema(), 'op', 'sistema: começa no Ordem'); aoTrocarSistema((v) => vistos.push(v));
+  trocarSistema('d2t'); trocarSistema('d2t'); trocarSistema('qualquer');
+  igual(vistos.join(), 'd2t,op', 'sistema: avisa só quando muda, e o desconhecido vira Ordem');
+  ok(treinoServe({ sis: 'd2t' }, 'd2t') && !treinoServe({ sis: 'd2t' }, 'op') && treinoServe({}, 'op') && treinoServe({ sis: '' }, 'd2t'), 'sistema: treino de um não entra no outro, e o antigo vale nos dois');
+  ok(/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('d2t'))) && !/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('op'))), 'sistema: a trilha de d2Trinities sai medieval');
 }
 
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');

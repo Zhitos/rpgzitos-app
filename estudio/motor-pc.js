@@ -46,7 +46,7 @@ export const motorPC = P ? {
         musicas.push({ ...m, f: undefined, som: await P.guardarSom(await cru(m.f, 480)) });
       }
     } catch (e) { await P.largarSons(); throw e; }
-    return com(passo, () => P.treinarMusica({ nome: op.nome, ritmo: op.ritmo, musicas }), parou);
+    return com(passo, () => P.treinarMusica({ sis: op.sis, nome: op.nome, ritmo: op.ritmo, musicas }), parou);
   },
-  treinar: async (op, passo, parou) => { const fotos = await Promise.all(op.fotos.map(async (f) => ({ dados: new Uint8Array(await f.blob.arrayBuffer()), legenda: f.legenda }))); return com(passo, () => P.treinar({ tipo: op.tipo, ritmo: op.ritmo, nome: op.nome, fotos }), parou); },
+  treinar: async (op, passo, parou) => { const fotos = await Promise.all(op.fotos.map(async (f) => ({ dados: new Uint8Array(await f.blob.arrayBuffer()), legenda: f.legenda }))); return com(passo, () => P.treinar({ sis: op.sis, tipo: op.tipo, ritmo: op.ritmo, nome: op.nome, fotos }), parou); },
 } : null;

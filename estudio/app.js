@@ -1,5 +1,6 @@
 // Tela do Studio. As missões são só texto e sementes (cabem no localStorage); artes, música e sons são refeitos na hora.
-import { criarMissao, missaoTexto, lerCampanha, NIVEIS, SISTEMAS } from './missao.js';
+import { criarMissao, missaoTexto, lerCampanha, NIVEIS } from './missao.js';
+import { sistema, trocarSistema, aoTrocarSistema, nomeSistema, seletorSistema, contextoDo } from './sistema.js';
 import { ELEMENTOS, elementoAtual, atualizarMissao } from './lexico.js';
 import { pintarCena, pintarRetrato, pintarPista, pintarAmeaca, pintarFoto, corDe } from './arte.js';
 import { pintarMapa, pintarFotoMapa } from './mapa.js';
@@ -95,7 +96,7 @@ const compor = (tipo, op) => { if (op.som?.e) return Promise.resolve(op.som); if
 const pedidoTrilha = (t, m = M) => ['musica', t.arquivo ? { arquivo: t.arquivo } : opMusica({ humor: t.humor, elemento: m.elemento, s: t.s })];
 const guardarMusica = async (blob) => { const id = 'mus:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idb('readwrite', (s) => s.put(blob, id)); return id; }, apagarMusica = (id) => idb('readwrite', (s) => s.delete(id)).catch(() => {});
 async function comporTrilha(dona, t, passo, parou) {
-  const f = await comporIA({ elemento: dona.elemento, clima: t.humor }, passo, parou); if (!f) return false;
+  const f = await comporIA({ elemento: dona.elemento, clima: t.humor, sis: dona.sis, contexto: contextoDo(dona.sis) }, passo, parou); if (!f) return false;
   const velha = t.arquivo; t.arquivo = await guardarMusica(f); if (velha) apagarMusica(velha);
   gravar(); return true;
 }
@@ -243,11 +244,14 @@ const tudoZip = comEspera(async (diz, confere) => {
 // ------------------------------------------------------------ formulário
 const opcoes = (sel, l) => $(sel).replaceChildren(...l.map(([v, t]) => h('option', { value: v }, t)));
 const elementos = () => { const v = $('#fElem').value; opcoes('#fElem', [['', 'Pela ideia'], ...ELEMENTOS]); $('#fElem').value = v; if ($('#fElem').selectedIndex < 0) $('#fElem').value = ''; };
-opcoes('#fSis', SISTEMAS.map(([v, t]) => [v, t.replace(' Paranormal', '')])); opcoes('#fNivel', NIVEIS); $('#fNivel').value = 'medio'; elementos(); $('#fSis').onchange = elementos;
+opcoes('#fNivel', NIVEIS); $('#fNivel').value = 'medio'; elementos();
+const IDEIA = { op: $('#fTexto').placeholder, d2t: 'Ex.: crianças somem numa vila ao pé da montanha, e o velho moleiro fazia rituais de sangue na cripta da capela' }, dica = () => ($('#fTexto').placeholder = IDEIA[sistema()]);
+aoTrocarSistema(() => { dica(); if (!M) vazio(); }); dica();
+$('#abas').before(seletorSistema((v) => { if (M && M.sis !== v) avisar(`O que você criar agora sai em ${nomeSistema(v)}. A missão aberta continua em ${nomeSistema(M.sis)}.`); }));
 function mostrarCamp() { $('#camp').replaceChildren(...(camp ? [h('span', { title: camp.nome }, `${camp.nome || 'Campanha'} (${camp.herois.length} personagens, ${camp.diario.length} registros)`), h('button', { type: 'button', class: 'texto', onclick: () => { camp = null; mostrarCamp(); } }, 'Tirar')] : [h('button', { type: 'button', onclick: () => $('#fCamp').click() }, 'Escolher arquivo exportado')])); }
-$('#fCamp').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 90 * 1024 * 1024) return avisar('O arquivo é grande demais.'); const r = lerCampanha(await f.text()); if (r.err) return avisar(r.err); camp = r; $('#fSis').value = r.sis; elementos(); mostrarCamp(); };
-function preencher(op) { $('#fTexto').value = op.ideia || ''; $('#fSis').value = op.sis || 'op'; elementos(); $('#fElem').value = op.elemento || ''; $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; camp = op.campanha || null; mostrarCamp(); }
-$('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: $('#fSis').value, elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, campanha: camp }); if ($('#fTudo').checked) produzir(M, CTX, motor); };
+$('#fCamp').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 90 * 1024 * 1024) return avisar('O arquivo é grande demais.'); const r = lerCampanha(await f.text()); if (r.err) return avisar(r.err); camp = r; trocarSistema(r.sis); mostrarCamp(); };
+function preencher(op) { $('#fTexto').value = op.ideia || ''; trocarSistema(op.sis); $('#fElem').value = op.elemento || ''; $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; camp = op.campanha || null; mostrarCamp(); }
+$('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: sistema(), elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, campanha: camp }); if ($('#fTudo').checked) produzir(M, CTX, motor); };
 // na prévia por link, uma missão pronta mostra o que a IA do PC faz de verdade
 async function abrirExemplo() {
   const { m, arquivos: A } = JSON.parse($('#exemplo').textContent), blob = (k) => { const [t, d] = A[k].split(','); return new Blob([Uint8Array.from(atob(d), (x) => x.charCodeAt(0))], { type: t.slice(5, t.indexOf(';')) }); };
@@ -262,7 +266,7 @@ async function abrirExemplo() {
 }
 const botaoExemplo = () => h('button', { type: 'button', class: 'primary', onclick: (e) => { const b = e.currentTarget; b.disabled = true; abrirExemplo().catch(() => avisar('Não consegui abrir o exemplo neste navegador.')).finally(() => (b.disabled = false)); } }, 'Ver uma missão feita pela IA');
 function vazio() {
-  const ex = [['sangue', 'dama-de-sangue', 'op', 'Crianças somem num hospital abandonado em Curitiba. O Dr. Augusto Reis fazia rituais de sangue no porão.', 5], ['energia', 'telopsia', 'op', 'Um navio sem tripulação aparece no porto, com o rádio repetindo o nome dos agentes.', 4], ['morte', 'sukkalgir', 'd2t', 'Lobos cercam uma vila no inverno, e as pegadas levam às ruínas de um castelo.', 4]];
+  const ex = [['sangue', 'dama-de-sangue', 'op', 'Crianças somem num hospital abandonado em Curitiba. O Dr. Augusto Reis fazia rituais de sangue no porão.', 5], ['energia', 'telopsia', 'op', 'Um navio sem tripulação aparece no porto, com o rádio repetindo o nome dos agentes.', 4], ['conhecimento', 'espreitador', 'op', 'Uma biblioteca fechada há anos acende as luzes à noite, e quem entra esquece o próprio nome.', 4], ['morte', 'esqueleto-de-lodo', 'd2t', 'Lobos cercam uma vila no inverno, e as pegadas levam às ruínas de um castelo.', 4], ['sangue', 'minotauro', 'd2t', 'O touro premiado da feira fugiu para as minas, e só voltam de lá os cavalos dos caçadores.', 4], ['medo', 'vulto', 'd2t', 'As tochas de um mosteiro se apagam uma a uma, e em cada cela falta um monge.', 4]].filter((e) => e[2] === sistema());
   document.body.style.setProperty('--el', corDe('sangue')); $('#aba-missao').classList.remove('aberta');
   $('#palco').replaceChildren(h('div', { class: 'vazio' }, h('img', { class: 'criatura', src: criatura('aniquilacao'), alt: '' }), h('h1', {}, 'Escreva a ideia e receba a missão pronta para a mesa'), h('p', {}, `Cenas, personagens, mapas, pistas, música e sons saem das ${D.op.ameacas.length + D.hb.ameacas.length} ameaças, ${D.op.rituais.length} rituais e ${D.d2t.monsters.length} criaturas do RPGzitos. Tudo é feito neste aparelho, sem internet e sem custo.`), $('#exemplo') && botaoExemplo(), h('div', { class: 'exemplos' }, h('h2', {}, 'Ou comece por uma destas'), ex.map(([el, bicho, sis, ideia, cenas]) => h('button', { type: 'button', class: 'tinge', style: cor(el), onclick: () => gerar({ sis, ideia, cenas, nivel: 'medio', elemento: '', campanha: null }) }, h('img', { src: criatura(bicho), alt: '' }), h('span', {}, ideia))))));
 }

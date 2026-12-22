@@ -311,7 +311,7 @@ class Musica:
                 passo(f"Aprendendo o som: passo {feito} de {total}" + ("" if falta is None else f", {'falta' if falta < 1.5 else 'faltam'} cerca de {max(1, round(falta))} min"), 0.08 + 0.9 * feito / total)
         if parou and feito < PASSOS_AO_PARAR:
             raise Parado()
-        info = {"nome": f"{p['nome'][:45]} ({lista[0]['nomeElemento']})", "tipo": "musica", "elemento": el, "gatilho": gatilho, "contextos": sorted({x["contexto"] for x in lista if x.get("contexto")}), "imagens": len(musicas), "passos": feito, "criado": int(time.time() * 1000), "modelo": "ACE-Step-1.5-turbo"}
+        info = {"nome": f"{p['nome'][:45]} ({lista[0]['nomeElemento']})", "tipo": "musica", "sis": p.get("sis", ""), "elemento": el, "gatilho": gatilho, "contextos": sorted({x["contexto"] for x in lista if x.get("contexto")}), "imagens": len(musicas), "passos": feito, "criado": int(time.time() * 1000), "modelo": "ACE-Step-1.5-turbo"}
         id_ = self.m.guardar_treino({f"transformer.{n}": t for n, t in get_peft_model_state_dict(tr).items()}, info)
         del tr, otim, pesos
         self.m.folga()
