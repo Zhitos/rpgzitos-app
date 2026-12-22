@@ -2,9 +2,10 @@
 // Cada coisa entra na missão assim que fica pronta; se parar no meio, a próxima vez continua do que falta.
 import { h, avisar } from './tela.js';
 import { recortarImagens } from './tokens.js';
+import { pedidoArte } from './ameacas.js';
 
 export const PARTES = [
-  ['npc', 'Retratos dos personagens'], ['fundo', 'Cenas vistas de frente'], ['mapa', 'Mapas vistos de cima'], ['momento', 'Personagens dentro das cenas, com o mesmo rosto'], ['token', 'Recorte dos personagens para os tokens'], ['musica', 'Músicas da trilha'],
+  ['npc', 'Retratos dos personagens'], ['criatura', 'Arte das ameaças criadas por você'], ['fundo', 'Cenas vistas de frente'], ['mapa', 'Mapas vistos de cima'], ['momento', 'Personagens dentro das cenas, com o mesmo rosto'], ['token', 'Recorte de personagens e criaturas para os tokens'], ['musica', 'Músicas da trilha'],
 ];
 const frase = (t) => String(t || '').trim().replace(/[.\s]+$/, '');
 // o nome fica de fora: a IA costuma escrever nomes na roupa
@@ -22,6 +23,7 @@ export const lugar = (M, c) => `${c.n}, ${M.lugar.n}, ${c.hora}. ${frase(c.leitu
 export function planejar(M, quer, refazer, tem) {
   const l = [], falta = (id) => refazer || !id || !tem(id), novas = new Set();
   if (quer.npc) for (const p of M.pessoas) if (falta(p.foto)) { novas.add(p.id); l.push({ parte: 'npc', tipo: 'npc', chave: 'rosto:' + p.id, nome: p.n, texto: retrato(p) }); }
+  if (quer.criatura) for (const a of M.ameacas) if (a.ficha && falta(a.foto)) { novas.add(a.id); l.push({ parte: 'criatura', tipo: 'criatura', chave: 'ameaca:' + a.id, nome: a.n, texto: pedidoArte(a) }); }
   if (quer.fundo) for (const c of M.cenas) if (falta(c.foto)) l.push({ parte: 'fundo', tipo: 'fundo', chave: 'fundo:' + c.id, nome: c.n, texto: lugar(M, c) });
   if (quer.mapa) for (const c of M.cenas) if (falta(c.fotoMapa)) l.push({ parte: 'mapa', tipo: 'mapa', chave: 'mapa:' + c.id, nome: c.n, texto: lugar(M, c), planta: c.id });
   if (quer.momento) for (const c of M.cenas) if (falta(c.momento)) {
@@ -29,7 +31,7 @@ export function planejar(M, quer, refazer, tem) {
     const g = c.pessoas.map((id) => M.pessoas.find((p) => p.id === id)).filter((p) => p && (novas.has(p.id) || (p.foto && tem(p.foto)))).slice(0, 2);
     if (g.length) l.push({ parte: 'momento', tipo: 'momento', chave: 'momento:' + c.id, nome: c.n, rostos: g.map((p) => (novas.has(p.id) ? { de: 'rosto:' + p.id } : { foto: p.foto })), texto: `${lugar(M, c)}. ${g.map((p, i) => `${g.length > 1 ? (i ? 'À direita está ' : 'À esquerda está ') : 'Ali está '}${novas.has(p.id) ? quem(p) : `${genero(p, idade(p, p.arte >>> 0))}, ${p.oficio}`}, a pessoa da ${g.length > 1 ? (i ? 'segunda ' : 'primeira ') : ''}imagem`).join('. ')}` });
   }
-  if (quer.token) for (const p of M.pessoas) if (novas.has(p.id) || (p.foto && tem(p.foto) && (refazer || !tem(p.foto).rec) && !tem(p.foto).alfa)) l.push({ parte: 'token', chave: 'token:' + p.id, nome: p.n });
+  if (quer.token) for (const p of [...M.pessoas, ...M.ameacas.filter((a) => a.ficha)]) if (novas.has(p.id) || (p.foto && tem(p.foto) && (refazer || !tem(p.foto).rec) && !tem(p.foto).alfa)) l.push({ parte: 'token', chave: 'token:' + p.id, nome: p.n });
   if (quer.musica) for (const t of M.trilha) if (refazer || !t.arquivo) l.push({ parte: 'musica', chave: 't:' + t.id, nome: t.n });
   return l;
 }
@@ -49,12 +51,12 @@ export function abrirProducao(M, ctx, motor) {
   if (!planejar(M, quer, refazer, ctx.imagem).length) quer = Object.fromEntries(PARTES.map(([p]) => [p, true])); // a escolha da vez passada já acabou
   const dlg = document.getElementById('producao'), bt = h('button', { type: 'button', class: 'primary', onclick: () => { dlg.close(); produzir(M, ctx, motor); } }), lista = h('div', { class: 'partes' });
   const pintar = () => {
-    const cheio = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, p === 'npc' ? quer.npc : true])), refazer, ctx.imagem), n = (p) => cheio.filter((x) => x.parte === p).length, total = planejar(M, quer, refazer, ctx.imagem).length;
-    lista.replaceChildren(...PARTES.map(([p, nome]) => h('label', { class: 'marcar' }, h('input', { type: 'checkbox', 'data-parte': p, checked: quer[p], onchange: (e) => { quer[p] = e.target.checked; pintar(); dlg.querySelector(`[data-parte=${p}]`).focus(); } }), h('span', {}, nome), h('small', {}, n(p) ? `${n(p)}` : 'pronto'))));
+    const cheio = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, ['npc', 'criatura'].includes(p) ? quer[p] : true])), refazer, ctx.imagem), n = (p) => cheio.filter((x) => x.parte === p).length, total = planejar(M, quer, refazer, ctx.imagem).length;
+    lista.replaceChildren(...PARTES.map(([p, nome]) => h('label', { class: 'marcar' }, h('input', { type: 'checkbox', 'data-parte': p, checked: quer[p], onchange: (e) => { quer[p] = e.target.checked; pintar(); dlg.querySelector(`[data-parte=${p}]`).focus(); } }), h('span', {}, nome), h('small', {}, n(p) ? `${n(p)}` : p === 'criatura' && !M.ameacas.some((a) => a.ficha) ? 'nenhuma' : 'pronto'))));
     bt.textContent = total ? `Criar ${total} ${total === 1 ? 'item' : 'itens'}` : 'Nada para criar'; bt.disabled = !total;
   };
   const q = h('select', { id: 'pQual', onchange: (e) => (qualidade = e.target.value) }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada, demora bem mais')); q.value = qualidade;
-  dlg.replaceChildren(h('header', {}, h('h2', { id: 'pTit' }, 'Criar tudo com IA'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'corpo' }, h('p', {}, 'As ameaças continuam com a arte do RPG. Cada item entra na missão assim que fica pronto, e você pode parar e continuar depois.'), lista, h('label', { class: 'marcar' }, h('input', { type: 'checkbox', checked: refazer, onchange: (e) => { refazer = e.target.checked; pintar(); } }), h('span', {}, 'Refazer também o que já está pronto')), h('div', { class: 'campo' }, h('label', { for: 'pQual' }, 'Qualidade das artes'), q), motor.demo && h('p', { class: 'dica' }, 'Nesta prévia, você vê só o andamento: as artes e as músicas da missão não mudam.'), h('div', { class: 'linha' }, bt)));
+  dlg.replaceChildren(h('header', {}, h('h2', { id: 'pTit' }, 'Criar tudo com IA'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'corpo' }, h('p', {}, 'As ameaças do livro continuam com a arte do RPG. Cada item entra na missão assim que fica pronto, e você pode parar e continuar depois.'), lista, h('label', { class: 'marcar' }, h('input', { type: 'checkbox', checked: refazer, onchange: (e) => { refazer = e.target.checked; pintar(); } }), h('span', {}, 'Refazer também o que já está pronto')), h('div', { class: 'campo' }, h('label', { for: 'pQual' }, 'Qualidade das artes'), q), motor.demo && h('p', { class: 'dica' }, 'Nesta prévia, você vê só o andamento: as artes e as músicas da missão não mudam.'), h('div', { class: 'linha' }, bt)));
   pintar(); if (!dlg.open) dlg.showModal();
 }
 
@@ -66,18 +68,18 @@ export async function produzir(M, ctx, motor) {
   const tx = h('p', { role: 'status' }), bar = h('progress', { max: 1, value: 0, 'aria-label': 'Andamento da missão' }), bp = h('button', { type: 'button', onclick: () => { parar = true; bp.disabled = true; bp.textContent = 'Parando'; } }, 'Parar');
   const e = h('section', { class: 'producao andando' }, h('div', {}, h('h2', {}, `Criando ${M.titulo}`), tx, bar), bp); rodando = { M, e };
   const mostra = (x, v = 0) => { bar.value = (feitos + v) / total; tx.textContent = `${Math.min(feitos + 1, total)} de ${total}: ${x}${feitos > 1 ? `. ${tempo(((Date.now() - t0) / 1000 / feitos) * (total - feitos))[0].toUpperCase()}${tempo(((Date.now() - t0) / 1000 / feitos) * (total - feitos)).slice(1)}` : ''}`; };
-  const NOME = { npc: 'retrato de', fundo: 'cena', mapa: 'mapa de', momento: 'personagens em', token: 'recorte de', musica: 'música' }, diz = (x) => (x ? `${NOME[x.parte]} ${x.nome}` : 'terminando');
+  const NOME = { npc: 'retrato de', criatura: 'criatura', fundo: 'cena', mapa: 'mapa de', momento: 'personagens em', token: 'recorte de', musica: 'música' }, diz = (x) => (x ? `${NOME[x.parte]} ${x.nome}` : 'terminando');
   mostra(diz(lista[0])); ctx.remontar(M);
   let erro = '';
   try {
     if (motor.demo) for (const x of lista) { if (parar) break; mostra(diz(x), 0.5); await dorme(260); feitos++; }
     else {
-      const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === (t === 'momento' ? 'fundo' : t))?.id || '';
+      const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo', criatura: 'npc' }[t] || t))?.id || '';
       const plantas = new Map(); for (const x of artes) if (x.planta) plantas.set(x.planta, await ctx.plantaDe(M, M.cenas.find((c) => c.id === x.planta)));
       if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => ({ chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: treino(x.tipo), referencias: x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b)) })) },
         (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); await ctx.entrou(M, chave, x.nome, blob, !!x.planta); });
       const cortes = lista.filter((x) => x.parte === 'token');
-      if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem(M.pessoas.find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }
+      if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...M.pessoas, ...M.ameacas].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }
       for (const x of lista.filter((y) => y.parte === 'musica')) { if (parar) break; if (await ctx.comporTrilha(M, M.trilha.find((t) => 't:' + t.id === x.chave), (t, v) => mostra(diz(x), v), parou)) feitos++; }
     }
   } catch (x) { erro = x?.message || 'A criação parou com um erro.'; }

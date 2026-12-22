@@ -100,7 +100,7 @@ async function instalar() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
 const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app.getPath('temp'), nome)); try { return await fn(d); } finally { await fsp.rm(d, { recursive: true, force: true }); } };
 // referências: até duas imagens de rosto, vindas da tela ou de outra arte do mesmo lote
 async function pedidoArte(o, d, n) {
@@ -146,7 +146,7 @@ const API = {
       try {
         const fotos = [];
         for (const [i, f] of o.fotos.entries()) { const arquivo = path.join(d, `${i}.img`); await fsp.writeFile(arquivo, Buffer.from(f.dados)); fotos.push({ arquivo, legenda: String(f.legenda || '').slice(0, 300) }); }
-        return await pedir('treinar', { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
+        return await pedir('treinar', { tipo: TIPOS.includes(o.tipo) && o.tipo !== 'criatura' ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
       } finally { await fsp.rm(d, { recursive: true, force: true }); }
     });
   },

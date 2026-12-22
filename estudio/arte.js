@@ -199,7 +199,7 @@ async function silhueta(nome, p) {
   for (let y = 0; y < 7; y++) for (let x = 0; x < 12; x++) { const i = (y * 12 + x) * 4; if (px[i + 3] && px[i] > 245 && px[i + 1] > 245) { const X = (x + 0.5) * 40, Y = (y + 0.5) * 40; luz(g, X, Y, 46, p.cor, 1); g.fillStyle = p.luz; g.beginPath(); g.ellipse(X, Y, 11, 8, 0, 0, 7); g.fill(); } }
   return c;
 }
-export const recorte = async (a, figura, p) => (a.art && (await figura(a.art))) || (a.img && (await figura(a.img))) || silhueta(a.n, p);
+export const recorte = async (a, figura, p) => (a.foto && (await figura('foto:' + a.foto))) || (a.art && (await figura(a.art))) || (a.img && (await figura(a.img))) || silhueta(a.n, p);
 
 export { paleta };
 const acabamento = async (g, r, w, h, p, figura, sis) => {

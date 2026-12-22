@@ -40,6 +40,7 @@ export async function pintarToken(f, o, figura) {
 
 // de onde sai a figura: a imagem do grupo (de preferência já sem fundo), o desenho do Studio ou a arte do livro
 export async function figuraDe(q, base, ctx) {
+  if (q.ameaca?.foto) { const i = ctx.imagem(q.ameaca.foto); if (i) return { im: await createImageBitmap(i.rec || i.b), alfa: !!i.rec || i.alfa, gente: false, i }; }
   if (q.ameaca) return { im: await recorte(q.ameaca, ctx.figura, paleta(base.elemento, 'noite')), alfa: true, gente: false };
   const i = q.imagem || (q.pessoa?.foto && ctx.imagens().find((x) => x.id === q.pessoa.foto));
   if (i) return { im: await createImageBitmap(i.rec || i.b), alfa: !!i.rec || i.alfa, gente: true, i };

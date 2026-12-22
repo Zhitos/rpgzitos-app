@@ -3,7 +3,7 @@
 import { norm, hash } from './sorte.js';
 import { indexar, buscar } from './banco.js';
 
-export const CLASSES = [['npc', 'NPCs'], ['item', 'Itens'], ['mapa', 'Mapas (de cima)'], ['fundo', 'Cenas (de frente)'], ['momento', 'Cenas com personagens']];
+export const CLASSES = [['npc', 'NPCs'], ['criatura', 'Criaturas'], ['item', 'Itens'], ['mapa', 'Mapas (de cima)'], ['fundo', 'Cenas (de frente)'], ['momento', 'Cenas com personagens']];
 // "padre_velho-02.png" vira "padre velho"; nomes de câmera e de captura não dizem nada e ficam vazios
 export function nomeDeArquivo(f) {
   const s = f.normalize('NFC').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_\-.+]+/g, ' ').replace(/\b(whatsapp|image|img|imagem|foto|photo|screenshot|captura de tela|dsc|pxl|download|untitled|sem titulo|at|am|pm|[0-9a-f]{12,}|\d+)\b/gi, ' ').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();

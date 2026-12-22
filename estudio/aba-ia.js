@@ -1,7 +1,7 @@
 // Abas Criar arte e Treinar IA. No aplicativo de PC, motor-pc.js fala com a IA local; fora dele (celular, navegador), a tela
 // funciona como demonstração: mostra desenhos feitos por regras e diz isso.
 import { h, avisar, limpo, baixar } from './tela.js';
-import { pintarRetrato, pintarCena, pintarFoto } from './arte.js';
+import { pintarRetrato, pintarCena, pintarFoto, pintarAmeaca } from './arte.js';
 import { pintarMapa } from './mapa.js';
 import { ELEMENTOS } from './lexico.js';
 import { temaParaExportar, temaDe, guardarTema } from './aba-temas.js';
@@ -9,9 +9,10 @@ import { painelMusicas } from './aba-treino-musica.js';
 import { CONTEXTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo } from './visual.js';
 import { motorPC } from './motor-pc.js';
+import { pedidoArte } from './ameacas.js';
 
 // um local tem duas vistas, que são tipos separados na IA, nos treinos e na Biblioteca: 'mapa' (de cima) e 'fundo' (de frente)
-const CRIAR = [['npc', 'Personagem'], ['item', 'Item'], ['local', 'Local']], VISTAS = [['duas', 'As duas'], ['mapa', 'De cima'], ['fundo', 'De frente']];
+const CRIAR = [['npc', 'Personagem'], ['criatura', 'Criatura'], ['item', 'Item'], ['local', 'Local']], VISTAS = [['duas', 'As duas'], ['mapa', 'De cima'], ['fundo', 'De frente']];
 const PLURAL = { npc: 'Personagens', item: 'Itens', mapa: 'Mapas de cima', fundo: 'Cenas de frente' }, LARGOS = ['mapa', 'fundo'];
 const RITMOS = [['rapido', 'Rápido'], ['normal', 'Normal'], ['caprichado', 'Caprichado']];
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -29,6 +30,7 @@ const demo = {
       const s = ctx.novaSemente(), b = { elemento: op.elemento, sis: ELEMENTOS.op.some((e) => e[0] === op.elemento) ? 'op' : 'd2t' };
       let c;
       if (op.tipo === 'npc') c = await pintarRetrato({ arte: s, g: /\b(ela|mulher|freira|menina|velha|bruxa|irm[ãa]|enfermeira|m[ãa]e)\b/.test(t) ? 'f' : 'm', oficio: op.texto }, b, ctx.figura);
+      else if (op.tipo === 'criatura') c = await pintarAmeaca({ n: op.texto + s }, b, ctx.figura);
       else if (op.tipo === 'mapa') c = pintarMapa({ ...b, tipo: { fachada: 'rua', corredor: 'interno', sala: 'interno', nave: 'interno' }[tipo] || tipo || 'interno', s, lugar: '' });
       else if (op.tipo === 'fundo') c = await pintarCena({ ...b, tipo: tipo || tipos[s % tipos.length], s, hora: 'noite', lugar: 'mansao', local: op.texto, vultos: 0 }, ctx.figura);
       else { const r = ctx.D.op.rituais.filter((x) => x.img?.[0] && x.el?.includes(op.elemento)), q = r[s % (r.length || 1)]; c = await pintarFoto({ im: await ctx.figura(q ? 'rpg-op/rituais/' + q.img[0] : 'rpg-op/tex/paper.jpg'), alfa: true }, b, ctx.figura, true); }
@@ -66,11 +68,11 @@ export function abaCriar(raiz, ctx) {
   let rosto = null, tipo = 'npc', vista = 'duas', el = 'sangue', quantas = 2, ocupado = false, parar = false; const obras = [];
   const texto = h('textarea', { id: 'cTexto', rows: 5, maxlength: 800 }), estilo = h('select', { id: 'cEstilo' }), estilo2 = h('select', { id: 'cEstilo2' }), campo2 = campo('cEstilo2', 'Estilo treinado, de frente', estilo2), vistas = h('div', {}), qual = h('select', { id: 'cQual' }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada')), qt = h('select', { id: 'cQt', onchange: (e) => (quantas = +e.target.value) }, [1, 2, 3, 4].map((n) => h('option', { value: n, selected: n === quantas }, String(n))));
   const missao = h('select', { id: 'cMissao', onchange: (e) => { if (e.target.value) texto.value = e.target.value; e.target.value = ''; } }), A = andamento(), saida = h('div'), bt = h('button', { type: 'button', class: 'primary', onclick: gerar }, 'Criar arte'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
-  const EX = { npc: 'Ex.: freira idosa de olhar cansado, hábito preto, segurando um rosário partido', item: 'Ex.: adaga de osso com símbolos gravados no cabo', local: 'Ex.: corredor de hospital abandonado, com macas viradas e luz vermelha no fim' };
+  const EX = { criatura: 'Ex.: criatura alta de braços compridos que anda pelo teto, com a boca costurada', npc: 'Ex.: freira idosa de olhar cansado, hábito preto, segurando um rosário partido', item: 'Ex.: adaga de osso com símbolos gravados no cabo', local: 'Ex.: corredor de hospital abandonado, com macas viradas e luz vermelha no fim' };
   const alvos = () => (tipo !== 'local' ? [tipo] : vista === 'duas' ? ['mapa', 'fundo'] : [vista]);
-  const encher = (s, qual) => { const v = s.value; s.replaceChildren(h('option', { value: '' }, 'Sem treino'), ...treinos.filter((t) => t.tipo === qual).map((t) => h('option', { value: t.id }, t.nome))); s.value = v; if (s.selectedIndex < 0) s.selectedIndex = s.length > 1 ? 1 : 0; };
+  const encher = (s, qual) => { const v = s.value; s.replaceChildren(h('option', { value: '' }, 'Sem treino'), ...treinos.filter((t) => t.tipo === (qual === 'criatura' ? 'npc' : qual)).map((t) => h('option', { value: t.id }, t.nome))); s.value = v; if (s.selectedIndex < 0) s.selectedIndex = s.length > 1 ? 1 : 0; };
   const estilos = () => { const a = alvos(); encher(estilo, a[0]); campo2.hidden = a.length < 2; if (a[1]) encher(estilo2, a[1]); raiz.querySelector('[for=cEstilo]').textContent = a[1] ? 'Estilo treinado, de cima' : 'Estilo treinado'; raiz.querySelector('[for=cQt]').textContent = a[1] ? 'Quantas de cada' : 'Quantas'; };
-  const daMissao = () => { const M = ctx.missao(), l = !M ? [] : tipo === 'npc' ? M.pessoas.map((p) => [p.n, `${p.n}, ${p.oficio}. Tem ${p.aparencia}.`]) : tipo === 'local' ? M.cenas.map((c) => [c.n, `${c.n}, ${M.lugar.n}. ${c.leitura}`]) : (M.itens || []).map((i) => [i.n, `${i.n}. ${i.x}`]); missao.replaceChildren(h('option', { value: '' }, l.length ? 'Escolher da missão aberta' : 'Nenhuma missão com isso aberta'), ...l.map(([n, v]) => h('option', { value: v }, n))); missao.disabled = !l.length; };
+  const daMissao = () => { const M = ctx.missao(), l = !M ? [] : tipo === 'npc' ? M.pessoas.map((p) => [p.n, `${p.n}, ${p.oficio}. Tem ${p.aparencia}.`]) : tipo === 'criatura' ? M.ameacas.filter((a) => a.ficha).map((a) => [a.n, pedidoArte(a)]) : tipo === 'local' ? M.cenas.map((c) => [c.n, `${c.n}, ${M.lugar.n}. ${c.leitura}`]) : (M.itens || []).map((i) => [i.n, `${i.n}. ${i.x}`]); missao.replaceChildren(h('option', { value: '' }, l.length ? 'Escolher da missão aberta' : 'Nenhuma missão com isso aberta'), ...l.map(([n, v]) => h('option', { value: v }, n))); missao.disabled = !l.length; };
   const troca = () => { vistas.hidden = tipo !== 'local'; texto.placeholder = EX[tipo]; estilos(); daMissao(); encherRostos(); };
   // o rosto de um personagem pronto guia as artes novas dele
   const rostos = h('select', { id: 'cRosto', onchange: (e) => { rosto = ctx.imagem(e.target.value); verRosto(); } }), cara = h('img', { class: 'cara', alt: '', hidden: true }), campoR = campo('cRosto', 'Manter o rosto de', h('div', { class: 'comcara' }, cara, rostos), h('p', { class: 'dica' }, 'Descreva só a roupa, a pose e o lugar. A IA repete o rosto da imagem escolhida.'));
@@ -102,7 +104,7 @@ export function abaCriar(raiz, ctx) {
   vistas.append(escolha('cVista', 'Vista do local', VISTAS, vista, (v) => { vista = v; estilos(); }), h('p', { class: 'dica' }, 'De cima é o mapa onde os personagens andam. De frente é a cena para mostrar aos jogadores.'));
   ouvintes.push(estilos); troca(); pintar(); recarregar();
   document.querySelector('[data-aba=criar]').addEventListener('click', () => { daMissao(); encherRostos(); });
-  return { pessoa(p) { const r = raiz.querySelector('[name=cTipo][value=npc]'); r.checked = true; tipo = 'npc'; rosto = ctx.imagem(p.foto); const M = ctx.missao(), e = M && raiz.querySelector(`[name=cEl][value=${M.elemento}]`); if (e && !e.checked) e.click(); troca(); texto.value = rosto ? '' : `${p.n}, ${p.oficio}. Tem ${p.aparencia}.`; texto.placeholder = rosto ? `Ex.: ${p.n.split(' ')[0]} correndo na chuva, casaco molhado, lanterna na mão` : EX.npc; texto.focus(); } };
+  return { ameaca(a) { const M = ctx.missao(), e = M && raiz.querySelector(`[name=cEl][value=${M.elemento}]`); raiz.querySelector('[name=cTipo][value=criatura]').checked = true; tipo = 'criatura'; if (e && !e.checked) e.click(); troca(); texto.value = pedidoArte(a); texto.focus(); }, pessoa(p) { const r = raiz.querySelector('[name=cTipo][value=npc]'); r.checked = true; tipo = 'npc'; rosto = ctx.imagem(p.foto); const M = ctx.missao(), e = M && raiz.querySelector(`[name=cEl][value=${M.elemento}]`); if (e && !e.checked) e.click(); troca(); texto.value = rosto ? '' : `${p.n}, ${p.oficio}. Tem ${p.aparencia}.`; texto.placeholder = rosto ? `Ex.: ${p.n.split(' ')[0]} correndo na chuva, casaco molhado, lanterna na mão` : EX.npc; texto.focus(); } };
 }
 
 // ------------------------------------------------------------ treinar

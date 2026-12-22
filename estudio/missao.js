@@ -3,6 +3,7 @@
 import { buscar } from './banco.js';
 import { sorte, hash, norm } from './sorte.js';
 import { docTexto } from './documentos.js';
+import { noAcervo } from './ameacas.js';
 import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS, CLIMA, ELEMENTOS, ELEM_RX } from './lexico.js';
 
 export const NIVEIS = [['iniciante', 'Iniciante', 0, 40], ['medio', 'Médio', 60, 140], ['avancado', 'Avançado', 150, 260], ['epico', 'Épico', 280, 999]];
@@ -25,7 +26,9 @@ export function acervo(D) {
     id: 'd-' + norm(m.n).replace(/[^a-z0-9]+/g, '-'), n: m.n, el: '', nd: poder(m), tipo: ['Animais'].includes(m.g) ? 'Animal' : 'Criatura', tam: /gigante|mamute|baleia|hidra/i.test(m.n) ? 'Enorme' : /grande|urso/i.test(m.n) ? 'Grande' : 'Médio', pv: m.pv, def: m.df, desl: m.ds ? m.ds + 'm' : '', vul: '', res: '',
     img: '', art: '', x: `${m.g || ''} ${m.kd || ''} ${m.info || ''}`, atk: (m.atk || []).map((k) => `${k.n} (${k.d}${k.t ? ' ' + k.t : ''})`), hab: (m.ab || []).map((n) => ({ n, x: '' })), fonte: m.g || '', bruto: m,
   }));
-  return { op, d2t };
+  // as criadas no Studio entram na frente: citar o nome de uma delas na ideia já a escolhe
+  const minhas = (D.minhas || []).map(noAcervo);
+  return { op: [...minhas.filter((a) => a.ficha.sis === 'op'), ...op], d2t: [...minhas.filter((a) => a.ficha.sis === 'd2t'), ...d2t] };
 }
 
 // ------------------------------------------------------------ ler a ideia
@@ -125,10 +128,15 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   const r = sorte([semente, sis, ideia, op.elemento, op.nivel, op.cenas].join('|'));
   const lista = acervo(D)[sis];
   const li = lerIdeia(ideia, sis, lista);
+  // a frase que o próprio Studio escreveu cita o lugar antigo; e quem já é conhecido volta como é, não como alguém novo
+  if (op.antes?.auto) Object.assign(li, { lugar: null, nomeLugar: '', cidade: '', pessoa: null, tema: null });
+  if (li.pessoa && op.antes?.pessoas.some((p) => norm(p.n).includes(norm(li.pessoa.n)))) li.pessoa = null;
   const camp = op.campanha || null;
 
   // lugar
-  const lug = li.lugar || r.um(LUGARES.filter((l) => l.sis === '*' || l.sis === sis));
+  const antes = op.antes || null, foram = antes ? [antes.lugar, ...antes.usadas] : []; // continuação: de preferência, um lugar novo
+  const lugares = LUGARES.filter((l) => l.sis === '*' || l.sis === sis), novos = lugares.filter((l) => !foram.includes(l.id));
+  const lug = li.lugar || r.um(novos.length ? novos : lugares);
   const [padrao, gPadrao] = lug.padrao;
   const g = li.lugar ? li.gen : gPadrao;
   const nomeLugar = li.nomeLugar || padrao;
@@ -138,22 +146,22 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   const proprio = r.um(lug.nomes);
 
   // tema, elemento e ameaças
-  const tema = li.tema || r.um(TEMAS);
-  let el = op.elemento || (li.citada?.el && ELEMENTOS[sis].some(([id]) => id === li.citada.el) ? li.citada.el : '') || li.elemento;
+  const tema = li.tema || r.um(antes ? TEMAS.filter((t) => t.id !== antes.tema) : TEMAS), volta = antes?.ameaca && !li.citada && lista.find((a) => a.id === antes.ameaca);
+  let el = op.elemento || (volta && antes.elemento) || (li.citada?.el && ELEMENTOS[sis].some(([id]) => id === li.citada.el) ? li.citada.el : '') || li.elemento;
   if (!el) el = r.um(ELEMENTOS[sis])[0];
   const nivel = NIVEIS.find((n) => n[0] === op.nivel) || NIVEIS[1];
   const ordem = [...lista].sort((a, b) => a.nd - b.nd);
   const naFaixa = sis === 'op' ? lista.filter((a) => a.nd >= nivel[2] && a.nd <= nivel[3]) : ordem.slice(Math.floor((ordem.length * NIVEIS.indexOf(nivel)) / 4.6), Math.ceil((ordem.length * (NIVEIS.indexOf(nivel) + 1.6)) / 4.6));
   const ps = palavras(ideia);
   const rank = naFaixa.map((a) => [a, pontuar(a, ps, el) + r() * 3]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-  const chefe = li.citada || rank[0] || lista[0];
+  const chefe = li.citada || volta || rank[0] || lista[0];
   const teto = Math.max(20, chefe.nd * 0.5);
   const menores = lista.filter((a) => a.id !== chefe.id && a.nd <= teto && a.nd >= teto * 0.1).map((a) => [a, pontuar(a, ps, el) + (a.tipo === 'Pessoa' ? 4 : 0) + r() * 4]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   const capanga = menores[0] || null;
 
   // personagens
   const P = PESSOAS[sis];
-  const usados = new Set();
+  const usados = new Set((antes?.pessoas || []).map((p) => p.n.split(' ')[0]));
   const oficios = r.varios(lug.gente, lug.gente.length);
   const [sobrenomes, jeitos, aparencias] = [r.varios(P.s, 6), r.varios(JEITO, 6), r.varios(APARENCIA, 6)];
   const FEM = /^(enferm|psiquiatra x|t[ée]cnica|diretora|ex-aluna|inspetora|cozinheira|camareira|dona|benzedeira|herdeira|vizinha|caçadora|curandeira|freira|restauradora|devota|vi[uú]va|administradora|florista|engenheira|ge[óo]loga|capit[ãa]($| )|mec[âa]nica|atriz|iluminadora|crítica|pesquisadora|faxineira|princesa|taverneira|barda)/i;
@@ -174,6 +182,13 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   const nCenas = Math.min(6, Math.max(3, +op.cenas || 4));
   const papeis = nCenas > 4 ? ['vit', 'cul', 'tes', 'sus', 'ali'] : ['vit', 'cul', 'tes', 'sus'];
   const pessoas = papeis.map(pessoa);
+  // quem volta da missão anterior: o destino na sessão escolhe o papel; rosto, token e jeito vêm junto
+  const voltam = [];
+  if (antes) for (const [d, papel] of [['inimigo', 'cul'], ['sumiu', 'vit'], ['aliado', nCenas > 4 ? 'ali' : 'tes'], ['segue', 'sus'], ['segue', 'tes']]) {
+    const i = pessoas.findIndex((p) => p.papel === papel), p = antes.pessoas.find((q) => q.destino === d && !voltam.includes(q)); if (!p || i < 0 || pessoas[i].volta || li.pessoa?.papel === papel) continue;
+    const { id, papel: x1, rotulo, segredo, origem, destino, volta: x2, ...fica } = p, o2 = p.g === 'f' ? 'a' : 'o'; voltam.push(p);
+    pessoas[i] = { ...pessoas[i], ...fica, origem, rotulo: pessoas[i].rotulo.replace(/^(Suspeit|Aliad)[oa]$/, `$1${o2}`), volta: antes.titulo, segredo: `${{ inimigo: `Escapou ${antes.eL} e sabe quem é cada um do grupo.`, sumiu: `Foi vist${o2} pela última vez ${antes.eL}, com o grupo.`, aliado: `Deve um favor ao grupo desde o que houve ${antes.eL}.`, segue: `Esteve ${antes.eL} e nunca contou tudo.` }[d]} ${r.um(PAPEIS[papel].segredo).replace(/\{o\}/g, o2)}` };
+  }
   // ideias do grupo que têm a ver com esta missão; quanto mais parecida, mais chance de entrar
   const usadas = new Set();
   const doBanco = (tipos, quantas, extra = '') => {
@@ -184,7 +199,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
     return out;
   };
   const contexto = `${nomeLugar} ${lug.id} ${ELEMENTOS[sis].find((e) => e[0] === el)[1]} ${chefe.n}`;
-  const seus = pessoas.filter((p) => p.papel !== li.pessoa?.papel && ['tes', 'sus', 'ali'].includes(p.papel));
+  const seus = pessoas.filter((p) => !p.volta && p.papel !== li.pessoa?.papel && ['tes', 'sus', 'ali'].includes(p.papel));
   doBanco(['personagem'], 2, contexto).filter((i) => i.n).forEach((i, k) => {
     const p = seus[k]; if (!p) return;
     const fem = /\b(ela|mulher|menina|senhora|velha|irma|mae|filha|esposa|bruxa|doutora|dra)\b/.test(norm(`${i.n} ${i.x}`)) || (!/\b(ele|homem|menino|senhor|velho|irmao|pai|filho|padre|doutor|dr)\b/.test(norm(`${i.n} ${i.x}`)) && /a$/.test(norm(i.n.split(/\s/)[0])));
@@ -201,10 +216,10 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
 
   // ligação com a campanha importada
   const heroi = camp?.herois?.length ? r.um(camp.herois) : '';
-  const antes = camp?.diario?.length ? r.um(camp.diario) : null;
+  const registro = camp?.diario?.length ? r.um(camp.diario) : null;
   const tab = D.op?.gerador || {};
   const [meuGancho] = doBanco(['gancho'], 1, contexto);
-  const gancho = meuGancho ? meuGancho.x : sis === 'op' ? r.um(tab.gancho || ['Um pedido de ajuda de um conhecido']) : r.um(['Um cartaz de recompensa rasgado ao meio', 'Um mensageiro que chegou sem a mensagem', 'Uma dívida cobrada em nome de um morto', 'Um pedido de ajuda de um conhecido']);
+  const conhecido = pessoas.find((p) => p.volta && p.papel !== 'cul' && p.papel !== 'vit'), gancho = antes ? `Dias depois de “${antes.titulo}”, ${conhecido ? `${conhecido.n} procura o grupo: ${volta ? 'aquilo voltou' : 'há algo que ficou sem resposta'}` : `chega ao grupo uma prova de que ${volta ? 'aquilo voltou' : 'a história não terminou'}`}` : meuGancho ? meuGancho.x : sis === 'op' ? r.um(tab.gancho || ['Um pedido de ajuda de um conhecido']) : r.um(['Um cartaz de recompensa rasgado ao meio', 'Um mensageiro que chegou sem a mensagem', 'Uma dívida cobrada em nome de um morto', 'Um pedido de ajuda de um conhecido']);
   const virada = sis === 'op' ? r.um(tab.reviravolta || ['A criatura é uma vítima']) : r.um(['O aliado é o culpado', 'A criatura é uma vítima', 'Há duas ameaças, não uma', 'A solução exige sacrifício']);
 
   // cenas
@@ -257,17 +272,22 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
     pistas.push({ id: 'k4', n: `Símbolo: ${q.n}`, x: `O símbolo do ritual ${q.n} (${q.ci}º círculo) foi traçado aqui. Ocultismo DT ${dt} revela o que ele faz: ${semPonto((q.x || '').split(/(?<=\.)\s/)[0]).slice(0, 220)}.`, cena: onde[onde.length - 1].id, img: 'rpg-op/rituais/' + q.img[0] });
   } else pistas.push({ id: 'k4', n: 'Sinal da criatura', x: cz(chefe.hab[0] ? `Marcas que só fazem sentido para quem conhece “${chefe.hab[0].n}”. São de {V}.` : 'Um rastro fresco deixado por {V}.'), cena: onde[onde.length - 1].id, img: '' });
 
+  if (antes) {
+    const morto = antes.pessoas.find((p) => p.destino === 'morreu'), x = morto ? `Uma carta com a letra de ${morto.n}, com data de depois da morte. Cita o que houve ${antes.eL}.` : volta ? `As mesmas marcas deixadas por ${antes.nomeAmeaca} ${antes.eL}, feitas há menos de um dia.` : `Um recorte sobre o que houve ${antes.eL}, com o rosto de alguém do grupo circulado.`;
+    pistas.push({ id: 'k5', n: 'Eco da missão anterior', x, cena: cenas[0].id, img: '' });
+  }
+
   const fichas = [chefe, ...(capanga && cenas.some((c) => c.ameacas.includes(capanga.id)) ? [capanga] : [])].map((a, i) => ({
-    id: a.id, n: a.n, papel: i ? 'Capangas' : 'Ameaça principal', el: a.el, nd: sis === 'op' ? a.nd : 0, pv: a.pv, def: a.def, desl: a.desl, tam: a.tam, tipo: a.tipo, vul: semPonto(a.vul).replace(/ e$/, ''), atk: a.atk.slice(0, 3), hab: a.hab.slice(0, 4).map((h) => h.n), img: a.img, art: a.art, x: frase(a), fonte: a.fonte,
-    porque: i ? 'Fraca o bastante para vir em grupo antes do confronto.' : li.citada ? 'Você citou essa ameaça na ideia.' : a.el === el ? `É do elemento ${ELEMENTOS[sis].find((e) => e[0] === el)[1]} e combina com a ideia.` : 'É a que mais combina com a ideia nesse nível.',
+    id: a.id, n: a.n, papel: i ? 'Capangas' : 'Ameaça principal', el: a.el, nd: sis === 'op' ? a.nd : 0, pv: a.pv, def: a.def, desl: a.desl, tam: a.tam, tipo: a.tipo, vul: semPonto(a.vul).replace(/ e$/, ''), atk: a.atk.slice(0, 3), hab: a.hab.slice(0, 4).map((h) => h.n), img: a.img, art: a.art, x: frase(a), fonte: a.fonte, ...(a.ficha ? { ficha: a.ficha } : {}), ...(a.foto ? { foto: a.foto } : {}),
+    porque: i ? 'Fraca o bastante para vir em grupo antes do confronto.' : a.ficha ? 'Criada por você.' : a === volta && !li.citada ? `Escapou em “${antes.titulo}” e voltou.` : li.citada ? 'Você citou essa ameaça na ideia.' : a.el === el ? `É do elemento ${ELEMENTOS[sis].find((e) => e[0] === el)[1]} e combina com a ideia.` : 'É a que mais combina com a ideia nesse nível.',
   }));
 
   const elNome = ELEMENTOS[sis].find((e) => e[0] === el)[1];
   const titulo = r.chance(0.55) ? r.um(tema.titulos) : `${maius(r.um(['a noite', 'o segredo', 'a dívida', 'o silêncio']))} ${v.dL}${li.nomeLugar || r.chance(0.5) ? '' : ' ' + proprio}`;
   const m = {
-    v: 1, semente, criada: 0, sis, op: { ...op, ideia, campanha: camp }, titulo, ideia, elemento: el, elNome, nivel: nivel[0], nivelNome: nivel[1],
+    v: 1, semente, criada: 0, sis, op: { ...op, antes: undefined, ideia, campanha: camp }, titulo, ideia, elemento: el, elNome, nivel: nivel[0], nivelNome: nivel[1],
     lugar: { id: lug.id, n: nomeLugar, com: v.L, em: v.eL, proprio, cidade: li.cidade },
-    resumo: `${ideia ? semPonto(ideia) + '. ' : ''}${cz(tema.crime)}`, gancho: semPonto(gancho) + (antes ? `. Ligação com a campanha: “${antes.t}”` : '') + '.', verdade: cz(tema.verdade), prazo: cz(tema.prazo), virada: semPonto(virada) + '.',
+    resumo: `${ideia ? semPonto(ideia) + '. ' : ''}${cz(tema.crime)}`, gancho: semPonto(gancho) + (registro ? `. Ligação com a campanha: “${registro.t}”` : '') + '.', verdade: cz(tema.verdade), prazo: cz(tema.prazo), virada: semPonto(virada) + '.',
     cenas, pessoas, ameacas: fichas, pistas,
     trilha: [
       { id: 't1', n: 'Exploração', uso: `Toca ${v.eL}, enquanto o grupo procura.`, humor: 'exploracao', s: hash(semente + 't1') },
@@ -275,6 +295,8 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
       { id: 't3', n: 'Confronto', uso: `Quando ${v.V.startsWith('criatura') ? 'a criatura' : 'a ameaça'} aparece.`, humor: 'confronto', s: hash(semente + 't3') },
     ],
   };
+  if (antes) m.antes = { titulo: antes.titulo };
+  m.tema = tema.id;
   if (camp) m.campanha = { nome: camp.nome, herois: camp.herois };
   return m;
 }
@@ -283,10 +305,10 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
 export function missaoTexto(m) {
   const nome = (id) => m.pessoas.find((p) => p.id === id)?.n || m.ameacas.find((a) => a.id === id)?.n || id;
   return [
-    `# ${m.titulo}`, '', m.resumo, '', `- Elemento: ${m.elNome}`, `- Nível: ${m.nivelNome}`, `- Gancho: ${m.gancho}`, `- Prazo: ${m.prazo}`, '', '## O que está acontecendo (só o Mestre)', '', m.verdade, '', `Reviravolta: ${m.virada}`, '', '## Cenas',
+    `# ${m.titulo}`, '', ...(m.saga ? [`Missão ${m.saga.cap} da campanha “${m.saga.nome}”.`, ''] : []), ...(m.antes?.texto ? [`Antes: ${m.antes.texto}`, ''] : []), m.resumo, '', `- Elemento: ${m.elNome}`, `- Nível: ${m.nivelNome}`, `- Gancho: ${m.gancho}`, `- Prazo: ${m.prazo}`, '', '## O que está acontecendo (só o Mestre)', '', m.verdade, '', `Reviravolta: ${m.virada}`, '', '## Cenas',
     ...m.cenas.flatMap((c, i) => ['', `### ${i + 1}. ${c.n} (${c.atoNome.toLowerCase()}, ${c.hora})`, '', `> ${c.leitura}`, '', c.mestre, ...(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${b.x}`), '', `Testes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}`, `Presentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}`]),
     '', '## Personagens', ...m.pessoas.flatMap((p) => ['', `### ${p.n}`, `${p.rotulo}, ${p.oficio} (${p.origem}). Aparência: ${p.aparencia}. ${maius(p.jeito)}.`, `Segredo: ${p.segredo}`, ...(p.nota ? [`Das suas ideias: ${p.nota}`] : [])]),
-    '', '## Ameaças', ...m.ameacas.flatMap((a) => ['', `### ${a.n}`, `${a.papel}. ${a.nd ? `VD ${a.nd}, ` : ''}PV ${a.pv}, Defesa ${a.def}. Ataques: ${a.atk.join('; ') || 'nenhum'}. Habilidades: ${a.hab.join(', ') || 'nenhuma'}.`]),
+    '', '## Ameaças', ...m.ameacas.flatMap((a) => ['', `### ${a.n}`, `${a.papel}. ${a.nd ? `VD ${a.nd}, ` : ''}PV ${a.pv}, Defesa ${a.def}. Ataques: ${a.atk.join('; ') || 'nenhum'}. Habilidades: ${a.hab.join(', ') || 'nenhuma'}.`, ...(a.ficha?.sis === 'op' ? a.ficha.hab.map((q) => `- **${q.n}**${q.t ? ` (${q.t})` : ''}: ${q.x}`) : [])]),
     ...(m.itens?.length ? ['', '## Itens', ...m.itens.map((i) => `- **${i.n}**: ${i.x}`)] : []),
     '', '## Pistas', ...m.pistas.map((p) => `- **${p.n}** (${m.cenas.find((c) => c.id === p.cena)?.n}): ${p.x}${p.doc ? `\n\n${docTexto(p.doc).split('\n').map((l) => '  > ' + l).join('\n')}\n` : ''}`), '',
   ].join('\n');

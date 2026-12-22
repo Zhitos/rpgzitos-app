@@ -22,9 +22,10 @@ RAPIDO = "black-forest-labs/FLUX.2-klein-4B"
 BASE = "black-forest-labs/FLUX.2-klein-base-4B"
 RECORTE = "onnx-community/BiRefNet_lite-ONNX"  # separa a figura do fundo; licença MIT
 PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/*", "model_index.json"]
-TAMANHO = {"npc": (832, 1216), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
+TAMANHO = {"npc": (832, 1216), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
     "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, sem texto.",
+    "criatura": "Criatura de RPG de terror, uma só, corpo inteiro visível e centralizado, com espaço em volta, fundo simples e escuro, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
     "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
