@@ -24,12 +24,20 @@ export const ELEM = {
   energia: { n: 'Energia', c: '#9b2fc4', tx: '#fff', img: 'rpg-op/elementos/energia.webp', base: 1 },
   medo: { n: 'Medo', c: '#f1f1f1', tx: '#000', img: 'rpg-op/elementos/medo.webp', base: 1 },
 };
+// uniões de dois elementos: vêm de fábrica em toda campanha. Se a mesa criou um elemento com o mesmo nome, vale o da mesa.
+export const UNIOES = Object.fromEntries([
+  ['transmissao', 'Transmissão', '#12680b', ['conhecimento', 'energia']],
+  ['intencao', 'Intenção', '#b03408', ['sangue', 'conhecimento']],
+  ['assombracao', 'Assombração', '#08648c', ['morte', 'energia']],
+  ['contemplacao', 'Contemplação', '#7a3024', ['sangue', 'morte']],
+].map(([id, n, c, de]) => [id, { n, c, tx: '#fff', img: `rpg-op/elementos/${id}.webp`, ban: `rpg-op/ameacas/banner/${id}.webp`, de }]));
+Object.assign(ELEM, UNIOES);
 // banner do cartão de ameaça: o do elemento (Medo usa o da Degolificada) ou um especial (relíquias e Degolificada)
 export const BANNERS = { sangue: '#B12122', morte: '#000000', conhecimento: '#BE7D00', energia: '#A347FF', degolificada: '#0D00A6', medo: '#0D00A6', realidade: '#696969', diabo: '#B12122', deus: '#000000', magistrada: '#BE7D00', anfitriao: '#A347FF' };
 export function threatBanner(m) {
   const key = BANNERS[m?.bn] ? m.bn : m?.el === 'medo' ? 'degolificada' : BANNERS[m?.el] ? m.el : 'realidade';
-  // elemento criado na mesa: usa o banner enviado por quem criou (e a cor do elemento); sem banner, o neutro com a cor dele
-  const ex = !BANNERS[m?.bn] && ELEM[m?.el]?.extra ? ELEM[m.el] : null;
+  // união ou elemento criado na mesa: usa o banner enviado por quem criou (e a cor do elemento); sem banner, o neutro com a cor dele
+  const ex = !BANNERS[m?.bn] && !ELEM[m?.el]?.base ? ELEM[m?.el] : null;
   if (ex) return { key: m.el, img: ex.ban || `rpg-op/ameacas/banner/realidade.webp`, c: ex.c, custom: !!ex.ban };
   return { key, img: `rpg-op/ameacas/banner/${key}.webp`, c: BANNERS[key] };
 }
@@ -43,13 +51,15 @@ export const textOn = (hex) => {
   const n = parseInt(m[1], 16);
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150 ? '#1a1414' : '#fff';
 };
-// troca os elementos da mesa pelos do livro + os aprovados: [{id, n, c, img?}] (img: endereço da imagem enviada pela mesa)
+// troca os elementos da mesa pelos do livro + as uniões + os aprovados: [{id, n, c, img?}] (img: endereço da imagem enviada pela mesa)
 export function registerElements(extra = []) {
   for (const k of Object.keys(ELEM)) if (!ELEM[k].base) delete ELEM[k];
+  Object.assign(ELEM, UNIOES);
   for (const e of extra) {
     const id = e.id || elemId(e.n);
-    if (!id || ELEM[id]) continue;
-    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: /^(blob:|rpg-op\/)/.test(e.img || '') ? e.img : '', ban: /^(blob:|rpg-op\/)/.test(e.ban || '') ? e.ban : '', extra: 1 };
+    if (!id || (ELEM[id] && ELEM[id] !== UNIOES[id])) continue;
+    const de = UNIOES[id];
+    ELEM[id] = { n: String(e.n).slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : '#777777', tx: textOn(e.c), img: /^(blob:|rpg-op\/)/.test(e.img || '') ? e.img : de?.img || '', ban: /^(blob:|rpg-op\/)/.test(e.ban || '') ? e.ban : de?.ban || '', extra: 1 };
   }
 }
 // o elemento que oprime cada um (Sangue > Conhecimento > Energia > Morte > Sangue); Medo não tem relação

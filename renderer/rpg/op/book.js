@@ -44,7 +44,7 @@ export function installBook(T, hooks, V) {
         h('div', null, table(['Patente', 'PP', 'Cat. I', 'II', 'III', 'IV'], O.PATENTES.map((p) => [p.n, p.pp, ...p.it])),
           h('h4', null, 'Pontos de prestígio por missão'), table(['Fato', 'PP'], T.D.equip.pp.map(([a, b]) => [a, (b > 0 ? '+' : '') + b]))))),
       sec('Interlúdio', table(['Ação', 'Efeito'], R.interludio.map((a) => [a.n, a.x]))),
-      sec('Elementos', ul(['Sangue oprime Conhecimento, que oprime Energia, que oprime Morte, que oprime Sangue. Medo não tem relação.', 'Contra uma criatura do elemento que oprime o seu: −2 dados em resistência; do mesmo elemento: +2 dados.'])),
+      sec('Elementos', ul(['Sangue oprime Conhecimento, que oprime Energia, que oprime Morte, que oprime Sangue. Medo não tem relação.', ...Object.values(O.UNIOES).map((e) => `${e.n}: união de ${e.de.map((x) => O.ELEM[x].n).join(' e ')}. Não está no livro; o Mestre decide como ela se relaciona com os outros.`), 'Contra uma criatura do elemento que oprime o seu: −2 dados em resistência; do mesmo elemento: +2 dados.'])),
       sec('Equilíbrio de encontros (VD)', h('p', null, R.vd)),
       sec('Efeitos de insanidade (d20)', table(['d20', 'Efeito'], T.D.insanidade.map((x, i) => [i + 1, x]))),
       sec('Regras opcionais', T.D.opcionais.map((o) => h('div', 'op-ab', h('b', null, o.n), h('span', null, o.x)))),

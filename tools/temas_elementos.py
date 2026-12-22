@@ -1,9 +1,11 @@
-"""Desenha os fundos e os símbolos dos temas de elemento (Ordem Paranormal) em renderer/rpg-op/temas/.
+"""Desenha os fundos e os símbolos dos temas de elemento (Ordem Paranormal) em renderer/rpg-op/temas/, e o símbolo
+colorido e o banner das quatro uniões em renderer/rpg-op/elementos/ e renderer/rpg-op/ameacas/banner/.
 
 Uso: python3 tools/temas_elementos.py [pasta com os símbolos brancos: morte.webp, medo.webp, ...]
 Os fundos são feitos só com ruído e formas geradas aqui (nenhuma arte de terceiros). O fundo de Sangue é o que o app
-já tinha. Sem a pasta de símbolos, só os fundos são refeitos. Precisa de: pip install pillow numpy scipy
+já tinha. Sem a pasta de símbolos, só os fundos são refeitos. Precisa de: pip install pillow numpy scipy cairosvg
 """
+import io
 import sys
 from pathlib import Path
 
@@ -177,6 +179,39 @@ def simbolos(pasta):
         im.save(OUT / f'{f.stem}.webp', quality=80, alpha_quality=90)
 
 
+
+UNIOES = {'transmissao': (24, 122, 14), 'intencao': (190, 58, 12), 'assombracao': (10, 112, 156), 'contemplacao': (128, 52, 38)}
+
+
+def forma(nome):
+    svg = OUT / f'{nome}.svg'
+    if not svg.exists():
+        return Image.open(OUT / f'{nome}.webp').convert('RGBA').getchannel('A')
+    import cairosvg
+    return Image.open(io.BytesIO(cairosvg.svg2png(url=str(svg), output_height=360))).convert('RGBA').getchannel('A')
+
+
+def uniao(nome, c, r):
+    """símbolo branco sobre uma mancha de tinta da cor da união, e o banner das ameaças (claro à direita)"""
+    g = forma(nome)
+    g.thumbnail((280, 280), Image.LANCZOS)
+    lado = 380
+    t = Image.new('L', (lado, lado))
+    t.paste(g, ((lado - g.width) // 2, (lado - g.height) // 2))
+    a = np.asarray(t).astype(np.float32) / 255
+    halo = ndimage.gaussian_filter(ndimage.grey_dilation(a, size=(21, 21)), 13)
+    n = ruido(r, 26, 18, 6, 0.7)[:lado, :lado]
+    mancha = np.clip((halo * 1.5 + n * 0.55 - 0.62) * 5, 0, 1) * np.clip(halo * 6, 0, 1)
+    tinta = np.array(c, np.float32) * (0.62 + 0.55 * n)[..., None]
+    rgb = tinta * (1 - a[..., None]) + 250 * a[..., None]
+    img = np.dstack([rgb, np.maximum(mancha, a) * 255])
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(OUT.parent / 'elementos' / f'{nome}.webp', quality=84)
+
+    f = Image.open(OUT / f'{nome}-fundo.jpg').resize((800, 562), Image.LANCZOS).crop((0, 110, 800, 434))
+    b = np.asarray(f).astype(np.float32) * np.linspace(0.12, 1.15, 800, dtype=np.float32)[None, :, None] ** 1.3
+    Image.fromarray(np.clip(b, 0, 255).astype(np.uint8)).save(OUT.parent / 'ameacas' / 'banner' / f'{nome}.webp', quality=78)
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for i, fn in enumerate((morte, conhecimento, energia, medo, transmissao, intencao, assombracao, contemplacao)):
@@ -184,3 +219,5 @@ if __name__ == '__main__':
         Image.fromarray(img).save(OUT / f'{fn.__name__}-fundo.jpg', quality=74, progressive=True)
     if len(sys.argv) > 1:
         simbolos(sys.argv[1])
+    for i, (nome, c) in enumerate(UNIOES.items()):
+        uniao(nome, c, np.random.default_rng(90 + i))

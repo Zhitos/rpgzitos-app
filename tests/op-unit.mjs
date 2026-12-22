@@ -134,7 +134,13 @@ ok(O.threatBanner({ el: 'sangue' }).img.endsWith('banner/sangue.webp') && O.thre
 O.registerElements([{ n: 'Natureza', c: '#2f8f6b', ban: 'https://x/y.png' }]);
 ok(O.ELEM.natureza.ban === '', 'só blob: ou caminho do pacote vale como banner');
 O.registerElements([]);
-ok(!O.ELEM.natureza && Object.keys(O.ELEM).length === 5, 'sem aprovados, só os cinco do livro');
+ok(!O.ELEM.natureza && Object.keys(O.ELEM).length === 9, 'sem aprovados: os cinco do livro e as quatro uniões');
+ok(Object.values(O.UNIOES).every((e) => [e.img, e.ban].every((p) => fs.existsSync(ROOT + 'renderer/' + p)) && e.de.every((x) => O.ELEM[x].base)), 'as uniões têm símbolo, banner e os dois elementos');
+ok(O.threatBanner({ el: 'intencao' }).img.endsWith('banner/intencao.webp') && O.threatBanner({ el: 'intencao', bn: 'deus' }).key === 'deus' && O.threatBanner({ el: 'medo' }).key === 'degolificada' && O.threatBanner({}).key === 'realidade', 'banner das uniões; os outros não mudam');
+O.registerElements([{ n: 'Intenção', c: '#123456', img: 'blob:x/2' }]);
+ok(O.ELEM.intencao.c === '#123456' && O.ELEM.intencao.img === 'blob:x/2' && O.ELEM.intencao.ban === O.UNIOES.intencao.ban, 'elemento da mesa com o nome de uma união vale no lugar dela');
+O.registerElements([]);
+ok(O.ELEM.intencao === O.UNIOES.intencao, 'apagado o da mesa, volta o de fábrica');
 ok(O.textOn('#f1f1f1') === '#1a1414' && O.textOn('#9b2fc4') === '#fff', 'cor do texto sobre a etiqueta');
 const pw = D.poderesGerais.find((p) => p.pr?.atr?.AGI) || {};
 ok(O.reqUnmet({ at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, sk: {}, nex: 5, pod: [] }, pw, D).length >= 1 && O.reqUnmet({ at: { a: 5, f: 1, i: 1, p: 1, v: 1 }, sk: { Acrobacia: 1 }, nex: 99, pod: [] }, { pr: { atr: { AGI: 2 } } }, D).length === 0, 'requisito de atributo');
