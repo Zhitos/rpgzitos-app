@@ -39,6 +39,7 @@ jobs:
       # a mesma instalação que o aplicativo faz no PC de quem usa; esta máquina não tem placa de vídeo, então roda no processador
       - name: Testar a instalação e o motor da IA
         shell: pwsh
+        timeout-minutes: 15
         run: |
           $ErrorActionPreference = 'Stop'
           $uv = "$PWD/estudio/desktop/dist/app/recursos/uv.exe"

@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import torch
@@ -45,6 +46,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         im.save(tmp / f"{i}.png")
         fotos.append({"arquivo": str(tmp / f"{i}.png"), "legenda": "freira idosa, hábito preto"})
     p = subprocess.Popen([sys.executable, "-I", "-u", str(MOTOR), str(tmp / "ia")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", env={**os.environ, "STUDIO_DISPOSITIVO": "cpu", "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1"})
+    # motor travado não pode segurar o teste
+    relogio = threading.Timer(300, p.kill)
+    relogio.daemon = True
+    relogio.start()
     n = 0
 
     def manda(o):

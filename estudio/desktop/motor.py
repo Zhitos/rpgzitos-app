@@ -39,6 +39,12 @@ LADO = {"rapido": 768, "normal": 768, "caprichado": 1024}
 CAMADAS_TEXTO = (9, 18, 27)
 
 saida = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
+# no Windows, uma leitura parada na entrada padrão trava quem consultar essa entrada (o torch consulta ao carregar):
+# a conversa passa para um descritor próprio e a entrada padrão vira vazia
+entrada = os.fdopen(os.dup(0), "r", encoding="utf-8")
+_nada = os.open(os.devnull, os.O_RDONLY)
+os.dup2(_nada, 0)
+os.close(_nada)
 os.dup2(2, 1)  # o que as bibliotecas imprimirem vai para o registro, não para o aplicativo
 trava = threading.Lock()
 parar = threading.Event()
@@ -376,7 +382,7 @@ def main():
     motor, fila = Motor(sys.argv[1], os.environ.get("STUDIO_DISPOSITIVO")), queue.Queue()
 
     def ouvir():
-        for linha in sys.stdin:
+        for linha in entrada:
             try:
                 p = json.loads(linha)
             except ValueError:
