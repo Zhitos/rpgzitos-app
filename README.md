@@ -55,11 +55,11 @@ verde **Reiniciar** na barra de cima. Se ninguém clicar, a atualização é ins
 - **Cutucar**: botão direito na pessoa → Cutucar. Aparece na frente dela com som, mesmo com o app minimizado.
 - **Mover gente**: arraste alguém da lista para outro canal de voz, ou botão direito → Trazer para o meu canal.
 
-## Gerar sons
+## Sons prontos
 
-Na aba **Sons**, o botão **Gerar** cria efeitos e ambientes (chuva, porta rangendo, trovão…) e a voz de cada criatura do livro
-e do homebrew, que muda com o tamanho e o elemento dela. Clique para ouvir, use **Outra versão** até gostar e salve no soundboard.
-O som é calculado no próprio aparelho (`estudio/som.js`): não usa internet, IA nem serviço pago.
+Na aba **Sons**, o botão **Sons prontos** traz efeitos e ambientes que já vêm no app (chuva, porta rangendo, trovão…). Clique para
+ouvir, use **Outra versão** para trocar de gravação e salve no soundboard. São gravações reais de domínio público (CC0), tiradas do
+FSD50K/Freesound: a lista e os autores estão em `renderer/sfx/prontos/CREDITOS.md`, e `tools/sons_prontos.py` monta a pasta.
 
 ## Som do PC na stream
 

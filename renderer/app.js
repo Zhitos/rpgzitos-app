@@ -6,7 +6,6 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
-import { SONS, efeito, somRepete } from '../estudio/som.js';
 import {
   createElement,
   ArrowDown,
@@ -4439,7 +4438,7 @@ function renderSounds() {
   const fresh = [...grid.children].filter((b) => !prev.has(b.dataset.id));
   if (fresh.length && fresh.length < grid.children.length) springIn(fresh);
   $('#soundsHint').textContent = !customSounds().length
-    ? 'Nenhum som ainda. Use "Gerar" para criar um, ou "Adicionar som" para escolher um áudio ou vídeo do PC.'
+    ? 'Nenhum som ainda. Escolha um em "Sons prontos", ou use "Adicionar som" para escolher um áudio ou vídeo do PC.'
     : C.ch
       ? 'Clique num som para tocar para todo mundo na call.'
       : 'Entre em um canal de voz para tocar os sons para a galera.';
@@ -4471,42 +4470,40 @@ $('#sndFile').onchange = async (e) => {
   }
 };
 
-// ----- gerar som: síntese do RPGzitos Studio (estudio/som.js), feita no aparelho, sem arquivo nem serviço -----
-// cada item da lista vira um pedido ao gerador; a semente muda a cada "Outra versão"
-const SG = { list: null, pick: null, buf: null, src: null };
+// ----- sons prontos: gravações reais de domínio público que vão com o app (sfx/prontos, veja CREDITOS.md) -----
+// cada som tem várias gravações; "Outra versão" passa para a próxima
+const SG = { list: null, pick: null, n: 0, turn: 0, buf: null, src: null };
 const noAccent = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-async function sndGenItems() {
-  const items = Object.keys(SONS)
-    .filter((id) => id !== 'criatura')
-    .map((id) => ({ som: id, name: SONS[id][0], group: somRepete(id) ? 'Ambientes' : 'Efeitos' }))
-    .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name, 'pt-BR'));
-  // a voz de cada criatura sai do tamanho e do elemento dela
-  const books = await Promise.all(['rpg-op.json', 'rpg-op-homebrew.json'].map((f) => rpgApi.loadData(f).catch(() => null)));
-  if (books.some((b) => !b)) toast('Não consegui ler a lista de criaturas');
-  const beasts = books.flatMap((b) => b?.ameacas || []).filter((m) => m.tipo !== 'Pessoa');
-  for (const m of beasts.sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'))) items.push({ som: 'criatura', name: m.n, group: 'Vozes de criaturas', tam: m.tam, elemento: m.el });
-  return items;
-}
 function stopSndGen() {
   try {
     SG.src?.stop();
   } catch {}
   SG.src = null;
 }
-function runSndGen(item) {
+async function runSndGen(item, n = 0) {
   stopSndGen();
-  const a = efeito(item.som, { s: randId(), tam: item.tam, elemento: item.elemento });
-  const { ctx, out } = sndOut();
-  SG.buf = ctx.createBuffer(2, a.e.length, a.taxa);
-  SG.buf.copyToChannel(a.e, 0);
-  SG.buf.copyToChannel(a.d, 1);
+  const turn = ++SG.turn;
   SG.pick = item;
+  SG.n = n;
+  SG.buf = null;
+  $('#sndGenAgain').disabled = $('#sndGenUse').disabled = true;
+  for (const b of $('#sndGenList').querySelectorAll('.snd')) b.classList.toggle('on', b.item === item);
+  const { ctx, out } = sndOut();
+  let buf = null;
+  try {
+    const r = await fetch('sfx/prontos/' + item.files[n]);
+    if (r.ok) buf = await ctx.decodeAudioData(await r.arrayBuffer());
+  } catch {}
+  if (turn !== SG.turn || !$('#sndGenDlg').open) return; // clicou em outro ou fechou enquanto carregava
+  $('#sndGenAgain').disabled = false;
+  $('#sndGenAgain').textContent = `Outra versão (${n + 1}/${item.files.length})`;
+  if (!buf) return toast(`Não consegui abrir "${item.name}"`);
+  SG.buf = buf;
+  $('#sndGenUse').disabled = false;
   SG.src = ctx.createBufferSource();
-  SG.src.buffer = SG.buf;
+  SG.src.buffer = buf;
   SG.src.connect(out);
   SG.src.start();
-  $('#sndGenAgain').disabled = $('#sndGenUse').disabled = false;
-  for (const b of $('#sndGenList').querySelectorAll('.snd')) b.classList.toggle('on', b.item === item);
 }
 function renderSndGen() {
   const q = noAccent($('#sndGenFind').value.trim());
@@ -4530,15 +4527,20 @@ function closeSndGen() {
   return closeDialog($('#sndGenDlg'));
 }
 $('#sndGenOpen').onclick = async () => {
-  SG.list ||= await sndGenItems();
+  try {
+    SG.list ||= await fetch('sfx/prontos/lista.json').then((r) => r.json());
+  } catch {
+    return toast('Não consegui abrir os sons prontos');
+  }
   SG.pick = SG.buf = null;
   $('#sndGenFind').value = '';
   $('#sndGenAgain').disabled = $('#sndGenUse').disabled = true;
+  $('#sndGenAgain').textContent = 'Outra versão';
   renderSndGen();
   openDialog($('#sndGenDlg'));
 };
 $('#sndGenFind').oninput = renderSndGen;
-$('#sndGenAgain').onclick = () => runSndGen(SG.pick);
+$('#sndGenAgain').onclick = () => runSndGen(SG.pick, (SG.n + 1) % SG.pick.files.length);
 $('#sndGenCancel').onclick = closeSndGen;
 $('#sndGenDlg').addEventListener('cancel', (e) => {
   e.preventDefault();

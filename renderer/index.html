@@ -216,7 +216,7 @@
       <section class="pane" id="paneSounds" hidden>
         <div class="sounds-head">
           <label class="pl-vol" title="Volume dos sons para você"><i data-icon="volume-2"></i><input type="range" id="sndVol" min="0" max="100"></label>
-          <button type="button" class="ghost sm" id="sndGenOpen" title="Criar um som sem precisar de arquivo"><i data-icon="wand" class="sm"></i>Gerar</button>
+          <button type="button" class="ghost sm" id="sndGenOpen" title="Escolher um som que já vem no app"><i data-icon="audio-lines" class="sm"></i>Sons prontos</button>
           <label class="primary sm"><i data-icon="plus" class="sm"></i>Adicionar som<input type="file" id="sndFile" accept="audio/*,video/*" multiple hidden></label>
         </div>
         <p class="hint" id="soundsHint">Clique num som para tocar para todo mundo na call.</p>
@@ -737,9 +737,9 @@
   </dialog>
 
   <dialog id="sndGenDlg">
-    <h2>Gerar som</h2>
-    <p class="muted">Clique para criar e ouvir. Só você escuta até salvar. É feito no seu aparelho, sem internet e sem custo.</p>
-    <input id="sndGenFind" placeholder="Procurar: chuva, porta, aberração…" aria-label="Procurar som ou criatura" autocomplete="off">
+    <h2>Sons prontos</h2>
+    <p class="muted">Clique para ouvir. Só você escuta até salvar. Cada som tem mais de uma gravação.</p>
+    <input id="sndGenFind" placeholder="Procurar: chuva, porta, trovão…" aria-label="Procurar som" autocomplete="off">
     <div id="sndGenList"></div>
     <menu>
       <button type="button" class="ghost" id="sndGenCancel">Cancelar</button>

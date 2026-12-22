@@ -1,0 +1,229 @@
+[
+ {
+  "name": "Água corrente",
+  "group": "Ambientes",
+  "files": [
+   "agua-1.ogg",
+   "agua-2.ogg",
+   "agua-3.ogg",
+   "agua-4.ogg"
+  ]
+ },
+ {
+  "name": "Batimento cardíaco",
+  "group": "Ambientes",
+  "files": [
+   "batimento-1.ogg",
+   "batimento-2.ogg",
+   "batimento-3.ogg"
+  ]
+ },
+ {
+  "name": "Chuva",
+  "group": "Ambientes",
+  "files": [
+   "chuva-1.ogg",
+   "chuva-2.ogg",
+   "chuva-3.ogg",
+   "chuva-4.ogg"
+  ]
+ },
+ {
+  "name": "Eletricidade",
+  "group": "Ambientes",
+  "files": [
+   "eletricidade-1.ogg",
+   "eletricidade-2.ogg",
+   "eletricidade-3.ogg"
+  ]
+ },
+ {
+  "name": "Fogo",
+  "group": "Ambientes",
+  "files": [
+   "fogo-1.ogg",
+   "fogo-2.ogg",
+   "fogo-3.ogg",
+   "fogo-4.ogg"
+  ]
+ },
+ {
+  "name": "Goteira",
+  "group": "Ambientes",
+  "files": [
+   "goteira-1.ogg",
+   "goteira-2.ogg",
+   "goteira-3.ogg",
+   "goteira-4.ogg"
+  ]
+ },
+ {
+  "name": "Interferência",
+  "group": "Ambientes",
+  "files": [
+   "interferencia-1.ogg",
+   "interferencia-2.ogg",
+   "interferencia-3.ogg",
+   "interferencia-4.ogg"
+  ]
+ },
+ {
+  "name": "Mar",
+  "group": "Ambientes",
+  "files": [
+   "mar-1.ogg",
+   "mar-2.ogg",
+   "mar-3.ogg",
+   "mar-4.ogg"
+  ]
+ },
+ {
+  "name": "Noite na mata",
+  "group": "Ambientes",
+  "files": [
+   "grilos-1.ogg",
+   "grilos-2.ogg",
+   "grilos-3.ogg",
+   "grilos-4.ogg"
+  ]
+ },
+ {
+  "name": "Relógio",
+  "group": "Ambientes",
+  "files": [
+   "relogio-1.ogg",
+   "relogio-2.ogg",
+   "relogio-3.ogg",
+   "relogio-4.ogg"
+  ]
+ },
+ {
+  "name": "Sussurros",
+  "group": "Ambientes",
+  "files": [
+   "sussurros-1.ogg",
+   "sussurros-2.ogg",
+   "sussurros-3.ogg",
+   "sussurros-4.ogg"
+  ]
+ },
+ {
+  "name": "Vento",
+  "group": "Ambientes",
+  "files": [
+   "vento-1.ogg",
+   "vento-2.ogg",
+   "vento-3.ogg",
+   "vento-4.ogg"
+  ]
+ },
+ {
+  "name": "Vozes ao longe",
+  "group": "Ambientes",
+  "files": [
+   "vozes-1.ogg",
+   "vozes-2.ogg",
+   "vozes-3.ogg",
+   "vozes-4.ogg"
+  ]
+ },
+ {
+  "name": "Corvos",
+  "group": "Efeitos",
+  "files": [
+   "corvos-1.ogg",
+   "corvos-2.ogg",
+   "corvos-3.ogg",
+   "corvos-4.ogg"
+  ]
+ },
+ {
+  "name": "Espadas",
+  "group": "Efeitos",
+  "files": [
+   "espadas-1.ogg",
+   "espadas-2.ogg",
+   "espadas-3.ogg"
+  ]
+ },
+ {
+  "name": "Impacto",
+  "group": "Efeitos",
+  "files": [
+   "impacto-1.ogg",
+   "impacto-2.ogg",
+   "impacto-3.ogg",
+   "impacto-4.ogg"
+  ]
+ },
+ {
+  "name": "Metal rangendo",
+  "group": "Efeitos",
+  "files": [
+   "metal-1.ogg",
+   "metal-2.ogg",
+   "metal-3.ogg",
+   "metal-4.ogg"
+  ]
+ },
+ {
+  "name": "Papéis",
+  "group": "Efeitos",
+  "files": [
+   "papeis-1.ogg",
+   "papeis-2.ogg",
+   "papeis-3.ogg",
+   "papeis-4.ogg"
+  ]
+ },
+ {
+  "name": "Passos",
+  "group": "Efeitos",
+  "files": [
+   "passos-1.ogg",
+   "passos-2.ogg",
+   "passos-3.ogg",
+   "passos-4.ogg"
+  ]
+ },
+ {
+  "name": "Porta batendo",
+  "group": "Efeitos",
+  "files": [
+   "porta-batendo-1.ogg",
+   "porta-batendo-2.ogg",
+   "porta-batendo-3.ogg",
+   "porta-batendo-4.ogg"
+  ]
+ },
+ {
+  "name": "Porta rangendo",
+  "group": "Efeitos",
+  "files": [
+   "porta-rangendo-1.ogg",
+   "porta-rangendo-2.ogg",
+   "porta-rangendo-3.ogg",
+   "porta-rangendo-4.ogg"
+  ]
+ },
+ {
+  "name": "Sino",
+  "group": "Efeitos",
+  "files": [
+   "sino-1.ogg",
+   "sino-2.ogg",
+   "sino-3.ogg",
+   "sino-4.ogg"
+  ]
+ },
+ {
+  "name": "Trovão",
+  "group": "Efeitos",
+  "files": [
+   "trovao-1.ogg",
+   "trovao-2.ogg",
+   "trovao-3.ogg",
+   "trovao-4.ogg"
+  ]
+ }
+]
