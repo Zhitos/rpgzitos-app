@@ -11,6 +11,7 @@ import { zip } from './zip.js';
 import { hash } from './sorte.js';
 import { $, h, svg, IC, avisar, limpo, baixar } from './tela.js';
 import { abaMusicas, opMusica, comporIA } from './aba-musicas.js';
+import { ligarTemas } from './aba-temas.js';
 import { abaCriar, abaTreinar, motor } from './aba-ia.js';
 
 const D = JSON.parse(document.getElementById('dados').textContent);
@@ -69,7 +70,7 @@ let nPed = 0, ctx, mestre = {}, tocando = new Map();
 oficina.onmessage = ({ data }) => { const e = espera.get(data.id); espera.delete(data.id); data.err ? e[1](new Error(data.err)) : e[0](data.a); };
 // guarda só os últimos: cada música ocupa uns 13 MB
 const daIA = async (id) => { const a = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await idb('readonly', (s) => s.get(id))).arrayBuffer()); return { e: a.getChannelData(0), d: a.getChannelData(1), taxa: a.sampleRate }; };
-const compor = (tipo, op) => { if (op.arquivo) return daIA(op.arquivo); const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
+const compor = (tipo, op) => { if (op.som) return Promise.resolve(op.som); if (op.arquivo) return daIA(op.arquivo); const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
 const pedidoTrilha = (t) => ['musica', t.arquivo ? { arquivo: t.arquivo } : opMusica({ humor: t.humor, elemento: M.elemento, s: t.s })];
 const guardarMusica = async (blob) => { const id = 'mus:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idb('readwrite', (s) => s.put(blob, id)); return id; }, apagarMusica = (id) => idb('readwrite', (s) => s.delete(id)).catch(() => {});
 async function trilhaIA(t, b) {
@@ -272,6 +273,7 @@ const CTX = {
   guardarMusica, apagarMusica, tocar, parar, pararTudo, compor, botaoSom, pintarBotoes, D, figura, novaSemente, idb: (...a) => idb(...a), base64: (b) => b64(b), missao: () => M, imagens: () => imagens, lerImagem: (f, c) => lerImagem(f, c),
   guardar: async (c, nome, blob) => { const i = await lerImagem(new File([blob], `${nome}.png`, { type: blob.type }), c); i.n = nome; imagens.push(i); await guardarImagens([i]); mostrarImagens(); },
 };
+ligarTemas(CTX);
 const feitas = new Set(), MONTA = { criar: (e) => abaCriar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };
 function irAba(id) {
   if (!ABAS.some((a) => a[0] === id)) id = 'missao';

@@ -31,6 +31,8 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 - **Modelo:** FLUX.2 [klein] 4B, licença Apache 2.0. O treino (LoRA) é feito na versão Base e vale nas duas qualidades.
 - **Músicas:** ACE-Step 1.5 turbo, licença MIT. O pedido sai de `pedido-musica.js` (elemento, clima e controles) e é o mesmo texto
   usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.
+- **Tema e música de base:** o áudio vira um desenho de melodia e ritmo (peças `audio_tokenizer` do ACE-Step) que a IA segue nos primeiros
+  passos e depois solta. O tema entra em alguns pontos da trilha; a música de base, do começo ao fim. O tema viaja dentro do treino exportado.
 - **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
 - **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
   uma tag `v*` para o Studio: ela publica o RPGzitos.
@@ -77,6 +79,7 @@ O comando também cria `estudio/dist/link.html`, a versão para publicar num lin
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
 | `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
+| `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
 | `aba-musicas.js`, `medir.js` | aba Músicas e a medição das músicas de referência |

@@ -93,11 +93,23 @@ ok(crc(new TextEncoder().encode('123456789')) === 0xcbf43926, 'CRC do zip');
 // --- som dos elementos e músicas de referência
 const { PERFIS } = await import('../estudio/som.js');
 const { medir, resumir, lugarDaPasta } = await import('../estudio/medir.js');
-const { frase, pedidoMusica, tomIngles } = await import('../estudio/pedido-musica.js');
+const { frase, pedidoMusica, pedidoTema, tomIngles, CONTEXTOS } = await import('../estudio/pedido-musica.js');
 const frases = Object.keys(PERFIS).flatMap((e) => ['exploracao', 'tensao', 'confronto', 'calmaria'].map((c) => frase(e, c)));
 ok(new Set(frases).size === frases.length && frases.every((f) => f.length < 900 && f.includes('no vocals') && !/undefined|false/.test(f)), 'IA de música: cada elemento e clima tem um pedido próprio');
 ok(pedidoMusica({ elemento: 'sangue', clima: 'confronto' }).bpm > pedidoMusica({ elemento: 'morte', clima: 'tensao' }).bpm + 40, 'IA de música: Sangue é bem mais rápida que Morte');
 igual(['Ré# menor', 'Dó maior', 'x'].map(tomIngles), ['D# minor', 'C major', ''], 'IA de música: tom traduzido');
+igual(new Set(CONTEXTOS.map(([c]) => frase('morte', 'tensao', undefined, '', c))).size, CONTEXTOS.length, 'IA de música: cada contexto muda o pedido');
+ok(CONTEXTOS.every(([c]) => frase('morte', 'tensao', undefined, '', c).includes('detuned old piano')), 'IA de música: o contexto não tira a marca do elemento');
+{ const p = pedidoMusica({ elemento: 'medo', clima: 'tensao', ref: { bpm: 90 }, tom: 'E minor' }), t = pedidoTema('sangue', 1); igual([p.bpm, p.tom, t.quantas, t.duracao], [90, 'E minor', 3, 15], 'IA de música: a trilha usa o ritmo e o tom da base'); }
+{
+  const { conferirTreino, copiarTreino } = await import('../estudio/desktop/treinos.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')), a = path.join(d, 'a'), b = path.join(d, 'b'), dados = new Uint8Array([1, 2, 3, 250]);
+  const j = Buffer.from(JSON.stringify({ __metadata__: { rpgzitos: JSON.stringify({ nome: 'Mesa (Sangue)', tipo: 'musica', elemento: 'sangue', imagens: 4, contextos: ['medieval'] }) }, 'transformer.x.lora_A.weight': { dtype: 'F16', shape: [2], data_offsets: [0, 4] } })), n = Buffer.alloc(8); n.writeBigUInt64LE(BigInt(j.length));
+  fs.writeFileSync(a, Buffer.concat([n, j, Buffer.from([9, 8, 7, 6])])); await copiarTreino(a, b, { nome: 'Tema ção', dados });
+  const t = await conferirTreino(b, true), f = fs.readFileSync(b);
+  igual([t.elemento, t.contextos, t.tema.nome, [...t.tema.dados], [...f.subarray(-4)], (Number(f.readBigUInt64LE()) + 8) % 8], ['sangue', ['medieval'], 'Tema ção', [1, 2, 3, 250], [9, 8, 7, 6], 0], 'treino exportado leva o elemento, o contexto e o tema');
+  igual((await conferirTreino(a, true)).tema, undefined, 'treino sem tema continua valendo'); fs.rmSync(d, { recursive: true });
+}
 const curtas = Object.fromEntries(['morte', 'sangue', 'conhecimento', 'energia', 'medo'].map((e) => [e, musica({ humor: 'tensao', elemento: e, s: 7, curta: true })]));
 ok(Object.values(curtas).every((a) => !mau(a) && a.seg < 45) && curtas.sangue.bpm > curtas.morte.bpm, 'cada elemento tem amostra curta, e Sangue é mais rápida que Morte');
 ok(Object.values(PERFIS).every((p) => Object.values(p).every((x) => x >= 0 && x <= 1)), 'controles de som entre 0 e 1');

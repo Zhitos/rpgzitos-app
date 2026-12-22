@@ -9,7 +9,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import electronUpdater from 'electron-updater';
 import { ia as IA } from './versao.json';
-import { listarTreinos, conferirTreino } from './treinos.js';
+import { listarTreinos, conferirTreino, copiarTreino } from './treinos.js';
 
 const WIN = process.platform === 'win32';
 app.setName('RPGzitos Studio');
@@ -123,8 +123,9 @@ const API = {
     });
   },
   async criarMusica(o) {
-    const r = await trabalhar('a criação de música', () => pedir('criar_musica', { texto: String(o.texto).slice(0, 1200), bpm: +o.bpm || null, tom: o.tom ? String(o.tom).slice(0, 12) : null, duracao: +o.duracao || 60, treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: 1 }));
-    return r ? fsp.readFile(r.musicas[0]) : null;
+    const b = o.base, base = b && /^\d+\.pcm$/.test(b.som) && pastaSons ? { arquivo: path.join(pastaSons, b.som), modo: b.modo === 'tema' ? 'tema' : 'musica', forca: Math.min(1, Math.max(0.1, +b.forca || 0.6)) } : null;
+    let r; try { r = await trabalhar('a criação de música', () => pedir('criar_musica', { base, texto: String(o.texto).slice(0, 1200), bpm: +o.bpm || null, tom: o.tom ? String(o.tom).slice(0, 12) : null, duracao: +o.duracao || 60, treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)) })); } finally { if (base) await API.largarSons(); }
+    return r ? Promise.all(r.musicas.map((f) => fsp.readFile(f))) : null;
   },
   // uma por vez: várias músicas abertas juntas não cabem na memória
   async guardarSom(dados) {
@@ -134,23 +135,23 @@ const API = {
   async treinarMusica(o) {
     if (!Array.isArray(o.musicas) || !o.musicas.length || !o.musicas.every((m) => /^\d+\.pcm$/.test(m.som))) throw ERRO('Adicione músicas antes de treinar.');
     try {
-      return await trabalhar('o treino', () => pedir('treinar_musica', { nome: String(o.nome).slice(0, 60), ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', musicas: o.musicas.map((m) => ({ arquivo: path.join(pastaSons, m.som), elemento: String(m.elemento).slice(0, 20), nomeElemento: String(m.nomeElemento).slice(0, 20), texto: String(m.texto).slice(0, 1200), bpm: +m.bpm || null, tom: m.tom ? String(m.tom).slice(0, 12) : null })) }));
+      return await trabalhar('o treino', () => pedir('treinar_musica', { nome: String(o.nome).slice(0, 60), ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', musicas: o.musicas.map((m) => ({ arquivo: path.join(pastaSons, m.som), elemento: String(m.elemento).slice(0, 20), nomeElemento: String(m.nomeElemento).slice(0, 20), contexto: String(m.contexto || '').slice(0, 20), texto: String(m.texto).slice(0, 1200), bpm: +m.bpm || null, tom: m.tom ? String(m.tom).slice(0, 12) : null })) }));
     } finally { await API.largarSons(); }
   },
   async largarSons() { const d = pastaSons; pastaSons = ''; if (d) await fsp.rm(d, { recursive: true, force: true }); },
   async parar() { if (instalador) { instalador.parado = true; matar(instalador); } else ia?.stdin.write('{"acao":"parar"}\n'); },
   treinos: () => listarTreinos(tr()),
-  async exportar(id) {
+  async exportar(id, tema) {
     const t = (await listarTreinos(tr())).find((x) => x.id === id); if (!t) throw ERRO('Esse treino não está mais aqui.');
     const r = await dialog.showSaveDialog(janela, { title: 'Exportar treino', defaultPath: path.join(app.getPath('documents'), t.nome.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-') + '.rpgtreino'), filters: [{ name: 'Treino do RPGzitos Studio', extensions: ['rpgtreino'] }] });
     if (r.canceled) return false;
-    await fsp.copyFile(path.join(tr(), id + '.safetensors'), r.filePath); return true;
+    await copiarTreino(path.join(tr(), id + '.safetensors'), r.filePath, tema?.dados?.length < 8e6 ? tema : null); return true;
   },
   async importar(f) {
-    if (!(await conferirTreino(f))) throw ERRO('Este arquivo não é um treino do RPGzitos Studio.');
+    const t = await conferirTreino(f, true); if (!t) throw ERRO('Este arquivo não é um treino do RPGzitos Studio.');
     await fsp.mkdir(tr(), { recursive: true });
     const id = 't' + Date.now(), tmp = path.join(tr(), id + '.tmp');
-    await fsp.copyFile(f, tmp); await fsp.rename(tmp, path.join(tr(), id + '.safetensors')); return true;
+    await fsp.copyFile(f, tmp); await fsp.rename(tmp, path.join(tr(), id + '.safetensors')); return t;
   },
   async apagar(id) { if (idBom(id)) await shell.trashItem(path.join(tr(), id + '.safetensors')); },
 };

@@ -15,18 +15,27 @@ const CENA = {
   exploracao: 'investigation scene, curious and uneasy, steady soft pulse', tensao: 'suspense scene, slowly rising tension, no release',
   confronto: 'combat scene, intense and driving, full arrangement', calmaria: 'quiet scene, melancholic and calm, very soft',
 };
+// época ou lugar: muda os instrumentos sem tirar a marca do elemento
+export const CONTEXTOS = [['', 'Qualquer'], ['medieval', 'Medieval'], ['antigo', 'Ritual antigo'], ['vitoriano', 'Vitoriano'], ['oeste', 'Velho Oeste'], ['sertao', 'Sertão'], ['anos80', 'Anos 80'], ['moderno', 'Moderno'], ['futuro', 'Futurista']];
+const LUGAR = {
+  medieval: 'medieval setting, lute, hurdy-gurdy, wooden flute, frame drums', antigo: 'ancient ritual setting, skin drums, bone flute, low droning horns', vitoriano: 'Victorian gothic setting, harpsichord, pipe organ, chamber strings',
+  oeste: 'old west setting, twangy guitar, slide guitar, harmonica', sertao: 'Brazilian backlands setting, viola caipira, accordion, zabumba drum', anos80: '1980s setting, analog synthesizers, tape hiss, retro drum machine',
+  moderno: 'modern urban setting, electric guitar textures, subtle electronic beats', futuro: 'futuristic science fiction setting, digital synthesizers, metallic textures',
+};
 const PALAVRAS = [['ritmo', 'very slow tempo', 'fast driving tempo'], ['percussao', 'no drums', 'heavy percussion'], ['distorcao', 'clean sound', 'heavily distorted textures'], ['sussurros', '', 'eerie whispers in the background'], ['sinos', '', 'prominent bells'], ['eletrico', '', 'electric glitches and static'], ['vazio', 'dense arrangement', 'long silences between notes'], ['grave', '', 'very deep sub bass']];
 
-export const frase = (elemento, clima, perfil, extra = '') => {
+export const frase = (elemento, clima, perfil, extra = '', contexto = '') => {
   const p = { ...PERFIS[elemento], ...perfil }, calma = clima === 'calmaria';
-  return ['dark cinematic horror role-playing game soundtrack, instrumental, no vocals', SOM[elemento] || SOM.morte, CENA[clima], ...PALAVRAS.map(([k, pouco, muito]) => (p[k] >= 0.7 ? !(calma && (k === 'ritmo' || k === 'percussao')) && muito : p[k] <= 0.15 && pouco)), extra.trim()].filter(Boolean).join(', ');
+  return ['dark cinematic horror role-playing game soundtrack, instrumental, no vocals', LUGAR[contexto], SOM[elemento] || SOM.morte, CENA[clima], ...PALAVRAS.map(([k, pouco, muito]) => (p[k] >= 0.7 ? !(calma && (k === 'ritmo' || k === 'percussao')) && muito : p[k] <= 0.15 && pouco)), extra.trim()].filter(Boolean).join(', ');
 };
 const NOTA = { dó: 'C', 'dó#': 'C#', ré: 'D', 'ré#': 'D#', mi: 'E', fá: 'F', 'fá#': 'F#', sol: 'G', 'sol#': 'G#', lá: 'A', 'lá#': 'A#', si: 'B' };
 // "Ré# menor" (medir.js) vira "D# minor"
 export const tomIngles = (t) => { const [n, m] = String(t || '').toLowerCase().split(' '); return NOTA[n] ? `${NOTA[n]} ${m === 'maior' ? 'major' : 'minor'}` : ''; };
-export function pedidoMusica({ elemento, clima, perfil, extra, ref, s = 1, duracao = 60 }) {
+export function pedidoMusica({ elemento, clima, perfil, extra, contexto, ref, tom, s = 1, duracao = 60 }) {
   const p = { ...PERFIS[elemento], ...perfil }, base = { confronto: 134, tensao: 72, exploracao: 80, calmaria: 66 }[clima];
   let bpm = ref?.bpm || base * (0.74 + 0.52 * p.ritmo);
   if (ref?.bpm && clima === 'confronto' && bpm < 95) bpm *= 2; else if (ref?.bpm && clima !== 'confronto' && bpm > 110) bpm /= 2;
-  return { texto: frase(elemento, clima, perfil, extra), bpm: Math.round(Math.max(40, Math.min(180, bpm))), tom: ['D minor', 'A minor', 'C minor', 'E minor', 'F# minor', 'G minor'][s % 6], duracao };
+  return { texto: frase(elemento, clima, perfil, extra, contexto), bpm: Math.round(Math.max(40, Math.min(180, bpm))), tom: tom || ['D minor', 'A minor', 'C minor', 'E minor', 'F# minor', 'G minor'][s % 6], duracao };
 }
+// três ideias curtas de tema: melodia à frente, pouco acompanhamento
+export const pedidoTema = (elemento, s) => ({ ...pedidoMusica({ elemento, clima: 'tensao', s, duracao: 15 }), texto: `short memorable leitmotif, one simple clear melody in the foreground, sparse accompaniment, instrumental, no vocals, dark cinematic horror, ${SOM[elemento] || SOM.morte}`, quantas: 3 });

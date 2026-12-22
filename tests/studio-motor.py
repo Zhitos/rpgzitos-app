@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from diffusers import AceStepConditionEncoder, AceStepTransformer1DModel, AutoencoderKLFlux2, AutoencoderOobleck, FlowMatchEulerDiscreteScheduler, Flux2Transformer2DModel
+from diffusers.pipelines.ace_step.modeling_ace_step import AceStepAudioTokenDetokenizer, AceStepAudioTokenizer
 from PIL import Image, ImageDraw
 from safetensors.torch import save_file
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
@@ -38,17 +39,19 @@ def modelos(pasta):
     AutoencoderKLFlux2(sample_size=32, down_block_types=("DownEncoderBlock2D",) * 4, up_block_types=("UpDecoderBlock2D",) * 4, block_out_channels=(4,) * 4, layers_per_block=1, latent_channels=4, norm_num_groups=1).save_pretrained(r / "vae")
     FlowMatchEulerDiscreteScheduler(use_dynamic_shifting=True).save_pretrained(r / "scheduler")
     # ACE-Step no formato do repositório oficial, para provar também a conversão
-    a, c = pasta / "Ace-Step1.5", dict(hidden_size=32, intermediate_size=64, num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2, head_dim=8, in_channels=24, audio_acoustic_hidden_dim=8, patch_size=2, rope_theta=10000.0, attention_bias=False, attention_dropout=0.0, rms_norm_eps=1e-6, sliding_window=16, layer_types=["sliding_attention", "full_attention"], text_hidden_dim=16, timbre_hidden_dim=8, num_lyric_encoder_hidden_layers=1, num_timbre_encoder_hidden_layers=1)
+    a, c = pasta / "Ace-Step1.5", dict(hidden_size=32, intermediate_size=64, num_hidden_layers=2, num_attention_heads=4, num_key_value_heads=2, head_dim=8, in_channels=24, audio_acoustic_hidden_dim=8, patch_size=2, rope_theta=10000.0, attention_bias=False, attention_dropout=0.0, rms_norm_eps=1e-6, sliding_window=16, layer_types=["sliding_attention", "full_attention"], text_hidden_dim=16, timbre_hidden_dim=8, num_lyric_encoder_hidden_layers=1, num_timbre_encoder_hidden_layers=1, pool_window_size=5, num_attention_pooler_hidden_layers=2, fsq_dim=32, fsq_input_levels=[8, 8, 8, 5, 5, 5], fsq_input_num_quantizers=1)
     (a / "acestep-v15-turbo").mkdir(parents=True)
     (a / "acestep-v15-turbo/config.json").write_text(json.dumps(c))
     so = lambda ks: {k: c[k] for k in ks.split()}
     comuns = "hidden_size intermediate_size num_attention_heads num_key_value_heads head_dim rope_theta sliding_window layer_types "
     tr = AceStepTransformer1DModel(**so(comuns + "num_hidden_layers in_channels audio_acoustic_hidden_dim patch_size"))
     ce = AceStepConditionEncoder(**so(comuns.replace("layer_types ", "") + "text_hidden_dim timbre_hidden_dim num_lyric_encoder_hidden_layers num_timbre_encoder_hidden_layers"))
-    pesos = {("null_condition_emb" if k == "null_condition_emb" else pre + k): v for pre, m in (("decoder.", tr), ("encoder.", ce)) for k, v in m.state_dict().items() if k != "silence_latent"}
+    ouve = comuns.replace("layer_types ", "") + "audio_acoustic_hidden_dim pool_window_size num_attention_pooler_hidden_layers"
+    at, ad = AceStepAudioTokenizer(**so(ouve + " fsq_dim fsq_input_levels fsq_input_num_quantizers")), AceStepAudioTokenDetokenizer(**so(ouve))
+    pesos = {("null_condition_emb" if k == "null_condition_emb" else pre + k): v for pre, m in (("decoder.", tr), ("encoder.", ce), ("tokenizer.", at), ("detokenizer.", ad)) for k, v in m.state_dict().items() if k != "silence_latent"}
     for novo, velho in (("proj_in_conv.", "proj_in.1."), ("proj_out_conv.", "proj_out.1."), (".to_q.", ".q_proj."), (".to_k.", ".k_proj."), (".to_v.", ".v_proj."), (".to_out.0.", ".o_proj."), (".norm_q.", ".q_norm."), (".norm_k.", ".k_norm.")):
         pesos = {k.replace(novo, velho): v for k, v in pesos.items()}
-    save_file({k: v.contiguous().clone() for k, v in pesos.items()} | {"tokenizer.x": torch.zeros(1)}, a / "acestep-v15-turbo/model.safetensors")
+    save_file({k: v.contiguous().clone() for k, v in pesos.items()}, a / "acestep-v15-turbo/model.safetensors")
     torch.save(torch.randn(1, 8, 15000), a / "acestep-v15-turbo/silence_latent.pt")
     AutoencoderOobleck(encoder_hidden_size=16, downsampling_ratios=[8, 8, 30], channel_multiples=[1, 1, 1], decoder_channels=8, decoder_input_channels=8, sampling_rate=48000).save_pretrained(a / "vae")
     tk.save_pretrained(a / "Qwen3-Embedding-0.6B")
@@ -112,15 +115,19 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     for i, el in enumerate(["sangue", "sangue", "morte"]):
         s = (np.sin(np.arange(48000 * (12 + i)) * (0.02 + 0.01 * i)) * 9000).astype("<i2")
         np.stack([s, s], 1).tofile(tmp / f"{i}.pcm")
-        musicas.append({"arquivo": str(tmp / f"{i}.pcm"), "elemento": el, "nomeElemento": el.title(), "texto": "dark cinematic horror score", "bpm": 120, "tom": "A minor"})
+        musicas.append({"arquivo": str(tmp / f"{i}.pcm"), "elemento": el, "nomeElemento": el.title(), "texto": "dark cinematic horror score", "bpm": 120, "tom": "A minor", "contexto": "medieval" if i else ""})
     r = pede(acao="treinar_musica", nome="Mesa", ritmo="rapido", passos=12, trecho=10, musicas=musicas)
     ts = r["ok"]["treinos"]
     assert [(t["elemento"], t["imagens"]) for t in ts] == [("sangue", 2), ("morte", 1)], r
     assert pede(parar_em="passo 5 ", acao="treinar_musica", nome="Mesa", ritmo="rapido", passos=5000, trecho=10, musicas=musicas).get("parado"), "não parou"
-    for usar in (None, ts[0]["id"], ts[1]["id"]):
-        r = pede(acao="criar_musica", texto="slow dark drone", bpm=70, tom="D minor", duracao=12, treino=usar)
+    assert ts[0]["contextos"] == ["medieval"], ts
+    tema, musica = {"arquivo": str(tmp / "0.pcm"), "modo": "tema", "forca": 0.6}, {"arquivo": str(tmp / "1.pcm"), "modo": "musica", "forca": 1}
+    for usar, base in ((None, None), (ts[0]["id"], tema), (ts[1]["id"], musica), (None, musica)):
+        r = pede(acao="criar_musica", texto="slow dark drone", bpm=70, tom="D minor", duracao=12, treino=usar, base=base)
         with wave.open(r["ok"]["musicas"][0]) as w:
             assert (w.getnchannels(), w.getframerate()) == (2, 48000) and 5 < w.getnframes() / 48000 <= 16, w.getparams()
+    (tmp / "mudo.pcm").write_bytes(bytes(48000 * 4 * 5))
+    assert "não serve de base" in pede(acao="criar_musica", texto="x", duracao=12, base={"arquivo": str(tmp / "mudo.pcm"), "modo": "tema"})["erro"]
     assert pede(acao="gerar", tipo="item", texto="adaga", quantas=1, tamanho=[96, 96])["ok"], "não voltou para as imagens"
     p.stdin.close()
     assert p.wait(20) == 0, "não fechou junto com o aplicativo"

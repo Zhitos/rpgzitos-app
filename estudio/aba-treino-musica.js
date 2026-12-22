@@ -2,14 +2,14 @@
 import { h, avisar } from './tela.js';
 import { ELEMENTOS } from './lexico.js';
 import { medir, lugarDaPasta } from './medir.js';
-import { frase, tomIngles } from './pedido-musica.js';
+import { frase, tomIngles, CONTEXTOS } from './pedido-musica.js';
 
 const NOMES = new Map([...ELEMENTOS.op, ...ELEMENTOS.d2t]);
 const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
 export const ACEITA = /\.(mp3|wav|ogg|flac|m4a|opus|aac)$/i;
 
 export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarregar }) {
-  let l = [], ritmo = 'normal', el = 'sangue', parar = false, ocupado = false;
+  let l = [], ritmo = 'normal', el = 'sangue', contexto = '', parar = false, ocupado = false;
   const arq = h('input', { type: 'file', multiple: true, accept: 'audio/*', hidden: true }), pasta = h('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true });
   const lista = h('div'), conta = h('p', {}), est = h('p', { role: 'status' }), A = andamento();
   const nome = h('input', { type: 'text', id: 'uNome', maxlength: 45, placeholder: 'Ex.: Trilhas da nossa mesa' }), dono = h('input', { type: 'checkbox', id: 'uDono' });
@@ -21,7 +21,7 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
     conta.textContent = l.length ? `${[...q].map(([e, n]) => `${NOMES.get(e)}: ${n}`).join(', ')}.${pouco.length ? ` Com menos de 3 músicas, ${pouco.join(' e ')} ${pouco.length > 1 ? 'aprendem' : 'aprende'} pouco e pode repetir demais.` : ''}` : '';
   }
   function pintar() {
-    lista.replaceChildren(...l.map((m) => h('div', { class: 'ref' }, h('div', {}, h('b', {}, m.n), h('p', {}, `${m.bpm} batidas por minuto, ${m.tom}`)), h('div', { class: 'linha' }, sel(m, 'elemento', 'Elemento', [...NOMES]), sel(m, 'clima', 'Clima', CLIMAS), h('button', { type: 'button', class: 'texto', onclick: () => { l = l.filter((x) => x !== m); pintar(); } }, 'Tirar')))));
+    lista.replaceChildren(...l.map((m) => h('div', { class: 'ref' }, h('div', {}, h('b', {}, m.n), h('p', {}, `${m.bpm} batidas por minuto, ${m.tom}`)), h('div', { class: 'linha' }, sel(m, 'elemento', 'Elemento', [...NOMES]), sel(m, 'clima', 'Clima', CLIMAS), sel(m, 'contexto', 'Contexto', CONTEXTOS.map(([v, t]) => [v, v ? t : 'Sem contexto'])), (() => { const t = h('input', { type: 'text', maxlength: 120, 'aria-label': `O que se ouve em ${m.n}`, placeholder: 'O que se ouve (opcional)', oninput: (e) => (m.extra = e.target.value) }); t.value = m.extra; return t; })(), h('button', { type: 'button', class: 'texto', onclick: () => { l = l.filter((x) => x !== m); pintar(); } }, 'Tirar')))));
     contar();
   }
   async function ler(e) {
@@ -33,7 +33,7 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
       try {
         const a = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await f.arrayBuffer()), m = medir(a.getChannelData(0), a.sampleRate); if (!m) throw new Error('curta');
         const lugar = lugarDaPasta(f.webkitRelativePath || f.name, [...NOMES.keys()]);
-        l = [...l.filter((x) => x.n !== f.name), { f, n: f.name, elemento: lugar.elemento || el, clima: lugar.clima || (m.forca > 0.66 ? 'confronto' : 'tensao'), bpm: m.bpm, tom: m.tom }];
+        l = [...l.filter((x) => x.n !== f.name), { f, n: f.name, elemento: lugar.elemento || el, clima: lugar.clima || (m.forca > 0.66 ? 'confronto' : 'tensao'), bpm: m.bpm, tom: m.tom, contexto, extra: '' }];
       } catch { ruim++; }
       await new Promise((r) => setTimeout(r));
     }
@@ -44,7 +44,7 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
     if (ocupado) return;
     if (!motor.demo) { if (!l.length) return avisar('Adicione as músicas primeiro.'); if (!nome.value.trim()) { nome.focus(); return avisar('Dê um nome ao treino.'); } if (!dono.checked) { dono.focus(); return avisar('Confirme que você pode usar essas músicas.'); } }
     ocupado = true; parar = false; bt.disabled = true; bp.hidden = false;
-    const op = { nome: nome.value.trim(), ritmo, musicas: l.map((m) => ({ f: m.f, elemento: m.elemento, nomeElemento: NOMES.get(m.elemento), texto: frase(m.elemento, m.clima), bpm: m.bpm, tom: tomIngles(m.tom) })) };
+    const op = { nome: nome.value.trim(), ritmo, musicas: l.map((m) => ({ f: m.f, elemento: m.elemento, nomeElemento: NOMES.get(m.elemento), contexto: m.contexto, texto: frase(m.elemento, m.clima, undefined, m.extra, m.contexto), bpm: m.bpm, tom: tomIngles(m.tom) })) };
     try {
       const r = await (motor.demo ? motor.treinar(op, (t, v) => A.passo(`Demonstração: ${t === 'Preparando as imagens' ? 'Ouvindo as músicas' : t === 'Aprendendo o estilo' ? 'Aprendendo o som' : t}`, v), () => parar) : motor.treinarMusica(op, A.passo, () => parar));
       if (r) { await recarregar(); avisar('Treino pronto. Ele já aparece na aba Músicas.'); } else avisar(parar ? 'Treino parado.' : 'É assim que o treino aparece. No PC, o som de cada elemento fica guardado.');
@@ -53,7 +53,7 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
   }
   return h('div', {},
     h('section', {}, h('h2', {}, 'Músicas'), h('p', {}, 'Escolha arquivos que você já tem no aparelho e diga de qual elemento é cada um. Se estiverem em pastas como “Sangue” e “Morte”, o Studio marca sozinho.'),
-      escolha('uEl', 'Elemento das próximas músicas', [...NOMES], el, (v) => (el = v)),
+      escolha('uEl', 'Elemento das próximas músicas', [...NOMES], el, (v) => (el = v)), escolha('uCtx', 'Contexto das próximas músicas', CONTEXTOS, contexto, (v) => (contexto = v)),
       h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar músicas'), h('button', { type: 'button', onclick: () => pasta.click() }, 'Adicionar pasta'), arq, pasta), est, conta, lista),
     h('section', {}, h('h2', {}, 'Treino das músicas'), h('p', {}, 'Cada elemento vira um treino separado, para um não misturar com o outro. De 5 a 15 músicas por elemento já ensinam bem.'), h('div', { style: 'max-width:480px' }, campo('uNome', 'Nome do treino', nome), escolha('uRitmo', 'Tempo de treino', ritmos, ritmo, (v) => (ritmo = v)),
       h('p', { class: 'dica' }, 'Baixar ou ouvir uma música de graça não dá permissão para treinar com ela. Use músicas suas ou que o autor liberou para isso.'), h('label', { class: 'marcar' }, dono, 'As músicas são minhas ou tenho permissão do autor para treinar'), h('div', { class: 'linha' }, bt, bp), A.e)));
