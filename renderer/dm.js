@@ -6,6 +6,7 @@
 // - Grupo de DM (até 10): quem cria sorteia uma chave e manda pelas DMs de cada um.
 // - Ligação na DM: só voz, 1 para 1.
 import { joinRoom, selfId } from 'trystero';
+import { relayConfig } from './relays.js';
 import * as ident from './identity.js';
 
 const DM_APP = 'rpgzitos-dm-v1';
@@ -165,7 +166,7 @@ export function initDM(ctx) {
     for (const r of c.recs.values()) clock = Math.max(clock, r.v || 0);
     c.peers = new Map(); // pid -> uid conferido
     c.typing = new Map();
-    c.room = joinRoom({ appId: DM_APP, password: c.password, turnConfig: ctx.turnServers }, c.roomId);
+    c.room = joinRoom({ appId: DM_APP, password: c.password, relayConfig, turnConfig: ctx.turnServers }, c.roomId);
     const A = (c.A = {});
     for (const n of ['hi', 'sum', 'recs', 'ring', 'typ']) A[n] = c.room.makeAction(n);
     c.room.onPeerJoin = async (pid) => {

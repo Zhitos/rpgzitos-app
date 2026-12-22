@@ -1,5 +1,6 @@
 import { joinRoom, selfId } from 'trystero';
 import * as TRY from 'trystero';
+import { relayConfig } from './relays.js';
 import { TURN, SFU_URL as SFU_URL_BUILD } from './turn.gen.js';
 import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
@@ -1450,9 +1451,7 @@ function connectRoom() {
     {
       appId: 'toca-voice-p2p-v2',
       password: R.key,
-      // 12 servidores de sinal em vez de 5 (os 5 de antes continuam entre eles, então versões antigas ainda se encontram):
-      // se alguns caírem ou limitarem, os amigos ainda se acham pelos outros
-      relayConfig: { redundancy: 12 },
+      relayConfig, // a mesma lista em todas as salas (ver relays.js)
       turnConfig: settings.netMode === 'p2p' ? [] : turnServers,
       rtcConfig,
       rtcPolyfill: RpgzitosPeerConnection,
@@ -7197,7 +7196,7 @@ function listenOldRooms() {
   const olds = store.get('oldRooms', []).filter((o) => o.until > Date.now());
   store.set('oldRooms', olds);
   for (const o of olds) {
-    const r = joinRoom({ appId: 'toca-voice-p2p-v2', password: o.key, relayConfig: { redundancy: 12 }, turnConfig: turnServers }, o.hash);
+    const r = joinRoom({ appId: 'toca-voice-p2p-v2', password: o.key, relayConfig, turnConfig: turnServers }, o.hash);
     const rc = r.makeAction('recs');
     r.makeAction('sum');
     r.onPeerJoin = (pid) => rc.send([o.rec], { target: pid });

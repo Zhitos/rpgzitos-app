@@ -257,8 +257,9 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   jogador abri-los ("Marcar tudo como visto" tira todos); o Mestre solta **notas** (post-its) no quadro; os fios podem ter **seta** e
   **espessura** (fino, normal, grosso); há **busca e filtro** por tipo e estado (o que não combina fica apagado), um **minimapa**
   (clique ou arraste nele para navegar) e **Desfazer** (Ctrl+Z) para os movimentos de cartões.
-  **1.6.15**: o app agora usa 12 servidores de sinal (antes 5) para os amigos se acharem; os 5 antigos continuam entre eles. Quando está
-  sozinho, a barra mostra quantos estão conectados (`sinal X/Y`) e o estado do TURN.
+  **1.6.18**: todas as salas (servidor e DMs) usam a mesma lista de servidores de sinal (`renderer/relays.js`). Antes, quem tinha
+  amigos nas DMs ia para outros servidores de sinal e não achava quem não tinha. Quando está sozinho, a barra mostra quantos
+  estão conectados (`sinal X/Y`) e o estado do TURN.
   Cada **jogador** pode **anotar** qualquer pista que vê (papel amarelo no cartão) e **ligar** pistas com fios próprios,
   tracejados, com rótulo e cor. Os outros jogadores não veem; o Mestre escolhe se quer ver ("Anotações dos jogadores": de
   todos ou de um jogador). Como o resto do app, é escondido só na tela.
