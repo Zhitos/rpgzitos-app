@@ -48,7 +48,7 @@ class Aviso(Exception):
 
 
 class Parado(Exception):
-    pass
+    sair = False
 
 
 def dizer(**k):
@@ -133,7 +133,10 @@ class Motor:
 
         threading.Thread(target=corre, daemon=True).start()
         while not fim.wait(1):
-            conferir()  # o que já baixou fica guardado e continua na próxima vez
+            if parar.is_set():  # o que já baixou fica guardado; só fechando o processo a internet para de ser usada
+                p = Parado()
+                p.sair = True
+                raise p
             feito = sum(a.stat().st_size for a in destino.rglob("*") if a.is_file()) if destino.exists() else 0
             passo(f"{titulo}: {feito / 1024**3:.1f} de {total / 1024**3:.1f} GB", min(0.99, feito / total) if total else 0)
         if erro:
@@ -393,9 +396,12 @@ def main():
             if p["acao"] not in ("estado", "gerar", "treinar"):
                 raise Aviso("Pedido desconhecido.")
             dizer(id=p["id"], ok=getattr(motor, p["acao"])(p, passo))
-        except Parado:
-            motor.limpar()
+        except Parado as e:
+            if not e.sair:
+                motor.limpar()
             dizer(id=p["id"], parado=True)
+            if e.sair:
+                os._exit(0)
         except Aviso as e:
             dizer(id=p["id"], erro=str(e))
         except Exception as e:

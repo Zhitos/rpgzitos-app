@@ -49,6 +49,7 @@ function ligar() {
     if (!pedido || r.id !== pedido.id) return;
     if (r.passo) return contar(r.passo, r.v);
     const q = pedido; pedido = null;
+    if (r.parado && ia === p) { ia = null; p.stdin.end(); } // recomeça limpa no próximo pedido
     if (r.erro) q.nao(ERRO(r.erro)); else q.sim(r.parado ? null : r.ok);
   });
 }
