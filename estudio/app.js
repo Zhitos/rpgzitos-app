@@ -10,7 +10,7 @@ import { CLASSES, nomeDeArquivo, vestir, novoItem } from './imagens.js';
 import { zip } from './zip.js';
 import { hash } from './sorte.js';
 import { $, h, svg, IC, avisar, limpo, baixar } from './tela.js';
-import { abaMusicas, opMusica } from './aba-musicas.js';
+import { abaMusicas, opMusica, comporIA } from './aba-musicas.js';
 import { abaCriar, abaTreinar, motor } from './aba-ia.js';
 
 const D = JSON.parse(document.getElementById('dados').textContent);
@@ -68,8 +68,18 @@ const espera = new Map(), prontos = new Map();
 let nPed = 0, ctx, mestre = {}, tocando = new Map();
 oficina.onmessage = ({ data }) => { const e = espera.get(data.id); espera.delete(data.id); data.err ? e[1](new Error(data.err)) : e[0](data.a); };
 // guarda só os últimos: cada música ocupa uns 13 MB
-const compor = (tipo, op) => { const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
-const pedidoTrilha = (t) => ['musica', opMusica({ humor: t.humor, elemento: M.elemento, s: t.s })];
+const daIA = async (id) => { const a = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await idb('readonly', (s) => s.get(id))).arrayBuffer()); return { e: a.getChannelData(0), d: a.getChannelData(1), taxa: a.sampleRate }; };
+const compor = (tipo, op) => { if (op.arquivo) return daIA(op.arquivo); const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
+const pedidoTrilha = (t) => ['musica', t.arquivo ? { arquivo: t.arquivo } : opMusica({ humor: t.humor, elemento: M.elemento, s: t.s })];
+const guardarMusica = async (blob) => { const id = 'mus:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idb('readwrite', (s) => s.put(blob, id)); return id; }, apagarMusica = (id) => idb('readwrite', (s) => s.delete(id)).catch(() => {});
+async function trilhaIA(t, b) {
+  const dona = M; b.disabled = true;
+  try {
+    const f = await comporIA({ elemento: dona.elemento, clima: t.humor }, (x, v) => { b.textContent = `${Math.round(v * 100)}%`; b.title = x; }); if (!f) return;
+    const velha = t.arquivo; t.arquivo = await guardarMusica(f); if (velha) apagarMusica(velha);
+    if (M === dona) { salvar(); parar('t:' + t.id); tocar('t:' + t.id, 'musica', t.n, pedidoTrilha(t), true); }
+  } catch (e) { avisar(e?.message || 'Não deu para compor. Tente de novo.'); } finally { b.disabled = false; b.textContent = 'Compor com IA'; b.title = ''; }
+}
 const pedidoSom = (id, c) => ['som', { som: id, s: hash(M.id + c.id + id + (c.versao || '')), elemento: M.elemento, tam: M.ameacas[0]?.tam }];
 function audio() {
   if (!ctx) { ctx = new AudioContext(); for (const [k, v] of [['musica', 0.7], ['som', 0.6]]) { mestre[k] = ctx.createGain(); mestre[k].gain.value = v; mestre[k].connect(ctx.destination); } }
@@ -129,7 +139,7 @@ function mostrar() {
     h('section', { class: 'bloco', id: 'itens' }, h('h2', {}, 'Itens'), h('div', { class: 'grade' }, (M.itens ||= []).map((i) => h('article', { class: 'ficha' }, quadro('item:' + i.id, 'r45', `Imagem de ${i.n}`, i.n, null, { c: 'item', o: i }), texto('h3', '', i, 'n'), texto('p', '', i, 'x'), h('button', { type: 'button', class: 'texto', onclick: () => { M.itens = M.itens.filter((x) => x !== i); salvar(); remontar(); } }, 'Tirar da missão')))),
       h('button', { type: 'button', onclick: () => verImagens('item', { pegar: (id) => { const im = imagens.find((x) => x.id === id); if (!im) return; const n = novoItem(im, banco?.ideias); M.itens = [...M.itens.filter((x) => x.id !== n.id), n]; salvar(); remontar(); } }) }, 'Adicionar item das suas imagens')),
     h('section', { class: 'bloco', id: 'pistas' }, h('h2', {}, 'Pistas para mostrar aos jogadores'), h('div', { class: 'grade' }, M.pistas.map((k) => h('article', { class: 'ficha' }, quadro('pista:' + k.id, 'rp', `Pista: ${k.n}`, 'Pista ' + k.n), h('h3', {}, k.n), h('p', { class: 'papel' }, `Em: ${M.cenas.find((c) => c.id === k.cena)?.n}`), texto('p', '', k, 'x', () => { artes.delete('pista:' + k.id); mostrarQuadro('pista:' + k.id); }))))),
-    h('section', { class: 'bloco', id: 'trilha' }, h('h2', {}, 'Trilha'), M.trilha.map((t) => h('div', { class: 'faixa' }, botaoSom('t:' + t.id, 'musica', t.n, () => pedidoTrilha(t), true, true), h('div', {}, h('b', {}, t.n), h('p', {}, t.uso)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: () => { parar('t:' + t.id); t.s = novaSemente(); salvar(); tocar('t:' + t.id, 'musica', t.n, pedidoTrilha(t), true); } }, 'Outra versão'), h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { baixar(`${limpo(M.titulo)} - ${limpo(t.n)}.wav`, new Blob([wav(await compor(...pedidoTrilha(t)))], { type: 'audio/wav' })); } catch { avisar('Não deu para compor essa música. Tente de novo.'); } b.disabled = false; } }, 'Baixar'))))),
+    h('section', { class: 'bloco', id: 'trilha' }, h('h2', {}, 'Trilha'), M.trilha.map((t) => h('div', { class: 'faixa' }, botaoSom('t:' + t.id, 'musica', t.n, () => pedidoTrilha(t), true, true), h('div', {}, h('b', {}, t.n), h('p', {}, t.uso)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: () => { parar('t:' + t.id); if (t.arquivo) { apagarMusica(t.arquivo); delete t.arquivo; } t.s = novaSemente(); salvar(); tocar('t:' + t.id, 'musica', t.n, pedidoTrilha(t), true); } }, 'Outra versão'), !motor.demo && h('button', { type: 'button', onclick: (e) => trilhaIA(t, e.currentTarget) }, 'Compor com IA'), h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { baixar(`${limpo(M.titulo)} - ${limpo(t.n)}.wav`, new Blob([wav(await compor(...pedidoTrilha(t)))], { type: 'audio/wav' })); } catch { avisar('Não deu para compor essa música. Tente de novo.'); } b.disabled = false; } }, 'Baixar'))))),
   );
   pintarBotoes();
 }
@@ -259,7 +269,7 @@ const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hi
 // ------------------------------------------------------------ abas
 const ABAS = [['missao', 'Missão', 'M3 2.5h7l3 3v8H3zM5 8h6M5 10.5h6'], ['criar', 'Criar arte', 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 1.5-1.5 3 3M10 6h.01'], ['treinar', 'Treinar IA', 'M8 2.2v2M8 11.8v2M2.2 8h2M11.8 8h2M4.7 4.7h6.6v6.6H4.7zM7 7h2v2H7z'], ['musicas', 'Músicas', 'M6 12V3.5l7-1.3v8.3M6 12a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 0 1 6 12zM13 10.5a1.7 1.7 0 1 1-3.4 0 1.7 1.7 0 0 1 3.4 0z'], ['biblioteca', 'Biblioteca', 'M3 2.5v11M6 2.5v11M8.5 3l3.8 10.2']];
 const CTX = {
-  tocar, parar, pararTudo, compor, botaoSom, pintarBotoes, D, figura, novaSemente, idb: (...a) => idb(...a), base64: (b) => b64(b), missao: () => M, imagens: () => imagens, lerImagem: (f, c) => lerImagem(f, c),
+  guardarMusica, apagarMusica, tocar, parar, pararTudo, compor, botaoSom, pintarBotoes, D, figura, novaSemente, idb: (...a) => idb(...a), base64: (b) => b64(b), missao: () => M, imagens: () => imagens, lerImagem: (f, c) => lerImagem(f, c),
   guardar: async (c, nome, blob) => { const i = await lerImagem(new File([blob], `${nome}.png`, { type: blob.type }), c); i.n = nome; imagens.push(i); await guardarImagens([i]); mostrarImagens(); },
 };
 const feitas = new Set(), MONTA = { criar: (e) => abaCriar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };

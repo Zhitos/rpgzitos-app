@@ -4,6 +4,7 @@ import { h, avisar, limpo, baixar } from './tela.js';
 import { pintarRetrato, pintarCena, pintarFoto, corDe } from './arte.js';
 import { pintarMapa } from './mapa.js';
 import { ELEMENTOS } from './lexico.js';
+import { painelMusicas } from './aba-treino-musica.js';
 import { motorPC } from './motor-pc.js';
 
 // um local tem duas vistas, que são tipos separados na IA, nos treinos e na Biblioteca: 'mapa' (de cima) e 'fundo' (de frente)
@@ -42,11 +43,11 @@ export const motor = motorPC || demo;
 // ------------------------------------------------------------ peças
 const escolha = (nome, titulo, l, v, muda) => h('fieldset', { class: 'escolha' }, h('legend', {}, titulo), l.map(([id, n]) => h('label', {}, h('input', { type: 'radio', name: nome, value: id, checked: id === v, onchange: () => muda(id) }), h('span', {}, nome.endsWith('El') && h('i', { style: `--c:${corDe(id)}` }), n))));
 const campo = (id, n, ...c) => h('div', { class: 'campo' }, h('label', { for: id }, n), ...c);
-const andamento = () => { const t = h('p', { role: 'status' }), b = h('progress', { max: 1, value: 0, 'aria-label': 'Andamento' }), e = h('div', { class: 'campo', hidden: true }, t, b); return { e, passo: (x, v) => { e.hidden = false; t.textContent = x; b.value = v; }, fim: () => { e.hidden = true; } }; };
+export const andamento = () => { const t = h('p', { role: 'status' }), b = h('progress', { max: 1, value: 0, 'aria-label': 'Andamento' }), e = h('div', { class: 'campo', hidden: true }, t, b); return { e, passo: (x, v) => { e.hidden = false; t.textContent = x; b.value = v; }, fim: () => { e.hidden = true; } }; };
 let treinos = [], ouvintes = [];
 // no PC, antes do primeiro uso: a IA é baixada por aqui mesmo
 const portoes = [];
-function portao(corpo) {
+export function portao(corpo) {
   if (motor.demo) return corpo;
   const e = h('section', { hidden: true }), A = andamento(); let parar = false; corpo.hidden = true;
   const onde = h('p', {}), bi = h('button', { type: 'button', class: 'primary', onclick: async () => { parar = false; bi.disabled = bo.disabled = true; bp.hidden = false; try { await motor.instalar(A.passo, () => parar); } catch (x) { avisar(x.message); onde.textContent = x.message; } bi.disabled = bo.disabled = false; bp.hidden = true; A.fim(); portoes.forEach((f) => f()); } }, 'Instalar a IA');
@@ -55,7 +56,8 @@ function portao(corpo) {
   const ver = async () => { const s = await motor.estado(); e.hidden = s.instalado; corpo.hidden = !s.instalado; if (!s.instalado) onde.textContent = `Pasta: ${s.pasta} (${s.livre} GB livres)`; };
   portoes.push(ver); ver(); return h('div', {}, e, corpo);
 }
-const recarregar = async () => { try { treinos = await motor.treinos(); } catch { treinos = []; } ouvintes.forEach((f) => f()); };
+export const treinosDe = (tipo, elemento) => treinos.filter((t) => t.tipo === tipo && t.elemento === elemento), aoMudarTreinos = (f) => ouvintes.push(f);
+export const recarregar = async () => { try { treinos = await motor.treinos(); } catch { treinos = []; } ouvintes.forEach((f) => f()); };
 
 // ------------------------------------------------------------ criar
 export function abaCriar(raiz, ctx) {
@@ -93,7 +95,7 @@ export function abaCriar(raiz, ctx) {
 
 // ------------------------------------------------------------ treinar
 export function abaTreinar(raiz, ctx) {
-  let tipo = 'npc', ritmo = 'normal', fotos = [], parar = false, ocupado = false;
+  let tipo = 'npc', ritmo = 'normal', oque = 'imagens', fotos = [], parar = false, ocupado = false;
   const nome = h('input', { type: 'text', id: 'tNome', maxlength: 60, placeholder: 'Ex.: Retratos da nossa mesa' }), dono = h('input', { type: 'checkbox', id: 'tDono' }), arq = h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true }), imp = h('input', { type: 'file', accept: '.rpgtreino', hidden: true });
   const conta = h('p', {}), grade = h('div', { class: 'legendas' }), A = andamento(), lista = h('ul', { class: 'treinos' }), bt = h('button', { type: 'button', class: 'primary', onclick: treinar }, 'Treinar'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
   const AJUDA = { npc: 'Retratos e corpos inteiros, com poses e luzes variadas.', item: 'Um objeto por imagem, de preferência com fundo simples.', mapa: 'Só mapas vistos de cima, de preferência sem grade nem texto.', fundo: 'Lugares vistos de frente, sem personagens em destaque.' }, dica = h('p', {});
@@ -102,9 +104,9 @@ export function abaTreinar(raiz, ctx) {
     conta.textContent = fotos.length ? `${fotos.length} ${fotos.length === 1 ? 'imagem' : 'imagens'}.${fotos.length < 10 ? ' Com menos de 10, o estilo quase não aparece.' : ''} Descreva em poucas palavras o que há em cada uma.` : '';
     grade.replaceChildren(...fotos.map((f) => h('div', {}, h('img', { src: f.url, alt: f.legenda || 'Imagem sem descrição' }), (() => { const t = h('textarea', { 'aria-label': 'Descrição da imagem', maxlength: 300, placeholder: 'ocultista de capuz, luz vermelha', oninput: (e) => (f.legenda = e.target.value) }); t.value = f.legenda; return t; })(), h('button', { type: 'button', class: 'texto', onclick: () => { URL.revokeObjectURL(f.url); fotos = fotos.filter((x) => x !== f); pintar(); } }, 'Tirar'))));
   }
-  const pintarTreinos = () => lista.replaceChildren(...(treinos.length ? treinos.map((t) => h('li', {}, h('div', {}, h('b', {}, t.nome), h('p', {}, `${PLURAL[t.tipo]}, ${t.imagens} imagens, ${t.quando}`)), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => (motor.demo ? avisar('No PC, isto salva um arquivo para você mandar aos seus colegas.') : motor.exportar(t.id).then((ok) => ok && avisar('Treino exportado.'), (e) => avisar(e.message))) }, 'Exportar'), !motor.demo && h('button', { type: 'button', class: 'texto', onclick: async () => { try { await motor.apagarTreino(t.id); avisar(`${t.nome} foi para a Lixeira do Windows.`); } catch (e) { avisar(e.message); } recarregar(); } }, 'Apagar')))) : [h('div', { class: 'nadinha' }, h('b', {}, 'Nenhum treino ainda'), 'Treine com as suas imagens ou importe o treino de um colega.')]));
+  const pintarTreinos = () => lista.replaceChildren(...(treinos.length ? treinos.map((t) => h('li', {}, h('div', {}, h('b', {}, t.nome), h('p', {}, t.tipo === 'musica' ? `Som para as trilhas, ${t.imagens} ${t.imagens === 1 ? 'música' : 'músicas'}, ${t.quando}` : `${PLURAL[t.tipo]}, ${t.imagens} imagens, ${t.quando}`)), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => (motor.demo ? avisar('No PC, isto salva um arquivo para você mandar aos seus colegas.') : motor.exportar(t.id).then((ok) => ok && avisar('Treino exportado.'), (e) => avisar(e.message))) }, 'Exportar'), !motor.demo && h('button', { type: 'button', class: 'texto', onclick: async () => { try { await motor.apagarTreino(t.id); avisar(`${t.nome} foi para a Lixeira do Windows.`); } catch (e) { avisar(e.message); } recarregar(); } }, 'Apagar')))) : [h('div', { class: 'nadinha' }, h('b', {}, 'Nenhum treino ainda'), 'Treine com as suas imagens ou importe o treino de um colega.')]));
   arq.onchange = async () => { const fs = [...arq.files]; arq.value = ''; let ruim = 0; for (const f of fs) { try { const i = await ctx.lerImagem(f, tipo); fotos.push({ blob: i.b, url: URL.createObjectURL(i.b), legenda: i.n }); } catch { ruim++; } } pintar(); if (ruim) avisar(`Não consegui ler ${ruim} ${ruim === 1 ? 'arquivo' : 'arquivos'}. Use PNG, JPG ou WEBP.`); };
-  imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; if (motor.demo) return avisar('No PC, isto instala o treino que um colega mandou.'); try { await motor.importar(f); await recarregar(); avisar('Treino importado. Escolha ele em Criar arte.'); } catch (e) { avisar(e.message); } };
+  imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; if (motor.demo) return avisar('No PC, isto instala o treino que um colega mandou.'); try { await motor.importar(f); await recarregar(); avisar('Treino importado. Ele já aparece em Criar arte ou em Músicas.'); } catch (e) { avisar(e.message); } };
   async function treinar() {
     if (ocupado) return;
     if (!motor.demo) { if (fotos.length < 5) return avisar('Adicione pelo menos 5 imagens.'); if (!nome.value.trim()) { nome.focus(); return avisar('Dê um nome ao treino.'); } if (!dono.checked) { dono.focus(); return avisar('Confirme que você pode usar essas imagens.'); } }
@@ -112,10 +114,13 @@ export function abaTreinar(raiz, ctx) {
     try { const r = await motor.treinar({ tipo, ritmo, nome: nome.value.trim(), fotos }, (t, v) => A.passo((motor.demo ? 'Demonstração: ' : '') + t, v), () => parar); if (r) { await recarregar(); avisar('Treino pronto. Escolha ele em Criar arte.'); } else avisar(parar ? 'Treino parado.' : 'É assim que o treino aparece. No PC, leva algumas horas e o estilo fica guardado.'); } catch (e) { avisar(e?.message || 'O treino parou com um erro. Tente de novo.'); }
     ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
   }
-  raiz.append(h('div', { class: 'pagina' }, h('h1', {}, 'Treinar IA'), h('p', { class: 'intro' }, 'Ensine o estilo das suas artes. As imagens e o treino ficam no seu computador; nada é enviado se você não exportar.'), portao(h('div', {},
+  const imgs = h('div', {},
     h('section', {}, h('h2', {}, 'O que você vai ensinar'), h('p', {}, 'Faça um treino para cada tipo: misturar atrapalha.'), escolha('tTipo', 'As imagens são', Object.entries(PLURAL), tipo, (v) => { tipo = v; pintar(); })),
     h('section', {}, h('h2', {}, 'Imagens'), dica, h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar imagens'), arq), conta, grade),
-    h('section', {}, h('h2', {}, 'Treino'), h('p', {}, 'O Rápido serve para testar. O Caprichado demora mais e costuma ficar mais fiel.'), h('div', { style: 'max-width:480px' }, campo('tNome', 'Nome do treino', nome), escolha('tRitmo', 'Tempo de treino', RITMOS, ritmo, (v) => (ritmo = v)), h('label', { class: 'marcar' }, dono, 'As imagens são minhas ou tenho permissão do autor'), h('div', { class: 'linha' }, bt, bp), A.e)),
+    h('section', {}, h('h2', {}, 'Treino'), h('p', {}, 'O Rápido serve para testar. O Caprichado demora mais e costuma ficar mais fiel.'), h('div', { style: 'max-width:480px' }, campo('tNome', 'Nome do treino', nome), escolha('tRitmo', 'Tempo de treino', RITMOS, ritmo, (v) => (ritmo = v)), h('label', { class: 'marcar' }, dono, 'As imagens são minhas ou tenho permissão do autor'), h('div', { class: 'linha' }, bt, bp), A.e)));
+  const mus = painelMusicas({ motor, andamento, escolha, campo, ritmos: RITMOS, recarregar }); mus.hidden = true;
+  raiz.append(h('div', { class: 'pagina' }, h('h1', {}, 'Treinar IA'), h('p', { class: 'intro' }, 'Ensine o estilo das suas artes e o som das suas trilhas. Os arquivos e o treino ficam no seu computador; nada é enviado se você não exportar.'), portao(h('div', {},
+    escolha('tOque', 'O que treinar', [['imagens', 'Imagens'], ['musicas', 'Músicas']], oque, (v) => { oque = v; imgs.hidden = v !== 'imagens'; mus.hidden = v !== 'musicas'; }), imgs, mus,
     h('section', {}, h('h2', {}, 'Seus treinos'), h('p', {}, 'Exporte para um colega usar o mesmo estilo no computador dele. Ele abre em Importar treino.'), h('div', { class: 'linha', style: 'margin-bottom:16px' }, h('button', { type: 'button', onclick: () => imp.click() }, 'Importar treino'), imp), lista)))));
   ouvintes.push(pintarTreinos); pintar(); recarregar();
 }

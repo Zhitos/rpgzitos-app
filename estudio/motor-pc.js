@@ -9,5 +9,20 @@ export const motorPC = P ? {
   instalar: (passo, parou) => com(passo, P.instalar, parou),
   treinos: async () => (await P.treinos()).map((t) => ({ ...t, quando: new Date(t.criado).toLocaleDateString('pt-BR') })),
   gerar: async (op, ctx, passo, parou) => (await com(passo, () => P.gerar(op), parou)).map((b) => new Blob([b], { type: 'image/png' })),
+  musica: async (op, passo, parou) => { const b = await com(passo, () => P.criarMusica(op), parou); return b && new Blob([b], { type: 'audio/wav' }); },
+  // cada música vai sozinha para o disco, em 48 kHz estéreo; oito minutos de cada uma bastam
+  treinarMusica: async (op, passo, parou) => {
+    const musicas = [];
+    try {
+      for (const [i, m] of op.musicas.entries()) {
+        if (parou()) { await P.largarSons(); return null; }
+        passo(`Abrindo ${i + 1} de ${op.musicas.length}`, 0);
+        const a = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await m.f.arrayBuffer()), n = Math.min(a.length, 48000 * 480), e = a.getChannelData(0), d = a.getChannelData(a.numberOfChannels > 1 ? 1 : 0), s = new Int16Array(n * 2);
+        for (let k = 0; k < n; k++) { s[2 * k] = Math.max(-1, Math.min(1, e[k])) * 32767; s[2 * k + 1] = Math.max(-1, Math.min(1, d[k])) * 32767; }
+        musicas.push({ ...m, f: undefined, som: await P.guardarSom(new Uint8Array(s.buffer)) });
+      }
+    } catch (e) { await P.largarSons(); throw e; }
+    return com(passo, () => P.treinarMusica({ nome: op.nome, ritmo: op.ritmo, musicas }), parou);
+  },
   treinar: async (op, passo, parou) => { const fotos = await Promise.all(op.fotos.map(async (f) => ({ dados: new Uint8Array(await f.blob.arrayBuffer()), legenda: f.legenda }))); return com(passo, () => P.treinar({ tipo: op.tipo, ritmo: op.ritmo, nome: op.nome, fotos }), parou); },
 } : null;

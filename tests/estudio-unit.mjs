@@ -93,6 +93,11 @@ ok(crc(new TextEncoder().encode('123456789')) === 0xcbf43926, 'CRC do zip');
 // --- som dos elementos e músicas de referência
 const { PERFIS } = await import('../estudio/som.js');
 const { medir, resumir, lugarDaPasta } = await import('../estudio/medir.js');
+const { frase, pedidoMusica, tomIngles } = await import('../estudio/pedido-musica.js');
+const frases = Object.keys(PERFIS).flatMap((e) => ['exploracao', 'tensao', 'confronto', 'calmaria'].map((c) => frase(e, c)));
+ok(new Set(frases).size === frases.length && frases.every((f) => f.length < 900 && f.includes('no vocals') && !/undefined|false/.test(f)), 'IA de música: cada elemento e clima tem um pedido próprio');
+ok(pedidoMusica({ elemento: 'sangue', clima: 'confronto' }).bpm > pedidoMusica({ elemento: 'morte', clima: 'tensao' }).bpm + 40, 'IA de música: Sangue é bem mais rápida que Morte');
+igual(['Ré# menor', 'Dó maior', 'x'].map(tomIngles), ['D# minor', 'C major', ''], 'IA de música: tom traduzido');
 const curtas = Object.fromEntries(['morte', 'sangue', 'conhecimento', 'energia', 'medo'].map((e) => [e, musica({ humor: 'tensao', elemento: e, s: 7, curta: true })]));
 ok(Object.values(curtas).every((a) => !mau(a) && a.seg < 45) && curtas.sangue.bpm > curtas.morte.bpm, 'cada elemento tem amostra curta, e Sangue é mais rápida que Morte');
 ok(Object.values(PERFIS).every((p) => Object.values(p).every((x) => x >= 0 && x <= 1)), 'controles de som entre 0 e 1');
