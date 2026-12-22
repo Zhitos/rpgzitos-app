@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const json = (f) => JSON.parse(fs.readFileSync(ROOT + 'renderer/' + f, 'utf8'));
-const { criarMissao, missaoTexto, lerCampanha } = await import(ROOT + 'estudio/missao.js');
-const { musica, efeito, SONS, wav } = await import(ROOT + 'estudio/som.js');
-const { planta, COLS, ROWS } = await import(ROOT + 'estudio/mapa.js');
-const { campanha } = await import(ROOT + 'estudio/exportar.js');
-const { crc } = await import(ROOT + 'estudio/zip.js');
-const B = await import(ROOT + 'renderer/rpg/backup.js');
+const { criarMissao, missaoTexto, lerCampanha } = await import('../estudio/missao.js');
+const { musica, efeito, SONS, wav } = await import('../estudio/som.js');
+const { planta, COLS, ROWS } = await import('../estudio/mapa.js');
+const { campanha } = await import('../estudio/exportar.js');
+const { crc } = await import('../estudio/zip.js');
+const B = await import('../renderer/rpg/backup.js');
 const D = { op: json('rpg-op.json'), hb: json('rpg-op-homebrew.json'), d2t: json('rpg-data.json') };
 let fails = 0;
 const ok = (c, msg) => { if (!c) { fails++; console.log('FALHOU:', msg); } else console.log('ok  ', msg); };
@@ -33,7 +33,7 @@ ok(criarMissao(D, { ideia: ideias[1], sis: 'op', nivel: 'medio', cenas: 4, eleme
 ok(/Augusto Reis/.test(par()), 'a pessoa citada na ideia entra na missão');
 
 // --- banco de ideias
-const { lerIdeias, juntar, indexar, buscar } = await import(ROOT + 'estudio/banco.js');
+const { lerIdeias, juntar, indexar, buscar } = await import('../estudio/banco.js');
 const le = (n, t) => lerIdeias(n, t).ideias?.map((i) => [i.t, i.n, i.x].join('/'));
 const igual = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), msg + (JSON.stringify(a) === JSON.stringify(b) ? '' : ' ' + JSON.stringify(a)));
 igual(le('a.csv', '\ufefftipo;nome;texto\r\nPista;Bilhete;"Diz ""fuja""; e só"\r\nNPC;Ana;Medo de água'), ['pista/Bilhete/Diz "fuja"; e só', 'personagem/Ana/Medo de água'], 'CSV do Excel, com aspas');
@@ -57,7 +57,7 @@ ok(criarMissao(D, { ideia: '', sis: 'op', nivel: 'medio', cenas: 4 }, 'b', bk).i
 ok(buscar(bk, 'relojoeiro farol', 5).every(([i]) => /relojoeiro|farol/.test(i.x)), 'a busca acha pelas palavras');
 
 // --- imagens do grupo
-const { vestir, nomeDeArquivo, novoItem } = await import(ROOT + 'estudio/imagens.js');
+const { vestir, nomeDeArquivo, novoItem } = await import('../estudio/imagens.js');
 igual(['padre_velho-02.png', 'IMG_20261222_101010.jpg', 'WhatsApp Image 2026-12-22 at 10.10.10.jpeg', 'Irmã Celeste.webp'].map(nomeDeArquivo), ['padre velho', '', '', 'Irmã Celeste'], 'nome da imagem vem do arquivo');
 const fotos = [['npc', 'Irmã Celeste'], ['npc', 'astronauta'], ['fundo', 'hospital corredor'], ['fundo', 'praia'], ['item', 'maca'], ['item', 'violão'], ['npc', '']].map(([c, n], i) => ({ id: 'f' + i, c, n }));
 const mv = vestir(structuredClone(mb), fotos, [{ n: 'Maca', x: 'Range sozinha', t: 'item', g: '' }]);
@@ -90,8 +90,8 @@ ok(String.fromCharCode(...w.slice(0, 4)) === 'RIFF' && v.getUint32(4, true) === 
 ok(crc(new TextEncoder().encode('123456789')) === 0xcbf43926, 'CRC do zip');
 
 // --- som dos elementos e músicas de referência
-const { PERFIS } = await import(ROOT + 'estudio/som.js');
-const { medir, resumir, lugarDaPasta } = await import(ROOT + 'estudio/medir.js');
+const { PERFIS } = await import('../estudio/som.js');
+const { medir, resumir, lugarDaPasta } = await import('../estudio/medir.js');
 const curtas = Object.fromEntries(['morte', 'sangue', 'conhecimento', 'energia', 'medo'].map((e) => [e, musica({ humor: 'tensao', elemento: e, s: 7, curta: true })]));
 ok(Object.values(curtas).every((a) => !mau(a) && a.seg < 45) && curtas.sangue.bpm > curtas.morte.bpm, 'cada elemento tem amostra curta, e Sangue é mais rápida que Morte');
 ok(Object.values(PERFIS).every((p) => Object.values(p).every((x) => x >= 0 && x <= 1)), 'controles de som entre 0 e 1');
