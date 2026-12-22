@@ -23,7 +23,7 @@ npm run estudio:pc -- --instalador                            # RPGzitos-Studio-
 ```
 
 O workflow **Studio** monta o instalador em cada pull request que mexe aqui; ele fica em Artifacts. É um aplicativo separado do
-RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\\RPGzitos Studio`), outro instalador e outro canal de atualização.
+RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instalador e outro canal de atualização.
 
 - **Primeiro uso:** em Criar arte, **Instalar a IA**. O [uv](https://github.com/astral-sh/uv) que vem no instalador baixa o
   Python e as bibliotecas. Os modelos vêm na primeira arte e no primeiro treino. Ao todo, conte com 35 GB.

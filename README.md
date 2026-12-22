@@ -35,11 +35,11 @@ celular e abra. O Android pede para permitir instalar apps do navegador: permita
 do celular, mas dá para assistir as streams dos amigos. Com a tela desligada a call continua (aparece a notificação
 "Na call"). Quando sai versão nova, aparece um botão verde para baixar; é só instalar por cima.
 
-## RPGzitos Studio (gerador de missões)
+## RPGzitos Studio
 
 Um app à parte, na pasta [`estudio/`](estudio/LEIA-ME.md): você escreve a ideia de uma missão e ele monta cenas, personagens,
 mapas, pistas, música e sons com o conteúdo do próprio RPGzitos, sem internet e sem serviço pago. O resultado entra na mesa
-por **Importar campanha**.
+por **Importar campanha**. No aplicativo de PC, uma IA local também cria artes e aprende o estilo das suas imagens (placa NVIDIA de 12 GB).
 
 ## Atualizações
 
