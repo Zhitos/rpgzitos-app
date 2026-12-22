@@ -37,7 +37,7 @@ const hbw = JSON.parse(fs.readFileSync(ROOT + 'renderer/rpg-op-homebrew.json', '
 const pics = [...data.ameacas, ...hbw.ameacas].flatMap((m) => [m.img, m.art]).filter(Boolean);
 const lost = pics.filter((p) => !fs.existsSync(ROOT + 'renderer/' + p));
 ok(!lost.length, `as ${pics.length} imagens de ameaças existem` + (lost.length ? ': ' + lost.slice(0, 5).join(', ') : ''));
-const bns = ['sangue', 'morte', 'conhecimento', 'energia', 'medo', 'realidade', 'degolificada', 'diabo', 'deus', 'magistrada', 'anfitriao'].filter((b) => !fs.existsSync(ROOT + `renderer/rpg-op/ameacas/banner/${b}.webp`));
+const bns = ['sangue', 'morte', 'conhecimento', 'energia', 'medo', 'transmissao', 'intencao', 'assombracao', 'contemplacao', 'realidade', 'degolificada', 'diabo', 'deus', 'magistrada', 'anfitriao'].filter((b) => !fs.existsSync(ROOT + `renderer/rpg-op/ameacas/banner/${b}.webp`));
 ok(!bns.length, 'todos os banners existem' + (bns.length ? ': ' + bns.join(', ') : ''));
 ok(hbw.ameacas.every((m) => /^hw-/.test(m.id) && m.fonte) && new Set(hbw.ameacas.map((m) => m.id)).size === hbw.ameacas.length, 'homebrew: ids únicos começando em hw- e com fonte');
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');

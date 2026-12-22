@@ -6,6 +6,7 @@
 // passa no teste de uma pista trancada, o app do Mestre revela a pista sozinho (e conta no registro da mesa).
 import * as O from './rules.js';
 import { cleanClue } from '../backup.js';
+import { semMarcas } from '../marcas.js';
 
 const CATS = ['Pessoa', 'Local', 'Objeto', 'Documento', 'Testemunho', 'Símbolo'];
 // campos extras de cada tipo: [chave guardada, rótulo mostrado]
@@ -116,7 +117,7 @@ export function installInvest(T, hooks, V, U) {
     const m = T.modal('Sua anotação', box);
     fill(box, h('div', 'op-hbscroll',
       h('p', 'muted', `Sobre "${st(e) === 'lock' && !gm() ? 'Pista trancada' : e.title}". Só você vê (e o Mestre, se ele quiser olhar).`),
-      h('textarea', { class: 'rt-in', rows: 5, maxLength: 500, placeholder: 'O que você acha, suspeitas, perguntas…', oninput: (ev) => (v.text = ev.target.value) }, v.text),
+      T.comMarcas(h('textarea', { class: 'rt-in', rows: 5, maxLength: 500, placeholder: 'O que você acha, suspeitas, perguntas…', oninput: (ev) => (v.text = ev.target.value) }, v.text)),
       h('div', 'op-hbfoot',
         d.n[e.id] && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => { delete d.n[e.id]; if (savePn(d)) m.close(); }),
         h('span', 'grow'), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close()),
@@ -223,7 +224,7 @@ export function installInvest(T, hooks, V, U) {
         h('div', 'op-row2', fld('Título', h('input', { class: 'rt-in', value: v.title, maxLength: 80, placeholder: 'Ex.: Chave encontrada no cofre', oninput: (ev) => (v.title = ev.target.value) }), 'grow'),
           h('div', 'op-fld', h('span', null, 'Tipo'), h('div', 'op-chips', CATS.map((c) => h('button', { type: 'button', class: 'op-chip' + (v.cat === c ? ' on' : ''), onclick: () => { v.cat = v.cat === c ? '' : c; draw(); } }, c))))),
         (FIELDS[v.cat] || []).length ? h('div', 'op-grid2', FIELDS[v.cat].map(([k, l]) => fld(l, h('input', { class: 'rt-in', maxLength: 300, value: v.f[k] || '', oninput: (ev) => (v.f[k] = ev.target.value) })))) : null,
-        fld('O que os agentes descobrem', h('textarea', { class: 'rt-in', rows: 5, maxLength: 3000, placeholder: 'O texto que aparece quando a pista é revelada', oninput: (ev) => (v.text = ev.target.value) }, v.text)),
+        fld('O que os agentes descobrem', T.comMarcas(h('textarea', { class: 'rt-in', rows: 5, maxLength: 3000, placeholder: 'O texto que aparece quando a pista é revelada', oninput: (ev) => (v.text = ev.target.value) }, v.text))),
         h('div', 'op-symrow',
           h('div', 'op-symprev wide', v.img ? V.fileImg(v.img, e?.uid || me.id, 'op-clue-img', '') : h('span', 'op-symnone', 'sem imagem')),
           h('div', 'op-symact', btn('rt-btn ghost sm', 'image', v.img ? 'Trocar imagem' : 'Anexar imagem', () => T.pickImage((id) => { v.img = id; draw(); }, 4), 'Foto, mapa ou documento da pista'), v.img && btn('rt-chip', 'x', 'Tirar', () => { v.img = ''; draw(); }))),
@@ -241,7 +242,7 @@ export function installInvest(T, hooks, V, U) {
             h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.once, onchange: (ev) => (v.once = ev.target.checked) }), 'Uma tentativa por agente'))),
         v.st === 'rev' && h('div', 'op-fld',
           h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.lay.on, onchange: (ev) => { v.lay.on = ev.target.checked; draw(); } }), 'Tem uma camada extra (um teste abre a parte de baixo)'),
-          v.lay.on && fld('O que o teste revela', h('textarea', { class: 'rt-in', rows: 4, maxLength: 2000, placeholder: 'A parte que só abre quando alguém passa no teste', oninput: (ev) => (v.lay.text = ev.target.value) }, v.lay.text)),
+          v.lay.on && fld('O que o teste revela', T.comMarcas(h('textarea', { class: 'rt-in', rows: 4, maxLength: 2000, placeholder: 'A parte que só abre quando alguém passa no teste', oninput: (ev) => (v.lay.text = ev.target.value) }, v.lay.text))),
           v.lay.on && h('div', 'op-grid3',
             fld('Perícia do teste', h('select', { class: 'rt-sel', onchange: (ev) => (v.lay.sk = ev.target.value) }, SK_PICK.map((id) => h('option', { value: id, selected: v.lay.sk === id }, O.SK_BY[id].n)))),
             fld('DT', h('input', { class: 'rt-in', type: 'number', min: 1, max: 99, value: v.lay.df, oninput: (ev) => (v.lay.df = O.clamp(+ev.target.value || 12, 1, 99)) })))),
@@ -287,7 +288,7 @@ export function installInvest(T, hooks, V, U) {
   // o que a janela da pista (Diário e "Abrir") mostra além do texto: campos do tipo e a camada extra
   hooks.clueExtra = (e) => {
     const cl = clean(e.cl);
-    const fs = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), cl.f[k]));
+    const fs = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), T.rico(cl.f[k])));
     const lay = cl.layer;
     const open = lay && layerOpen(e);
     return [
@@ -322,7 +323,7 @@ export function installInvest(T, hooks, V, U) {
     const box = h('div', 'op-hbform');
     const m = T.modal(e ? 'Editar nota' : 'Nova nota', box);
     const draw = () => fill(box, h('div', 'op-hbscroll',
-      h('label', 'op-fld', h('span', null, 'Texto da nota'), h('textarea', { class: 'rt-in', rows: 4, maxLength: 240, placeholder: 'Ex.: Ninguém entrou pela porta da frente.', oninput: (ev) => (v.text = ev.target.value) }, v.text)),
+      h('label', 'op-fld', h('span', null, 'Texto da nota'), T.comMarcas(h('textarea', { class: 'rt-in', rows: 4, maxLength: 240, placeholder: 'Ex.: Ninguém entrou pela porta da frente.', oninput: (ev) => (v.text = ev.target.value) }, v.text))),
       h('div', 'op-fld', h('span', null, 'Cor'), h('div', 'op-chips', NOTE_COLORS.map(([k, c]) => h('button', { type: 'button', class: 'op-chip' + (v.cor === k ? ' on' : ''), title: k, onclick: () => { v.cor = k; draw(); } }, h('i', { class: 'op-swatch', style: { background: c } }))))),
       h('div', 'op-fld', h('span', null, 'Quem vê'), seg([['rev', 'Os jogadores veem'], ['hid', 'Só eu (rascunho)']], v.show ? 'rev' : 'hid', (id) => { v.show = id === 'rev'; draw(); })),
       h('div', 'op-hbfoot',
@@ -332,7 +333,7 @@ export function installInvest(T, hooks, V, U) {
           const text = v.text.trim().slice(0, 240);
           if (!text) return api.toast('Escreva o texto da nota');
           const cl = clean({ st: v.show ? 'rev' : 'hid', cat: NOTE, f: { cor: v.cor }, bd: e ? cl0.bd || curBd() : curBd(), x: cl0.x, y: cl0.y });
-          api.put({ k: 'rpgd', id: e?.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'pista', n: 0, title: text.slice(0, 40), text, rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl });
+          api.put({ k: 'rpgd', id: e?.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'pista', n: 0, title: semMarcas(text).trim().slice(0, 40) || 'Nota', text, rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl });
           m.close();
           T.renderTab();
         }))));
@@ -344,7 +345,7 @@ export function installInvest(T, hooks, V, U) {
     const el = h('article', { class: `op-clue op-note ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--nc': noteColor(cl) } },
       h('i', 'op-tape'),
       isNew(e) && h('span', 'op-clue-new', 'Novo'),
-      h('p', 'op-note-x', e.text || e.title),
+      h('p', 'op-note-x', T.rico(e.text || e.title)),
       gm() && h('div', 'op-clue-act',
         cl.st === 'hid' ? h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê') : null,
         btn('rt-chip', cl.st === 'rev' ? 'eye-off' : 'eye', cl.st === 'rev' ? 'Esconder' : 'Mostrar', () => put(e, {}, { st: cl.st === 'rev' ? 'hid' : 'rev' }), 'Mostra ou esconde esta nota dos jogadores'),
@@ -366,7 +367,7 @@ export function installInvest(T, hooks, V, U) {
     if (gm() && locked) metas.push(`${sk?.n || 'Sem perícia'} · DT ${cl.df}${cl.hide ? ' (escondida dos jogadores)' : ''}${attempts(e).length ? ` · ${attempts(e).length} tentativa(s)` : ''}`);
     if (gm() && lay) metas.push(`Camada: ${laySk?.n || '—'} DT ${lay.df}${layerAtt(e).length ? ` · ${layerAtt(e).length} tentativa(s)` : ''}${open ? ' · aberta' : ''}`);
     const tags = [cl.cat && h('span', 'op-clue-cat', cl.cat), isNew(e) && h('span', 'op-clue-new', 'Novo'), gm() && cl.st === 'hid' && h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê'), gm() && locked && h('span', 'op-clue-stamp lock', ic('lock'), 'Trancada')].filter(Boolean);
-    const fields = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), cl.f[k]));
+    const fields = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), T.rico(cl.f[k])));
     const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
       h('i', 'op-pin'),
       tags.length ? h('div', 'op-clue-tags', tags) : null,
@@ -376,10 +377,10 @@ export function installInvest(T, hooks, V, U) {
           e.img && V.fileImg(e.img, api.gm(), 'op-clue-img', ''),
           h('b', 'op-clue-t', e.title),
           fields.length ? h('div', 'op-clue-fs', fields) : null,
-          e.text && h('p', 'op-clue-x', e.text.length > 150 ? e.text.slice(0, 150) + '…' : e.text),
-          open && h('div', 'op-clue-layer', h('small', null, 'Mais a descobrir'), h('p', 'op-clue-x', lay.text))),
+          e.text && h('p', 'op-clue-x', T.ricoCurto(e.text, 150)),
+          open && h('div', 'op-clue-layer', h('small', null, 'Mais a descobrir'), h('p', 'op-clue-x', T.rico(lay.text)))),
       metas.length ? h('small', 'op-clue-meta', ic('search'), metas.join(' · ')) : null,
-      ...notesOf(e).map(([uid, t]) => h('div', { class: 'op-pnote', style: { '--pc': userColor(uid) } }, gm() && h('b', null, T.userName(uid)), h('span', null, t))),
+      ...notesOf(e).map(([uid, t]) => h('div', { class: 'op-pnote', style: { '--pc': userColor(uid) } }, gm() && h('b', null, T.userName(uid)), h('span', null, T.rico(t)))),
       h('div', 'op-clue-act',
         locked && !gm() && btn('rt-btn primary sm', 'search', tries.length ? 'Tentar de novo' : 'Investigar', () => investigate(e), cl.once ? 'Só uma tentativa por agente' : ''),
         locked && !gm() && tries.length ? h('span', { class: 'rt-tag ' + (tries[tries.length - 1].d.ok ? 'good' : 'bad') }, tries[tries.length - 1].d.ok ? 'Passou' : 'Falhou') : null,
@@ -839,7 +840,7 @@ export function installInvest(T, hooks, V, U) {
         gm()
           ? [h('input', { class: 'op-inv-title', value: sc.title || '', maxLength: 60, placeholder: 'Nome da cena de investigação', onchange: (ev) => T.putState({ inv: { ...sceneOf(), title: ev.target.value.slice(0, 60) } }) }),
             h('textarea', { class: 'op-inv-intro', rows: 2, maxLength: 400, placeholder: 'Abertura para os jogadores: onde estão, o que veem, o que procuram…', onchange: (ev) => T.putState({ inv: { ...sceneOf(), intro: ev.target.value.slice(0, 400) } }) }, sc.intro || '')]
-          : [h('b', 'op-inv-title ro', sc.title || 'Investigação'), sc.intro ? h('p', 'op-inv-intro ro', sc.intro) : null]),
+          : [h('b', 'op-inv-title ro', sc.title || 'Investigação'), sc.intro ? h('p', 'op-inv-intro ro', T.rico(sc.intro)) : null]),
       h('div', 'op-inv-btns',
         gm() && btn('rt-btn primary', 'plus', 'Nova pista', () => edit(null)),
         gm() && btn('rt-btn ghost', 'sticky-note', 'Nova nota', () => noteEdit(null), 'Post-it solto no quadro (texto curto e cor), para os jogadores ou só para você'),
@@ -868,7 +869,7 @@ export function installInvest(T, hooks, V, U) {
     const searchText = (e) => {
       const cl = clean(e.cl);
       if (!gm() && cl.st === 'lock') return `pista trancada ${cl.cat}`;
-      return [e.title, e.text, cl.cat, cl.gp, ...Object.values(cl.f || {})].join(' ');
+      return [e.title, semMarcas(e.text), cl.cat, cl.gp, ...Object.values(cl.f || {})].join(' ');
     };
     const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const matches = (e) => {

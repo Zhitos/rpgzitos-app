@@ -17,6 +17,7 @@ import { systemOf } from './systems.js';
 import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
 import { installExtras } from './extras.js';
 import { installOp } from './op/index.js';
+import { temaId } from './op/temas.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
 const MAIN = 'rpgm:main'; // campanha da mesa antiga
@@ -602,6 +603,7 @@ function mount(root, api) {
     const r = { k: 'rpgm', id: o.id, name: o.name, sys: o.sys, desc: o.desc || '', pl: o.pl || [], ts: o.ts || Date.now(), ac: T.access(o) };
     if (o.lk === true) r.lk = true;
     if (o.gm) r.gm = o.gm;
+    if (o.sys === 'op' && temaId(o.el)) r.el = o.el; // tema de elemento (temas.css)
     if (o.co?.length) r.co = o.co;
     if (o.perm && typeof o.perm === 'object') {
       const p = {};
@@ -622,7 +624,7 @@ function mount(root, api) {
   T.setOpen = (c, op) => T.setAccess(c, op ? 2 : 0);
   T.cp = () => T.campaigns().find((c) => c.id === S.cp) || null;
   // o que muda a tela de quem está na mesa quando a campanha é editada
-  const cpSig = (c) => (c ? [T.access(c), c.lk === true, T.isGm(c), c.gm || '', (c.co || []).join()].join('|') : '');
+  const cpSig = (c) => (c ? [T.access(c), c.lk === true, T.isGm(c), c.gm || '', (c.co || []).join(), c.el || ''].join('|') : '');
   T.cpName = () => T.cp()?.name || 'Campanha';
 
   function resetSession() {
@@ -704,7 +706,14 @@ function mount(root, api) {
   root.replaceChildren(top, body);
   root.classList.add('rt');
 
+  // o tema de elemento da campanha (só Ordem Paranormal) pinta a mesa inteira
+  const syncTema = () => {
+    const cp = S.lobby || !S.cp ? null : T.cp();
+    const el = cp?.sys === 'op' ? temaId(cp.el) : '';
+    if (el) root.dataset.el = el; else delete root.dataset.el;
+  };
   function renderTop() {
+    syncTema();
     // o Mestre só mostra aqui o agente que marcou como "jogando"; os NPCs dele ficam fora da faixa
     const c = T.isGm() ? T.myChars().find((x) => x.d.on) || null : T.myChar();
     const cp = S.cp ? T.cp() : null;
@@ -734,6 +743,7 @@ function mount(root, api) {
   function renderTab() {
     S.dirty = false;
     if (S.lobby || !S.cp) delete root.dataset.sys; // a lista de mesas usa o fundo do próprio app, nunca o de um sistema
+    syncTema();
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));

@@ -171,7 +171,7 @@ export function installMaster(T, hooks, V, U) {
     const G = D.gerador;
     const genBox = h('div', 'op-mission');
     const roll = () => {
-      S.opMission = { lugar: pick(G.lugar), tema: pick(G.tema), el: pick(G.elemento), gancho: pick(G.gancho), vira: pick(G.reviravolta), cenas: [pick(G.cenas.slice(0, 3)), pick(G.cenas.slice(3, 5)), G.cenas[5], G.cenas[6]], vd: O.clamp(Math.round((nexSum || 20) * (0.8 + Math.random() * 0.6)), 5, 400) };
+      S.opMission = { lugar: pick(G.lugar), tema: pick(G.tema), el: pick(Object.keys(O.ELEM)), gancho: pick(G.gancho), vira: pick(G.reviravolta), cenas: [pick(G.cenas.slice(0, 3)), pick(G.cenas.slice(3, 5)), G.cenas[5], G.cenas[6]], vd: O.clamp(Math.round((nexSum || 20) * (0.8 + Math.random() * 0.6)), 5, 400) };
       drawGen();
     };
     const drawGen = () => {

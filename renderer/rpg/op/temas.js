@@ -1,0 +1,16 @@
+// Temas de elemento das campanhas de Ordem Paranormal: o Mestre escolhe um na campanha (campo "el") e a mesa inteira
+// troca de fundo, papel, cor, símbolo e letra dos títulos (temas.css). Sem tema, vale o visual padrão (papel e sangue).
+// Os ids dos combinados são os mesmos do RPGzitos Studio. de = os elementos que formam o combinado.
+export const TEMAS = {
+  sangue: { n: 'Sangue', d: 'Fúria, carne e lâminas. Vermelho cheio e letras pesadas.' },
+  morte: { n: 'Morte', d: 'Cinzas e espirais. O tempo se arrasta e a tinta borra.' },
+  conhecimento: { n: 'Conhecimento', d: 'Ouro, pergaminho e sigilos. Letra de escriba.' },
+  energia: { n: 'Energia', d: 'Caos elétrico. Roxo, falhas de imagem e cores que escapam.' },
+  medo: { n: 'Medo', d: 'Névoa, luz distante e palavras riscadas.' },
+  transmissao: { n: 'Transmissão', de: ['conhecimento', 'energia'], d: 'Sinal verde de tela antiga. Alguém está ouvindo.' },
+  intencao: { n: 'Intenção', de: ['sangue', 'conhecimento'], d: 'Céu em brasa, espinhos e rabiscos feitos à mão.' },
+  assombracao: { n: 'Assombração', de: ['morte', 'energia'], d: 'Fumaça azul, raios e ecos de outro tempo.' },
+  contemplacao: { n: 'Contemplação', de: ['sangue', 'morte'], d: 'Tinta marrom que escorre. Beleza que corrói.' },
+};
+export const temaId = (v) => (typeof v === 'string' && Object.hasOwn(TEMAS, v) ? v : '');
+export const temaDe = (id) => (TEMAS[id]?.de || []).map((x) => TEMAS[x].n).join(' + ');
