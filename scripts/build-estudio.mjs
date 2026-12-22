@@ -13,11 +13,13 @@ const uri = (f, tipo) => `data:${tipo};base64,${fs.readFileSync(f).toString('bas
 const so = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 
 const op = json('rpg-op.json'), hb = json('rpg-op-homebrew.json'), d2t = json('rpg-data.json');
-const usadas = new Set(['rpg-op/tex/paper.jpg', 'rpg-op/tex/sangue_bg.jpg', ...ELEMENTOS.map(([id]) => `rpg-op/elementos/${id}.webp`)]);
+const usadas = new Set(['rpg-op/tex/paper.jpg', 'rpg-op/tex/sangue_bg.jpg']);
 for (const a of [...op.ameacas, ...hb.ameacas]) if (a.art || a.img) usadas.add(a.art || a.img);
 for (const r of op.rituais) if (r.img?.[0]) usadas.add('rpg-op/rituais/' + r.img[0]);
 const img = {};
 for (const f of usadas) if (fs.existsSync(R + f)) img[f] = uri(R + f, f.endsWith('.jpg') ? 'image/jpeg' : 'image/webp'); else console.warn('sem imagem:', f);
+// os símbolos novos dos elementos ficam na pasta do Studio: os de renderer/rpg-op/elementos também aparecem nos rituais do RPGzitos, que não mudam
+for (const [id] of ELEMENTOS) img[`rpg-op/elementos/${id}.webp`] = uri(E + `simbolos/${id}.webp`, 'image/webp');
 // só o traço, sem a mancha de tinta: para o app desenhar o símbolo no chão das cenas e dos mapas
 for (const [id] of ELEMENTOS) { const f = ['webp', 'svg'].map((x) => `${R}rpg-op/temas/${id}.${x}`).find((x) => fs.existsSync(x)); if (f) img['simbolo:' + id] = uri(f, f.endsWith('.svg') ? 'image/svg+xml' : 'image/webp'); else console.warn('sem símbolo:', id); }
 const dados = {

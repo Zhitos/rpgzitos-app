@@ -5,7 +5,7 @@ name: Studio
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['estudio/**', 'scripts/build-estudio.mjs', 'scripts/build-studio-pc.mjs', 'tests/estudio-unit.mjs', 'tests/studio-motor.py', 'tests/studio-voz.py', 'studio.js', 'tests/abrir-studio-unit.mjs', 'renderer/rpg/fog.js', 'renderer/rpg-op/alfabetos/**', 'renderer/rpg-op/elementos/**', 'renderer/rpg-op/temas/**', '.github/workflows/studio.yml']
+    paths: ['estudio/**', 'scripts/build-estudio.mjs', 'scripts/build-studio-pc.mjs', 'tests/estudio-unit.mjs', 'tests/studio-motor.py', 'tests/studio-voz.py', 'studio.js', 'tests/abrir-studio-unit.mjs', 'renderer/rpg/fog.js', 'renderer/rpg-op/alfabetos/**', 'renderer/rpg-op/temas/**', '.github/workflows/studio.yml']
 
 permissions:
   contents: read
