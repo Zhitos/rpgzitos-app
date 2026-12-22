@@ -213,6 +213,8 @@ class Motor:
     def frase(self, q, treino):
         gente = len(q.get("referencias") or [])
         rosto = {0: "", 1: "A mesma pessoa da imagem de referência, com exatamente o mesmo rosto, cabelo, idade e tom de pele."}.get(gente, "As mesmas pessoas das imagens de referência, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele.")
+        if gente and q["tipo"] == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
+            rosto = "Repinte a planta da imagem de referência com acabamento realista. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
         return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO, rosto, QUADRO[q["tipo"]], q["texto"].strip().rstrip(".") + ".", CLIMA.get(q.get("elemento"), "")] if x)
 
     def referencia(self, f):

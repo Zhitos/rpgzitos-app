@@ -1,6 +1,7 @@
 // Modo apresentação: o Mestre escolhe o que aparece, e os jogadores veem só a imagem, sem segredos nem botões.
 // A tela dos jogadores pode ser uma segunda janela (TV, monitor, transmissão) ou esta mesma tela, cheia.
 import { h } from './tela.js';
+import { EFEITOS, efeitosDe, animar } from './vivo.js';
 
 const CLIMA = { chegada: 'exploracao', testemunha: 'exploracao', investigacao: 'exploracao', perseguicao: 'confronto', revelacao: 'tensao', confronto: 'confronto' };
 export const trilhaDa = (M, c) => M.trilha.find((t) => t.humor === (CLIMA[c.ato] || 'tensao')) || M.trilha[0];
@@ -22,11 +23,14 @@ export function quadros(M) {
 }
 
 // onde a imagem aparece; serve para a prévia do Mestre e para a janela dos jogadores
-function palco(doc) {
-  const mk = (cls) => { const e = doc.createElement('div'); e.className = cls; return e; }, e = mk('projecao'), leg = mk('legenda'); e.append(leg); let atual = null;
-  return { e, por(url, inteira, texto) {
+function palco(doc, ligados, elemento) {
+  const mk = (cls) => { const e = doc.createElement('div'); e.className = cls; return e; }, e = mk('projecao'), leg = mk('legenda'), ar = doc.createElement('canvas'); ar.className = 'ar'; ar.setAttribute('aria-hidden', 'true'); e.append(ar, leg); let atual = null, lugar = false;
+  const parar = animar(ar, () => (lugar ? ligados() : new Set()), elemento, doc.defaultView);
+  const zoom = () => atual?.classList.toggle('zoom', lugar && ligados().has('zoom'));
+  return { e, parar, zoom, por(url, inteira, texto) {
+    lugar = !!url && !inteira; // pista, mapa e retrato ficam parados, para dar para ler
     leg.textContent = texto || ''; leg.hidden = !texto; const velho = atual; atual = null;
-    if (url) { const q = mk('quadroP' + (inteira ? ' inteira' : '')), i = doc.createElement('img'); i.alt = texto || ''; i.src = url; if (inteira) { const f = doc.createElement('img'); f.className = 'borrao'; f.alt = ''; f.src = url; q.append(f); } q.append(i); e.insertBefore(q, leg); atual = q; i.decode().catch(() => {}).then(() => q.classList.add('chegou')); }
+    if (url) { const q = mk('quadroP' + (inteira ? ' inteira' : '')), i = doc.createElement('img'); i.alt = texto || ''; i.src = url; if (inteira) { const f = doc.createElement('img'); f.className = 'borrao'; f.alt = ''; f.src = url; q.append(f); } q.append(i); e.insertBefore(q, ar); atual = q; zoom(); i.decode().catch(() => {}).then(() => q.classList.add('chegou')); }
     if (velho) { velho.classList.add('saiu'); setTimeout(() => velho.remove(), 700); }
   } };
 }
@@ -34,9 +38,16 @@ const CSS_JOGADORES = 'html,body{margin:0;height:100%;background:#000;overflow:h
 
 let janela = null;
 export function apresentar(M, ctx) {
-  const dlg = document.getElementById('apresentar'), L = quadros(M), urls = new Map(), previa = palco(document); let k = -1, preto = false, nomes = true, musica = true, fora = null, conta = 0, luz = null;
+  const dlg = document.getElementById('apresentar'), L = quadros(M), urls = new Map(), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, porCena = new Map(); let vivos = new Set();
+  const ligados = () => vivos, previa = palco(document, ligados, M.elemento); let k = -1, preto = false, nomes = true, musica = true, fora = null, conta = 0, luz = null;
   const url = async (q) => { if (!urls.has(q.ch)) urls.set(q.ch, ctx.arte(q.ch).then((b) => b && URL.createObjectURL(b))); return urls.get(q.ch); };
   const alvos = () => [previa, ...(fora && janela && !janela.closed ? [fora] : [])];
+  // cada cena lembra os efeitos que o Mestre deixou
+  const efeitos = h('div', { class: 'sons', role: 'group', 'aria-label': 'Cena viva' });
+  function ares(c) {
+    const ch = c?.id || ''; if (!porCena.has(ch)) porCena.set(ch, new Set(calmo ? [] : efeitosDe(M, c))); vivos = porCena.get(ch);
+    efeitos.replaceChildren(...EFEITOS.map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(vivos.has(id)), onclick: (e) => { vivos.has(id) ? vivos.delete(id) : vivos.add(id); e.currentTarget.setAttribute('aria-pressed', String(vivos.has(id))); alvos().forEach((a) => a.zoom()); } }, n)));
+  }
   async function atualizar() {
     const n = ++conta, q = L[k], u = q && !preto ? await url(q).catch(() => null) : null; if (n !== conta) return;
     for (const a of alvos()) a.por(u, q?.inteira, u && nomes ? q.legenda : '');
@@ -44,7 +55,7 @@ export function apresentar(M, ctx) {
     if (L[k + 1]) url(L[k + 1]).catch(() => {});
   }
   function mostrar(i) {
-    if (i < 0 || i >= L.length) return; const antes = L[k]?.c; k = i; preto = false; const c = L[k].c; atualizar(); notas(c);
+    if (i < 0 || i >= L.length) return; const antes = L[k]?.c; k = i; preto = false; const c = L[k].c; ares(c); atualizar(); notas(c);
     if (c && c !== antes && musica) { const t = trilhaDa(M, c); ctx.garantir(M, t); }
     if (!cheia.contains(previa.e)) botoes[k].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
@@ -66,7 +77,7 @@ export function apresentar(M, ctx) {
     try { janela = window.open('', 'jogadores', 'width=1280,height=720'); } catch { janela = null; }
     if (!janela) { avisa.textContent = 'Aqui não dá para abrir outra janela. Use a tela cheia.'; return; }
     const d = janela.document; d.title = 'RPGzitos Studio: jogadores'; d.head.replaceChildren(); for (const s of [document.querySelector('style').textContent, CSS_JOGADORES]) { const e = d.createElement('style'); e.textContent = s; d.head.append(e); }
-    d.body.replaceChildren(); d.body.className = 'jogadores'; fora = palco(d); d.body.append(fora.e); d.addEventListener('keydown', teclas); d.addEventListener('dblclick', () => (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}));
+    d.body.replaceChildren(); d.body.className = 'jogadores'; fora = palco(d, ligados, M.elemento); d.body.append(fora.e); d.addEventListener('keydown', teclas); d.addEventListener('dblclick', () => (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}));
     avisa.textContent = 'Leve a janela nova para a TV ou transmita só ela. Dois cliques nela deixam a tela cheia.'; atualizar();
   } }, 'Abrir a tela dos jogadores'), avisa = h('p', { class: 'dica', role: 'status' });
 
@@ -83,8 +94,8 @@ export function apresentar(M, ctx) {
   };
   const aoSair = () => { if (!document.fullscreenElement && !cheia.hidden) sairCheia(); };
   dlg.onkeydown = teclas; dlg.oncancel = (e) => { if (!cheia.hidden) { e.preventDefault(); sairCheia(); } }; document.addEventListener('fullscreenchange', aoSair);
-  dlg.onclose = () => { conta++; if (!cheia.hidden) sairCheia(); document.removeEventListener('fullscreenchange', aoSair); olho.disconnect(); if (janela && !janela.closed) janela.close(); janela = null; fora = null; for (const p of urls.values()) p.then((u) => u && URL.revokeObjectURL(u)).catch(() => {}); dlg.replaceChildren(); };
+  dlg.onclose = () => { conta++; previa.parar(); fora?.parar(); if (!cheia.hidden) sairCheia(); document.removeEventListener('fullscreenchange', aoSair); olho.disconnect(); if (janela && !janela.closed) janela.close(); janela = null; fora = null; for (const p of urls.values()) p.then((u) => u && URL.revokeObjectURL(u)).catch(() => {}); dlg.replaceChildren(); };
   dlg.replaceChildren(h('header', {}, h('h2', { id: 'aTit' }, 'Apresentar'), bFora, h('button', { type: 'button', onclick: entrarCheia }, 'Tela cheia aqui'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')),
-    h('div', { class: 'mestre2' }, h('div', { class: 'agora' }, casa, h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => anda(-1) }, 'Anterior'), h('button', { type: 'button', onclick: () => anda(1) }, 'Próxima'), bPreto, agora), avisa, h('div', { class: 'opcoesA' }, marca('Mostrar o nome do lugar e das pessoas', nomes, (v) => { nomes = v; atualizar(); }), marca('Tocar a música de cada cena', musica, (v) => (musica = v))), sons, painel), h('div', { class: 'roteiro' }, grupos)), cheia);
-  notas(null); atualizar(); dlg.showModal(); botoes.forEach((b) => olho.observe(b));
+    h('div', { class: 'mestre2' }, h('div', { class: 'agora' }, casa, h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => anda(-1) }, 'Anterior'), h('button', { type: 'button', onclick: () => anda(1) }, 'Próxima'), bPreto, agora), avisa, h('div', { class: 'opcoesA' }, marca('Mostrar o nome do lugar e das pessoas', nomes, (v) => { nomes = v; atualizar(); }), marca('Tocar a música de cada cena', musica, (v) => (musica = v))), h('h3', { class: 'viva' }, 'Cena viva'), efeitos, h('h3', { class: 'viva' }, 'Música e sons'), sons, painel), h('div', { class: 'roteiro' }, grupos)), cheia);
+  ares(null); notas(null); atualizar(); dlg.showModal(); botoes.forEach((b) => olho.observe(b));
 }

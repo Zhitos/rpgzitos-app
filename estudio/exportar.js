@@ -1,18 +1,26 @@
 // A missão no formato "Exportar campanha" do RPGzitos (renderer/rpg/backup.js): na mesa, Importar campanha cria cenas com
 // mapa, tokens dos personagens (escondidos), diário do Mestre, artes para mostrar e pistas.
-import { planta, COLS, ROWS } from './mapa.js';
+import { COLS, ROWS } from './mapa.js';
+import { docTexto } from './documentos.js';
+import { abrir, paraMesa, livre } from './ambiente.js';
 
 // img: { chave: { type, data } } com as chaves mapa:c1, cena:c1, rosto:p1, pista:k1 (as que faltarem ficam sem imagem)
-export function campanha(m, img = {}, brutos = {}) {
+// ocupa(c): casas de parede e de objeto do desenho do mapa
+// o jogador lê o documento; o que a pista prova fica nas notas do Mestre
+const lido = (k) => (k.doc ? docTexto(k.doc) : k.x);
+export function campanha(m, img = {}, brutos = {}, ocupa = () => null) {
   const tem = (k) => (img[k] ? k : '');
   const corta = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
   // a cena abre no mapa com grade ou na arte de fundo, sem grade
   const mapa = (c) => (c.tela === 'arte' && tem('fundo:' + c.id) ? { cols: 32, rows: 18, img: 'fundo:' + c.id, nogrid: true } : { cols: COLS, rows: ROWS, img: tem('mapa:' + c.id) });
   const sc = (i) => (i ? m.cenas[i].id : 'main');
+  const ambs = m.cenas.map((c) => abrir(c, m.sis, ocupa(c)));
+  // vista de frente não tem planta: ela abre limpa
+  const clima = (c, i) => (c.tela === 'arte' && tem('fundo:' + c.id) ? {} : paraMesa(ambs[i]));
   const tokens = [];
   m.cenas.forEach((c, i) => {
-    const { M } = planta(c.mapa.tipo, c.mapa.s), vagas = [];
-    for (let y = 5; y < ROWS - 3; y += 2) for (let x = 7; x < COLS - 6; x += 2) if (M[y][x] === 1) vagas.push([x, y]);
+    const a = ambs[i], vagas = [];
+    for (let y = 5; y < ROWS - 3; y += 2) for (let x = 7; x < COLS - 6; x += 2) if (livre(a, x, y)) vagas.push([x, y]);
     let fila = 0;
     const lugar = () => { const [x, y] = c.tela === 'arte' ? [3 + ((fila * 3) % 27), 15 - 2 * Math.floor(fila++ / 9)] : vagas.splice(Math.floor(vagas.length / 2), 1)[0] || [15, 10]; return { x, y, sz: 1, hid: true, sc: sc(i) }; };
     for (const id of c.pessoas) { const p = m.pessoas.find((q) => q.id === id); tokens.push({ ...lugar(), side: 'n', img: tem('token:' + id) || tem('rosto:' + id), npc: { n: p.n, src: p.rotulo, pv: 10, pvMax: 10, df: m.sis === 'op' ? 10 : 8, ds: m.sis === 'op' ? 9 : 6 } }); }
@@ -21,15 +29,15 @@ export function campanha(m, img = {}, brutos = {}) {
   });
   const nome = (id) => m.pessoas.find((p) => p.id === id)?.n || m.ameacas.find((a) => a.id === id)?.n || '';
   const diary = [
-    { id: 'd0', t: 'sessao', n: 1, title: corta(`${m.titulo} (só o Mestre)`, 80), rev: false, text: corta([m.resumo, `Gancho: ${m.gancho}`, `Prazo: ${m.prazo}`, `Verdade: ${m.verdade}`, `Reviravolta: ${m.virada}`, '', ...m.cenas.map((c, i) => `CENA ${i + 1}: ${c.n}\n${c.mestre}${(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${corta(b.x, 300)}`).join('')}\nTestes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}\nPresentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}\n`), ...m.pessoas.map((p) => `${p.n} (${p.rotulo.toLowerCase()}, ${p.oficio}): ${p.jeito}. Segredo: ${p.segredo}${p.nota ? ` Das suas ideias: ${corta(p.nota, 300)}` : ''}`), '', m.sis === 'op' ? `Ameaças para colocar pela aba Mestre: ${m.ameacas.map((a) => a.n).join(', ')}.` : ''].join('\n'), 6000) },
+    { id: 'd0', t: 'sessao', n: 1, title: corta(`${m.titulo} (só o Mestre)`, 80), rev: false, text: corta([m.resumo, `Gancho: ${m.gancho}`, `Prazo: ${m.prazo}`, `Verdade: ${m.verdade}`, `Reviravolta: ${m.virada}`, '', ...m.cenas.map((c, i) => `CENA ${i + 1}: ${c.n}\n${c.mestre}${(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${corta(b.x, 300)}`).join('')}\nTestes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}\nPresentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}\n`), ...m.pessoas.map((p) => `${p.n} (${p.rotulo.toLowerCase()}, ${p.oficio}): ${p.jeito}. Segredo: ${p.segredo}${p.nota ? ` Das suas ideias: ${corta(p.nota, 300)}` : ''}`), '', ...m.pistas.filter((k) => k.doc).map((k) => `Pista ${k.n}: ${k.x}`), '', m.sis === 'op' ? `Ameaças para colocar pela aba Mestre: ${m.ameacas.map((a) => a.n).join(', ')}.` : ''].join('\n'), 6000) },
     ...m.cenas.map((c, i) => ({ id: 'h' + c.id, t: 'handout', title: corta(`Cena ${i + 1}: ${c.n}`, 80), text: c.leitura, img: tem('cena:' + c.id), rev: false })),
     ...(m.itens || []).map((i) => ({ id: i.id, t: 'handout', title: corta('Item: ' + i.n, 80), text: i.x, img: tem('item:' + i.id), rev: false })),
     ...m.pistas.map((k) => (m.sis === 'op'
-      ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: k.x, img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt } }
-      : { id: k.id, t: 'handout', title: corta('Pista: ' + k.n, 80), text: k.x, img: tem('pista:' + k.id), rev: false })),
+      ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: lido(k), img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt } }
+      : { id: k.id, t: 'handout', title: corta('Pista: ' + k.n, 80), text: lido(k), img: tem('pista:' + k.id), rev: false })),
   ];
   return {
     app: 'rpgzitos', type: 'campaign', v: 1, exported: new Date().toISOString(), sys: m.sis, campaign: { name: corta(m.titulo, 60), desc: corta(m.resumo, 400) },
-    state: { map: mapa(m.cenas[0]), sceneName: corta(m.cenas[0].n, 60), sc: 'main' }, scenes: m.cenas.slice(1).map((c, i) => ({ id: c.id, name: corta(c.n, 60), ord: i, map: mapa(c) })), chars: [], tokens, diary, images: img,
+    state: { map: mapa(m.cenas[0]), ...clima(m.cenas[0], 0), sceneName: corta(m.cenas[0].n, 60), sc: 'main' }, scenes: m.cenas.slice(1).map((c, i) => ({ id: c.id, name: corta(c.n, 60), ord: i, map: mapa(c), ...clima(c, i + 1) })), chars: [], tokens, diary, images: img,
   };
 }

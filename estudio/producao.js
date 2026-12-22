@@ -23,7 +23,7 @@ export function planejar(M, quer, refazer, tem) {
   const l = [], falta = (id) => refazer || !id || !tem(id), novas = new Set();
   if (quer.npc) for (const p of M.pessoas) if (falta(p.foto)) { novas.add(p.id); l.push({ parte: 'npc', tipo: 'npc', chave: 'rosto:' + p.id, nome: p.n, texto: retrato(p) }); }
   if (quer.fundo) for (const c of M.cenas) if (falta(c.foto)) l.push({ parte: 'fundo', tipo: 'fundo', chave: 'fundo:' + c.id, nome: c.n, texto: lugar(M, c) });
-  if (quer.mapa) for (const c of M.cenas) if (falta(c.fotoMapa)) l.push({ parte: 'mapa', tipo: 'mapa', chave: 'mapa:' + c.id, nome: c.n, texto: lugar(M, c) });
+  if (quer.mapa) for (const c of M.cenas) if (falta(c.fotoMapa)) l.push({ parte: 'mapa', tipo: 'mapa', chave: 'mapa:' + c.id, nome: c.n, texto: lugar(M, c), planta: c.id });
   if (quer.momento) for (const c of M.cenas) if (falta(c.momento)) {
     // o rosto vem do retrato pronto ou do que está sendo feito agora; sem nenhum dos dois, não há o que repetir
     const g = c.pessoas.map((id) => M.pessoas.find((p) => p.id === id)).filter((p) => p && (novas.has(p.id) || (p.foto && tem(p.foto)))).slice(0, 2);
@@ -73,8 +73,9 @@ export async function produzir(M, ctx, motor) {
     if (motor.demo) for (const x of lista) { if (parar) break; mostra(diz(x), 0.5); await dorme(260); feitos++; }
     else {
       const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === (t === 'momento' ? 'fundo' : t))?.id || '';
-      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => ({ chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: treino(x.tipo), referencias: (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b)) })) },
-        (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); await ctx.entrou(M, chave, x.nome, blob); });
+      const plantas = new Map(); for (const x of artes) if (x.planta) plantas.set(x.planta, await ctx.plantaDe(M, M.cenas.find((c) => c.id === x.planta)));
+      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => ({ chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: treino(x.tipo), referencias: x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b)) })) },
+        (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); await ctx.entrou(M, chave, x.nome, blob, !!x.planta); });
       const cortes = lista.filter((x) => x.parte === 'token');
       if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem(M.pessoas.find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }
       for (const x of lista.filter((y) => y.parte === 'musica')) { if (parar) break; if (await ctx.comporTrilha(M, M.trilha.find((t) => 't:' + t.id === x.chave), (t, v) => mostra(diz(x), v), parou)) feitos++; }

@@ -161,5 +161,20 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   const quem = m.cenas.flatMap((c) => c.pessoas)[0], p = B.parseBackup(JSON.stringify(campanha(m, { ['token:' + quem]: { type: 'image/jpeg', data: 'AAAA' } }))); ok(!p.err && p.data.tokens.some((t) => t.img === 'token:' + quem), 'token: vai com a missão para o RPGzitos');
 }
 
+// ------------------------------------------------------------ mapa pronto para jogar
+{
+  const { abrir, fechar, paraMesa, visto, livre, temPlanta } = await import('../estudio/ambiente.js'), { fogLoad } = await import('../renderer/rpg/fog.js');
+  const m = criarMissao(D, { ideia: 'Crianças somem num hospital abandonado', sis: 'op', cenas: 6 }, 'amb'), c = m.cenas.find((x) => x.mapa.tipo === 'interno'), a = abrir(c, 'op', { w: [], o: [35] });
+  ok(a.w[0] && a.w.some((v) => !v) && a.nevoa, 'mapa pronto: prédio ganha paredes e é descoberto aos poucos');
+  const [x, y] = Array.from({ length: 600 }, (_, i) => [i % 30, Math.floor(i / 30)]).find(([i, j]) => livre(a, i, j)), v = visto(a, x, y);
+  ok(v[y * 30 + x] && v.filter(Boolean).length < a.w.filter((q) => !q).length, 'mapa pronto: a parede tampa a visão');
+  const g = abrir({ ...c, amb: JSON.parse(JSON.stringify(fechar(a))) }, 'op'); ok(g.w.join() === a.w.join() && g.o.join() === a.o.join(), 'mapa pronto: guardar e abrir não muda nada');
+  ok(!abrir({ ...c, fotoMapa: 'minha' }, 'op').w.some(Boolean) && temPlanta({ fotoMapa: 'ia', plantaDe: 'ia' }), 'mapa pronto: imagem do grupo começa sem parede; arte da IA por cima da planta mantém');
+  const p = B.parseBackup(JSON.stringify(campanha(m, {}))), r = p.data, cs = [r.state, ...r.scenes];
+  ok(!p.err && cs.every((s, i) => fogLoad(s.blk, 30, 20, 'w').join() === abrir(m.cenas[i], 'op').w.join() && s.fog.on === abrir(m.cenas[i], 'op').nevoa), 'mapa pronto: o RPGzitos recebe as paredes e a névoa de cada cena');
+  ok(r.tokens.every((t) => { const i = t.sc === 'main' ? 0 : m.cenas.findIndex((q) => q.id === t.sc); return livre(abrir(m.cenas[i], 'op'), t.x, t.y); }), 'mapa pronto: ninguém nasce dentro da parede');
+  ok(paraMesa(abrir(m.cenas.at(-1), 'op')).mist.lvl === 2 && paraMesa(abrir(m.cenas.at(-1), 'd2t')).mist.on === false, 'mapa pronto: membrana só em Ordem Paranormal');
+}
+
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);
