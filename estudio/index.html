@@ -1,10 +1,11 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob:">
+<!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob:"><!--/CSP-->
 <title>RPGzitos Estúdio</title>
+<!--BUSCA-->
 <!--ICONE--><style>/*CSS*/</style>
 </head>
 <body>
@@ -20,13 +21,17 @@
     <div id="camp"></div><input type="file" id="fCamp" accept=".json,application/json">
     <label for="fBanco">Banco de ideias</label>
     <div id="banco"></div><input type="file" id="fBanco" multiple accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv,application/json">
+    <span class="rotulo" id="rImg">Suas imagens</span>
+    <div id="imagens" role="group" aria-labelledby="rImg"></div>
     <button class="primary" type="submit">Criar missão</button>
   </form>
   <section id="salvas" aria-label="Missões guardadas"></section>
+  <section id="copia" aria-label="Cópia de tudo"></section>
 </aside>
 <main id="palco" tabindex="-1"></main>
 <footer id="tocador" hidden></footer>
 <dialog id="ideias" aria-labelledby="iTit"></dialog>
+<dialog id="galeria" aria-labelledby="gTit"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
 <script type="application/json" id="dados">/*DADOS*/</script>
 <script type="text/plain" id="oficina">/*WORKER*/</script>

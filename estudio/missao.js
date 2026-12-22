@@ -286,6 +286,7 @@ export function missaoTexto(m) {
     ...m.cenas.flatMap((c, i) => ['', `### ${i + 1}. ${c.n} (${c.atoNome.toLowerCase()}, ${c.hora})`, '', `> ${c.leitura}`, '', c.mestre, ...(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${b.x}`), '', `Testes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}`, `Presentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}`]),
     '', '## Personagens', ...m.pessoas.flatMap((p) => ['', `### ${p.n}`, `${p.rotulo}, ${p.oficio} (${p.origem}). Aparência: ${p.aparencia}. ${maius(p.jeito)}.`, `Segredo: ${p.segredo}`, ...(p.nota ? [`Das suas ideias: ${p.nota}`] : [])]),
     '', '## Ameaças', ...m.ameacas.flatMap((a) => ['', `### ${a.n}`, `${a.papel}. ${a.nd ? `VD ${a.nd}, ` : ''}PV ${a.pv}, Defesa ${a.def}. Ataques: ${a.atk.join('; ') || 'nenhum'}. Habilidades: ${a.hab.join(', ') || 'nenhuma'}.`]),
+    ...(m.itens?.length ? ['', '## Itens', ...m.itens.map((i) => `- **${i.n}**: ${i.x}`)] : []),
     '', '## Pistas', ...m.pistas.map((p) => `- **${p.n}** (${m.cenas.find((c) => c.id === p.cena)?.n}): ${p.x}`), '',
   ].join('\n');
 }

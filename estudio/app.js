@@ -1,11 +1,12 @@
 // Tela do Estúdio. As missões são só texto e sementes (cabem no localStorage); artes, música e sons são refeitos na hora.
 import { criarMissao, missaoTexto, lerCampanha, NIVEIS, SISTEMAS } from './missao.js';
 import { ELEMENTOS } from './lexico.js';
-import { pintarCena, pintarRetrato, pintarPista, pintarAmeaca, corDe } from './arte.js';
+import { pintarCena, pintarRetrato, pintarPista, pintarAmeaca, pintarFoto, corDe } from './arte.js';
 import { pintarMapa } from './mapa.js';
 import { SONS, somNome, somRepete, wav } from './som.js';
 import { campanha } from './exportar.js';
 import { lerIdeias, juntar, indexar, buscar, TIPOS } from './banco.js';
+import { CLASSES, nomeDeArquivo, vestir, novoItem } from './imagens.js';
 import { zip } from './zip.js';
 import { hash } from './sorte.js';
 
@@ -22,7 +23,16 @@ const IC = { toca: 'M4 2.5v11l9-5.5z', para: 'M3.5 3.5h9v9h-9z', roda: 'M8 1a7 7
 let sumir;
 const avisar = (t, acao) => { clearTimeout(sumir); $('#aviso').replaceChildren(t, ...(acao ? [h('button', { class: 'texto', onclick: () => { acao[1](); $('#aviso').replaceChildren(); } }, acao[0])] : [])); sumir = setTimeout(() => $('#aviso').replaceChildren(), acao ? 8000 : 4000); };
 const limpo = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, '-').trim().slice(0, 60) || 'arquivo';
-const baixar = (nome, blob) => { const u = URL.createObjectURL(blob); h('a', { href: u, download: nome }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+// no link do Claude, a página só salva arquivo pedindo ao aplicativo em volta (e ele não aceita .wav solto)
+const claude = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : null;
+async function baixar(nome, blob) {
+  if (!claude) return baixarAqui(nome, blob);
+  if (nome.endsWith('.wav')) [nome, blob] = [nome.replace(/wav$/, 'zip'), zip([[nome, new Uint8Array(await blob.arrayBuffer())]])];
+  const d = await claude;
+  if (!d) { avisar('Este aplicativo não deixa salvar arquivos. Abra o mesmo link no navegador para baixar.'); return false; }
+  try { await d.save({ filename: nome, data: blob }); return true; } catch (e) { avisar(e?.code === 'declined' ? 'O arquivo não foi salvo.' : e?.code === 'too_large' ? 'O arquivo é grande demais para este aplicativo. Abra o link no computador.' : e?.code === 'rate_limited' ? 'Já há um arquivo esperando sua resposta. Tente de novo daqui a pouco.' : 'Este aplicativo não deixou salvar. Abra o mesmo link no navegador para baixar.'); return false; }
+}
+const baixarAqui = (nome, blob) => { const u = URL.createObjectURL(blob); h('a', { href: u, download: nome }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; };
 
 // ------------------------------------------------------------ guardar
 const CH = 'rpgzitos-estudio';
@@ -37,13 +47,17 @@ function listar() {
 // ------------------------------------------------------------ artes
 const figs = new Map();
 const figura = (c) => { if (!D.img[c]) return Promise.resolve(null); if (!figs.has(c)) figs.set(c, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = D.img[c]; })); return figs.get(c); };
+let imagens = []; // as do grupo, guardadas no IndexedDB
 let artes = new Map(); // chave -> Promise<Blob>
 const base = () => ({ elemento: M.elemento, sis: M.sis, lugar: M.lugar.id });
+const foto = async (id) => { const i = id && imagens.find((x) => x.id === id); if (!i) return null; try { return { im: await createImageBitmap(i.b), alfa: i.alfa }; } catch { return null; } };
 const PINTA = {
-  capa: () => { const c = M.cenas.at(-1), a = M.ameacas[0]; return pintarCena({ ...base(), tipo: c.arte.tipo, s: M.capa || hash(M.id), hora: 'noite', local: c.n, ameacas: [a], qtd: 1, vultos: 3, capa: true, simbolo: true }, figura); },
-  cena: (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n, ameacas: c.ameacas.map((a) => M.ameacas.find((x) => x.id === a)).filter(Boolean), qtd: c.qtd, simbolo: ['revelacao', 'confronto'].includes(c.ato) }, figura); },
+  capa: async () => { const c = M.cenas.at(-1), a = M.ameacas[0]; return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, tipo: c.arte.tipo, s: M.capa || hash(M.id), hora: 'noite', local: c.n, ameacas: [a], qtd: 1, vultos: 3, capa: true, simbolo: true }, figura); },
+  fundo: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, limpo: true, tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n }, figura); },
+  item: async (id) => { const f = await foto(M.itens.find((x) => x.id === id).foto); return f ? pintarFoto(f, base(), figura, true) : pintarFoto({ im: await figura('rpg-op/tex/paper.jpg'), alfa: false }, base(), figura, true); },
+  cena: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n, ameacas: c.ameacas.map((a) => M.ameacas.find((x) => x.id === a)).filter(Boolean), qtd: c.qtd, simbolo: ['revelacao', 'confronto'].includes(c.ato) }, figura); },
   mapa: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarMapa({ ...base(), tipo: c.mapa.tipo, s: c.mapa.s, simbolo: M.sis === 'op' && c.ato === 'confronto' ? await figura(`rpg-op/elementos/${M.elemento}.webp`) : null }); },
-  rosto: (id) => pintarRetrato(M.pessoas.find((x) => x.id === id), base(), figura),
+  rosto: async (id) => { const p = M.pessoas.find((x) => x.id === id), f = await foto(p.foto); return f ? pintarFoto(f, base(), figura) : pintarRetrato(p, base(), figura); },
   ameaca: (id) => pintarAmeaca(M.ameacas.find((x) => x.id === id), base(), figura),
   pista: (id) => pintarPista(M.pistas.find((x) => x.id === id), base(), figura),
 };
@@ -59,10 +73,11 @@ function arte(ch) {
   return artes.get(ch);
 }
 let urls = [];
-function quadro(ch, cls, alt, nome, outra) {
+function quadro(ch, cls, alt, nome, outra, minha) {
   const img = h('img', { alt }), f = h('figure', { class: cls }, img);
   const por = () => arte(ch).then((b) => { if (!b || !f.isConnected) return; const u = URL.createObjectURL(b); urls.push(u); img.src = u; }).catch(() => avisar('Uma das artes não pôde ser desenhada. Tente “Outra versão”.'));
-  f.append(h('div', { class: 'f' }, outra && h('button', { type: 'button', onclick: () => { outra(); artes.delete(ch); salvar(); por(); } }, 'Outra versão'), h('button', { type: 'button', onclick: async () => { const b = await arte(ch); if (b) baixar(`${limpo(nome)}.jpg`, b); } }, 'Baixar')));
+  if (minha) minha.pintar = () => { artes.delete(ch); por(); };
+  f.append(h('div', { class: 'f' }, minha && h('button', { type: 'button', onclick: () => verImagens(minha.c, { atual: minha.o.foto, pegar: (id) => { if (id) minha.o.foto = id; else delete minha.o.foto; minha.mudou?.(); salvar(); minha.pintar(); } }) }, 'Trocar'), outra && h('button', { type: 'button', onclick: () => { outra(); artes.delete(ch); salvar(); por(); } }, 'Outra versão'), h('button', { type: 'button', onclick: async () => { const b = await arte(ch); if (b) baixar(`${limpo(nome)}.jpg`, b); } }, 'Baixar')));
   setTimeout(por);
   return f;
 }
@@ -119,26 +134,30 @@ function mostrar() {
   const info = (t, k) => h('div', {}, h('h3', {}, t), texto('p', '', M, k));
   $('#palco').replaceChildren(
     h('section', { class: 'capa' }, (() => { const i = h('img', { alt: '' }); arte('capa').then((b) => { if (b && i.isConnected) { const u = URL.createObjectURL(b); urls.push(u); i.src = u; } }).catch(() => {}); return i; })(), h('div', {}, texto('h1', '', M, 'titulo'), texto('p', '', M, 'resumo'))),
-    h('div', { class: 'acoes' }, h('nav', { 'aria-label': 'Partes da missão' }, [['cenas', 'Cenas'], ['pessoas', 'Personagens'], ['ameacas', 'Ameaças'], ['pistas', 'Pistas'], ['trilha', 'Trilha']].map(([i, n]) => h('a', { href: '#' + i }, n))),
+    h('div', { class: 'acoes' }, h('nav', { 'aria-label': 'Partes da missão' }, [['cenas', 'Cenas'], ['pessoas', 'Personagens'], ['ameacas', 'Ameaças'], ['itens', 'Itens'], ['pistas', 'Pistas'], ['trilha', 'Trilha']].map(([i, n]) => h('a', { href: '#' + i }, n))),
       h('button', { type: 'button', onclick: () => gerar(M.op) }, 'Sortear outra'), h('button', { type: 'button', onclick: tudoZip }, 'Baixar tudo'), h('button', { type: 'button', class: 'primary', onclick: levar }, 'Levar para a mesa')),
     h('section', { class: 'bloco' }, h('h2', {}, 'Só para o Mestre'), h('div', { class: 'segredo' }, info('O que está acontecendo', 'verdade'), info('Como o grupo entra', 'gancho'), info('Se demorarem', 'prazo'), info('Reviravolta', 'virada'))),
     h('section', { class: 'bloco', id: 'cenas' }, h('h2', {}, 'Cenas'), M.cenas.map((c, i) => h('article', { class: 'cena' },
-      h('div', { class: 'lado2' }, quadro('cena:' + c.id, 'r169', `Arte da cena ${c.n}`, `Cena ${i + 1} ${c.n}`, () => (c.arte.s = novaSemente())), quadro('mapa:' + c.id, 'r32', `Mapa da cena ${c.n}`, `Mapa ${i + 1} ${c.n}`, () => (c.mapa.s = novaSemente()))),
+      h('div', { class: 'lado2' }, quadro('cena:' + c.id, 'r169', `Arte da cena ${c.n}`, `Cena ${i + 1} ${c.n}`, () => (c.arte.s = novaSemente()), { c: 'fundo', o: c, mudou: () => { artes.delete('fundo:' + c.id); artes.delete('capa'); if (c.foto) { c.tela = 'arte'; document.getElementById('tela-' + c.id).value = 'arte'; } } }), quadro('mapa:' + c.id, 'r32', `Mapa da cena ${c.n}`, `Mapa ${i + 1} ${c.n}`, () => (c.mapa.s = novaSemente()))),
       h('div', {}, h('h3', {}, `${i + 1}. `, texto('span', '', c, 'n')), h('p', { class: 'quando' }, `${c.atoNome}, ${c.hora}. ${M.elNome}.`), texto('p', 'leitura', c, 'leitura'), h('h4', {}, 'Para o Mestre'), texto('p', 'mestre', c, 'mestre'),
         c.banco?.length ? [h('h4', {}, 'Das suas ideias'), h('div', { class: 'suas' }, c.banco.map((b) => h('p', {}, b.n && h('b', {}, b.n + '. '), b.x)))] : null,
         h('h4', {}, 'Testes'), h('p', { class: 'mestre' }, c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')), (c.pessoas.length || c.ameacas.length) ? [h('h4', {}, 'Quem está aqui'), h('p', { class: 'gente' }, [...c.pessoas.map(nome), ...c.ameacas.map((a) => (c.qtd > 1 ? `${c.qtd}x ` : '') + nome(a))].map((x) => h('span', {}, x)))] : null,
+        h('p', { class: 'mestre' }, h('label', { class: 'mesa' }, 'Na mesa, a cena abre com', (() => { const s = h('select', { id: 'tela-' + c.id, onchange: (e) => { c.tela = e.target.value; salvar(); } }, h('option', { value: 'mapa' }, 'o mapa'), h('option', { value: 'arte' }, 'a arte de fundo')); s.value = c.tela || 'mapa'; return s; })())),
         h('h4', {}, 'Sons do lugar'), h('div', { class: 'sons' }, c.sons.map((s) => botaoSom(`${c.id}:${s}`, 'som', somNome(s), () => pedidoSom(s, c), somRepete(s)))))))),
-    h('section', { class: 'bloco', id: 'pessoas' }, h('h2', {}, 'Personagens'), h('div', { class: 'grade' }, M.pessoas.map((p) => h('article', { class: 'ficha' }, quadro('rosto:' + p.id, 'r45', `Retrato de ${p.n}`, p.n, () => (p.arte = novaSemente())), texto('h3', '', p, 'n', renomear), h('p', { class: 'papel' }, `${p.rotulo}, ${p.oficio}. ${p.origem}.`), h('p', {}, `Tem ${p.aparencia}. ${p.jeito[0].toUpperCase() + p.jeito.slice(1)}.`), texto('p', 'seg', p, 'segredo'), p.nota && h('p', { class: 'suas' }, p.nota))))),
+    h('section', { class: 'bloco', id: 'pessoas' }, h('h2', {}, 'Personagens'), h('div', { class: 'grade' }, M.pessoas.map((p) => h('article', { class: 'ficha' }, quadro('rosto:' + p.id, 'r45', `Retrato de ${p.n}`, p.n, () => { p.arte = novaSemente(); delete p.foto; }, { c: 'npc', o: p }), texto('h3', '', p, 'n', renomear), h('p', { class: 'papel' }, `${p.rotulo}, ${p.oficio}. ${p.origem}.`), h('p', {}, `Tem ${p.aparencia}. ${p.jeito[0].toUpperCase() + p.jeito.slice(1)}.`), texto('p', 'seg', p, 'segredo'), p.nota && h('p', { class: 'suas' }, p.nota))))),
     h('section', { class: 'bloco', id: 'ameacas' }, h('h2', {}, 'Ameaças do RPGzitos'), h('div', { class: 'grade' }, M.ameacas.map((a) => h('article', { class: 'ficha' }, quadro('ameaca:' + a.id, 'r45', `Imagem de ${a.n}`, a.n), h('h3', {}, a.n), h('p', { class: 'papel' }, `${a.papel}. ${a.porque}`), h('dl', {}, [a.nd ? ['VD', a.nd] : null, ['PV', a.pv], ['Defesa', a.def], a.vul ? ['Fraqueza', a.vul] : null, ['Ataques', a.atk.join('; ') || 'nenhum'], a.hab.length ? ['Habilidades', a.hab.join(', ')] : null].filter(Boolean).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))])), a.x && h('p', {}, a.x))))),
+    h('section', { class: 'bloco', id: 'itens' }, h('h2', {}, 'Itens'), h('div', { class: 'grade' }, (M.itens ||= []).map((i) => h('article', { class: 'ficha' }, quadro('item:' + i.id, 'r45', `Imagem de ${i.n}`, i.n, null, { c: 'item', o: i }), texto('h3', '', i, 'n'), texto('p', '', i, 'x'), h('button', { type: 'button', class: 'texto', onclick: () => { M.itens = M.itens.filter((x) => x !== i); salvar(); remontar(); } }, 'Tirar da missão')))),
+      h('button', { type: 'button', onclick: () => verImagens('item', { pegar: (id) => { const im = imagens.find((x) => x.id === id); if (!im) return; const n = novoItem(im, banco?.ideias); M.itens = [...M.itens.filter((x) => x.id !== n.id), n]; salvar(); remontar(); } }) }, 'Adicionar item das suas imagens')),
     h('section', { class: 'bloco', id: 'pistas' }, h('h2', {}, 'Pistas para mostrar aos jogadores'), h('div', { class: 'grade' }, M.pistas.map((k) => h('article', { class: 'ficha' }, quadro('pista:' + k.id, 'rp', `Pista: ${k.n}`, 'Pista ' + k.n), h('h3', {}, k.n), h('p', { class: 'papel' }, `Em: ${M.cenas.find((c) => c.id === k.cena)?.n}`), texto('p', '', k, 'x', () => { artes.delete('pista:' + k.id); mostrarQuadro('pista:' + k.id); }))))),
     h('section', { class: 'bloco', id: 'trilha' }, h('h2', {}, 'Trilha'), M.trilha.map((t) => h('div', { class: 'faixa' }, botaoSom('t:' + t.id, 'musica', t.n, () => pedidoTrilha(t), true, true), h('div', {}, h('b', {}, t.n), h('p', {}, t.uso)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: () => { parar('t:' + t.id); t.s = novaSemente(); salvar(); tocar('t:' + t.id, 'musica', t.n, pedidoTrilha(t), true); } }, 'Outra versão'), h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { baixar(`${limpo(M.titulo)} - ${limpo(t.n)}.wav`, new Blob([wav(await compor(...pedidoTrilha(t)))], { type: 'audio/wav' })); } catch { avisar('Não deu para compor essa música. Tente de novo.'); } b.disabled = false; } }, 'Baixar'))))),
   );
   pintarBotoes();
 }
+const remontar = () => { const y = scrollY; mostrar(); scrollTo({ top: y, behavior: 'instant' }); };
 const mostrarQuadro = (ch) => arte(ch).then((b) => { const i = [...document.querySelectorAll('figure img')].find((x) => x.alt === `Pista: ${M.pistas.find((k) => 'pista:' + k.id === ch)?.n}`); if (b && i) { const u = URL.createObjectURL(b); urls.push(u); i.src = u; } });
 
 function abrir(m) { pararTudo(); artes = new Map(); M = m; preencher(m.op); mostrar(); listar(); scrollTo({ top: 0, behavior: 'instant' }); if (innerWidth < 821) $('#palco').scrollIntoView(); }
-function gerar(op) { const s = novaSemente().toString(36); const m = criarMissao(D, op, s, banco); m.id = 'm' + s; m.criada = Date.now(); abrir(m); salvar(); }
+function gerar(op) { const s = novaSemente().toString(36); const m = vestir(criarMissao(D, op, s, banco), imagens, banco?.ideias); m.id = 'm' + s; m.criada = Date.now(); abrir(m); salvar(); }
 
 // ------------------------------------------------------------ levar embora
 const b64 = async (b) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
@@ -147,20 +166,21 @@ const comEspera = (f) => async (e) => { if (ocupado) return; ocupado = true; con
 const levar = comEspera(async (diz, confere) => {
   diz('Preparando…');
   const img = {}, por = async (ch, blob) => { confere(); if (blob) img[ch] = { type: 'image/jpeg', data: await b64(blob) }; };
-  for (const c of M.cenas) { await por('mapa:' + c.id, await arte('mapa:' + c.id)); await por('cena:' + c.id, await arte('cena:' + c.id)); }
+  for (const c of M.cenas) { const t = c.tela === 'arte' ? 'fundo:' : 'mapa:'; await por(t + c.id, await arte(t + c.id)); await por('cena:' + c.id, await arte('cena:' + c.id)); }
   for (const k of M.pistas) await por('pista:' + k.id, await arte('pista:' + k.id));
-  for (const p of M.pessoas) { const i = await createImageBitmap(await arte('rosto:' + p.id)), c = h('canvas', { width: 256, height: 256 }); c.getContext('2d').drawImage(i, 110, 110, 420, 420, 0, 0, 256, 256); await por('rosto:' + p.id, await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88))); }
+  for (const i of M.itens || []) await por('item:' + i.id, await arte('item:' + i.id));
+  for (const p of M.pessoas) { const i = await createImageBitmap(await arte('rosto:' + p.id)), c = h('canvas', { width: 256, height: 256 }); c.getContext('2d').drawImage(i, ...(p.foto ? [40, 20, 560, 560] : [110, 110, 420, 420]), 0, 0, 256, 256); await por('rosto:' + p.id, await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88))); }
   const brutos = M.sis === 'd2t' ? Object.fromEntries(M.ameacas.map((a) => [a.id, D.d2t.monsters.find((x) => x.n === a.n)])) : {};
-  baixar(`RPGzitos ${limpo(M.titulo)}.json`, new Blob([JSON.stringify(campanha(M, img, brutos))], { type: 'application/json' }));
-  avisar('Arquivo pronto. No RPGzitos, abra a mesa e use Importar campanha.');
+  const foi = await baixar(`RPGzitos ${limpo(M.titulo)}.json`, new Blob([JSON.stringify(campanha(M, img, brutos))], { type: 'application/json' }));
+  if (foi) avisar('Arquivo pronto. No RPGzitos, abra a mesa e use Importar campanha.');
 });
 const tudoZip = comEspera(async (diz, confere) => {
   const L = [['missao.md', new TextEncoder().encode(missaoTexto(M))]], bytes = async (b) => new Uint8Array(await b.arrayBuffer());
-  const im = [['capa', 'capa'], ...M.cenas.flatMap((c, i) => [['cena:' + c.id, `cenas/${i + 1} ${limpo(c.n)}`], ['mapa:' + c.id, `mapas/${i + 1} ${limpo(c.n)}`]]), ...M.pessoas.map((p) => ['rosto:' + p.id, `personagens/${limpo(p.n)}`]), ...M.ameacas.map((a) => ['ameaca:' + a.id, `ameacas/${limpo(a.n)}`]), ...M.pistas.map((k) => ['pista:' + k.id, `pistas/${k.id} ${limpo(k.n)}`])];
+  const im = [['capa', 'capa'], ...M.cenas.flatMap((c, i) => [['cena:' + c.id, `cenas/${i + 1} ${limpo(c.n)}`], ['fundo:' + c.id, `fundos/${i + 1} ${limpo(c.n)}`], ['mapa:' + c.id, `mapas/${i + 1} ${limpo(c.n)}`]]), ...M.pessoas.map((p) => ['rosto:' + p.id, `personagens/${limpo(p.n)}`]), ...M.ameacas.map((a) => ['ameaca:' + a.id, `ameacas/${limpo(a.n)}`]), ...(M.itens || []).map((i) => ['item:' + i.id, `itens/${i.id} ${limpo(i.n)}`]), ...M.pistas.map((k) => ['pista:' + k.id, `pistas/${k.id} ${limpo(k.n)}`])];
   const so = [...M.trilha.map((t) => [pedidoTrilha(t), `musicas/${limpo(t.n)}`]), ...M.cenas.flatMap((c, i) => c.sons.map((s) => [pedidoSom(s, c), `sons/${i + 1} ${limpo(somNome(s))}`]))], n = im.length + so.length;
   for (const [i, [ch, nome]] of im.entries()) { diz(`${i + 1} de ${n}`); const b = await arte(ch); confere(); L.push([nome + '.jpg', await bytes(b)]); }
   for (const [i, [p, nome]] of so.entries()) { diz(`${im.length + i + 1} de ${n}`); const a = await compor(...p); confere(); L.push([nome + '.wav', wav(a)]); }
-  baixar(`${limpo(M.titulo)}.zip`, zip(L));
+  await baixar(`${limpo(M.titulo)}.zip`, zip(L));
 });
 
 // ------------------------------------------------------------ formulário
@@ -178,7 +198,7 @@ function vazio() {
 
 // ------------------------------------------------------------ banco de ideias (IndexedDB: cabe muito mais que o localStorage)
 let banco = null;
-const idb = (modo, f) => new Promise((ok, no) => { const a = indexedDB.open(CH, 1); a.onupgradeneeded = () => a.result.createObjectStore('b'); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction('b', modo), q = f(t.objectStore('b')); t.oncomplete = () => { a.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { a.result.close(); no(t.error); }; }; });
+const idb = (modo, f, loja = 'b') => new Promise((ok, no) => { const a = indexedDB.open(CH, 2); a.onupgradeneeded = () => { for (const n of ['b', 'i']) if (!a.result.objectStoreNames.contains(n)) a.result.createObjectStore(n, n === 'i' ? { keyPath: 'id' } : undefined); }; a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction(loja, modo), q = f(t.objectStore(loja)); t.oncomplete = () => { a.result.close(); ok(q?.result); }; t.onerror = t.onabort = () => { a.result.close(); no(t.error); }; }; });
 async function trocarBanco(l) { banco = l.length ? indexar(l) : null; mostrarBanco(); try { await idb('readwrite', (s) => s.put(l, 'ideias')); return true; } catch { avisar('As ideias valem só até fechar: este navegador não deixou guardar.'); return false; } }
 const conta = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'ideia' : 'ideias'}`;
 function mostrarBanco() { const n = banco?.ideias.length; $('#banco').replaceChildren(...(n ? [h('span', {}, conta(n)), h('button', { type: 'button', onclick: verBanco }, 'Ver')] : []), h('button', { type: 'button', onclick: () => $('#fBanco').click() }, n ? 'Importar mais' : 'Importar suas ideias')); }
@@ -209,4 +229,55 @@ function verBanco() {
   pintar(); dlg.showModal();
 }
 mostrarBanco(); idb('readonly', (s) => s.get('ideias')).then((l) => { if (l?.length && !banco) { banco = indexar(l); mostrarBanco(); } }).catch(() => {});
+
+// ------------------------------------------------------------ imagens do grupo: NPCs, itens e fundos
+const guardarImagens = async (l) => { try { await idb('readwrite', (s) => { l.forEach((i) => s.put(i)); }, 'i'); } catch { avisar('As imagens valem só até fechar: não há espaço ou este navegador não deixou guardar.'); } };
+const mostrarImagens = () => $('#imagens').replaceChildren(...CLASSES.map(([c, n]) => h('button', { type: 'button', onclick: () => verImagens(c) }, `${n} (${imagens.filter((i) => i.c === c).length})`)));
+async function lerImagem(f, c) {
+  const im = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = h('canvas', { width: Math.max(1, Math.round(im.width * k)), height: Math.max(1, Math.round(im.height * k)) }), g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0, cv.width, cv.height); im.close();
+  let alfa = false;
+  if (!/jpe?g/.test(f.type)) { const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i] < 200) n++; alfa = n > d.length / 40 / 50; }
+  const b = await new Promise((ok) => cv.toBlob(ok, alfa ? 'image/webp' : 'image/jpeg', 0.9)); if (!b) throw new Error('imagem');
+  return { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), c, n: nomeDeArquivo(f.name), alfa, b };
+}
+const AJUDA = { npc: 'Dê ao arquivo o nome ou o ofício da pessoa, como “Irmã Celeste” ou “padre”.', item: 'Dê ao arquivo o nome do item, como “adaga de osso”.', fundo: 'Dê ao arquivo o nome do lugar, como “hospital corredor” ou “floresta”.' };
+let urlsG = [];
+// escolha: { atual, pegar(id) } quando é para trocar uma imagem da missão; sem ela, só organiza
+function verImagens(c, escolha) {
+  const dlg = $('#galeria'), l = imagens.filter((i) => i.c === c), arq = h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true });
+  urlsG.forEach((u) => URL.revokeObjectURL(u)); urlsG = [];
+  const pegar = (id) => { dlg.close(); escolha.pegar(id); };
+  arq.onchange = async () => {
+    const novas = []; let ruim = 0; const fs = [...arq.files];
+    for (const [k, f] of fs.entries()) { bt.textContent = `${k + 1} de ${fs.length}`; bt.disabled = true; try { novas.push(await lerImagem(f, c)); } catch { ruim++; } }
+    imagens.push(...novas); await guardarImagens(novas); mostrarImagens(); if (dlg.open) verImagens(c, escolha);
+    if (ruim) avisar(`Não consegui ler ${ruim} ${ruim === 1 ? 'arquivo' : 'arquivos'}. Use PNG, JPG ou WEBP.`);
+  };
+  const bt = h('button', { type: 'button', class: 'primary', onclick: () => arq.click() }, 'Adicionar imagens');
+  dlg.replaceChildren(h('header', {}, h('h2', { id: 'gTit' }, escolha ? 'Escolher imagem' : CLASSES.find((x) => x[0] === c)[1]), bt, escolha?.atual && c !== 'item' && h('button', { type: 'button', onclick: () => pegar('') }, 'Voltar ao desenho'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar'), arq),
+    h('div', { class: 'fotos' }, h('p', { class: 'ajuda nada' }, `${AJUDA[c]} É pelo nome que o RPG Studio sabe onde usar cada imagem sozinho.`), l.map((i) => { const u = URL.createObjectURL(i.b); urlsG.push(u); return h('div', {}, h('img', { src: u, alt: i.n || 'Imagem sem nome', loading: 'lazy' }), h('input', { value: i.n, maxlength: 80, placeholder: 'Sem nome', 'aria-label': 'Nome da imagem', onchange: (e) => { i.n = e.target.value.trim(); guardarImagens([i]); } }), escolha ? h('button', { type: 'button', onclick: () => pegar(i.id) }, 'Usar') : h('button', { type: 'button', class: 'texto', onclick: () => { imagens = imagens.filter((x) => x !== i); idb('readwrite', (s) => s.delete(i.id), 'i').catch(() => {}); mostrarImagens(); verImagens(c); avisar('Imagem apagada.', ['Desfazer', () => { imagens.push(i); guardarImagens([i]); mostrarImagens(); if (dlg.open) verImagens(c); }]); } }, 'Apagar')); })));
+  if (!dlg.open) dlg.showModal();
+}
+
+// ------------------------------------------------------------ cópia de tudo, para levar a outro aparelho
+const salvarCopia = comEspera(async (diz) => {
+  diz('Preparando…'); const im = []; for (const i of imagens) im.push({ ...i, b: undefined, tipo: i.b.type, data: await b64(i.b) });
+  if (await baixar('RPG Studio - copia.json', new Blob([JSON.stringify({ app: 'rpgzitos-estudio', v: 1, missoes: guardadas, ideias: banco?.ideias || [], imagens: im })], { type: 'application/json' }))) avisar('Cópia salva. No outro aparelho, use Abrir cópia.');
+});
+async function abrirCopia(f) {
+  let v; try { v = JSON.parse(await f.text()); } catch { v = null; }
+  if (v?.app !== 'rpgzitos-estudio') return avisar('Esse arquivo não é uma cópia do RPG Studio.');
+  const tem = new Set(imagens.map((i) => i.id)), novas = [];
+  for (const i of Array.isArray(v.imagens) ? v.imagens : []) { if (tem.has(i?.id) || typeof i?.id !== 'string' || !CLASSES.some((c) => c[0] === i.c) || !/^image\/(png|jpeg|webp)$/.test(i.tipo)) continue; try { novas.push({ id: i.id, c: i.c, n: String(i.n || '').slice(0, 80), alfa: !!i.alfa, b: new Blob([Uint8Array.from(atob(i.data), (x) => x.charCodeAt(0))], { type: i.tipo }) }); } catch { /* imagem estragada: fica de fora */ } }
+  imagens.push(...novas); await guardarImagens(novas); mostrarImagens();
+  const ms = (Array.isArray(v.missoes) ? v.missoes : []).filter((m) => m?.id && Array.isArray(m.cenas) && Array.isArray(m.pessoas) && !guardadas.some((g) => g.id === m.id)); guardadas.push(...ms); gravar(); listar();
+  const j = juntar(banco?.ideias || [], (Array.isArray(v.ideias) ? v.ideias : []).filter((i) => typeof i?.x === 'string' && typeof i?.n === 'string')); if (j.novas) await trocarBanco(j.ideias);
+  avisar(`Cópia aberta: ${ms.length} missões, ${conta(j.novas)} e ${novas.length} imagens novas.`);
+}
+const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirCopia(f); } });
+$('#copia').append(h('p', {}, 'Missões, ideias e imagens ficam só neste aparelho. Salve uma cópia para não perder ou para usar em outro.'), h('button', { type: 'button', onclick: salvarCopia }, 'Salvar cópia'), h('button', { type: 'button', onclick: () => arqCopia.click() }, 'Abrir cópia'), arqCopia);
+mostrarImagens(); idb('readonly', (s) => s.getAll(), 'i').then((l) => { imagens = [...l, ...imagens]; mostrarImagens(); }).catch(() => {});
+// uma versão nova da página recarrega quem está com ela aberta: devolve o que estava escrito
+window.claude?.hot?.snapshot?.(() => ({ t: $('#fTexto').value })); window.claude?.hot?.ready?.((d) => { if (d?.t && !$('#fTexto').value) $('#fTexto').value = d.t; });
 mostrarCamp(); vazio(); listar();

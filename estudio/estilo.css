@@ -71,11 +71,12 @@ button.texto:hover { color: var(--text); background: var(--panel-2); }
 .cena .gente { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 16px; color: var(--muted); }
 figure { margin: 0; position: relative; background: var(--panel); border-radius: 8px; overflow: hidden; }
 figure img { display: block; width: 100%; height: 100%; object-fit: cover; }
-figure .f { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+figure .f { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; opacity: 0; transition: opacity .12s; }
 figure:hover .f, figure:focus-within .f { opacity: 1; }
 @media (hover: none) { figure .f { opacity: 1; } }
 figure .f button { background: rgba(11, 12, 14, .86); height: 28px; padding: 0 8px; font-size: 12px; }
-.r169 { aspect-ratio: 16 / 9; } .r32 { aspect-ratio: 3 / 2; } .r45 { aspect-ratio: 4 / 5; } .rp { aspect-ratio: 800 / 1080; }
+.r169 { aspect-ratio: 16 / 9; } .r32 { aspect-ratio: 3 / 2; } .r45 { aspect-ratio: 4 / 5; } 
+.rp { aspect-ratio: 800 / 1080; }
 .lado2 { display: grid; gap: 8px; align-content: start; }
 .sons { display: flex; flex-wrap: wrap; gap: 8px; }
 .som { display: inline-flex; align-items: center; gap: 8px; }
@@ -98,15 +99,23 @@ figure .f button { background: rgba(11, 12, 14, .86); height: 28px; padding: 0 8
 
 #tocador { position: fixed; z-index: 9; left: 336px; right: 0; bottom: 0; min-height: 56px; padding: 8px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; background: var(--panel); border-top: 1px solid var(--line); }
 #tocador label { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; } #tocador label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tocador input { width: 96px; accent-color: var(--accent); } #tocador button { margin-left: auto; }
-#ideias { width: min(720px, calc(100vw - 32px)); height: min(720px, calc(100vh - 64px)); padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
-#ideias::backdrop { background: rgba(0, 0, 0, .6); }
-#ideias[open] { display: flex; flex-direction: column; }
-#ideias header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); } #ideias header h2 { font-size: 16px; font-weight: 600; margin-right: auto; }
-#ideias header input, #ideias header select { height: 36px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; } #ideias header input { flex: 1; min-width: 160px; } #ideias header select { width: auto; } #ideias .quebra { flex-basis: 100%; }
-#ideias ul { flex: 1; overflow: auto; list-style: none; padding: 0 16px; } #ideias li { padding: 12px 0; border-top: 1px solid var(--line); } #ideias li:first-child { border-top: 0; }
-#ideias li p { color: #cfd1d6; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; } #ideias li small { color: var(--muted); font-size: 12px; } #ideias li div { display: flex; gap: 8px; align-items: center; margin-top: 8px; } #ideias li small { margin-right: auto; }
-#ideias .nada { padding: 32px 0; color: var(--muted); }
+dialog { width: min(720px, calc(100vw - 32px)); height: min(720px, calc(100vh - 64px)); padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog[open] { display: flex; flex-direction: column; }
+dialog header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); } dialog header h2 { font-size: 16px; font-weight: 600; margin-right: auto; }
+dialog header input, dialog header select { height: 36px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; } dialog header input { flex: 1; min-width: 160px; } dialog header select { width: auto; } dialog .quebra { flex-basis: 100%; }
+dialog ul { flex: 1; overflow: auto; list-style: none; padding: 0 16px; } dialog li { padding: 12px 0; border-top: 1px solid var(--line); } dialog li:first-child { border-top: 0; }
+dialog li p { color: #cfd1d6; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; } dialog li small { color: var(--muted); font-size: 12px; } dialog li div { display: flex; gap: 8px; align-items: center; margin-top: 8px; } dialog li small { margin-right: auto; }
+dialog .nada { padding: 32px 0; color: var(--muted); }
+#galeria .fotos { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; padding: 16px; align-content: start; }
+#galeria .fotos > div { display: grid; gap: 8px; align-content: start; } #galeria .fotos img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--bg); border-radius: 8px; display: block; }
+#galeria .fotos input { width: 100%; min-width: 0; height: 32px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; } #galeria .nada { grid-column: 1 / -1; max-width: 56ch; padding: 0; margin: 0; }
+.rotulo { font-weight: 500; font-size: 13px; margin-bottom: 4px; } #imagens { display: flex; gap: 8px; margin-bottom: 16px; } #imagens button { flex: 1; padding: 0 4px; }
+#copia { display: flex; flex-wrap: wrap; gap: 8px; } #copia p { flex-basis: 100%; font-size: 12px; line-height: 16px; color: var(--muted); }
+.mesa { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted); } .mesa select { width: auto; }
 #aviso { position: fixed; z-index: 20; left: 50%; bottom: 72px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); max-width: calc(100vw - 32px); } #aviso:empty { display: none; }
 @media (max-width: 1100px) { .cena { grid-template-columns: 1fr; } .lado2 { grid-template-columns: 1.18fr 1fr; } }
 @media (max-width: 820px) { body { display: block; } #lado { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } #tocador { left: 0; padding: 8px 16px; } .bloco, .acoes { padding-left: 16px; padding-right: 16px; } .acoes { position: static; } .capa > div { left: 16px; right: 16px; } .capa { height: 480px; } .vazio { min-height: 0; padding: 32px 16px; } .lado2 { grid-template-columns: 1fr; } .grade { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); } .faixa { grid-template-columns: auto 1fr; } .faixa .f { grid-column: 2; } }
+@media (pointer: coarse) { button, select, #ideias header input, #galeria .fotos input { min-height: 44px; } textarea, select, input { font-size: 16px; } .acoes nav a { padding: 12px 8px; } figure .f button { height: 36px; min-height: 36px; padding: 0 8px; } .faixa .som { width: 44px; } }
+@media (max-width: 480px) { .capa { height: 400px; min-height: 0; } .capa h1 { font-size: 28px; } .capa p { font-size: 15px; line-height: 22px; } .acoes button { flex: 1 1 auto; } .acoes nav { flex-basis: 100%; } dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } .som.carrega svg { animation-duration: 2.4s; } }

@@ -1,4 +1,4 @@
-// Monta o RPGzitos Estúdio num arquivo só (estudio/dist/RPGzitos-Estudio.html), que abre com dois cliques e sem internet:
+// Monta o RPGzitos Estúdio num arquivo só (estudio/dist/RPG-Studio.html), que abre com dois cliques e sem internet:
 // código, dados do RPG e as imagens usadas vão embutidos. Rode com: npm run estudio
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,10 @@ const fonte = [R + 'vendor', RAIZ + 'node_modules/@fontsource-variable/inter/fil
 const troca = { '/*CSS*/': fs.readFileSync(E + 'estilo.css', 'utf8').replace('/*FONTE*/', () => (fonte ? `@font-face { font-family: 'Inter Variable'; font-weight: 100 900; src: url(${uri(fonte, 'font/woff2')}) format('woff2'); }` : '')), '<!--ICONE-->': `<link rel="icon" href="${uri(R + 'icon.png', 'image/png')}">`, '<!--LOGO-->': `<img src="${uri(R + 'icon.png', 'image/png')}" alt="">`, '/*DADOS*/': JSON.stringify(dados).replace(/</g, '\\u003c'), '/*WORKER*/': cod(junta('som-worker.js')), '/*APP*/': cod(junta('app.js')) };
 let html = fs.readFileSync(E + 'index.html', 'utf8');
 for (const [k, v] of Object.entries(troca)) html = html.replace(k, () => v);
+// a versão para publicar num link do Claude: a política de segurança é a do próprio site, e a descrição ajuda a busca
+const web = html.replace(/<!--CSP-->.*?<!--\/CSP-->/s, '').replace('<!--BUSCA-->', '<meta name="claude:search" content="Gerador de missões de RPG em português. A pessoa escreve uma ideia e recebe cenas com arte e mapa, personagens com retrato, ameaças, itens, pistas, música e sons. Também importa um banco de ideias e imagens próprias. Página escura, com capa ilustrada e um formulário ao lado.">');
+html = html.replace(/<!--(BUSCA|\/?CSP)-->/g, '');
 fs.mkdirSync(E + 'dist', { recursive: true });
-fs.writeFileSync(E + 'dist/RPGzitos-Estudio.html', html);
-console.log(`estudio/dist/RPGzitos-Estudio.html: ${(html.length / 1048576).toFixed(1)} MB, ${Object.keys(img).length} imagens${fonte ? '' : ' (sem a fonte Inter: rode npm ci antes)'}`);
+fs.writeFileSync(E + 'dist/RPG-Studio.html', html);
+fs.writeFileSync(E + 'dist/link.html', web);
+console.log(`estudio/dist/RPG-Studio.html: ${(html.length / 1048576).toFixed(1)} MB, ${Object.keys(img).length} imagens${fonte ? '' : ' (sem a fonte Inter: rode npm ci antes)'}`);

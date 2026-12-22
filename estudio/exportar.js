@@ -6,13 +6,15 @@ import { planta, COLS, ROWS } from './mapa.js';
 export function campanha(m, img = {}, brutos = {}) {
   const tem = (k) => (img[k] ? k : '');
   const corta = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
-  const mapa = (c) => ({ cols: COLS, rows: ROWS, img: tem('mapa:' + c.id) });
+  // a cena abre no mapa com grade ou na arte de fundo, sem grade
+  const mapa = (c) => (c.tela === 'arte' && tem('fundo:' + c.id) ? { cols: 32, rows: 18, img: 'fundo:' + c.id, nogrid: true } : { cols: COLS, rows: ROWS, img: tem('mapa:' + c.id) });
   const sc = (i) => (i ? m.cenas[i].id : 'main');
   const tokens = [];
   m.cenas.forEach((c, i) => {
     const { M } = planta(c.mapa.tipo, c.mapa.s), vagas = [];
     for (let y = 5; y < ROWS - 3; y += 2) for (let x = 7; x < COLS - 6; x += 2) if (M[y][x] === 1) vagas.push([x, y]);
-    const lugar = () => { const [x, y] = vagas.splice(Math.floor(vagas.length / 2), 1)[0] || [15, 10]; return { x, y, sz: 1, hid: true, sc: sc(i) }; };
+    let fila = 0;
+    const lugar = () => { const [x, y] = c.tela === 'arte' ? [3 + ((fila * 3) % 27), 15 - 2 * Math.floor(fila++ / 9)] : vagas.splice(Math.floor(vagas.length / 2), 1)[0] || [15, 10]; return { x, y, sz: 1, hid: true, sc: sc(i) }; };
     for (const id of c.pessoas) { const p = m.pessoas.find((q) => q.id === id); tokens.push({ ...lugar(), side: 'n', img: tem('rosto:' + id), npc: { n: p.n, src: p.rotulo, pv: 10, pvMax: 10, df: m.sis === 'op' ? 10 : 8, ds: m.sis === 'op' ? 9 : 6 } }); }
     // a ficha das ameaças de Ordem Paranormal não cabe no token do arquivo de campanha: elas entram pela aba Mestre
     for (const id of c.ameacas) { const a = brutos[id]; if (a) for (let k = 0; k < c.qtd; k++) tokens.push({ ...lugar(), side: 'e', npc: { n: c.qtd > 1 ? `${a.n} ${k + 1}` : a.n, src: a.n, at: a.at, pv: a.pv, pvMax: a.pv, pm: a.pm, pmMax: a.pm, df: a.df, ds: a.ds, rd: a.rd, atk: a.atk, ab: a.ab } }); }
@@ -21,6 +23,7 @@ export function campanha(m, img = {}, brutos = {}) {
   const diary = [
     { id: 'd0', t: 'sessao', n: 1, title: corta(`${m.titulo} (só o Mestre)`, 80), rev: false, text: corta([m.resumo, `Gancho: ${m.gancho}`, `Prazo: ${m.prazo}`, `Verdade: ${m.verdade}`, `Reviravolta: ${m.virada}`, '', ...m.cenas.map((c, i) => `CENA ${i + 1}: ${c.n}\n${c.mestre}${(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${corta(b.x, 300)}`).join('')}\nTestes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}\nPresentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}\n`), ...m.pessoas.map((p) => `${p.n} (${p.rotulo.toLowerCase()}, ${p.oficio}): ${p.jeito}. Segredo: ${p.segredo}${p.nota ? ` Das suas ideias: ${corta(p.nota, 300)}` : ''}`), '', m.sis === 'op' ? `Ameaças para colocar pela aba Mestre: ${m.ameacas.map((a) => a.n).join(', ')}.` : ''].join('\n'), 6000) },
     ...m.cenas.map((c, i) => ({ id: 'h' + c.id, t: 'handout', title: corta(`Cena ${i + 1}: ${c.n}`, 80), text: c.leitura, img: tem('cena:' + c.id), rev: false })),
+    ...(m.itens || []).map((i) => ({ id: i.id, t: 'handout', title: corta('Item: ' + i.n, 80), text: i.x, img: tem('item:' + i.id), rev: false })),
     ...m.pistas.map((k) => (m.sis === 'op'
       ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: k.x, img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt } }
       : { id: k.id, t: 'handout', title: corta('Pista: ' + k.n, 80), text: k.x, img: tem('pista:' + k.id), rev: false })),

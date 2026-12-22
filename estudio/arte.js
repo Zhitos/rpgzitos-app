@@ -209,10 +209,20 @@ const acabamento = async (g, r, w, h, p, figura, sis) => {
 };
 
 // o: { tipo, s, elemento, hora, lugar, local, sis, ameacas: [], qtd, vultos, capa }
+// imagem do grupo cobrindo o quadro; "foco" 0 mostra o topo, 0.5 o meio
+const cobrir = (g, im, w, h, foco = 0.5) => { const k = Math.max(w / im.width, h / im.height), W = im.width * k, H = im.height * k; g.imageSmoothingQuality = 'high'; g.drawImage(im, (w - W) / 2, (h - H) * foco, W, H); };
+const caber = (g, im, x, y, w, h, base = 1) => { const k = Math.min(w / im.width, h / im.height), W = im.width * k, H = im.height * k; g.imageSmoothingQuality = 'high'; g.drawImage(im, x + (w - W) / 2, y + (h - H) * base, W, H); };
+
+// o.foto: fundo do grupo no lugar do cenário pintado; o.limpo: só o fundo, para a mesa
 export async function pintarCena(o, figura) {
   const [w, h] = TELA.cena, [cv, g] = folha(w, h), r = sorte('cena' + o.s), p = paleta(o.elemento, o.hora);
-  const e = (PINTOR[o.tipo] || PINTOR.sala)(g, r, w, h, p, o);
-  const simb = o.sis === 'op' && o.simbolo && (await figura(`rpg-op/elementos/${o.elemento}.webp`));
+  let e;
+  if (o.foto) {
+    cobrir(g, o.foto, w, h); if (o.limpo) return cv;
+    g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgba(p.cor, 0.45); g.fillRect(0, 0, w, h); g.restore();
+    g.fillStyle = degrade(g, 0, 0, 0, h, rgba(p.preto, 0.05), rgba(p.preto, 0.1), rgba(p.preto, 0.5)); g.fillRect(0, 0, w, h); e = { x: 0.62, chao: h * 0.94 };
+  } else e = (PINTOR[o.tipo] || PINTOR.sala)(g, r, w, h, p, o);
+  const simb = o.sis === 'op' && o.simbolo && !o.foto && !o.limpo && (await figura(`rpg-op/elementos/${o.elemento}.webp`));
   if (simb) { const [x, y, l, a] = e.simbolo || [e.x * w, h * 0.88, 380, 90]; g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.85; g.translate(x, y); g.shadowColor = p.cor; g.shadowBlur = 26; g.strokeStyle = p.cor; g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, l / 1.7, a / 1.5, 0, 0, 7); g.stroke(); g.drawImage(tingir(simb, mix(p.cor, p.luz, 0.3)), -l / 2, -a / 2, l, a); g.restore(); luz(g, x, y, l * 0.8, p.cor, 0.45); }
   for (const a of o.ameacas || []) {
     const im = await recorte(a, figura, p); if (!im) continue;
@@ -223,7 +233,7 @@ export async function pintarCena(o, figura) {
       luz(g, x, y - H * 0.55, Math.max(W, H) * 0.75, mix(p.cor, p.luz, 0.3), 0.42); g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.ellipse(x, y, W * 0.42, 17, 0, 0, 7); g.fill(); g.save(); g.shadowColor = rgba(mix(p.cor, p.luz, 0.4), 0.85); g.shadowBlur = 20; g.drawImage(c, x - W / 2, y - H); g.restore();
     }
   }
-  const nv = o.vultos ?? 2; for (let i = 0; i < nv; i++) { const tem = o.ameacas?.length, x = tem || o.capa ? w * (0.1 + i * 0.085) + r.entre(-8, 8) : w * e.x + (i - (nv - 1) / 2) * 105 + r.entre(-14, 14), a = h * (tem ? 0.4 : 0.33) * r.entre(0.94, 1.05); vulto(g, r, x, h * (tem ? 1.0 : 0.965), a, mix('#020203', p.fundo, 0.35), o.sis, i === nv - 1 && o.sis === 'op' ? [x + (tem ? 330 : 360), h * (tem ? 0.66 : 0.8)] : null, p); }
+  const nv = o.foto || o.limpo ? 0 : o.vultos ?? 2; for (let i = 0; i < nv; i++) { const tem = o.ameacas?.length, x = tem || o.capa ? w * (0.1 + i * 0.085) + r.entre(-8, 8) : w * e.x + (i - (nv - 1) / 2) * 105 + r.entre(-14, 14), a = h * (tem ? 0.4 : 0.33) * r.entre(0.94, 1.05); vulto(g, r, x, h * (tem ? 1.0 : 0.965), a, mix('#020203', p.fundo, 0.35), o.sis, i === nv - 1 && o.sis === 'op' ? [x + (tem ? 330 : 360), h * (tem ? 0.66 : 0.8)] : null, p); }
   await acabamento(g, r, w, h, p, figura, o.sis);
   return cv;
 }
@@ -273,6 +283,18 @@ export async function pintarRetrato(q, o, figura) {
 }
 
 // retrato da ameaça: a ilustração do livro com luz de cena, ou o desenho do token ampliado
+// retrato ou item a partir de uma imagem do grupo; a recortada (com transparência) ganha o fundo do elemento
+export async function pintarFoto(foto, o, figura, item = false) {
+  const [w, h] = TELA.retrato, [cv, g] = folha(w, h), r = sorte('foto' + o.elemento), p = paleta(o.elemento, 'noite');
+  if (!foto.alfa && !item) { cobrir(g, foto.im, w, h, 0.15); return cv; }
+  g.fillStyle = degrade(g, 0, 0, 0, h, p.fundo, mix(p.meio, p.cor, 0.3), p.preto); g.fillRect(0, 0, w, h); nevoa(g, r, w, h, p.cor, 0.3); luz(g, w / 2, h * 0.45, 420, p.cor, 0.55); luz(g, w / 2, h * 0.42, 260, p.luz, 0.35);
+  await acabamento(g, r, w, h, p, figura, o.sis);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
+  if (item) caber(g, foto.im, 60, 70, w - 120, h - 140, 0.5); else caber(g, foto.im, 0, 40, w, h - 40);
+  g.restore();
+  return cv;
+}
+
 export async function pintarAmeaca(a, o, figura) {
   const [w, h] = TELA.retrato, [cv, g] = folha(w, h), r = sorte('ameaca' + a.n), p = paleta(o.elemento, 'noite'); g.fillStyle = degrade(g, 0, 0, 0, h, p.fundo, mix(p.meio, p.cor, 0.25), p.preto); g.fillRect(0, 0, w, h); nevoa(g, r, w, h, p.cor, 0.35); luz(g, w / 2, h * 0.46, 430, p.cor, 0.6); luz(g, w / 2, h * 0.4, 250, p.luz, 0.35);
   const im = await recorte(a, figura, p); if (im) { const k = Math.min((w * 0.94) / im.width, (h * 0.84) / im.height), W = im.width * k, H = im.height * k; g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.ellipse(w / 2, h * 0.92, W * 0.4, 20, 0, 0, 7); g.fill(); g.save(); g.shadowColor = p.cor; g.shadowBlur = 24; g.imageSmoothingQuality = 'high'; g.drawImage(im, (w - W) / 2, h * 0.93 - H, W, H); g.restore(); }
