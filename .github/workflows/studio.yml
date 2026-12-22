@@ -53,6 +53,9 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $env:PYTHONUTF8 = '1'
           & $py tests/studio-motor.py
+          if ($LASTEXITCODE) { exit 1 }
+          $env:STUDIO_LEVE = "1"
+          & $py tests/studio-motor.py
           exit $LASTEXITCODE
       - name: Testar a instalação da voz
         shell: pwsh

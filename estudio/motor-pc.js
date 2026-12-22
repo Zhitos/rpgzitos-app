@@ -1,7 +1,7 @@
 // Liga as abas de IA ao aplicativo de PC (window.ponte, criada em desktop/preload.js). Fora dele, devolve null.
 const P = window.ponte;
 const com = async (passo, fn, parou) => {
-  P.aoAndar(passo); const t = parou && setInterval(() => { if (parou()) { clearInterval(t); P.parar(); } }, 300);
+  P.aoAndar(passo); const t = parou && setInterval(() => { if (parou()) P.parar().catch(() => {}); }, 300);
   try { return await fn(); } catch (e) { throw new Error(String(e.message).replace(/^Error: /, '')); } finally { clearInterval(t); P.aoAndar(() => {}); }
 };
 // 48 kHz, estéreo, 16 bits: o formato que a IA lê
@@ -12,7 +12,7 @@ async function cru(f, limite) {
 }
 const abertas = (l = []) => Promise.all(l.map(async (b) => (b instanceof Blob ? new Uint8Array(await b.arrayBuffer()) : b)));
 export const motorPC = P ? {
-  estado: P.estado, pasta: P.pasta, exportar: P.exportar, importar: P.importar, apagarTreino: P.apagar,
+  estado: P.estado, relatorio: P.relatorio, pasta: P.pasta, exportar: P.exportar, importar: P.importar, apagarTreino: P.apagar,
   instalar: (passo, parou) => com(passo, P.instalar, parou),
   treinos: async () => (await P.treinos()).map((t) => ({ ...t, quando: new Date(t.criado).toLocaleDateString('pt-BR') })),
   gerar: async (op, ctx, passo, parou) => (await com(passo, async () => P.gerar({ ...op, referencias: await abertas(op.referencias) }), parou)).map((b) => new Blob([b], { type: 'image/png' })),

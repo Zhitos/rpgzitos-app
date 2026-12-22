@@ -11,7 +11,7 @@ import { CLASSES, nomeDeArquivo, vestir, novoItem } from './imagens.js';
 import { zip } from './zip.js';
 import { hash } from './sorte.js';
 import { abrirToken, tokenDe, zipTokens, tokensDaMissao } from './tokens.js';
-import { faixaProducao, produzir } from './producao.js';
+import { faixaProducao, produzir, cancelarProducao } from './producao.js';
 import { apresentar } from './apresentar.js';
 import { abrirVoz, botaoOuvir, narrador, calar } from './vozes.js';
 import { faixaCampanha, blocoSessao, campanhaInteira, juntarCampanhas } from './campanha.js';
@@ -35,7 +35,7 @@ const gravar = () => { try { localStorage.setItem(CH, JSON.stringify(guardadas.s
 const juntas = (l) => { const vi = new Set(); return l.flatMap((m) => { if (!m.saga) return [m]; if (vi.has(m.saga.id)) return []; vi.add(m.saga.id); return l.filter((x) => x.saga?.id === m.saga.id).sort((a, b) => a.saga.cap - b.saga.cap); }); };
 const salvar = () => { if (!M) return; guardadas = juntas([M, ...guardadas.filter((x) => x.id !== M.id)]); gravar(); listar(); };
 function listar() {
-  $('#salvas').replaceChildren(...(guardadas.length ? [h('h2', {}, 'Missões guardadas'), ...guardadas.map((m) => h('div', m.saga ? { class: 'cap' } : {}, h('button', { class: 'ir', 'aria-current': String(m.id === M?.id), onclick: () => abrir(m) }, m.saga && h('small', {}, `Campanha, missão ${m.saga.cap}`), m.titulo), h('button', { class: 'texto', 'aria-label': `Apagar ${m.titulo}`, onclick: () => { const i = guardadas.indexOf(m); guardadas.splice(i, 1); gravar(); if (M?.id === m.id) { M = null; vazio(); } listar(); avisar('Missão apagada.', ['Desfazer', () => { guardadas.splice(i, 0, m); gravar(); listar(); }]); } }, 'Apagar')))] : []));
+  $('#salvas').replaceChildren(...(guardadas.length ? [h('h2', {}, 'Missões guardadas'), ...guardadas.map((m) => h('div', m.saga ? { class: 'cap' } : {}, h('button', { class: 'ir', 'aria-current': String(m.id === M?.id), onclick: () => abrir(m) }, m.saga && h('small', {}, `Campanha, missão ${m.saga.cap}`), m.titulo), h('button', { class: 'texto', 'aria-label': `Apagar ${m.titulo}`, onclick: () => { const i = guardadas.indexOf(m); guardadas.splice(i, 1); gravar(); cancelarProducao(m); if (M?.id === m.id) { M = null; vazio(); } listar(); avisar('Missão apagada.', ['Desfazer', () => { guardadas.splice(i, 0, m); gravar(); listar(); }]); } }, 'Apagar')))] : []));
 }
 
 // ------------------------------------------------------------ artes
@@ -101,11 +101,12 @@ async function comporTrilha(dona, t, passo, parou) {
   gravar(); return true;
 }
 async function trilhaIA(t, b) {
-  const dona = M; b.disabled = true;
+  if (b.cancelar) return b.cancelar();
+  const dona = M; let parou = false; b.cancelar = () => { parou = true; b.textContent = 'Cancelando'; };
   try {
-    if (!(await comporTrilha(dona, t, (x, v) => { b.textContent = `${Math.round(v * 100)}%`; b.title = x; }))) return;
+    if (!(await comporTrilha(dona, t, (x, v) => { if (!parou) b.textContent = `Cancelar (${Math.round(v * 100)}%)`; b.title = x; }, () => parou || !guardadas.some((m) => m.id === dona.id)))) return;
     if (M === dona) { parar('t:' + t.id); tocar('t:' + t.id, 'musica', t.n, pedidoTrilha(t), true); }
-  } catch (e) { avisar(e?.message || 'Não deu para compor. Tente de novo.'); } finally { b.disabled = false; b.textContent = 'Compor com IA'; b.title = ''; }
+  } catch (e) { avisar(e?.message || 'Não deu para compor. Tente de novo.'); } finally { delete b.cancelar; b.textContent = 'Compor com IA'; b.title = ''; }
 }
 const pedidoSom = (id, c) => ['som', { som: id, s: hash(M.id + c.id + id + (c.versao || '')), elemento: M.elemento, tam: M.ameacas[0]?.tam }];
 function audio() {
@@ -194,7 +195,7 @@ function abrir(m) { pararTudo(); artes = new Map(); M = m; preencher(m.op); most
 // a seguinte entra no lugar das que vinham depois; as artes de quem volta são as mesmas
 const SAGA = {
   D, banco: () => banco, todas: () => guardadas, abrir: (m) => abrir(m), salvar: () => gravar(), levarTudo: (e, l) => levarCampanha(e, l),
-  entrar: (m, seguintes) => { const antigas = guardadas; guardadas = guardadas.filter((x) => !seguintes.includes(x)); abrir(vestirNova(m)); salvar(); if (seguintes.length) avisar(seguintes.length > 1 ? 'A nova missão entrou no lugar das seguintes.' : 'A próxima missão foi refeita.', ['Desfazer', () => { guardadas = antigas; gravar(); abrir(antigas.find((x) => x.id === m.antes.id)); }]); },
+  entrar: (m, seguintes) => { const antigas = guardadas; guardadas = guardadas.filter((x) => !seguintes.includes(x)); seguintes.forEach(cancelarProducao); abrir(vestirNova(m)); salvar(); if (seguintes.length) avisar(seguintes.length > 1 ? 'A nova missão entrou no lugar das seguintes.' : 'A próxima missão foi refeita.', ['Desfazer', () => { guardadas = antigas; gravar(); abrir(antigas.find((x) => x.id === m.antes.id)); }]); },
 };
 // imagens do grupo só para quem ainda não tem rosto nem arte
 const vestirNova = (m) => { const q = m.pessoas.map((p) => p.foto); vestir(m, imagens, banco?.ideias); m.pessoas.forEach((p, i) => { if (q[i]) p.foto = q[i]; }); return m; };

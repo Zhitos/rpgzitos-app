@@ -1,11 +1,12 @@
 // RPGzitos Studio no PC: abre a tela do Studio, instala a IA local e conversa com ela. Aplicativo separado do RPGzitos,
 // com pasta, instalador e atualização próprios.
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, powerSaveBlocker, session, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import electronUpdater from 'electron-updater';
 import { ia as IA, voz as VOZ } from './versao.json';
@@ -40,7 +41,7 @@ const matar = (p) => { if (!p || p.exitCode != null) return; if (WIN) spawn('tas
 // a voz tem o próprio Python: a biblioteca dela pede outra versão das peças
 const pythonVoz = () => process.env.STUDIO_PYTHON_VOZ || path.join(pastaIA(), 'python-voz', WIN ? 'Scripts/python.exe' : 'bin/python'), marcaVoz = () => path.join(pastaIA(), 'voz.txt');
 const temVoz = () => { try { return !!process.env.STUDIO_PYTHON_VOZ || (fs.readFileSync(marcaVoz(), 'utf8') === VOZ.versao && fs.existsSync(pythonVoz())); } catch { return false; } };
-let ia = null, qualIA = '', pedido = null, descanso, instalador = null, numero = 0;
+let uso = null, ia = null, qualIA = '', pedido = null, descanso, instalador = null, numero = 0;
 
 function ligar(qual) {
   if (ia && qualIA !== qual) { matar(ia); ia = null; } // uma de cada vez: a memória da placa é uma só
@@ -50,11 +51,12 @@ function ligar(qual) {
   const p = spawn(qual === 'voz' ? pythonVoz() : python(), ['-I', '-u', path.join(RECURSOS, qual === 'voz' ? 'motor_voz.py' : 'motor.py'), pastaIA()], { windowsHide: true, stdio: ['pipe', 'pipe', log], env: { ...process.env, PYTHONUTF8: '1', HF_HUB_DISABLE_TELEMETRY: '1', HF_HOME: path.join(pastaIA(), 'hf'), PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' } });
   fs.closeSync(log);
   ia = p;
-  const caiu = () => { if (ia === p) ia = null; if (pedido?.p === p) { const q = pedido; pedido = null; q.nao(ERRO('A IA fechou no meio do trabalho. Tente de novo; se repetir, feche outros programas e abra o Studio outra vez.')); } };
+  const caiu = () => { if (ia === p) ia = null; if (pedido?.p === p) { const q = pedido; pedido = null; if (q.parado) q.sim(null); else q.nao(ERRO('A IA fechou no meio do trabalho. Tente de novo; se repetir, feche outros programas e abra o Studio outra vez.')); } };
   p.on('error', caiu); p.on('exit', caiu); p.stdin.on('error', () => {});
   createInterface({ input: p.stdout }).on('line', (l) => {
     let r; try { r = JSON.parse(l); } catch { return; }
     if (!pedido || r.id !== pedido.id) return;
+    if (r.uso) uso = r.uso;
     if (r.feita) entregar(r.feita);
     if (r.passo) return contar(r.passo, r.v);
     const q = pedido; pedido = null;
@@ -67,7 +69,7 @@ const cochilar = () => { clearTimeout(descanso); descanso = setTimeout(() => { i
 function pedir(acao, dados = {}) {
   if (pedido) return Promise.reject(ERRO('A IA já está trabalhando. Espere terminar.'));
   clearTimeout(descanso); ligar(acao === 'falar' ? 'voz' : 'arte');
-  return new Promise((sim, nao) => { const id = ++numero; pedido = { id, sim, nao, p: ia }; ia.stdin.write(JSON.stringify({ id, acao, ...dados }) + '\n'); }).finally(cochilar);
+  return new Promise((sim, nao) => { const id = ++numero; pedido = { id, acao, sim, nao, p: ia }; ia.stdin.write(JSON.stringify({ id, acao, ...dados }) + '\n'); }).finally(cochilar);
 }
 async function trabalhar(nome, fn) {
   if (ocupado) throw ERRO(`Espere terminar: ${ocupado}.`);
@@ -122,7 +124,7 @@ async function pedidoArte(o, d, n) {
   return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), referencias };
 }
 const API = {
-  async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion() }; },
+  async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion(), uso, voz: temVoz() }; },
   async pasta() {
     if (ocupado) throw ERRO(`Espere terminar: ${ocupado}.`);
     const r = await dialog.showOpenDialog(janela, { title: 'Onde guardar a IA e os modelos', properties: ['openDirectory', 'createDirectory'] });
@@ -191,7 +193,19 @@ const API = {
     } finally { await API.largarSons(); }
   },
   async largarSons() { const d = pastaSons; pastaSons = ''; if (d) await fsp.rm(d, { recursive: true, force: true }); },
-  async parar() { if (instalador) { instalador.parado = true; matar(instalador); } else ia?.stdin.write('{"acao":"parar"}\n'); },
+  // a tela repete este pedido até a IA parar: um só poderia chegar antes de o trabalho começar.
+  // Carregando um modelo, ou com a placa lenta, a IA demora a ouvir: depois de 3 segundos ela é fechada. O treino fica de fora, porque ao parar ele ainda guarda o que aprendeu.
+  async parar() {
+    if (instalador) { instalador.parado = true; return matar(instalador); }
+    const q = pedido; if (!q) return;
+    ia?.stdin.write('{"acao":"parar"}\n'); if (q.parado) return;
+    q.parado = true; if (!q.acao.startsWith('treinar')) setTimeout(() => { if (pedido === q) matar(q.p); }, 3000);
+  },
+  // para entender uma lentidão ou um erro: a placa, os tempos e o fim do registro
+  async relatorio() {
+    let log = ''; try { log = (await fsp.readFile(path.join(DADOS, 'ia.log'), 'utf8')).slice(-12000).replaceAll(os.homedir(), '~').split('\n').slice(-80).join('\n'); } catch { /* ainda não há registro */ }
+    clipboard.writeText([`RPGzitos Studio ${app.getVersion()}`, `${os.version()}, ${os.cpus()[0]?.model.trim()}, ${Math.round(os.totalmem() / 1024 ** 3)} GB de memória, ${Math.round(os.freemem() / 1024 ** 3)} GB livres`, `Disco da IA: ${Math.floor(await livre(pastaIA()))} GB livres`, `Última arte: ${uso ? JSON.stringify(uso) : 'nenhuma desde que o Studio abriu'}`, '', log].join('\n')); return true;
+  },
   treinos: () => listarTreinos(tr()),
   async exportar(id, tema) {
     const t = (await listarTreinos(tr())).find((x) => x.id === id); if (!t) throw ERRO('Esse treino não está mais aqui.');

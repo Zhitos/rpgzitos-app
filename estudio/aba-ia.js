@@ -10,6 +10,7 @@ import { CONTEXTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo } from './visual.js';
 import { motorPC } from './motor-pc.js';
 import { pedidoArte } from './ameacas.js';
+import { textoUso } from './producao.js';
 import { sistema, aoTrocarSistema, nomeSistema, treinoServe } from './sistema.js';
 
 // um local tem duas vistas, que são tipos separados na IA, nos treinos e na Biblioteca: 'mapa' (de cima) e 'fundo' (de frente)
@@ -57,18 +58,23 @@ export function portao(corpo) {
   const e = h('section', { hidden: true }), A = andamento(); let parar = false; corpo.hidden = true;
   const onde = h('p', {}), bi = h('button', { type: 'button', class: 'primary', onclick: async () => { parar = false; bi.disabled = bo.disabled = true; bp.hidden = false; try { await motor.instalar(A.passo, () => parar); } catch (x) { avisar(x.message); onde.textContent = x.message; } bi.disabled = bo.disabled = false; bp.hidden = true; A.fim(); portoes.forEach((f) => f()); } }, 'Instalar a IA');
   const bo = h('button', { type: 'button', onclick: async () => { try { if (await motor.pasta()) portoes.forEach((f) => f()); } catch (x) { avisar(x.message); } } }, 'Escolher outra pasta'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
-  e.append(h('h2', {}, 'Instale a IA para começar'), h('p', {}, 'Ela roda no seu computador e não cobra nada. Precisa de internet e de uma placa NVIDIA com 12 GB de memória de vídeo. No disco, ela ocupa 45 GB. Os modelos de imagem são baixados na primeira arte e no primeiro treino.'), onde, h('div', { class: 'linha' }, bi, bo, bp), A.e);
+  e.append(h('h2', {}, 'Instale a IA para começar'), h('p', {}, 'Ela roda no seu computador e não cobra nada. Precisa de internet e de uma placa NVIDIA com 8 GB de memória de vídeo. No disco, ela ocupa 45 GB. Os modelos de imagem são baixados na primeira arte e no primeiro treino.'), onde, h('div', { class: 'linha' }, bi, bo, bp), A.e);
   const ver = async () => { const s = await motor.estado(); e.hidden = s.instalado; corpo.hidden = !s.instalado; if (!s.instalado) onde.textContent = `${s.livre < 45 ? `Falta espaço: o disco desta pasta só tem ${s.livre} GB livres.` : `Cabe no seu disco, que tem ${s.livre} GB livres.`} Vai ficar em ${s.pasta}`; };
   portoes.push(ver); ver(); return h('div', {}, e, corpo);
 }
 export const treinosDe = (tipo, elemento, sis) => treinos.filter((t) => t.tipo === tipo && t.elemento === elemento && treinoServe(t, sis)), aoMudarTreinos = (f) => ouvintes.push(f);
 export const recarregar = async () => { try { treinos = await motor.treinos(); } catch { treinos = []; } ouvintes.forEach((f) => f()); };
 
+// a placa em uso e o tempo da última arte; o relatório serve para descobrir por que está lento
+function painelUso() {
+  const t = h('span', {}), e = h('div', { class: 'linha uso', hidden: !!motor.demo }, t, h('button', { type: 'button', class: 'texto', onclick: () => motor.relatorio().then(() => avisar('Relatório copiado. Cole ele na conversa.'), (x) => avisar(x.message)) }, 'Copiar relatório da IA'));
+  const ver = async () => { if (!motor.demo) t.textContent = textoUso((await motor.estado()).uso); }; ver().catch(() => {}); return { e, ver };
+}
 // ------------------------------------------------------------ criar
 export function abaCriar(raiz, ctx) {
   let rosto = null, tipo = 'npc', vista = 'duas', el = 'sangue', quantas = 2, ocupado = false, parar = false; const obras = [];
   const texto = h('textarea', { id: 'cTexto', rows: 5, maxlength: 800 }), estilo = h('select', { id: 'cEstilo' }), estilo2 = h('select', { id: 'cEstilo2' }), campo2 = campo('cEstilo2', 'Estilo treinado, de frente', estilo2), vistas = h('div', {}), qual = h('select', { id: 'cQual' }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada')), qt = h('select', { id: 'cQt', onchange: (e) => (quantas = +e.target.value) }, [1, 2, 3, 4].map((n) => h('option', { value: n, selected: n === quantas }, String(n))));
-  const missao = h('select', { id: 'cMissao', onchange: (e) => { if (e.target.value) texto.value = e.target.value; e.target.value = ''; } }), A = andamento(), saida = h('div'), bt = h('button', { type: 'button', class: 'primary', onclick: gerar }, 'Criar arte'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
+  const missao = h('select', { id: 'cMissao', onchange: (e) => { if (e.target.value) texto.value = e.target.value; e.target.value = ''; } }), A = andamento(), saida = h('div'), usoP = painelUso(), bt = h('button', { type: 'button', class: 'primary', onclick: gerar }, 'Criar arte'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
   const EX = { op: { criatura: 'Ex.: criatura alta de braços compridos que anda pelo teto, com a boca costurada', npc: 'Ex.: freira idosa de olhar cansado, hábito preto, segurando um rosário partido', item: 'Ex.: adaga de osso com símbolos gravados no cabo', local: 'Ex.: corredor de hospital abandonado, com macas viradas e luz vermelha no fim' }, d2t: { criatura: 'Ex.: lobo do tamanho de um cavalo, com galhos secos crescendo nas costas', npc: 'Ex.: ferreira de braços queimados, avental de couro, segurando um martelo rachado', item: 'Ex.: espada curta com runas acesas na lâmina e cabo de chifre', local: 'Ex.: salão de um castelo em ruínas, com tochas acesas e um trono quebrado no fim' } };
   const alvos = () => (tipo !== 'local' ? [tipo] : vista === 'duas' ? ['mapa', 'fundo'] : [vista]);
   const encher = (s, qual) => { const v = s.value; s.replaceChildren(h('option', { value: '' }, 'Sem treino'), ...treinos.filter((t) => t.tipo === (qual === 'criatura' ? 'npc' : qual) && treinoServe(t)).map((t) => h('option', { value: t.id }, t.nome))); s.value = v; if (s.selectedIndex < 0) s.selectedIndex = s.length > 1 ? 1 : 0; };
@@ -94,13 +100,13 @@ export function abaCriar(raiz, ctx) {
         if (parar) break;
         const passo = (x, v) => A.passo(a.length < 2 ? x : `${t === 'mapa' ? 'De cima' : 'De frente'}: ${x[0].toLowerCase()}${x.slice(1)}`, (i + v) / a.length);
         for (const b of await motor.gerar({ ...op, tipo: t, treino: tr[i], referencias: t === 'npc' && rosto ? [rosto.b] : [] }, ctx, passo, () => parar)) obras.unshift({ tipo: t, texto: op.texto, blob: b, url: URL.createObjectURL(b) });
-        pintar();
+        pintar(); usoP.ver().catch(() => {});
       }
     } catch (e) { avisar(e?.message || 'Não deu para criar a arte. Tente de novo.'); }
     ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
   }
   raiz.append(cabeca('Criar arte', 'Diga o que você quer ver. A IA desenha no seu computador, no estilo que você treinou.'), h('div', { class: 'pagina' }, portao(h('div', { class: 'duas' },
-    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', ELEMENTOS, el, (v) => { el = v; tingir(raiz, el); if (!obras.length) pintar(); }), campo('cEstilo', 'Estilo treinado', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e), h('div', { class: 'parede' }, saida)))));
+    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', ELEMENTOS, el, (v) => { el = v; tingir(raiz, el); if (!obras.length) pintar(); }), campo('cEstilo', 'Estilo treinado', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
   tingir(raiz, el);
   vistas.append(escolha('cVista', 'Vista do local', VISTAS, vista, (v) => { vista = v; estilos(); }), h('p', { class: 'dica' }, 'De cima é o mapa onde os personagens andam. De frente é a cena para mostrar aos jogadores.'));
   ouvintes.push(estilos); aoTrocarSistema(troca); troca(); pintar(); recarregar();

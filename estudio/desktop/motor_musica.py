@@ -95,7 +95,7 @@ class Musica:
         vae.enable_tiling()
         self.pipe = AceStepPipeline(
             vae=vae, text_encoder=AutoModel.from_pretrained(te, dtype=dt), tokenizer=AutoTokenizer.from_pretrained(te),
-            transformer=AceStepTransformer1DModel.from_pretrained(p / "transformer", torch_dtype=dt), condition_encoder=AceStepConditionEncoder.from_pretrained(p / "condition_encoder", torch_dtype=dt),
+            transformer=self.m.na_placa(AceStepTransformer1DModel.from_pretrained(p / "transformer", torch_dtype=dt)), condition_encoder=AceStepConditionEncoder.from_pretrained(p / "condition_encoder", torch_dtype=dt),
             audio_tokenizer=AceStepAudioTokenizer.from_pretrained(p / "audio_tokenizer", torch_dtype=dt), audio_token_detokenizer=AceStepAudioTokenDetokenizer.from_pretrained(p / "audio_token_detokenizer", torch_dtype=dt),
             scheduler=FlowMatchEulerDiscreteScheduler(num_train_timesteps=1, shift=1.0),
         ).to(self.m.dev())

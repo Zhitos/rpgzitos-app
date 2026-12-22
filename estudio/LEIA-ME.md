@@ -27,7 +27,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 
 - **Primeiro uso:** em Criar arte, **Instalar a IA**. O [uv](https://github.com/astral-sh/uv) que vem no instalador baixa o
   Python e as bibliotecas. Os modelos vêm na primeira arte e no primeiro treino. Ao todo, conte com 45 GB.
-- **Placa:** NVIDIA com 12 GB. O texto e o desenhista passam pela placa um de cada vez para caber.
+- **Placa:** NVIDIA com 8 GB ou mais. O texto e o desenhista passam pela placa um de cada vez. Com menos de 15 GB, os pesos ficam em 8 bits (`leve.py`), metade da memória e arte quase igual. No Windows, a memória que falta transborda sem aviso para a do computador e tudo fica muito lento: por isso há um teto (`Motor.teto`).
 - **Modelo:** FLUX.2 [klein] 4B, licença Apache 2.0. O treino (LoRA) é feito na versão Base e vale nas duas qualidades.
 - **Músicas:** ACE-Step 1.5 turbo, licença MIT. O pedido sai de `pedido-musica.js` (elemento, clima e controles) e é o mesmo texto
   usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.

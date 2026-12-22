@@ -4,5 +4,5 @@ let ouvir = null, receber = null;
 ipcRenderer.on('passo', (_, t, v) => ouvir?.(t, v));
 ipcRenderer.on('feita', (_, chave, b) => receber?.(chave, b));
 const pedir = (n) => async (...a) => { const r = await ipcRenderer.invoke('ia:' + n, ...a); if (r.erro) throw new Error(r.erro); return r.ok; };
-const p = Object.fromEntries(['estado', 'pasta', 'instalar', 'gerar', 'gerarLote', 'recortar', 'falar', 'treinar', 'parar', 'criarMusica', 'guardarSom', 'treinarMusica', 'largarSons', 'treinos', 'exportar', 'apagar'].map((n) => [n, pedir(n)]));
+const p = Object.fromEntries(['estado', 'pasta', 'instalar', 'gerar', 'gerarLote', 'recortar', 'falar', 'treinar', 'parar', 'relatorio', 'criarMusica', 'guardarSom', 'treinarMusica', 'largarSons', 'treinos', 'exportar', 'apagar'].map((n) => [n, pedir(n)]));
 contextBridge.exposeInMainWorld('ponte', { ...p, importar: (f) => pedir('importar')(webUtils.getPathForFile(f)), aoAndar: (fn) => { ouvir = fn; }, aoFazer: (fn) => { receber = fn; } });

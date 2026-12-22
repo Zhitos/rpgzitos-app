@@ -1,6 +1,6 @@
 """Prova o motor de IA do Studio (estudio/desktop/motor.py) sem placa de vídeo: cria modelos FLUX.2 e ACE-Step minúsculos e aleatórios,
 treina, gera e cancela pela mesma conversa de linhas JSON que o aplicativo usa. Não mede qualidade nem velocidade.
-Uso: python tests/studio-motor.py (no ambiente com os pacotes de estudio/desktop/versao.json)"""
+Com STUDIO_LEVE=1, prova os pesos em 8 bits das placas pequenas. Uso: python tests/studio-motor.py (no ambiente com os pacotes de estudio/desktop/versao.json)"""
 import json
 import os
 import re
@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 return r
         raise SystemExit("o motor fechou no meio")
 
-    assert pede(acao="estado")["ok"] == {"placa": {"nome": "cpu", "gb": 0}, "rapido": True, "base": True}
+    assert pede(acao="estado")["ok"] == {"placa": {"nome": "cpu", "gb": 0}, "rapido": True, "base": True, "leve": os.environ.get("STUDIO_LEVE") == "1"}
     treino = {"acao": "treinar", "nome": "Freiras ção", "tipo": "npc", "ritmo": "rapido", "lado": 128, "fotos": fotos}
     assert pede(parar_em="passo 5 ", passos=5000, **treino).get("parado"), "não parou"
     r = pede(passos=30, **treino)

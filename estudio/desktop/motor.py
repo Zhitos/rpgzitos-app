@@ -88,6 +88,8 @@ class Motor:
         self.pipe = None
         self.qual = None  # (modelo, treino) carregados na placa
         self.som = None
+        self.leitor = None  # o leitor de textos, guardado na memória do computador entre um pedido e outro
+        self.textos = {}  # descrições já lidas: repetir um pedido não liga o leitor de novo
 
     @property
     def musica(self):
@@ -126,6 +128,19 @@ class Motor:
 
         return torch.float32 if self.dev() == "cpu" else torch.bfloat16
 
+    # com menos de 15 GB, os modelos inteiros mais o que eles calculam não cabem na placa
+    def leve(self):
+        if self.dispositivo:
+            return os.environ.get("STUDIO_LEVE") == "1"
+        return self.placa()["gb"] < 15
+
+    def na_placa(self, modelo):
+        if not self.leve():
+            return modelo.to(self.dev())
+        from leve import aliviar
+
+        return aliviar(modelo, self.dev())
+
     def pasta(self, repo):
         return self.modelos / repo.split("/")[-1]
 
@@ -133,7 +148,7 @@ class Motor:
         return (self.pasta(repo) / "completo").exists()
 
     def estado(self, p, passo):
-        return {"placa": self.placa(), "rapido": self.tem(RAPIDO), "base": self.tem(BASE)}
+        return {"placa": self.placa(), "rapido": self.tem(RAPIDO), "base": self.tem(BASE), "leve": bool(self.placa()) and self.leve()}
 
     def baixar(self, repo, passo, titulo, filtro=None):
         if self.tem(repo):
@@ -178,7 +193,7 @@ class Motor:
         (destino / "completo").write_text("1")
 
     def limpar_imagem(self):
-        self.pipe = self.qual = None
+        self.pipe = self.qual = self.leitor = None
         self.folga()
 
     def limpar(self):
@@ -193,14 +208,37 @@ class Motor:
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    # o texto passa pela placa sozinho e sai antes de o desenhista entrar: os dois juntos não cabem em 12 GB
+    # o texto passa pela placa sozinho e sai antes de o desenhista entrar: os dois juntos não cabem
     def ler_textos(self, textos):
+        novos = [t for t in dict.fromkeys(textos) if t not in self.textos]
+        if novos:
+            if self.pipe:
+                self.pipe.to("cpu")
+                self.folga()
+            lidos = dict(zip(novos, self._ler_textos(novos)))
+            self.textos = {**dict(list(self.textos.items())[-40:]), **{t: self.textos[t] for t in textos if t in self.textos}, **lidos}
+        return [self.textos[t] for t in textos]
+
+    def abrir_leitor(self, p):
+        from transformers import AutoConfig, Qwen3ForCausalLM
+
+        if self.leitor:
+            te, self.leitor = self.leitor, None
+            return te.to(self.dev())
+        # o desenhista só usa o que sai até a camada 27: as seguintes nem são carregadas
+        c = AutoConfig.from_pretrained(p / "text_encoder")
+        c.num_hidden_layers = min(c.num_hidden_layers, max(self.camadas) + 1)
+        if getattr(c, "layer_types", None):
+            c.layer_types = c.layer_types[: c.num_hidden_layers]
+        return self.na_placa(Qwen3ForCausalLM.from_pretrained(p / "text_encoder", config=c, dtype=self.tipo()))
+
+    def _ler_textos(self, textos):
         import torch
         from diffusers import Flux2KleinPipeline
-        from transformers import AutoTokenizer, Qwen3ForCausalLM
+        from transformers import AutoTokenizer
 
         p = self.pasta(RAPIDO)
-        te = Qwen3ForCausalLM.from_pretrained(p / "text_encoder", dtype=self.tipo()).to(self.dev())
+        te = self.abrir_leitor(p)
         pipe = Flux2KleinPipeline(scheduler=None, vae=None, transformer=None, text_encoder=te, tokenizer=AutoTokenizer.from_pretrained(p / "tokenizer"))
         out = []
         with torch.no_grad():
@@ -208,6 +246,10 @@ class Motor:
                 conferir()
                 e, _ = pipe.encode_prompt(prompt=t, device=self.dev(), max_sequence_length=256, text_encoder_out_layers=self.camadas)
                 out.append(e.cpu())
+        import psutil
+
+        if psutil.virtual_memory().available > 12 * 1024**3:
+            self.leitor = te.to("cpu")
         del te, pipe
         self.folga()
         return out
@@ -232,6 +274,56 @@ class Motor:
         im.thumbnail((768, 768), Image.LANCZOS)  # maior que isso só gasta memória da placa
         return im
 
+    # No Windows, o driver não avisa quando a memória da placa acaba: passa a usar a memória do computador, dezenas de vezes
+    # mais lenta. Com um teto no que está livre de verdade, a falta vira erro, e a arte é refeita gastando menos.
+    def teto(self, ligado=True):
+        import torch
+
+        if self.dev() != "cuda":
+            return
+        livre, total = torch.cuda.mem_get_info()
+        torch.cuda.set_per_process_memory_fraction(max(0.1, min(1.0, (livre + torch.cuda.memory_reserved()) / total)) if ligado else 1.0)
+
+    def revelar_em_partes(self, sim=True):
+        vae = self.pipe.vae
+        if sim:
+            vae.enable_tiling()
+            vae.tile_sample_min_size, vae.tile_latent_min_size = 512, 64
+        else:
+            vae.disable_tiling()
+
+    def desenhar(self, **k):
+        import torch
+
+        semente = k.pop("semente")
+        def uma():
+            return self.pipe(generator=torch.Generator("cpu").manual_seed(semente), **k).images[0]
+
+        for tentativa in (0, 1, 2):
+            try:
+                self.teto(tentativa < 2)
+                return uma()
+            except torch.cuda.OutOfMemoryError:
+                if tentativa == 2:
+                    raise
+                print(f"memória da placa cheia, tentativa {tentativa + 1}", file=sys.stderr, flush=True)
+            finally:
+                self.teto(False)
+            self.revelar_em_partes()
+            self.folga()
+
+    def uso(self, segundos, preparo):
+        """Quanto a última arte demorou, e quanta memória da placa ela usou: vai para a tela e para o registro."""
+        import torch
+
+        u = {"placa": self.placa(), "segundos": round(segundos, 1), "preparo": round(preparo, 1)}
+        if self.dev() == "cuda":
+            livre, total = torch.cuda.mem_get_info()
+            u |= {"pico": round(torch.cuda.max_memory_reserved() / 1024**3, 1), "livre": round(livre / 1024**3, 1), "torch": torch.__version__}
+            torch.cuda.reset_peak_memory_stats()
+        print("uso", json.dumps(u, ensure_ascii=False), file=sys.stderr, flush=True)
+        return u
+
     # p é um pedido, ou traz vários em "lote": os textos são lidos de uma vez, e cada imagem é avisada assim que fica pronta.
     # As referências são arquivos ou {"de": chave} de uma imagem feita antes no mesmo lote.
     def gerar(self, p, passo):
@@ -251,18 +343,23 @@ class Motor:
         passo("Lendo a descrição" if len(lote) == 1 else "Lendo as descrições", 0.02)
         if self.qual and self.qual[0] != repo:
             self.limpar()
-        elif self.pipe:
-            self.pipe.to("cpu")
-            self.folga()
+        inicio = time.time()
         textos = self.ler_textos([self.frase(q, t) for q, t in zip(lote, treinos)] + ([""] if fino else []))
         if not self.pipe:
             passo("Carregando o modelo", 0.08)
             tr = Flux2Transformer2DModel.from_pretrained(self.pasta(repo) / "transformer", torch_dtype=self.tipo())
+            tr = self.na_placa(tr)
             vae = AutoencoderKLFlux2.from_pretrained(self.pasta(RAPIDO) / "vae", torch_dtype=self.tipo())
             self.pipe = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(self.pasta(RAPIDO) / "scheduler"), vae=vae, text_encoder=None, tokenizer=None, transformer=tr, is_distilled=not fino)
             self.pipe.set_progress_bar_config(disable=True)
             self.qual = (repo, None)
         self.pipe.to(self.dev())
+        if self.dev() == "cuda":
+            import torch
+
+            self.folga()
+            self.revelar_em_partes(torch.cuda.mem_get_info()[0] < 5 * 1024**3)
+        preparo = time.time() - inicio
         pasta = self.dados / "criadas"
         pasta.mkdir(parents=True, exist_ok=True)
         quantas = [max(1, min(4, int(q.get("quantas", 1)))) for q in lote]
@@ -289,11 +386,13 @@ class Motor:
                     return kw
 
                 conferir()
+                comeco = time.time()
                 extra = {"negative_prompt_embeds": textos[-1].to(self.dev())} if fino else {}
-                im = self.pipe(image=refs or None, prompt_embeds=textos[k].to(self.dev()), width=w, height=h, num_inference_steps=q_passos, guidance_scale=4.0 if fino else 1.0, generator=torch.Generator("cpu").manual_seed(semente), callback_on_step_end=conta, **extra).images[0]
+                im = self.desenhar(semente=semente, image=refs or None, prompt_embeds=textos[k].to(self.dev()), width=w, height=h, num_inference_steps=q_passos, guidance_scale=4.0 if fino else 1.0, callback_on_step_end=conta, **extra)
                 f = pasta / f"{int(time.time() * 1000)}-{semente}.png"
                 im.save(f)
                 saidas.append(str(f))
+                passo(f"Desenhando {i + 1} de {total}", 0.12 + 0.86 * (i + 1) / total, uso=self.uso(time.time() - comeco, preparo))
                 if q.get("chave"):
                     por_chave[q["chave"]] = str(f)
                     passo(f"Desenhando {i + 1} de {total}", 0.12 + 0.86 * (i + 1) / total, feita={"chave": q["chave"], "arquivo": str(f)})
@@ -363,9 +462,12 @@ class Motor:
         lado = p.get("lado") or LADO[p["ritmo"]]
         while True:
             try:
+                self.teto()  # um treino transbordado levaria dias: melhor diminuir as imagens
                 return self._treinar(p, passo, lado)
             except torch.cuda.OutOfMemoryError:
                 lado = int(lado * 0.75) // 64 * 64
+            finally:
+                self.teto(False)
             # fora do except, para o erro não segurar a memória
             self.folga()
             if lado < 448:
@@ -412,7 +514,8 @@ class Motor:
         self.folga()
         textos = self.ler_textos(legendas + [""])
         passo("Carregando o modelo", 0.06)
-        tr = Flux2Transformer2DModel.from_pretrained(self.pasta(BASE) / "transformer", torch_dtype=dt).to(dev)
+        tr = Flux2Transformer2DModel.from_pretrained(self.pasta(BASE) / "transformer", torch_dtype=dt)
+        tr = self.na_placa(tr)
         tr.requires_grad_(False)
         tr.enable_gradient_checkpointing()
         alvo = ["to_k", "to_q", "to_v", "to_out.0", "to_qkv_mlp_proj"] + [f"single_transformer_blocks.{i}.attn.to_out" for i in range(len(tr.single_transformer_blocks))]
