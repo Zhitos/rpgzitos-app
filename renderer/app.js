@@ -4463,7 +4463,7 @@ function renderSounds() {
   const fresh = [...grid.children].filter((b) => !prev.has(b.dataset.id));
   if (fresh.length && fresh.length < grid.children.length) springIn(fresh);
   $('#soundsHint').textContent = !customSounds().length
-    ? 'Nenhum som ainda. Clique em "Adicionar som" e escolha um áudio ou vídeo do PC.'
+    ? 'Nenhum som ainda. Escolha um em "Sons prontos", ou use "Adicionar som" para escolher um áudio ou vídeo do PC.'
     : C.ch
       ? 'Clique num som para tocar para todo mundo na call.'
       : 'Entre em um canal de voz para tocar os sons para a galera.';
@@ -4493,6 +4493,90 @@ $('#sndFile').onchange = async (e) => {
     const result = await openTrim(buf, f.name.replace(/\.[^.]+$/, ''));
     if (result) await saveSound(buf, result);
   }
+};
+
+// ----- sons prontos: gravações reais de domínio público que vão com o app (sfx/prontos, veja CREDITOS.md) -----
+// cada som tem várias gravações; "Outra versão" passa para a próxima
+const SG = { list: null, pick: null, n: 0, turn: 0, buf: null, src: null };
+const noAccent = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function stopSndGen() {
+  try {
+    SG.src?.stop();
+  } catch {}
+  SG.src = null;
+}
+async function runSndGen(item, n = 0) {
+  stopSndGen();
+  const turn = ++SG.turn;
+  SG.pick = item;
+  SG.n = n;
+  SG.buf = null;
+  $('#sndGenAgain').disabled = $('#sndGenUse').disabled = true;
+  for (const b of $('#sndGenList').querySelectorAll('.snd')) b.classList.toggle('on', b.item === item);
+  const { ctx, out } = sndOut();
+  let buf = null;
+  try {
+    const r = await fetch('sfx/prontos/' + item.files[n]);
+    if (r.ok) buf = await ctx.decodeAudioData(await r.arrayBuffer());
+  } catch {}
+  if (turn !== SG.turn || !$('#sndGenDlg').open) return; // clicou em outro ou fechou enquanto carregava
+  $('#sndGenAgain').disabled = false;
+  $('#sndGenAgain').textContent = `Outra versão (${n + 1}/${item.files.length})`;
+  if (!buf) return toast(`Não consegui abrir "${item.name}"`);
+  SG.buf = buf;
+  $('#sndGenUse').disabled = false;
+  SG.src = ctx.createBufferSource();
+  SG.src.buffer = buf;
+  SG.src.connect(out);
+  SG.src.start();
+}
+function renderSndGen() {
+  const q = noAccent($('#sndGenFind').value.trim());
+  const nodes = [];
+  let group = '';
+  for (const it of SG.list || []) {
+    if (q && !noAccent(it.name).includes(q)) continue;
+    if (it.group !== group) nodes.push(el('h3', '', (group = it.group)));
+    const b = el('button', 'snd' + (it === SG.pick ? ' on' : ''));
+    b.type = 'button';
+    b.item = it;
+    b.title = it.name;
+    b.append(el('span', 'snd-name', it.name));
+    b.onclick = () => runSndGen(it);
+    nodes.push(b);
+  }
+  $('#sndGenList').replaceChildren(...(nodes.length ? nodes : [el('p', 'muted', 'Nada com esse nome.')]));
+}
+function closeSndGen() {
+  stopSndGen();
+  return closeDialog($('#sndGenDlg'));
+}
+$('#sndGenOpen').onclick = async () => {
+  try {
+    SG.list ||= await fetch('sfx/prontos/lista.json').then((r) => r.json());
+  } catch {
+    return toast('Não consegui abrir os sons prontos');
+  }
+  SG.pick = SG.buf = null;
+  $('#sndGenFind').value = '';
+  $('#sndGenAgain').disabled = $('#sndGenUse').disabled = true;
+  $('#sndGenAgain').textContent = 'Outra versão';
+  renderSndGen();
+  openDialog($('#sndGenDlg'));
+};
+$('#sndGenFind').oninput = renderSndGen;
+$('#sndGenAgain').onclick = () => runSndGen(SG.pick, (SG.n + 1) % SG.pick.files.length);
+$('#sndGenCancel').onclick = closeSndGen;
+$('#sndGenDlg').addEventListener('cancel', (e) => {
+  e.preventDefault();
+  closeSndGen();
+});
+// daqui em diante é igual a um arquivo do PC: recorte, nome e salvar
+$('#sndGenUse').onclick = async () => {
+  const { buf, pick } = SG;
+  await closeSndGen();
+  const result = await openTrim(buf, pick.name);
+  if (result) await saveSound(buf, result);
 };
 
 const T = { buf: null, a: 0, b: 0, drag: null, src: null, raf: 0, resolve: null };

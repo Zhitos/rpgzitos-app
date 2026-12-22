@@ -385,6 +385,16 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; margin: 22px 0
 .snd-pill svg.lucide { width: 14px; height: 14px; color: var(--accent); }
 
 /* ---------- recorte de som ---------- */
+.sounds-head { flex-wrap: wrap; }
+.sounds-head .pl-vol { flex: 1 1 100%; }
+.sounds-head > button, .sounds-head > label.primary { flex: 1; justify-content: center; white-space: nowrap; }
+#sndGenDlg menu button { white-space: nowrap; }
+#sndGenDlg { width: min(560px, 94vw); }
+#sndGenFind { width: 100%; margin-top: 14px; }
+#sndGenList { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; height: min(360px, 45vh); overflow-y: auto; align-content: start; }
+#sndGenList h3 { grid-column: 1 / -1; margin: 8px 0 2px; font-size: 12px; color: var(--muted); }
+#sndGenList .snd { height: 40px; }
+#sndGenList .snd.on { border-color: var(--accent); background: var(--panel-3); }
 #trimDlg { width: min(640px, 94vw); }
 .trim-wave { position: relative; height: 120px; margin-top: 14px; background: #101214; border-radius: 10px; overflow: hidden; cursor: crosshair; touch-action: none; }
 #trimCanvas { width: 100%; height: 100%; display: block; }
