@@ -21,12 +21,12 @@ export const retrato = (p) => { const q = quem(p); return `${q[0].toUpperCase()}
 export const lugar = (M, c) => `${c.n}, ${M.lugar.n}, ${c.hora}. ${frase(c.leitura)}`;
 
 // a lista do que falta fazer. quer: { npc: true, ... }; tem(id): a imagem ainda existe
-export function planejar(M, quer, refazer, tem) {
+export function planejar(M, quer, refazer, tem, mapaLivre = false) {
   const l = [], falta = (id) => refazer || !id || !tem(id), novas = new Set();
   if (quer.npc) for (const p of M.pessoas) if (falta(p.foto)) { novas.add(p.id); l.push({ parte: 'npc', tipo: 'npc', chave: 'rosto:' + p.id, nome: p.n, texto: retrato(p) }); }
   if (quer.criatura) for (const a of M.ameacas) if (a.ficha && falta(a.foto)) { novas.add(a.id); l.push({ parte: 'criatura', tipo: 'criatura', chave: 'ameaca:' + a.id, nome: a.n, texto: pedidoArte(a) }); }
   if (quer.fundo) for (const c of M.cenas) if (falta(c.foto)) l.push({ parte: 'fundo', tipo: 'fundo', chave: 'fundo:' + c.id, nome: c.n, texto: lugar(M, c) });
-  if (quer.mapa) for (const c of M.cenas) if (falta(c.fotoMapa)) l.push({ parte: 'mapa', tipo: 'mapa', chave: 'mapa:' + c.id, nome: c.n, texto: lugar(M, c), planta: c.id });
+  if (quer.mapa) for (const c of M.cenas) if (falta(c.fotoMapa)) l.push({ parte: 'mapa', tipo: 'mapa', chave: 'mapa:' + c.id, nome: c.n, texto: lugar(M, c), ...(mapaLivre ? {} : { planta: c.id }) });
   if (quer.momento) for (const c of M.cenas) if (falta(c.momento)) {
     // o rosto vem do retrato pronto ou do que está sendo feito agora; sem nenhum dos dois, não há o que repetir
     const g = c.pessoas.map((id) => M.pessoas.find((p) => p.id === id)).filter((p) => p && (novas.has(p.id) || (p.foto && tem(p.foto)))).slice(0, 2);
@@ -41,7 +41,9 @@ const tempo = (s) => (s < 90 ? 'falta cerca de 1 min' : s < 5400 ? `faltam cerca
 const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 let rodando = null; // { M, e }: a faixa de andamento sobrevive a qualquer redesenho da tela
-let quer = Object.fromEntries(PARTES.map(([p]) => [p, true])), refazer = false, qualidade = 'rapida';
+let quer = Object.fromEntries(PARTES.map(([p]) => [p, true])), refazer = false, qualidade = 'rapida', modoMapa = 'paredes';
+// livre: a IA desenha o mapa como quiser, e o Mestre marca as paredes. paredes: ela pinta por cima da planta, e as paredes já vão certas
+const MODOS = [['paredes', 'Paredes prontas', 'A IA pinta por cima da planta. Na mesa, paredes, portas e luz já funcionam.'], ['livre', 'Desenho livre', 'A IA desenha o lugar do jeito dela. Depois, marque as paredes em Paredes e luz.']];
 
 export function faixaProducao(M, ctx, motor) {
   if (rodando?.M.id === M.id) return rodando.e;
@@ -55,17 +57,18 @@ export function abrirProducao(M, ctx, motor) {
   const pintar = () => {
     const cheio = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, ['npc', 'criatura'].includes(p) ? quer[p] : true])), refazer, ctx.imagem), n = (p) => cheio.filter((x) => x.parte === p).length, total = planejar(M, quer, refazer, ctx.imagem).length;
     lista.replaceChildren(...PARTES.map(([p, nome]) => h('label', { class: 'marcar' }, h('input', { type: 'checkbox', 'data-parte': p, checked: quer[p], onchange: (e) => { quer[p] = e.target.checked; pintar(); dlg.querySelector(`[data-parte=${p}]`).focus(); } }), h('span', {}, nome), h('small', {}, n(p) ? `${n(p)}` : p === 'criatura' && !M.ameacas.some((a) => a.ficha) ? 'nenhuma' : 'pronto'))));
-    bt.textContent = total ? `Criar ${total} ${total === 1 ? 'item' : 'itens'}` : 'Nada para criar'; bt.disabled = !total;
+    bt.textContent = total ? `Criar ${total} ${total === 1 ? 'item' : 'itens'}` : 'Nada para criar'; bt.disabled = !total; modos.hidden = !quer.mapa || !n('mapa'); nota.textContent = MODOS.find(([m]) => m === modoMapa)[2];
   };
+  const nota = h('p', { class: 'dica' }), modos = h('div', { class: 'campo' }, h('fieldset', { class: 'escolha' }, h('legend', {}, 'Como fazer os mapas'), MODOS.map(([m, nome]) => h('label', {}, h('input', { type: 'radio', name: 'modoMapa', value: m, checked: m === modoMapa, onchange: () => { modoMapa = m; pintar(); } }), h('span', {}, nome)))), nota);
   const q = h('select', { id: 'pQual', onchange: (e) => (qualidade = e.target.value) }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada, demora bem mais')); q.value = qualidade;
-  dlg.replaceChildren(h('header', {}, h('h2', { id: 'pTit' }, 'Criar tudo com IA'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'corpo' }, h('p', {}, 'As ameaças do livro continuam com a arte do RPG. Cada item entra na missão assim que fica pronto, e você pode parar e continuar depois.'), lista, h('label', { class: 'marcar' }, h('input', { type: 'checkbox', checked: refazer, onchange: (e) => { refazer = e.target.checked; pintar(); } }), h('span', {}, 'Refazer também o que já está pronto')), h('div', { class: 'campo' }, h('label', { for: 'pQual' }, 'Qualidade das artes'), q), motor.demo && h('p', { class: 'dica' }, 'Nesta prévia, você vê só o andamento: as artes e as músicas da missão não mudam.'), h('div', { class: 'linha' }, bt)));
+  dlg.replaceChildren(h('header', {}, h('h2', { id: 'pTit' }, 'Criar tudo com IA'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'corpo' }, h('p', {}, 'As ameaças do livro continuam com a arte do RPG. Cada item entra na missão assim que fica pronto, e você pode parar e continuar depois.'), lista, h('label', { class: 'marcar' }, h('input', { type: 'checkbox', checked: refazer, onchange: (e) => { refazer = e.target.checked; pintar(); } }), h('span', {}, 'Refazer também o que já está pronto')), modos, h('div', { class: 'campo' }, h('label', { for: 'pQual' }, 'Qualidade das artes'), q), motor.demo && h('p', { class: 'dica' }, 'Nesta prévia, você vê só o andamento: as artes e as músicas da missão não mudam.'), h('div', { class: 'linha' }, bt)));
   pintar(); if (!dlg.open) dlg.showModal();
 }
 
 export async function produzir(M, ctx, motor) {
   if (rodando) return;
   if (!motor.demo && !(await motor.estado()).instalado) { avisar('Instale a IA primeiro.'); return ctx.irAba('criar'); }
-  const lista = planejar(M, quer, refazer, ctx.imagem); if (!lista.length) return avisar('Esta missão já está completa.');
+  const lista = planejar(M, quer, refazer, ctx.imagem, modoMapa === 'livre'); if (!lista.length) return avisar('Esta missão já está completa.');
   let parar = false, feitos = 0; const t0 = Date.now(), total = lista.length, parou = () => parar;
   const tx = h('p', { role: 'status' }), bar = h('progress', { max: 1, value: 0, 'aria-label': 'Andamento da missão' }), bp = h('button', { type: 'button', onclick: () => { parar = true; bp.disabled = true; bp.textContent = 'Parando'; } }, 'Parar');
   const e = h('section', { class: 'producao andando' }, h('div', {}, h('h2', {}, `Criando ${M.titulo}`), tx, bar), bp); rodando = { M, e };

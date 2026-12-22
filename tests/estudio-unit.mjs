@@ -150,6 +150,7 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   for (const p of m.pessoas) { p.foto = 'f' + p.id; fotos.set(p.foto, { id: p.foto, rec: 1 }); } for (const c of m.cenas) { c.foto = 'a' + c.id; c.fotoMapa = 'b' + c.id; c.momento = 'c' + c.id; for (const k of [c.foto, c.fotoMapa, c.momento]) fotos.set(k, {}); } m.trilha[0].arquivo = 'x';
   for (const p of m.pessoas) for (const f of p.falas) Object.assign(f, { a: 'x', m: marca(p.voz, f.x) }); for (const c of m.cenas) Object.assign(c.narra, { a: 'x', m: marca(m.narrador, c.leitura) });
   ok(planejar(m, tudo, false, tem).map((x) => x.chave).join() === 't:t2,t:t3', 'criar tudo: continua só do que falta');
+  ok(planejar(m, { mapa: true }, true, tem).every((x) => x.planta) && planejar(m, { mapa: true }, true, tem, true).length === m.cenas.length && !planejar(m, { mapa: true }, true, tem, true).some((x) => x.planta), 'criar tudo: mapa com paredes leva a planta; mapa livre, não');
   m.cenas[0].leitura += ' E chove.'; ok(planejar(m, { voz: true }, false, tem).length === 1, 'voz: mudar o texto da cena pede só aquela narração de novo');
   fotos.delete(m.pessoas[0].foto); ok(planejar(m, { npc: true }, false, tem).length === 1, 'criar tudo: imagem apagada da Biblioteca volta para a lista');
   ok(planejar(m, { momento: true }, true, tem).every((x) => x.rostos.every((r) => r.foto && tem(r.foto))), 'criar tudo: rosto pronto é reaproveitado');

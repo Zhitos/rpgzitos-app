@@ -253,7 +253,7 @@ async function abrirExemplo() {
   const { m, arquivos: A } = JSON.parse($('#exemplo').textContent), blob = (k) => { const [t, d] = A[k].split(','); return new Blob([Uint8Array.from(atob(d), (x) => x.charCodeAt(0))], { type: t.slice(5, t.indexOf(';')) }); };
   const novas = [], por = (k, c, n, o, campo) => { if (!A[k]) return; const id = 'ex-' + k; o[campo] = id; if (!imagem(id)) novas.push({ id, c, n, alfa: false, b: blob(k), ...(c === 'npc' && A['rec_' + o.id] ? { rec: blob('rec_' + o.id) } : {}) }); };
   for (const p of m.pessoas) por('rosto_' + p.id, 'npc', p.n, p, 'foto');
-  for (const c of m.cenas) { por('fundo_' + c.id, 'fundo', c.n, c, 'foto'); por('mapa_' + c.id, 'mapa', c.n, c, 'fotoMapa'); por('momento_' + c.id, 'momento', c.n, c, 'momento'); if (c.fotoMapa) c.plantaDe = c.fotoMapa; }
+  for (const c of m.cenas) { por('fundo_' + c.id, 'fundo', c.n, c, 'foto'); por('mapa_' + c.id, 'mapa', c.n, c, 'fotoMapa'); por('momento_' + c.id, 'momento', c.n, c, 'momento'); if (c.fotoMapa) c.plantaDe = c.fotoMapa; por('livre_' + c.id, 'mapa', `${c.n}, desenho livre`, c, 'mapaLivre'); }
   const som = async (k, o) => { if (A[k]) { o.a = 'mus:ex-' + k; await idb('readwrite', (s) => s.put(blob(k), o.a)); } };
   for (const c of m.cenas) if (c.narra) await som('narra_' + c.id, c.narra);
   for (const p of m.pessoas) for (const [i, f] of (p.falas || []).entries()) await som(`fala_${p.id}_${i}`, f);

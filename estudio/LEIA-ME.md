@@ -50,7 +50,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 
 | Arquivo | O que faz |
 | --- | --- |
-| `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. A IA repinta por cima da planta, então as paredes continuam no lugar |
+| `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. Em Criar tudo, a pessoa escolhe: **Paredes prontas** (a IA repinta por cima da planta) ou **Desenho livre** (paredes marcadas à mão) |
 | `vivo.js` | Chuva, névoa, luz falhando e outros efeitos da apresentação |
 | `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores |
 | `ameacas.js` | Ficha, habilidades e pedido de arte a partir da descrição de uma criatura |
