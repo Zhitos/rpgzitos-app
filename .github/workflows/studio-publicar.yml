@@ -53,6 +53,8 @@ jobs:
           # o latest.yml vai por último: o Studio instalado só vê a versão nova quando o instalador já está lá
           gh release upload studio "$exe" --clobber
           gh release upload studio latest.yml --clobber
+          # a página fica só com o instalador atual
+          gh release view studio --json assets -q '.assets[].name' | grep '\.exe$' | grep -vxF "$exe" | while read -r velho; do gh release delete-asset studio "$velho" --yes; done || true
           depois=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
           [ "$antes" = "$depois" ] || { echo "a latest mudou de $antes para $depois"; exit 1; }
           echo "publicado; a latest do RPGzitos continua $depois"
