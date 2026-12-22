@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob:"><!--/CSP-->
+<title>RPGzitos Studio</title>
+<!--BUSCA-->
+<!--ICONE--><style>/*CSS*/</style>
+</head>
+<body>
+<header id="topo"><span class="marca"><!--LOGO--><b>RPGzitos Studio</b></span><nav id="abas" aria-label="Páginas"></nav></header>
+<p id="demo" hidden>Prévia: a IA roda só no PC. Aqui, as artes são exemplos, as músicas saem na versão simples e a voz é a do seu aparelho.</p>
+<div id="aba-missao">
+<div id="abre"></div>
+<aside id="lado">
+  <form id="ideia">
+    <label for="fTexto">Ideia da missão</label>
+    <textarea id="fTexto" rows="6" maxlength="1500" placeholder="Ex.: crianças somem num hospital abandonado em Curitiba, e o Dr. Augusto fazia rituais de sangue no porão"></textarea>
+    <p class="ajuda">Cite lugar, pessoas e ameaças do RPGzitos pelo nome, e elas entram na missão.</p>
+    <div class="par"><div><label for="fElem">Elemento</label><select id="fElem" aria-describedby="fSobre"></select></div><div><label for="fNivel">Nível</label><select id="fNivel"></select></div></div>
+    <p class="dica" id="fSobre" hidden></p>
+    <label for="fCenas">Cenas</label><select id="fCenas"><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+    <label for="fMissoes">Quantas missões</label><select id="fMissoes"><option value="1">Uma missão</option><option value="3">Campanha com 3 missões</option><option value="5">Campanha com 5 missões</option></select>
+    <details id="material"><summary>Usar campanha, ideias e imagens suas</summary>
+    <label for="fCamp">Campanha como contexto</label>
+    <div id="camp"></div><input type="file" id="fCamp" accept=".json,application/json">
+    <label for="fBanco">Banco de ideias</label>
+    <div id="banco"></div><input type="file" id="fBanco" multiple accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv,application/json">
+    <span class="rotulo" id="rImg">Suas imagens</span>
+    <div id="imagens" role="group" aria-labelledby="rImg"></div>
+    </details>
+    <label class="marcar" id="lTudo" hidden><input type="checkbox" id="fTudo"> Já criar artes e músicas com IA</label>
+    <button class="primary" type="submit">Criar missão</button>
+  </form>
+  <section id="salvas" aria-label="Missões guardadas"></section>
+  <section id="copia" aria-label="Cópia de tudo"></section>
+</aside>
+<main id="palco" tabindex="-1"></main>
+</div>
+<div id="aba-criar" hidden></div>
+<div id="aba-treinar" hidden></div>
+<div id="aba-musicas" hidden></div>
+<div id="aba-biblioteca" hidden></div>
+<footer id="tocador" hidden></footer>
+<dialog id="ideias" aria-labelledby="iTit"></dialog>
+<dialog id="galeria" aria-labelledby="gTit"></dialog>
+<dialog id="token" aria-labelledby="tkTit"></dialog>
+<dialog id="ambiente" aria-labelledby="amTit"></dialog>
+<dialog id="criatura" aria-labelledby="crTit"></dialog>
+<dialog id="vozD" aria-labelledby="vzTit"></dialog>
+<dialog id="sessaoD" aria-labelledby="ssTit"></dialog>
+<dialog id="documento" aria-labelledby="dcTit0"></dialog>
+<dialog id="producao" aria-labelledby="pTit"></dialog>
+<dialog id="apresentar" aria-labelledby="aTit"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script type="application/json" id="dados">/*DADOS*/</script>
+<!--EXEMPLO-->
+<script type="text/plain" id="oficina">/*WORKER*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

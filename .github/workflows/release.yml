@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          prev=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+          prev=$(git describe --tags --match 'v*' --abbrev=0 "$TAG^" 2>/dev/null || true)
           git log ${prev:+$prev..}"$TAG" --no-merges --pretty='- %s' | grep -vE '^- [0-9]+\.[0-9]+\.[0-9]+$' > notes.md || true
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RPGzitos $TAG" --notes-file notes.md
 

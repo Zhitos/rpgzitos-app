@@ -883,6 +883,9 @@ ipcMain.handle('google-verify', async (e, token, uid) => {
   return out;
 });
 
+const studio = require('./studio');
+ipcMain.handle('studio', () => studio.abrirStudio({ existe: fs.existsSync, abrir: (p) => shell.openPath(p), buscar: (url) => fetch(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'RPGzitos' }, signal: AbortSignal.timeout(10000) }) }));
+
 ipcMain.on('open-external', (e, url) => {
   if (/^https:\/\//.test(url)) shell.openExternal(url);
 });

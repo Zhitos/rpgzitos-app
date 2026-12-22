@@ -1,0 +1,124 @@
+# RPGzitos Studio
+
+Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, três
+músicas e os sons de cada lugar. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
+rituais, origens, criaturas, símbolos e ilustrações. Não usa internet, chave nem serviço pago.
+No PC, o aplicativo também cria artes com uma IA local e aprende o estilo das suas imagens.
+
+## Usar
+
+```bash
+npm ci --ignore-scripts
+npm run estudio        # cria estudio/dist/RPGzitos-Studio.html
+```
+
+Abra o `RPGzitos-Studio.html` com dois cliques. As missões ficam guardadas no navegador. Nele, Criar arte e Treinar IA só
+mostram exemplos: a IA de verdade precisa do aplicativo de PC.
+
+## Aplicativo de PC
+
+```bash
+npm run estudio:pc && npx electron estudio/desktop/dist/app   # abrir
+npm run estudio:pc -- --instalador                            # RPGzitos-Studio-Setup-*.exe (no Windows)
+```
+
+O workflow **Studio** monta o instalador em cada pull request que mexe aqui; ele fica em Artifacts. É um aplicativo separado do
+RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instalador e outro canal de atualização.
+
+- **Primeiro uso:** em Criar arte, **Instalar a IA**. O [uv](https://github.com/astral-sh/uv) que vem no instalador baixa o
+  Python e as bibliotecas. Os modelos vêm na primeira arte e no primeiro treino. Ao todo, conte com 45 GB.
+- **Placa:** NVIDIA com 8 GB ou mais. O texto e o desenhista passam pela placa um de cada vez. Com menos de 15 GB, os pesos ficam em 8 bits (`leve.py`), metade da memória e arte quase igual. No Windows, a memória que falta transborda sem aviso para a do computador e tudo fica muito lento: por isso há um teto (`Motor.teto`).
+- **Modelo:** FLUX.2 [klein] 4B, licença Apache 2.0. O treino (LoRA) é feito na versão Base e vale nas duas qualidades.
+- **Músicas:** ACE-Step 1.5 turbo, licença MIT. O pedido sai de `pedido-musica.js` (elemento, clima e controles) e é o mesmo texto
+  usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.
+- **Tema e música de base:** o áudio vira um desenho de melodia e ritmo (peças `audio_tokenizer` do ACE-Step) que a IA segue nos primeiros
+  passos e depois solta. O tema entra em alguns pontos da trilha; a música de base, do começo ao fim. O tema viaja dentro do treino exportado.
+- **Criar tudo com IA:** `producao.js` lista o que falta na missão e manda as artes num lote só (`gerarLote`): os textos são lidos de
+  uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
+- **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
+- **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
+- **Voz:** Qwen3-TTS, licença Apache 2.0. A descrição da pessoa inventa uma voz, e as falas seguintes repetem esse timbre. Não há campo para
+  enviar a voz de alguém. Roda num Python separado (`python-voz`, `motor_voz.py`), instalado na primeira gravação: mais 18 GB livres.
+- **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
+- **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
+  uma tag `v*` para o Studio: ela publica o RPGzitos.
+- **Publicar:** troque `run` (número da execução aprovada do workflow Studio) e `versao` em `desktop/publicar.json`. O workflow **Publicar
+  Studio** confere e envia o instalador para a Release `studio`. Aumente `versao` em `desktop/versao.json` antes, senão quem já instalou não recebe.
+- **Botão no RPGzitos:** `studio.js`, na raiz, abre o Studio instalado ou leva ao instalador dessa Release.
+
+## Partes da missão
+
+| Arquivo | O que faz |
+| --- | --- |
+| `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. Em Criar tudo, a pessoa escolhe: **Paredes prontas** (a IA repinta por cima da planta) ou **Desenho livre** (paredes marcadas à mão) |
+| `vivo.js` | Chuva, névoa, luz falhando e outros efeitos da apresentação |
+| `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores. Trechos entre `[sigilo]` ou `[estrangeiro]` saem com os alfabetos de `renderer/rpg-op/alfabetos` |
+| `elementos.js` | O que faz cada elemento ser ele mesmo: descrição, clima, rastro, criatura, habilidade e as palavras que o chamam. As quatro uniões também ficam aqui |
+| `ameacas.js` | Ficha, habilidades e pedido de arte a partir da descrição de uma criatura |
+| `campanha.js` | Missões ligadas: lê o resumo da sessão, traz de volta quem sobrou e junta tudo num arquivo |
+| `vozes.js` | Voz e falas de cada pessoa, e a narração das cenas |
+
+## Na mesa
+
+- **Apresentar** abre o painel do Mestre. **Abrir a tela dos jogadores** cria uma segunda janela só com a imagem, para a TV ou a
+  transmissão; **Tela cheia aqui** usa a mesma tela. Setas passam, B apaga. Ameaças são "surpresa": o avanço pula, e o nome não aparece.
+- **Token** ajusta e baixa um PNG redondo ou só com a figura. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
+- **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
+  campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
+  colocadas pela aba Mestre; as **Ameaças suas** vão com ficha e arte. Os nomes vão nas notas da missão.
+- **Baixar tudo** junta textos, imagens (JPG), músicas e sons (WAV) num `.zip`. Todos os sons têm menos de 15 s, o limite
+  da soundboard.
+- **Campanha como contexto** lê uma campanha exportada do RPGzitos para citar os personagens e as cenas que o grupo já viveu.
+
+## Banco de ideias
+
+Em **Banco de ideias**, importe as suas (vários arquivos de uma vez, até 50 mil ideias). Ficam guardadas só no navegador. Em
+cada missão, as que têm mais a ver com o pedido entram no lugar certo; sem ideia escrita, a missão parte de uma do banco.
+
+| Formato | Como escrever |
+| --- | --- |
+| CSV (Excel, Google Planilhas) | primeira linha com `tipo`, `nome`, `texto` e, se quiser, `tags` |
+| TXT ou MD | uma ideia por linha, por item de lista ou por parágrafo; `Pista: …` ou um título `# Pistas` diz o tipo |
+| JSON | lista de textos ou de objetos com `tipo`, `nome` e `texto` |
+
+Tipos: missão, gancho, personagem, lugar, cena, ameaça, pista, item. Os ganchos, pistas e personagens substituem os sorteados;
+o resto aparece em cada cena como "Das suas ideias". Uma ameaça sua entra como texto, sem ficha nem ilustração.
+
+## Suas imagens
+
+Em **Suas imagens** há cinco tipos: NPCs, itens, mapas (vistos de cima, onde os tokens andam), cenas (vistas de frente, para mostrar aos jogadores) e cenas com personagens, que só entram quando alguém escolhe. O nome do arquivo diz onde cada uma entra ("padre", "hospital
+corredor", "adaga de osso"); em qualquer arte, **Trocar** escolhe outra à mão. A cena recebe a cor do elemento e as
+ameaças. O mapa preenche as 30 x 20 casas. Na mesa, a cena abre no mapa; dá para trocar pela vista de frente em cada uma.
+Imagem recortada (com transparência) ganha um fundo pintado.
+
+Missões, ideias e imagens ficam no navegador. **Salvar cópia** junta tudo num arquivo que **Abrir cópia** lê em outro aparelho.
+
+O comando também cria `estudio/dist/link.html`, a versão para publicar num link do Claude (a política de segurança é a do site).
+Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganha uma missão feita pela IA. Essa pasta fica fora do repositório.
+
+## Arquivos
+
+| Arquivo | O que faz |
+| --- | --- |
+| `missao.js`, `lexico.js` | lê a ideia, escolhe as ameaças e escreve a missão |
+| `banco.js` | lê as ideias importadas e acha as que combinam |
+| `imagens.js` | escolhe quais imagens do grupo entram na missão |
+| `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
+| `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
+| `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
+| `producao.js` | criar tudo com IA: a lista do que falta e o andamento |
+| `tokens.js` | tokens redondos e recortados |
+| `apresentar.js` | painel do Mestre e tela dos jogadores |
+| `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
+| `sistema.js` | sistema de RPG escolhido no menu (Ordem ou d2Trinities); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
+| `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
+| `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
+| `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
+| `aba-musicas.js`, `medir.js` | aba Músicas e a medição das músicas de referência |
+| `app.js`, `index.html`, `estilo.css` | a tela |
+| `desktop/main.js`, `preload.js`, `treinos.js` | janela do PC, instalação da IA, arquivos de treino |
+| `desktop/motor.py`, `motor_musica.py` | geram imagens e músicas e treinam na placa de vídeo |
+| `desktop/versao.json` | versão do app, da IA e do uv |
+
+A mesma semente gera sempre a mesma missão, arte e música: guardar uma missão é guardar só texto e números.
+Testes: `npm run test:estudio` e, para a IA, `python tests/studio-motor.py` (modelos minúsculos, sem placa de vídeo).

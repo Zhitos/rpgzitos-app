@@ -1,0 +1,61 @@
+# Publica o instalador do RPGzitos Studio na Release "studio", para baixar sem conta no GitHub.
+# Só roda quando este arquivo ou estudio/desktop/publicar.json muda: "run" é o número da execução do workflow Studio que montou e testou o instalador.
+# A Release é um pré-lançamento e nunca vira a "latest", então não mexe na atualização automática do RPGzitos.
+name: Publicar Studio
+
+on:
+  push:
+    branches: [main, claude/project-thread-5n2bm5]
+    paths: ['estudio/desktop/publicar.json', '.github/workflows/studio-publicar.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency: studio-publicar
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir e publicar
+        run: |
+          set -euo pipefail
+          run=$(jq -er '.run | numbers' estudio/desktop/publicar.json)
+          antes=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
+          IFS=$'\t' read -r nome fim sha < <(gh api "repos/$GH_REPO/actions/runs/$run" -q '[.name, .conclusion, .head_sha] | @tsv')
+          [ "$nome" = Studio ] && [ "$fim" = success ] || { echo "a execução $run não é um Studio aprovado"; exit 1; }
+          gh run download "$run" -n RPGzitos-Studio-Windows -D pacote
+          cd pacote
+          exe="RPGzitos-Studio-Setup-$(jq -er .versao ../estudio/desktop/publicar.json).exe"
+          [ -f "$exe" ] || { echo "a execução $run não montou a versão pedida:"; ls; exit 1; }
+          grep -qF "$(openssl dgst -sha512 -binary "$exe" | base64 -w0)" latest.yml
+          cat > notas.md <<'FIM'
+          O RPGzitos Studio cria missões, mapas, artes e músicas para as mesas. É um programa separado do RPGzitos e precisa ser baixado e instalado à parte.
+
+          1. Baixe o arquivo **RPGzitos-Studio-Setup** logo abaixo e abra.
+          2. Se o Windows mostrar um aviso, clique em **Mais informações** e em **Executar assim mesmo**. O instalador ainda não tem assinatura digital.
+          3. Missões, mapas e pistas funcionam em qualquer PC com Windows. Para artes e músicas com IA, o PC precisa de placa NVIDIA com 8 GB e 45 GB livres.
+
+          Versão de teste.
+          FIM
+          printf '\nMontado do código %s.\n' "$sha" >> notas.md
+          # o robô não pode criar tag num código que muda workflows, por isso a tag fica na main e o código vai nas notas
+          if gh release view studio >/dev/null 2>&1; then
+            gh release edit studio --prerelease --latest=false --title 'RPGzitos Studio (programa separado)' --notes-file notas.md
+          else
+            gh release create studio --prerelease --latest=false --target main --title 'RPGzitos Studio (programa separado)' --notes-file notas.md
+          fi
+          # o latest.yml vai por último: o Studio instalado só vê a versão nova quando o instalador já está lá
+          gh release upload studio "$exe" --clobber
+          gh release upload studio latest.yml --clobber
+          # a página fica só com o instalador atual
+          gh release view studio --json assets -q '.assets[].name' | grep '\.exe$' | grep -vxF "$exe" | while read -r velho; do gh release delete-asset studio "$velho" --yes; done || true
+          depois=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
+          [ "$antes" = "$depois" ] || { echo "a latest mudou de $antes para $depois"; exit 1; }
+          echo "publicado; a latest do RPGzitos continua $depois"

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('desk', {
   musicGain: (g) => ipcRenderer.invoke('music-gain', g),
   musicMatch: (track) => ipcRenderer.invoke('music-match', track),
   ytRelated: (id) => ipcRenderer.invoke('yt-related', id),
+  studio: () => ipcRenderer.invoke('studio'),
   openExternal: (url) => ipcRenderer.send('open-external', url),
   win: (cmd) => ipcRenderer.send('win', cmd),
   flash: () => ipcRenderer.send('flash'),
