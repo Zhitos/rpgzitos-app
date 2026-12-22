@@ -112,7 +112,7 @@
 .mk-sigilo, .mk-estrangeiro { font-family: 'Sigilos', var(--f-txt, serif); font-size: 1.5em; line-height: 1.15; letter-spacing: .03em; font-style: normal; font-weight: 400; -webkit-user-select: none; user-select: none; }
 .mk-estrangeiro { font-family: 'Estrangeiro', var(--f-txt, serif); }
 .mk-sangue { color: #b5121b; font-family: 'T Sangue', 'Times New Roman', serif; text-transform: uppercase; }
-.mk-morte { color: #26241f; font-family: 'T Morte', Georgia, serif; text-shadow: 1px 0 1px #0007, 5px 1px 3px #0005, 11px 2px 6px #0003; letter-spacing: .03em; }
+.mk-morte { color: #45433f; font-family: 'Special Elite', 'Courier New', monospace; font-style: italic; text-shadow: 1px 0 1px #0007, 5px 1px 3px #0005, 11px 2px 6px #0003; letter-spacing: .03em; }
 .mk-conhecimento { color: #865a00; font-family: 'T Conhecimento', 'Palatino Linotype', serif; }
 .mk-energia { color: #7a1fb0; font-family: 'T Energia', sans-serif; text-shadow: 1.5px 0 0 #ff2a9a90, -1.5px 0 0 #14cfe090; animation: mk-falha 4.5s steps(1) infinite; }
 .mk-medo { position: relative; padding: 0 .25em; color: #0000; background: linear-gradient(176deg, #0000 12%, #17151d 17% 80%, #0000 86%), linear-gradient(183deg, #0000 26%, #17151d 30% 92%, #0000 95%); border-radius: 3px 9px 2px 7px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: color .25s, background-size .25s; background-size: 100% 100%, 97% 100%; background-repeat: no-repeat; }

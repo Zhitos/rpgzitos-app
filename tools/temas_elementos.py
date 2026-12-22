@@ -1,5 +1,5 @@
-"""Desenha os fundos e os símbolos dos temas de elemento (Ordem Paranormal) em renderer/rpg-op/temas/, e o símbolo
-colorido e o banner das quatro uniões em renderer/rpg-op/elementos/ e renderer/rpg-op/ameacas/banner/.
+"""Desenha os fundos e os símbolos dos temas de elemento (Ordem Paranormal) em renderer/rpg-op/temas/, o símbolo
+de tinta dos nove elementos em renderer/rpg-op/elementos/ e o banner das uniões em renderer/rpg-op/ameacas/banner/.
 
 Uso: python3 tools/temas_elementos.py [pasta com os símbolos brancos: morte.webp, medo.webp, ...]
 Os fundos são feitos só com ruído e formas geradas aqui (nenhuma arte de terceiros). O fundo de Sangue é o que o app
@@ -180,6 +180,7 @@ def simbolos(pasta):
 
 
 
+TINTA = {'sangue': (176, 18, 26), 'morte': (44, 44, 46), 'conhecimento': (158, 112, 6), 'energia': (134, 32, 178), 'medo': (12, 12, 20)}
 UNIOES = {'transmissao': (24, 122, 14), 'intencao': (190, 58, 12), 'assombracao': (10, 112, 156), 'contemplacao': (128, 52, 38)}
 
 
@@ -191,8 +192,8 @@ def forma(nome):
     return Image.open(io.BytesIO(cairosvg.svg2png(url=str(svg), output_height=360))).convert('RGBA').getchannel('A')
 
 
-def uniao(nome, c, r):
-    """símbolo branco sobre uma mancha de tinta da cor da união, e o banner das ameaças (claro à direita)"""
+def simbolo_de_tinta(nome, c, r):
+    """símbolo branco sobre uma mancha de tinta da cor do elemento: aparece igual no papel e no fundo escuro"""
     g = forma(nome)
     g.thumbnail((280, 280), Image.LANCZOS)
     lado = 380
@@ -205,8 +206,13 @@ def uniao(nome, c, r):
     tinta = np.array(c, np.float32) * (0.62 + 0.55 * n)[..., None]
     rgb = tinta * (1 - a[..., None]) + 250 * a[..., None]
     img = np.dstack([rgb, np.maximum(mancha, a) * 255])
-    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(OUT.parent / 'elementos' / f'{nome}.webp', quality=84)
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox())
+    im.save(OUT.parent / 'elementos' / f'{nome}.webp', quality=84)
 
+
+def banner(nome):
+    """banner das ameaças de uma união: o fundo do tema, claro à direita"""
     f = Image.open(OUT / f'{nome}-fundo.jpg').resize((800, 562), Image.LANCZOS).crop((0, 110, 800, 434))
     b = np.asarray(f).astype(np.float32) * np.linspace(0.12, 1.15, 800, dtype=np.float32)[None, :, None] ** 1.3
     Image.fromarray(np.clip(b, 0, 255).astype(np.uint8)).save(OUT.parent / 'ameacas' / 'banner' / f'{nome}.webp', quality=78)
@@ -219,5 +225,7 @@ if __name__ == '__main__':
         Image.fromarray(img).save(OUT / f'{fn.__name__}-fundo.jpg', quality=74, progressive=True)
     if len(sys.argv) > 1:
         simbolos(sys.argv[1])
-    for i, (nome, c) in enumerate(UNIOES.items()):
-        uniao(nome, c, np.random.default_rng(90 + i))
+    for i, (nome, c) in enumerate({**UNIOES, **TINTA}.items()):
+        simbolo_de_tinta(nome, c, np.random.default_rng(90 + i))
+    for nome in UNIOES:
+        banner(nome)
