@@ -1444,6 +1444,9 @@ function connectRoom() {
     {
       appId: 'toca-voice-p2p-v2',
       password: R.key,
+      // 12 servidores de sinal em vez de 5 (os 5 de antes continuam entre eles, então versões antigas ainda se encontram):
+      // se alguns caírem ou limitarem, os amigos ainda se acham pelos outros
+      relayConfig: { redundancy: 12 },
       turnConfig: settings.netMode === 'p2p' ? [] : turnServers,
       rtcConfig,
       rtcPolyfill: RpgzitosPeerConnection,
@@ -7188,7 +7191,7 @@ function listenOldRooms() {
   const olds = store.get('oldRooms', []).filter((o) => o.until > Date.now());
   store.set('oldRooms', olds);
   for (const o of olds) {
-    const r = joinRoom({ appId: 'toca-voice-p2p-v2', password: o.key, turnConfig: turnServers }, o.hash);
+    const r = joinRoom({ appId: 'toca-voice-p2p-v2', password: o.key, relayConfig: { redundancy: 12 }, turnConfig: turnServers }, o.hash);
     const rc = r.makeAction('recs');
     r.makeAction('sum');
     r.onPeerJoin = (pid) => rc.send([o.rec], { target: pid });
