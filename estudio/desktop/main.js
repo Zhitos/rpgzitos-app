@@ -96,7 +96,7 @@ async function instalar() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'item', 'fundo'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'item', 'fundo', 'mapa'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
 const API = {
   async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion() }; },
   async pasta() {

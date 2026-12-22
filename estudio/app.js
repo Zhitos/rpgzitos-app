@@ -2,7 +2,7 @@
 import { criarMissao, missaoTexto, lerCampanha, NIVEIS, SISTEMAS } from './missao.js';
 import { ELEMENTOS } from './lexico.js';
 import { pintarCena, pintarRetrato, pintarPista, pintarAmeaca, pintarFoto, corDe } from './arte.js';
-import { pintarMapa } from './mapa.js';
+import { pintarMapa, pintarFotoMapa } from './mapa.js';
 import { SONS, somNome, somRepete, wav } from './som.js';
 import { campanha } from './exportar.js';
 import { lerIdeias, juntar, indexar, buscar, TIPOS } from './banco.js';
@@ -36,7 +36,7 @@ const PINTA = {
   fundo: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, limpo: true, tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n }, figura); },
   item: async (id) => { const f = await foto(M.itens.find((x) => x.id === id).foto); return f ? pintarFoto(f, base(), figura, true) : pintarFoto({ im: await figura('rpg-op/tex/paper.jpg'), alfa: false }, base(), figura, true); },
   cena: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n, ameacas: c.ameacas.map((a) => M.ameacas.find((x) => x.id === a)).filter(Boolean), qtd: c.qtd, simbolo: ['revelacao', 'confronto'].includes(c.ato) }, figura); },
-  mapa: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarMapa({ ...base(), tipo: c.mapa.tipo, s: c.mapa.s, simbolo: M.sis === 'op' && c.ato === 'confronto' ? await figura(`rpg-op/elementos/${M.elemento}.webp`) : null }); },
+  mapa: async (id) => { const c = M.cenas.find((x) => x.id === id), f = await foto(c.fotoMapa); return f ? pintarFotoMapa(f.im) : pintarMapa({ ...base(), tipo: c.mapa.tipo, s: c.mapa.s, simbolo: M.sis === 'op' && c.ato === 'confronto' ? await figura(`rpg-op/elementos/${M.elemento}.webp`) : null }); },
   rosto: async (id) => { const p = M.pessoas.find((x) => x.id === id), f = await foto(p.foto); return f ? pintarFoto(f, base(), figura) : pintarRetrato(p, base(), figura); },
   ameaca: (id) => pintarAmeaca(M.ameacas.find((x) => x.id === id), base(), figura),
   pista: (id) => pintarPista(M.pistas.find((x) => x.id === id), base(), figura),
@@ -57,7 +57,7 @@ function quadro(ch, cls, alt, nome, outra, minha) {
   const img = h('img', { alt }), f = h('figure', { class: cls }, img);
   const por = () => arte(ch).then((b) => { if (!b || !f.isConnected) return; const u = URL.createObjectURL(b); urls.push(u); img.src = u; }).catch(() => avisar('Uma das artes não pôde ser desenhada. Tente “Outra versão”.'));
   if (minha) minha.pintar = () => { artes.delete(ch); por(); };
-  f.append(h('div', { class: 'f' }, minha && h('button', { type: 'button', onclick: () => verImagens(minha.c, { atual: minha.o.foto, pegar: (id) => { if (id) minha.o.foto = id; else delete minha.o.foto; minha.mudou?.(); salvar(); minha.pintar(); } }) }, 'Trocar'), outra && h('button', { type: 'button', onclick: () => { outra(); artes.delete(ch); salvar(); por(); } }, 'Outra versão'), h('button', { type: 'button', onclick: async () => { const b = await arte(ch); if (b) baixar(`${limpo(nome)}.jpg`, b); } }, 'Baixar')));
+  f.append(h('div', { class: 'f' }, minha && h('button', { type: 'button', onclick: () => verImagens(minha.c, { atual: minha.o[minha.k || 'foto'], pegar: (id) => { if (id) minha.o[minha.k || 'foto'] = id; else delete minha.o[minha.k || 'foto']; minha.mudou?.(); salvar(); minha.pintar(); } }) }, 'Trocar'), outra && h('button', { type: 'button', onclick: () => { outra(); artes.delete(ch); salvar(); por(); } }, 'Outra versão'), h('button', { type: 'button', onclick: async () => { const b = await arte(ch); if (b) baixar(`${limpo(nome)}.jpg`, b); } }, 'Baixar')));
   setTimeout(por);
   return f;
 }
@@ -118,11 +118,11 @@ function mostrar() {
       h('button', { type: 'button', onclick: () => gerar(M.op) }, 'Sortear outra'), h('button', { type: 'button', onclick: tudoZip }, 'Baixar tudo'), h('button', { type: 'button', class: 'primary', onclick: levar }, 'Levar para a mesa')),
     h('section', { class: 'bloco' }, h('h2', {}, 'Só para o Mestre'), h('div', { class: 'segredo' }, info('O que está acontecendo', 'verdade'), info('Como o grupo entra', 'gancho'), info('Se demorarem', 'prazo'), info('Reviravolta', 'virada'))),
     h('section', { class: 'bloco', id: 'cenas' }, h('h2', {}, 'Cenas'), M.cenas.map((c, i) => h('article', { class: 'cena' },
-      h('div', { class: 'lado2' }, quadro('cena:' + c.id, 'r169', `Arte da cena ${c.n}`, `Cena ${i + 1} ${c.n}`, () => (c.arte.s = novaSemente()), { c: 'fundo', o: c, mudou: () => { artes.delete('fundo:' + c.id); artes.delete('capa'); if (c.foto) { c.tela = 'arte'; document.getElementById('tela-' + c.id).value = 'arte'; } } }), quadro('mapa:' + c.id, 'r32', `Mapa da cena ${c.n}`, `Mapa ${i + 1} ${c.n}`, () => (c.mapa.s = novaSemente()))),
+      h('div', { class: 'lado2' }, quadro('cena:' + c.id, 'r169', `Arte da cena ${c.n}`, `Cena ${i + 1} ${c.n}`, () => (c.arte.s = novaSemente()), { c: 'fundo', o: c, mudou: () => { artes.delete('fundo:' + c.id); artes.delete('capa'); } }), quadro('mapa:' + c.id, 'r32', `Mapa da cena ${c.n}`, `Mapa ${i + 1} ${c.n}`, () => { delete c.fotoMapa; c.mapa.s = novaSemente(); }, { c: 'mapa', k: 'fotoMapa', o: c })),
       h('div', {}, h('h3', {}, `${i + 1}. `, texto('span', '', c, 'n')), h('p', { class: 'quando' }, `${c.atoNome}, ${c.hora}. ${M.elNome}.`), texto('p', 'leitura', c, 'leitura'), h('h4', {}, 'Para o Mestre'), texto('p', 'mestre', c, 'mestre'),
         c.banco?.length ? [h('h4', {}, 'Das suas ideias'), h('div', { class: 'suas' }, c.banco.map((b) => h('p', {}, b.n && h('b', {}, b.n + '. '), b.x)))] : null,
         h('h4', {}, 'Testes'), h('p', { class: 'mestre' }, c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')), (c.pessoas.length || c.ameacas.length) ? [h('h4', {}, 'Quem está aqui'), h('p', { class: 'gente' }, [...c.pessoas.map(nome), ...c.ameacas.map((a) => (c.qtd > 1 ? `${c.qtd}x ` : '') + nome(a))].map((x) => h('span', {}, x)))] : null,
-        h('p', { class: 'mestre' }, h('label', { class: 'mesa' }, 'Na mesa, a cena abre com', (() => { const s = h('select', { id: 'tela-' + c.id, onchange: (e) => { c.tela = e.target.value; salvar(); } }, h('option', { value: 'mapa' }, 'o mapa'), h('option', { value: 'arte' }, 'a arte de fundo')); s.value = c.tela || 'mapa'; return s; })())),
+        h('p', { class: 'mestre' }, h('label', { class: 'mesa' }, 'Na mesa, a cena abre com', (() => { const s = h('select', { id: 'tela-' + c.id, onchange: (e) => { c.tela = e.target.value; salvar(); } }, h('option', { value: 'mapa' }, 'o mapa visto de cima'), h('option', { value: 'arte' }, 'a cena vista de frente')); s.value = c.tela || 'mapa'; return s; })())),
         h('h4', {}, 'Sons do lugar'), h('div', { class: 'sons' }, c.sons.map((s) => botaoSom(`${c.id}:${s}`, 'som', somNome(s), () => pedidoSom(s, c), somRepete(s)))))))),
     h('section', { class: 'bloco', id: 'pessoas' }, h('h2', {}, 'Personagens'), h('div', { class: 'grade' }, M.pessoas.map((p) => h('article', { class: 'ficha' }, quadro('rosto:' + p.id, 'r45', `Retrato de ${p.n}`, p.n, () => { p.arte = novaSemente(); delete p.foto; }, { c: 'npc', o: p }), texto('h3', '', p, 'n', renomear), h('p', { class: 'papel' }, `${p.rotulo}, ${p.oficio}. ${p.origem}.`), h('p', {}, `Tem ${p.aparencia}. ${p.jeito[0].toUpperCase() + p.jeito.slice(1)}.`), texto('p', 'seg', p, 'segredo'), p.nota && h('p', { class: 'suas' }, p.nota))))),
     h('section', { class: 'bloco', id: 'ameacas' }, h('h2', {}, 'Ameaças do RPGzitos'), h('div', { class: 'grade' }, M.ameacas.map((a) => h('article', { class: 'ficha' }, quadro('ameaca:' + a.id, 'r45', `Imagem de ${a.n}`, a.n), h('h3', {}, a.n), h('p', { class: 'papel' }, `${a.papel}. ${a.porque}`), h('dl', {}, [a.nd ? ['VD', a.nd] : null, ['PV', a.pv], ['Defesa', a.def], a.vul ? ['Fraqueza', a.vul] : null, ['Ataques', a.atk.join('; ') || 'nenhum'], a.hab.length ? ['Habilidades', a.hab.join(', ')] : null].filter(Boolean).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))])), a.x && h('p', {}, a.x))))),
@@ -210,7 +210,7 @@ function verBanco() {
 }
 mostrarBanco(); idb('readonly', (s) => s.get('ideias')).then((l) => { if (l?.length && !banco) { banco = indexar(l); mostrarBanco(); } }).catch(() => {});
 
-// ------------------------------------------------------------ imagens do grupo: NPCs, itens e fundos
+// ------------------------------------------------------------ imagens do grupo: NPCs, itens, mapas e cenas
 const guardarImagens = async (l) => { try { await idb('readwrite', (s) => { l.forEach((i) => s.put(i)); }, 'i'); } catch { avisar('As imagens valem só até fechar: não há espaço ou este navegador não deixou guardar.'); } };
 const mostrarImagens = () => $('#imagens').replaceChildren(...CLASSES.map(([c, n]) => h('button', { type: 'button', onclick: () => verImagens(c) }, `${n} (${imagens.filter((i) => i.c === c).length})`)));
 async function lerImagem(f, c) {
@@ -221,7 +221,7 @@ async function lerImagem(f, c) {
   const b = await new Promise((ok) => cv.toBlob(ok, alfa ? 'image/webp' : 'image/jpeg', 0.9)); if (!b) throw new Error('imagem');
   return { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), c, n: nomeDeArquivo(f.name), alfa, b };
 }
-const AJUDA = { npc: 'Dê ao arquivo o nome ou o ofício da pessoa, como “Irmã Celeste” ou “padre”.', item: 'Dê ao arquivo o nome do item, como “adaga de osso”.', fundo: 'Dê ao arquivo o nome do lugar, como “hospital corredor” ou “floresta”.' };
+const AJUDA = { npc: 'Dê ao arquivo o nome ou o ofício da pessoa, como “Irmã Celeste” ou “padre”.', item: 'Dê ao arquivo o nome do item, como “adaga de osso”.', mapa: 'Imagens vistas de cima, onde os personagens andam. Cada uma preenche 30 x 20 casas, e a sobra é cortada. Dê ao arquivo o nome do lugar, como “hospital corredor”.', fundo: 'Imagens vistas de frente, para mostrar aos jogadores. Dê ao arquivo o nome do lugar, como “hospital corredor” ou “floresta”.' };
 let urlsG = [];
 // escolha: { atual, pegar(id) } quando é para trocar uma imagem da missão; sem ela, só organiza
 function verImagens(c, escolha) {

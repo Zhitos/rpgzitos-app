@@ -59,11 +59,12 @@ ok(buscar(bk, 'relojoeiro farol', 5).every(([i]) => /relojoeiro|farol/.test(i.x)
 // --- imagens do grupo
 const { vestir, nomeDeArquivo, novoItem } = await import('../estudio/imagens.js');
 igual(['padre_velho-02.png', 'IMG_20261222_101010.jpg', 'WhatsApp Image 2026-12-22 at 10.10.10.jpeg', 'Irmã Celeste.webp'].map(nomeDeArquivo), ['padre velho', '', '', 'Irmã Celeste'], 'nome da imagem vem do arquivo');
-const fotos = [['npc', 'Irmã Celeste'], ['npc', 'astronauta'], ['fundo', 'hospital corredor'], ['fundo', 'praia'], ['item', 'maca'], ['item', 'violão'], ['npc', '']].map(([c, n], i) => ({ id: 'f' + i, c, n }));
+const fotos = [['npc', 'Irmã Celeste'], ['npc', 'astronauta'], ['fundo', 'hospital corredor'], ['fundo', 'praia'], ['item', 'maca'], ['item', 'violão'], ['npc', ''], ['mapa', 'hospital corredor'], ['mapa', 'navio']].map(([c, n], i) => ({ id: 'f' + i, c, n }));
 const mv = vestir(structuredClone(mb), fotos, [{ n: 'Maca', x: 'Range sozinha', t: 'item', g: '' }]);
 ok(mv.pessoas.find((p) => p.n === 'Irmã Celeste').foto === 'f0' && !mv.pessoas.some((p) => p.foto === 'f1' || p.foto === 'f6'), 'NPC usa a imagem com o nome dele');
-ok(mv.cenas.filter((c) => c.foto).length === 1 && mv.cenas.find((c) => c.foto).foto === 'f2' && mv.cenas.find((c) => c.foto).tela === 'arte', 'fundo entra na cena que combina, e só nela');
+ok(mv.cenas.filter((c) => c.foto).length === 1 && mv.cenas.find((c) => c.foto).foto === 'f2' && mv.cenas.filter((c) => c.fotoMapa).map((c) => c.fotoMapa).join() === 'f7' && mv.cenas.every((c) => c.tela !== 'arte'), 'mapa e cena entram só onde combinam, e a mesa abre no mapa');
 igual(mv.itens.map((i) => [i.n, i.x]), [['Maca', 'Range sozinha']], 'item citado entra, com o texto do banco');
+mv.cenas.find((c) => c.foto).tela = 'arte';
 const cf = campanha(mv, Object.fromEntries([...mv.cenas.flatMap((c) => ['mapa:' + c.id, 'fundo:' + c.id]), 'item:' + novoItem(fotos[4]).id].map((k) => [k, { type: 'image/jpeg', data: 'AA==' }])));
 const mapas = [cf.state.map, ...cf.scenes.map((s) => s.map)];
 ok(mapas.filter((x) => x.nogrid && x.img.startsWith('fundo:')).length === 1 && cf.diary.some((e) => e.title === 'Item: Maca' && e.img), 'na mesa, a cena abre com o fundo e o item vira arte para mostrar');

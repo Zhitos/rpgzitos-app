@@ -56,9 +56,10 @@ o resto aparece em cada cena como "Das suas ideias". Uma ameaça sua entra como 
 
 ## Suas imagens
 
-Em **Suas imagens** há três tipos: NPCs, itens e fundos de cena. O nome do arquivo diz onde cada uma entra ("padre", "hospital
-corredor", "adaga de osso"); em qualquer arte, **Trocar** escolhe outra à mão. O fundo recebe a cor do elemento e as ameaças
-da cena, e a versão limpa vai como fundo da aba da cena na mesa. Imagem recortada (com transparência) ganha um fundo pintado.
+Em **Suas imagens** há quatro tipos: NPCs, itens, mapas (vistos de cima, onde os tokens andam) e cenas (vistas de frente, para mostrar aos jogadores). O nome do arquivo diz onde cada uma entra ("padre", "hospital
+corredor", "adaga de osso"); em qualquer arte, **Trocar** escolhe outra à mão. A cena recebe a cor do elemento e as
+ameaças. O mapa preenche as 30 x 20 casas. Na mesa, a cena abre no mapa; dá para trocar pela vista de frente em cada uma.
+Imagem recortada (com transparência) ganha um fundo pintado.
 
 Missões, ideias e imagens ficam no navegador. **Salvar cópia** junta tudo num arquivo que **Abrir cópia** lê em outro aparelho.
 

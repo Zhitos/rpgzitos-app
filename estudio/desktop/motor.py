@@ -21,11 +21,12 @@ from pathlib import Path
 RAPIDO = "black-forest-labs/FLUX.2-klein-4B"
 BASE = "black-forest-labs/FLUX.2-klein-base-4B"
 PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/*", "model_index.json"]
-TAMANHO = {"npc": (832, 1216), "item": (1024, 1024), "fundo": (1344, 768)}
+TAMANHO = {"npc": (832, 1216), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896)}
 QUADRO = {
     "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
-    "fundo": "Cenário de RPG em plano aberto, sem pessoas em destaque, sem texto.",
+    "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
+    "mapa": "Mapa de batalha de RPG visto exatamente de cima, câmera reta apontada para o chão, planta do lugar sem teto, chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
 }
 CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",
@@ -186,7 +187,7 @@ class Motor:
             self.baixar(BASE, passo, "Baixando o modelo caprichado")
         tipo, repo = p["tipo"], BASE if fino else RAPIDO
         treino = self.ler_treino(p["treino"]) if p.get("treino") else None
-        frase = " ".join(x for x in [f"{treino['gatilho']}." if treino else "", p["texto"].strip().rstrip(".") + ".", QUADRO[tipo], CLIMA.get(p.get("elemento"), "")] if x)
+        frase = " ".join(x for x in [f"{treino['gatilho']}." if treino else "", QUADRO[tipo], p["texto"].strip().rstrip(".") + ".", CLIMA.get(p.get("elemento"), "")] if x)
         passo("Lendo a descrição", 0.02)
         if self.qual and self.qual[0] != repo:
             self.limpar()

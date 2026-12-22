@@ -38,6 +38,12 @@ export function planta(tipo, s) {
   return { M, salas, portas, r };
 }
 
+// imagem do grupo como mapa: preenche as 30 x 20 casas, cortando a sobra
+export function pintarFotoMapa(im) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = COLS * PX; c.height = ROWS * PX;
+  const k = Math.max(c.width / im.width, c.height / im.height); g.imageSmoothingQuality = 'high';
+  g.drawImage(im, (c.width - im.width * k) / 2, (c.height - im.height * k) / 2, im.width * k, im.height * k); return c;
+}
 export function pintarMapa({ tipo, s, elemento, lugar, simbolo }) {
   const W = COLS * PX, H = ROWS * PX, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), { M, salas, portas, r } = planta(tipo, s), cor = corDe(elemento), q = (x, y, l, a, k) => { g.fillStyle = k; g.fillRect(x, y, l, a); };
