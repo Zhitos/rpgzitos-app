@@ -3,6 +3,7 @@
 Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, três
 músicas e os sons de cada lugar. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
 rituais, origens, criaturas, símbolos e ilustrações. Não usa internet, chave nem serviço pago.
+No PC, o aplicativo também cria artes com uma IA local e aprende o estilo das suas imagens.
 
 ## Usar
 
@@ -11,7 +12,26 @@ npm ci --ignore-scripts
 npm run estudio        # cria estudio/dist/RPGzitos-Studio.html
 ```
 
-Abra o `RPGzitos-Studio.html` com dois cliques. As missões ficam guardadas no navegador.
+Abra o `RPGzitos-Studio.html` com dois cliques. As missões ficam guardadas no navegador. Nele, Criar arte e Treinar IA só
+mostram exemplos: a IA de verdade precisa do aplicativo de PC.
+
+## Aplicativo de PC
+
+```bash
+npm run estudio:pc && npx electron estudio/desktop/dist/app   # abrir
+npm run estudio:pc -- --instalador                            # RPGzitos-Studio-Setup-*.exe (no Windows)
+```
+
+O workflow **Studio** monta o instalador em cada pull request que mexe aqui; ele fica em Artifacts. É um aplicativo separado do
+RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\\RPGzitos Studio`), outro instalador e outro canal de atualização.
+
+- **Primeiro uso:** em Criar arte, **Instalar a IA**. O [uv](https://github.com/astral-sh/uv) que vem no instalador baixa o
+  Python e as bibliotecas. Os modelos vêm na primeira arte e no primeiro treino. Ao todo, conte com 35 GB.
+- **Placa:** NVIDIA com 12 GB. O texto e o desenhista passam pela placa um de cada vez para caber.
+- **Modelo:** FLUX.2 [klein] 4B, licença Apache 2.0. O treino (LoRA) é feito na versão Base e vale nas duas qualidades.
+- **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
+- **Atualização:** o app procura `latest.yml` na Release fixa `studio`, que deve ser marcada como **pré-lançamento**. Nunca use
+  uma tag `v*` para o Studio: ela publica o RPGzitos.
 
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
@@ -54,7 +74,12 @@ O comando também cria `estudio/dist/link.html`, a versão para publicar num lin
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
 | `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
+| `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
+| `aba-musicas.js`, `medir.js` | aba Músicas e a medição das músicas de referência |
 | `app.js`, `index.html`, `estilo.css` | a tela |
+| `desktop/main.js`, `preload.js`, `treinos.js` | janela do PC, instalação da IA, arquivos de treino |
+| `desktop/motor.py` | gera imagens e treina na placa de vídeo |
+| `desktop/versao.json` | versão do app, da IA e do uv |
 
 A mesma semente gera sempre a mesma missão, arte e música: guardar uma missão é guardar só texto e números.
-Testes: `npm run test:estudio`.
+Testes: `npm run test:estudio` e, para a IA, `python tests/studio-motor.py` (modelos minúsculos, sem placa de vídeo).

@@ -1,0 +1,169 @@
+// RPGzitos Studio no PC: abre a tela do Studio, instala a IA local e conversa com ela. Aplicativo separado do RPGzitos,
+// com pasta, instalador e atualização próprios.
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, session, shell } from 'electron';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import electronUpdater from 'electron-updater';
+import { ia as IA } from './versao.json';
+import { listarTreinos, conferirTreino } from './treinos.js';
+
+const WIN = process.platform === 'win32';
+app.setName('RPGzitos Studio');
+// nada do Studio cai na pasta do RPGzitos; os modelos são grandes, então não vão para a pasta que o Windows sincroniza
+app.setPath('userData', process.env.STUDIO_DADOS || path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'RPGzitos Studio'));
+const DADOS = app.getPath('userData'), CONFIG = path.join(DADOS, 'studio.json');
+const RECURSOS = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'recursos');
+const VERSAO_IA = IA.versao; // mude em versao.json quando os pacotes mudarem: o app pede para instalar de novo
+const ERRO = (t) => Object.assign(new Error(t), { limpo: true });
+
+let config = {};
+try { config = JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch { /* primeira vez */ }
+const guardarConfig = () => { fs.mkdirSync(DADOS, { recursive: true }); fs.writeFileSync(CONFIG, JSON.stringify(config)); };
+const pastaIA = () => config.pasta || path.join(DADOS, 'ia');
+const python = () => process.env.STUDIO_PYTHON || path.join(pastaIA(), 'python-ia', WIN ? 'Scripts/python.exe' : 'bin/python');
+const marca = () => path.join(pastaIA(), 'instalado.txt');
+const instalado = () => { try { return !!process.env.STUDIO_PYTHON || (fs.readFileSync(marca(), 'utf8') === VERSAO_IA && fs.existsSync(python())); } catch { return false; } };
+
+let janela, ocupado = '';
+const contar = (t, v) => { if (janela && !janela.isDestroyed()) { janela.webContents.send('passo', t, v); janela.setProgressBar(v > 0 && v < 1 ? v : 2); } };
+const registro = () => fs.openSync(path.join(DADOS, 'ia.log'), 'a');
+
+// ------------------------------------------------------------ processos da IA
+const matar = (p) => { if (!p || p.exitCode != null) return; if (WIN) spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else p.kill('SIGKILL'); };
+let ia = null, pedido = null, descanso, instalador = null, numero = 0;
+
+function ligar() {
+  if (ia) return;
+  const log = registro();
+  const p = spawn(python(), ['-I', '-u', path.join(RECURSOS, 'motor.py'), pastaIA()], { windowsHide: true, stdio: ['pipe', 'pipe', log], env: { ...process.env, PYTHONUTF8: '1', HF_HUB_DISABLE_TELEMETRY: '1', HF_HOME: path.join(pastaIA(), 'hf'), PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' } });
+  fs.closeSync(log);
+  ia = p;
+  const caiu = () => { if (ia === p) ia = null; if (pedido?.p === p) { const q = pedido; pedido = null; q.nao(ERRO('A IA fechou no meio do trabalho. Tente de novo; se repetir, feche outros programas e abra o Studio outra vez.')); } };
+  p.on('error', caiu); p.on('exit', caiu); p.stdin.on('error', () => {});
+  createInterface({ input: p.stdout }).on('line', (l) => {
+    let r; try { r = JSON.parse(l); } catch { return; }
+    if (!pedido || r.id !== pedido.id) return;
+    if (r.passo) return contar(r.passo, r.v);
+    const q = pedido; pedido = null;
+    if (r.erro) q.nao(ERRO(r.erro)); else q.sim(r.parado ? null : r.ok);
+  });
+}
+// parada, a IA fecha depois de 5 minutos: a memória da placa volta para os jogos
+const cochilar = () => { clearTimeout(descanso); descanso = setTimeout(() => { if (!pedido) { matar(ia); ia = null; } }, 300000); };
+function pedir(acao, dados = {}) {
+  if (pedido) return Promise.reject(ERRO('A IA já está trabalhando. Espere terminar.'));
+  clearTimeout(descanso); ligar();
+  return new Promise((sim, nao) => { const id = ++numero; pedido = { id, sim, nao, p: ia }; ia.stdin.write(JSON.stringify({ id, acao, ...dados }) + '\n'); }).finally(cochilar);
+}
+async function trabalhar(nome, fn) {
+  if (ocupado) throw ERRO(`Espere terminar: ${ocupado}.`);
+  ocupado = nome; const luz = powerSaveBlocker.start('prevent-app-suspension');
+  try { return await fn(); } finally { ocupado = ''; powerSaveBlocker.stop(luz); if (janela && !janela.isDestroyed()) janela.setProgressBar(-1); }
+}
+
+// ------------------------------------------------------------ instalação
+const livre = async (d) => { for (let p = d; ; p = path.dirname(p)) { try { const s = await fsp.statfs(p); return s.bavail * s.bsize / 1024 ** 3; } catch { if (p === path.dirname(p)) return 0; } } };
+function rodarUv(args, texto, de, ate) {
+  const raiz = pastaIA();
+  return new Promise((sim, nao) => {
+    const p = instalador = spawn(path.join(RECURSOS, WIN ? 'uv.exe' : 'uv'), args, { windowsHide: true, cwd: raiz, env: { ...process.env, UV_PYTHON_INSTALL_DIR: path.join(raiz, 'python'), UV_CACHE_DIR: path.join(raiz, 'cache'), UV_NO_CONFIG: '1', UV_LINK_MODE: 'hardlink', UV_HTTP_TIMEOUT: '300' } });
+    const log = fs.createWriteStream(path.join(DADOS, 'ia.log'), { flags: 'a' }); let v = de, fim = '';
+    const t = setInterval(() => { v += (ate - v) * 0.01; contar(texto, v); }, 1000);
+    for (const s of [p.stdout, p.stderr]) s.on('data', (b) => { log.write(b); fim = (fim + b).slice(-2000); });
+    p.on('error', (e) => { clearInterval(t); log.end(); nao(e); });
+    p.on('close', (c, sinal) => { clearInterval(t); log.end(); if (instalador === p) instalador = null; if (p.parado) sim(false); else if (c === 0) sim(true); else nao(ERRO(/network|connect|dns|timed? ?out|request/i.test(fim) ? 'A internet caiu durante a instalação. Tente de novo: ela continua de onde parou.' : `A instalação não terminou (código ${c ?? sinal}). O detalhe ficou em ${path.join(DADOS, 'ia.log')}.`)); });
+    contar(texto, de);
+  });
+}
+async function instalar() {
+  const raiz = pastaIA(); await fsp.mkdir(raiz, { recursive: true });
+  if ((await livre(raiz)) < 35) throw ERRO('A IA precisa de 35 GB livres. Libere espaço ou escolha outra pasta.');
+  matar(ia); ia = null; await fsp.rm(marca(), { force: true });
+  const venv = path.join(raiz, 'python-ia');
+  if (!(await rodarUv(['venv', '--clear', '--managed-python', '--python', '3.12', venv], 'Preparando a IA', 0.01, 0.08))) return false;
+  if (!(await rodarUv(['pip', 'install', '--python', python(), '--torch-backend', 'auto', ...IA.pacotes], 'Baixando a IA. Leva alguns minutos', 0.08, 0.95))) return false;
+  await fsp.rm(path.join(raiz, 'cache'), { recursive: true, force: true });
+  await fsp.writeFile(marca(), VERSAO_IA);
+  contar('Conferindo a placa de vídeo', 0.97);
+  const e = await pedir('estado');
+  if (!e?.placa) throw ERRO('A IA foi instalada, mas não encontrou uma placa NVIDIA pronta. Atualize o driver da placa e abra o Studio de novo.');
+  return true;
+}
+
+// ------------------------------------------------------------ o que a tela pode pedir
+const TIPOS = ['npc', 'item', 'fundo'], tr = () => path.join(pastaIA(), 'treinos'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const API = {
+  async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion() }; },
+  async pasta() {
+    if (ocupado) throw ERRO(`Espere terminar: ${ocupado}.`);
+    const r = await dialog.showOpenDialog(janela, { title: 'Onde guardar a IA e os modelos', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled) return false;
+    matar(ia); ia = null; config.pasta = path.join(r.filePaths[0], 'RPGzitos Studio IA'); guardarConfig(); return true;
+  },
+  instalar: () => trabalhar('a instalação da IA', instalar),
+  async gerar(o) {
+    const q = { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 800), treino: o.treino && idBom(o.treino) ? o.treino : '', qualidade: o.qualidade === 'caprichada' ? 'caprichada' : 'rapida', quantas: Math.min(4, Math.max(1, +o.quantas || 1)) };
+    const r = await trabalhar('a criação de arte', () => pedir('gerar', q));
+    return r ? Promise.all(r.imagens.map((f) => fsp.readFile(f))) : [];
+  },
+  async treinar(o) {
+    if (!Array.isArray(o.fotos) || o.fotos.length < 5 || o.fotos.length > 1000) throw ERRO('Adicione de 5 a 1000 imagens.');
+    return trabalhar('o treino', async () => {
+      const d = await fsp.mkdtemp(path.join(app.getPath('temp'), 'studio-treino-'));
+      try {
+        const fotos = [];
+        for (const [i, f] of o.fotos.entries()) { const arquivo = path.join(d, `${i}.img`); await fsp.writeFile(arquivo, Buffer.from(f.dados)); fotos.push({ arquivo, legenda: String(f.legenda || '').slice(0, 300) }); }
+        return await pedir('treinar', { tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', ritmo: ['rapido', 'normal', 'caprichado'].includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
+      } finally { await fsp.rm(d, { recursive: true, force: true }); }
+    });
+  },
+  async parar() { if (instalador) { instalador.parado = true; matar(instalador); } else ia?.stdin.write('{"acao":"parar"}\n'); },
+  treinos: () => listarTreinos(tr()),
+  async exportar(id) {
+    const t = (await listarTreinos(tr())).find((x) => x.id === id); if (!t) throw ERRO('Esse treino não está mais aqui.');
+    const r = await dialog.showSaveDialog(janela, { title: 'Exportar treino', defaultPath: path.join(app.getPath('documents'), t.nome.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-') + '.rpgtreino'), filters: [{ name: 'Treino do RPGzitos Studio', extensions: ['rpgtreino'] }] });
+    if (r.canceled) return false;
+    await fsp.copyFile(path.join(tr(), id + '.safetensors'), r.filePath); return true;
+  },
+  async importar(f) {
+    if (!(await conferirTreino(f))) throw ERRO('Este arquivo não é um treino do RPGzitos Studio.');
+    await fsp.mkdir(tr(), { recursive: true });
+    const id = 't' + Date.now(), tmp = path.join(tr(), id + '.tmp');
+    await fsp.copyFile(f, tmp); await fsp.rename(tmp, path.join(tr(), id + '.safetensors')); return true;
+  },
+  async apagar(id) { if (idBom(id)) await shell.trashItem(path.join(tr(), id + '.safetensors')); },
+};
+for (const [n, fn] of Object.entries(API)) ipcMain.handle('ia:' + n, async (e, ...a) => {
+  if (e.senderFrame !== janela?.webContents.mainFrame) return { erro: 'Pedido recusado.' };
+  try { return { ok: await fn(...a) }; } catch (x) { if (!x.limpo) fs.appendFileSync(path.join(DADOS, 'ia.log'), `\n${new Date().toISOString()} ${n}: ${x.stack}\n`); return { erro: x.limpo ? x.message : `Algo deu errado: ${x.message}` }; }
+});
+
+// ------------------------------------------------------------ janela
+function abrir() {
+  janela = new BrowserWindow({ width: 1360, height: 860, minWidth: 420, minHeight: 560, backgroundColor: '#0e0f12', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'), show: false, webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false } });
+  const pagina = path.join(__dirname, 'index.html'), url = pathToFileURL(pagina).href;
+  janela.once('ready-to-show', () => janela.show());
+  janela.webContents.setWindowOpenHandler(({ url: u }) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return { action: 'deny' }; });
+  janela.webContents.on('will-navigate', (e) => { if (e.url.split('#')[0] !== url) e.preventDefault(); });
+  janela.on('close', (e) => { if (ocupado && dialog.showMessageBoxSync(janela, { type: 'warning', buttons: ['Continuar aqui', 'Fechar mesmo assim'], cancelId: 0, defaultId: 0, message: `Fechar interrompe ${ocupado}.` }) === 0) e.preventDefault(); });
+  janela.loadFile(pagina);
+}
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (janela) { if (janela.isMinimized()) janela.restore(); janela.focus(); } });
+  app.whenReady().then(() => {
+    fs.mkdirSync(DADOS, { recursive: true });
+    try { if (fs.statSync(path.join(DADOS, 'ia.log')).size > 5e6) fs.rmSync(path.join(DADOS, 'ia.log')); } catch { /* ainda não existe */ }
+    Menu.setApplicationMenu(null);
+    session.defaultSession.setPermissionRequestHandler((_, __, ok) => ok(false));
+    abrir();
+    // canal só do Studio (Release fixa "studio", marcada como pré-lançamento): o RPGzitos nunca a enxerga
+    if (app.isPackaged) electronUpdater.autoUpdater.checkForUpdatesAndNotify({ title: 'RPGzitos Studio', body: 'A versão nova entra quando você fechar o Studio.' }).catch(() => {});
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => { matar(instalador); matar(ia); });
+}

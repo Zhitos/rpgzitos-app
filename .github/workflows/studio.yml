@@ -1,0 +1,55 @@
+# RPGzitos Studio (pasta estudio/): testa e monta o instalador do Windows. Não publica nada e não mexe nas versões do RPGzitos.
+# O instalador fica em "Artifacts", no fim da execução, por 30 dias.
+name: Studio
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['estudio/**', 'scripts/build-estudio.mjs', 'scripts/build-studio-pc.mjs', 'tests/estudio-unit.mjs', 'tests/studio-motor.py', '.github/workflows/studio.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:ui
+      - run: npm run test:estudio
+      - run: npm run estudio:pc -- --instalador
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RPGzitos-Studio-Windows
+          path: |
+            estudio/desktop/dist/instalador/*.exe
+            estudio/desktop/dist/instalador/latest.yml
+          if-no-files-found: error
+          retention-days: 30
+      # a mesma instalação que o aplicativo faz no PC de quem usa; esta máquina não tem placa de vídeo, então roda no processador
+      - name: Testar a instalação e o motor da IA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $uv = "$PWD/estudio/desktop/dist/app/recursos/uv.exe"
+          $pacotes = (Get-Content estudio/desktop/versao.json -Raw | ConvertFrom-Json).ia.pacotes
+          & $uv venv --clear --managed-python --python 3.12 "$env:RUNNER_TEMP/ia"
+          if ($LASTEXITCODE) { exit 1 }
+          $py = "$env:RUNNER_TEMP/ia/Scripts/python.exe"
+          & $uv pip install --python $py --torch-backend cu130 --dry-run @pacotes
+          if ($LASTEXITCODE) { exit 1 }
+          & $uv pip install --python $py --torch-backend auto @pacotes
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PYTHONUTF8 = '1'
+          & $py tests/studio-motor.py
+          exit $LASTEXITCODE

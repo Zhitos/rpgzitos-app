@@ -19,6 +19,7 @@
     "test:homebrew": "node tests/homebrew-unit.mjs",
     "test:estudio": "node tests/estudio-unit.mjs",
     "estudio": "node scripts/build-estudio.mjs",
+    "estudio:pc": "node scripts/build-studio-pc.mjs",
     "build:sysaudio": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sysaudio.ps1",
     "dist:linux": "npm run build:ui && electron-builder --linux AppImage --x64 --publish never"
   },
