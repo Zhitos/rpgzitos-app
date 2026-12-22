@@ -13,6 +13,7 @@
     "build:mobile": "npm run build:ui && node scripts/build-mobile.mjs && npx cap sync android",
     "build:lab": "node scripts/copy-vendor.mjs && esbuild renderer/ns-lab.js --bundle --format=iife --target=chrome120 --define:import.meta.url=location.href --outfile=renderer/ns-lab.bundle.js",
     "test:rpg": "node tests/rpg-unit.mjs",
+    "test:som": "node tests/som-unit.mjs",
     "test:invite": "node tests/invite-unit.mjs",
     "test:op": "node tests/op-unit.mjs",
     "test:assets": "node tests/assets-unit.mjs",

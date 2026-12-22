@@ -6,6 +6,7 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
+import { SONS, efeito, somRepete } from '../estudio/som.js';
 import {
   createElement,
   ArrowDown,
@@ -4438,7 +4439,7 @@ function renderSounds() {
   const fresh = [...grid.children].filter((b) => !prev.has(b.dataset.id));
   if (fresh.length && fresh.length < grid.children.length) springIn(fresh);
   $('#soundsHint').textContent = !customSounds().length
-    ? 'Nenhum som ainda. Clique em "Adicionar som" e escolha um áudio ou vídeo do PC.'
+    ? 'Nenhum som ainda. Use "Gerar" para criar um, ou "Adicionar som" para escolher um áudio ou vídeo do PC.'
     : C.ch
       ? 'Clique num som para tocar para todo mundo na call.'
       : 'Entre em um canal de voz para tocar os sons para a galera.';
@@ -4468,6 +4469,87 @@ $('#sndFile').onchange = async (e) => {
     const result = await openTrim(buf, f.name.replace(/\.[^.]+$/, ''));
     if (result) await saveSound(buf, result);
   }
+};
+
+// ----- gerar som: síntese do RPGzitos Studio (estudio/som.js), feita no aparelho, sem arquivo nem serviço -----
+// cada item da lista vira um pedido ao gerador; a semente muda a cada "Outra versão"
+const SG = { list: null, pick: null, buf: null, src: null };
+const noAccent = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+async function sndGenItems() {
+  const items = Object.keys(SONS)
+    .filter((id) => id !== 'criatura')
+    .map((id) => ({ som: id, name: SONS[id][0], group: somRepete(id) ? 'Ambientes' : 'Efeitos' }))
+    .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name, 'pt-BR'));
+  // a voz de cada criatura sai do tamanho e do elemento dela
+  const books = await Promise.all(['rpg-op.json', 'rpg-op-homebrew.json'].map((f) => rpgApi.loadData(f).catch(() => null)));
+  if (books.some((b) => !b)) toast('Não consegui ler a lista de criaturas');
+  const beasts = books.flatMap((b) => b?.ameacas || []).filter((m) => m.tipo !== 'Pessoa');
+  for (const m of beasts.sort((a, b) => a.n.localeCompare(b.n, 'pt-BR'))) items.push({ som: 'criatura', name: m.n, group: 'Vozes de criaturas', tam: m.tam, elemento: m.el });
+  return items;
+}
+function stopSndGen() {
+  try {
+    SG.src?.stop();
+  } catch {}
+  SG.src = null;
+}
+function runSndGen(item) {
+  stopSndGen();
+  const a = efeito(item.som, { s: randId(), tam: item.tam, elemento: item.elemento });
+  const { ctx, out } = sndOut();
+  SG.buf = ctx.createBuffer(2, a.e.length, a.taxa);
+  SG.buf.copyToChannel(a.e, 0);
+  SG.buf.copyToChannel(a.d, 1);
+  SG.pick = item;
+  SG.src = ctx.createBufferSource();
+  SG.src.buffer = SG.buf;
+  SG.src.connect(out);
+  SG.src.start();
+  $('#sndGenAgain').disabled = $('#sndGenUse').disabled = false;
+  for (const b of $('#sndGenList').querySelectorAll('.snd')) b.classList.toggle('on', b.item === item);
+}
+function renderSndGen() {
+  const q = noAccent($('#sndGenFind').value.trim());
+  const nodes = [];
+  let group = '';
+  for (const it of SG.list || []) {
+    if (q && !noAccent(it.name).includes(q)) continue;
+    if (it.group !== group) nodes.push(el('h3', '', (group = it.group)));
+    const b = el('button', 'snd' + (it === SG.pick ? ' on' : ''));
+    b.type = 'button';
+    b.item = it;
+    b.title = it.name;
+    b.append(el('span', 'snd-name', it.name));
+    b.onclick = () => runSndGen(it);
+    nodes.push(b);
+  }
+  $('#sndGenList').replaceChildren(...(nodes.length ? nodes : [el('p', 'muted', 'Nada com esse nome.')]));
+}
+function closeSndGen() {
+  stopSndGen();
+  return closeDialog($('#sndGenDlg'));
+}
+$('#sndGenOpen').onclick = async () => {
+  SG.list ||= await sndGenItems();
+  SG.pick = SG.buf = null;
+  $('#sndGenFind').value = '';
+  $('#sndGenAgain').disabled = $('#sndGenUse').disabled = true;
+  renderSndGen();
+  openDialog($('#sndGenDlg'));
+};
+$('#sndGenFind').oninput = renderSndGen;
+$('#sndGenAgain').onclick = () => runSndGen(SG.pick);
+$('#sndGenCancel').onclick = closeSndGen;
+$('#sndGenDlg').addEventListener('cancel', (e) => {
+  e.preventDefault();
+  closeSndGen();
+});
+// daqui em diante é igual a um arquivo do PC: recorte, nome e salvar
+$('#sndGenUse').onclick = async () => {
+  const { buf, pick } = SG;
+  await closeSndGen();
+  const result = await openTrim(buf, pick.name);
+  if (result) await saveSound(buf, result);
 };
 
 const T = { buf: null, a: 0, b: 0, drag: null, src: null, raf: 0, resolve: null };

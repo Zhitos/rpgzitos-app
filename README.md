@@ -55,6 +55,12 @@ verde **Reiniciar** na barra de cima. Se ninguém clicar, a atualização é ins
 - **Cutucar**: botão direito na pessoa → Cutucar. Aparece na frente dela com som, mesmo com o app minimizado.
 - **Mover gente**: arraste alguém da lista para outro canal de voz, ou botão direito → Trazer para o meu canal.
 
+## Gerar sons
+
+Na aba **Sons**, o botão **Gerar** cria efeitos e ambientes (chuva, porta rangendo, trovão…) e a voz de cada criatura do livro
+e do homebrew, que muda com o tamanho e o elemento dela. Clique para ouvir, use **Outra versão** até gostar e salve no soundboard.
+O som é calculado no próprio aparelho (`estudio/som.js`): não usa internet, IA nem serviço pago.
+
 ## Som do PC na stream
 
 O `bin/rpgzitos-sysaudio.exe` (fonte em `native/sysaudio.cpp`, compilado no GitHub Actions) captura o som por programa:
