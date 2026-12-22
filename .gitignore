@@ -15,3 +15,4 @@ renderer/turn.gen.js
 rpgzitos-bot/
 sfu.json
 renderer/rpg-op/fonts/
+__pycache__/
