@@ -13,7 +13,7 @@ HB_P = os.path.join(ROOT, 'rpg-op-homebrew.json')
 def n(s): return re.sub(r'[^a-z0-9 ]', '', ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn')).strip()
 ALIAS = {'carnical preto da morte', 'mascara do desespero', 'anarquico descontrolado', 'succuri', 'lider do culto'}
 FONTES = {'comunidade': 'Comunidade', 'culto_da_criacao': 'Culto da Criação', 'toca_dos_monstros': 'Toca dos Monstros', 'marcas_fragmentadas': 'Marcas Fragmentadas', 'ordem_paranormal': 'Ordem Paranormal (extra)'}
-ELS = {'sangue', 'morte', 'conhecimento', 'energia', 'medo'}
+ELS = {'sangue', 'morte', 'conhecimento', 'energia', 'medo', 'transmissao', 'intencao', 'assombracao', 'contemplacao'}
 TAM = {'minusculo': 'Minúsculo', 'pequeno': 'Pequeno', 'medio': 'Médio', 'grande': 'Grande', 'enorme': 'Enorme', 'colossal': 'Colossal'}
 DMG = {'balistico': 'Balístico', 'corte': 'Corte', 'impacto': 'Impacto', 'perfuracao': 'Perfuração', 'fogo': 'Fogo', 'eletricidade': 'Eletricidade', 'frio': 'Frio', 'quimico': 'Químico', 'mental': 'Mental', 'sangue': 'Sangue', 'morte': 'Morte', 'conhecimento': 'Conhecimento', 'energia': 'Energia', 'medo': 'Medo'}
 def text(s):

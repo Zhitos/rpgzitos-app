@@ -272,6 +272,17 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Tirar a ficha do mapa**: o dono da ficha e o Mestre têm o botão **Tirar do mapa** no painel de ações (e o Mestre também na aba Mestre); dá para pôr de novo depois.
 - **Minhas criações (Mestre)**: o Mestre vê aqui tudo o que a mesa criou (rituais, poderes, habilidades e **elementos**), inclusive o que um jogador propôs e ele aprovou, e pode **editar ou apagar a qualquer hora**. Rituais e elementos têm o botão **Adicionar imagem** direto no cartão. O Mestre também cria elementos do zero (nome, cor, imagem e **banner das ameaças**: a faixa de fundo do cartão das ameaças desse elemento; sem banner, o cartão usa o fundo neutro com a cor do elemento). Elementos têm os botões **Adicionar imagem** e **Adicionar banner** direto no cartão. O Grimório filtra habilidades e trilhas por **classe** e os poderes por **sem paranormais / só paranormais**.
 - **Símbolo nos rituais criados**: envie uma imagem ao propor um ritual no Grimório; aparece na ficha, ao conjurar e no registro.
+- **Elementos de fábrica**: além dos cinco do livro, toda campanha já traz as quatro uniões (Transmissão, Intenção, Assombração
+  e Contemplação) para rituais, poderes, ameaças, filtros e gerador de missões. Se a mesa criar um elemento com o mesmo nome, vale o
+  da mesa. (`UNIOES` em `renderer/rpg/op/rules.js`)
+- **Tema de elemento**: em **Editar campanha**, o Mestre escolhe um dos nove (Sangue, Morte, Conhecimento, Energia, Medo,
+  Transmissão, Intenção, Assombração, Contemplação) ou o visual padrão. Mudam o fundo, o papel, a cor, o símbolo e a letra dos
+  títulos, na hora, para todos da mesa. O tema vai junto no backup. (`renderer/temas.css`, `renderer/rpg/op/temas.js`;
+  fundos e símbolos: `tools/temas_elementos.py`)
+- **Sigilos e estilos de texto**: nas pistas, notas, anotações dos jogadores e textos do Diário, selecione um trecho e toque em
+  **Sigilos** (A a Z e `. , ? ! : ;`), **Estrangeiro** (A a Z e 0 a 9) ou num estilo de elemento. O texto fica guardado como foi
+  digitado, entre marcas como `[sigilo]…[/sigilo]`, e continua editável; o segundo toque tira a marca. O Mestre lê a tradução
+  passando o mouse. As fontes são geradas por `tools/alfabetos.py`. (`renderer/rpg/marcas.js`)
 - **Visual próprio**: ao entrar numa campanha de Ordem Paranormal a mesa troca para o estilo do pacote (papel, tinta,
   vermelho-sangue, fontes Special Elite / Permanent Marker / Tenor Sans / Oswald / Crimson Pro, cores dos cinco
   elementos). O cartão da campanha no lobby e a janela de nova campanha também mostram esse estilo.
@@ -284,7 +295,7 @@ Os livros têm direitos reservados ("proibida a reprodução"): use só entre a 
 considere deixá-lo **privado** depois de publicar a versão (o app só precisa de repositório público para checar
 atualizações).
 
-Testes: `npm run test:op`.
+Testes: `npm run test:op` e `npm run test:temas`.
 
 ### Acrescentar outro sistema de RPG
 

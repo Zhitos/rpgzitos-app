@@ -1,4 +1,6 @@
 // Abas Ficha, Livro e Mestre da mesa de RPG, mais as janelas de escolha (habilidades, equipamentos, monstros).
+import { linhas, installMarcas } from './marcas.js';
+
 export function installPanels(T) {
   const { h, R, api, S, ic, btn, me, fill, add } = T;
   const norm = R.norm;
@@ -7,7 +9,8 @@ export function installPanels(T) {
   function prose(text) {
     const box = h('div', 'rt-prose');
     let table = null;
-    for (const line of String(text || '').split('\n')) {
+    for (const parts of linhas(text)) {
+      const line = parts.map((p) => p.s).join('');
       if (/^\|.*\|$/.test(line)) {
         const cells = line.slice(1, -1).split('|').map((s) => s.trim());
         if (!table) box.append((table = h('table')));
@@ -15,11 +18,12 @@ export function installPanels(T) {
         continue;
       }
       table = null;
-      if (line.trim()) box.append(h('p', null, line));
+      if (line.trim()) box.append(h('p', null, T.rico(parts)));
     }
     return box;
   }
   T.prose = prose;
+  installMarcas(T);
 
   // ------------------------------------------------------------ janela por cima da mesa
   function modal(title, content, { wide } = {}) {

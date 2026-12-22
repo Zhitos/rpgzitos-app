@@ -10,6 +10,16 @@ const FONTS = [
   ['tenor-sans', [400]],
   ['oswald', [700]],
   ['crimson-pro', [400, 700]],
+  // letra dos títulos de cada tema de elemento (temas.css), todas com licença OFL
+  ['playfair-display', [900]],
+  ['im-fell-english-sc', [400]],
+  ['fondamento', [400]],
+  ['michroma', [400]],
+  ['cormorant-sc', [700]],
+  ['vt323', [400]],
+  ['caveat-brush', [400]],
+  ['metamorphous', [400]],
+  ['almendra', [700]],
 ];
 const items = [...FONTS.flatMap(([n, ws]) => ws.map((w) => `${n}-latin-${w}-normal.woff2`)), 'crimson-pro-latin-400-italic.woff2'];
 mkdirSync(OUT, { recursive: true });

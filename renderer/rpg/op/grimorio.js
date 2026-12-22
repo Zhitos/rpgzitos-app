@@ -254,7 +254,7 @@ export function installGrimorio(T, hooks, V, U) {
       const n = v.n.trim().slice(0, 20);
       const id = O.elemId(n);
       if (n.length < 2 || !id) return api.toast('Dê um nome ao elemento');
-      if (O.ELEM[id] && !(rec && O.elemId(rec.d.n) === id)) return api.toast('Já existe um elemento com esse nome');
+      if (O.ELEM[id] && O.ELEM[id] !== O.UNIOES[id] && !(rec && O.elemId(rec.d.n) === id)) return api.toast('Já existe um elemento com esse nome');
       const d = { n, c: /^#[0-9a-f]{6}$/i.test(v.c) ? v.c : EL_COLORS[0] };
       if (v.sym) { d.sym = v.sym; d.symu = v.symu || rec?.uid || me.id; }
       if (v.ban) { d.ban = v.ban; d.banu = v.banu || rec?.uid || me.id; }

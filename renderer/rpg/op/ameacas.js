@@ -3,7 +3,7 @@
 // São registros "rpgh" do tipo "ameaca", sempre aprovados: só o Mestre (e os co-mestres) escreve registros aprovados.
 import * as O from './rules.js';
 
-const DMG_TYPES = ['Balístico', 'Corte', 'Impacto', 'Perfuração', 'Fogo', 'Eletricidade', 'Frio', 'Químico', 'Mental', 'Sangue', 'Morte', 'Conhecimento', 'Energia'];
+const DMG_TYPES = ['Balístico', 'Corte', 'Impacto', 'Perfuração', 'Fogo', 'Eletricidade', 'Frio', 'Químico', 'Mental', 'Sangue', 'Morte', 'Conhecimento', 'Energia', ...Object.values(O.UNIOES).map((e) => e.n)];
 const TAMS = ['Minúsculo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Colossal'];
 const cut = (v, n) => String(v ?? '').slice(0, n);
 const pair = (a, d = [1, 0]) => [O.clamp(O.int(a?.[0], d[0]), 0, 12), O.clamp(O.int(a?.[1], d[1]), -30, 99)];

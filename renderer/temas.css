@@ -1,0 +1,146 @@
+/* Temas de elemento das campanhas de Ordem Paranormal (data-el na mesa, na janela e no cartão da campanha) e os
+   alfabetos de sigilos. O tema troca as variáveis que o visual do pacote (style.css) já usa; as regras do jogo e as
+   cores com significado (falha, PV, perigo) não mudam. Ids e textos em rpg/op/temas.js; marcas de texto em rpg/marcas.js.
+   Fundos e símbolos: tools/temas_elementos.py. Fontes dos sigilos: tools/alfabetos.py. */
+
+@font-face { font-family: 'Sigilos'; src: url(rpg-op/alfabetos/conhecimento.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Estrangeiro'; src: url(rpg-op/alfabetos/estrangeiro.woff2) format('woff2'); font-display: block; }
+/* size-adjust: iguala a altura das letras, para o tema não empurrar a tela */
+@font-face { font-family: 'T Sangue'; src: url(rpg-op/fonts/playfair-display-latin-900-normal.woff2) format('woff2'); font-display: swap; size-adjust: 88%; }
+@font-face { font-family: 'T Morte'; src: url(rpg-op/fonts/im-fell-english-sc-latin-400-normal.woff2) format('woff2'); font-display: swap; size-adjust: 106%; }
+@font-face { font-family: 'T Conhecimento'; src: url(rpg-op/fonts/fondamento-latin-400-normal.woff2) format('woff2'); font-display: swap; size-adjust: 108%; }
+@font-face { font-family: 'T Energia'; src: url(rpg-op/fonts/michroma-latin-400-normal.woff2) format('woff2'); font-display: swap; size-adjust: 82%; }
+@font-face { font-family: 'T Medo'; src: url(rpg-op/fonts/cormorant-sc-latin-700-normal.woff2) format('woff2'); font-display: swap; size-adjust: 108%; }
+@font-face { font-family: 'T Transmissao'; src: url(rpg-op/fonts/vt323-latin-400-normal.woff2) format('woff2'); font-display: swap; size-adjust: 124%; }
+@font-face { font-family: 'T Intencao'; src: url(rpg-op/fonts/caveat-brush-latin-400-normal.woff2) format('woff2'); font-display: swap; size-adjust: 112%; }
+@font-face { font-family: 'T Assombracao'; src: url(rpg-op/fonts/metamorphous-latin-400-normal.woff2) format('woff2'); font-display: swap; size-adjust: 90%; }
+@font-face { font-family: 'T Contemplacao'; src: url(rpg-op/fonts/almendra-latin-700-normal.woff2) format('woff2'); font-display: swap; size-adjust: 110%; }
+
+/* ---------------------------------------------------------------- cores de cada elemento
+   el: cor principal (texto branco por cima e texto sobre o papel); esc: a mesma, escura; pap: papel; luz: símbolo sobre o fundo escuro */
+[data-el="sangue"] { --el: #b5121b; --esc: #6e0a0f; --pap: #ecddd2; --luz: #ff3b40; --f-el: 'T Sangue', 'Times New Roman', serif; --simb: url(rpg-op/temas/sangue.webp); --fundo-img: url(rpg-op/tex/sangue_bg.jpg); }
+[data-el="morte"] { --el: #35332f; --esc: #161514; --pap: #d9d7d0; --luz: #d8d5cc; --f-el: 'T Morte', Georgia, serif; --simb: url(rpg-op/temas/morte.webp); --fundo-img: url(rpg-op/temas/morte-fundo.jpg); }
+[data-el="conhecimento"] { --el: #865a00; --esc: #573900; --pap: #f1e3bf; --luz: #ffc744; --f-el: 'T Conhecimento', 'Palatino Linotype', serif; --simb: url(rpg-op/temas/conhecimento.webp); --fundo-img: url(rpg-op/temas/conhecimento-fundo.jpg); }
+[data-el="energia"] { --el: #7a1fb0; --esc: #4b0f72; --pap: #e8dff0; --luz: #c77dff; --f-el: 'T Energia', 'Segoe UI', sans-serif; --simb: url(rpg-op/temas/energia.webp); --fundo-img: url(rpg-op/temas/energia-fundo.jpg); }
+[data-el="medo"] { --el: #4b4664; --esc: #262239; --pap: #ebebee; --luz: #f3f1ff; --f-el: 'T Medo', Georgia, serif; --simb: url(rpg-op/temas/medo.webp); --fundo-img: url(rpg-op/temas/medo-fundo.jpg); }
+[data-el="transmissao"] { --el: #12680b; --esc: #0a4206; --pap: #dee8d3; --luz: #4dff6a; --f-el: 'T Transmissao', Consolas, monospace; --simb: url(rpg-op/temas/transmissao.webp); --fundo-img: url(rpg-op/temas/transmissao-fundo.jpg); }
+[data-el="intencao"] { --el: #b03408; --esc: #701f05; --pap: #f3e0cf; --luz: #ff6a33; --f-el: 'T Intencao', 'Segoe Print', cursive; --simb: url(rpg-op/temas/intencao.webp); --fundo-img: url(rpg-op/temas/intencao-fundo.jpg); }
+[data-el="assombracao"] { --el: #08648c; --esc: #063f59; --pap: #dce8ed; --luz: #5fd4ff; --f-el: 'T Assombracao', Georgia, serif; --simb: url(rpg-op/temas/assombracao.svg); --fundo-img: url(rpg-op/temas/assombracao-fundo.jpg); }
+[data-el="contemplacao"] { --el: #7a3024; --esc: #4a1a12; --pap: #e4d4c6; --luz: #d9765f; --f-el: 'T Contemplacao', Georgia, serif; --simb: url(rpg-op/temas/contemplacao.svg); --fundo-img: url(rpg-op/temas/contemplacao-fundo.jpg); }
+
+.rt[data-el], .rt-ov[data-el], .rt-cpcard[data-el] {
+  --sangue: var(--el); --sangue-esc: var(--esc); --papel: var(--pap); --f-mao: var(--f-el);
+  --fundo: color-mix(in srgb, var(--esc) 25%, #000); --tinta2: color-mix(in srgb, var(--esc) 45%, #3a302b);
+  --panel: var(--pap); --panel-2: color-mix(in srgb, var(--pap) 93%, var(--esc)); --panel-3: color-mix(in srgb, var(--pap) 84%, var(--esc)); --line: color-mix(in srgb, var(--pap) 70%, var(--esc));
+  --muted: var(--tinta2); --input: color-mix(in srgb, var(--pap) 45%, #fff); --code: var(--panel-2);
+  --accent: var(--el); --accent-2: var(--esc); --accent-soft: color-mix(in srgb, var(--el) 12%, transparent);
+  --op-blood: var(--el); --op-blood-2: var(--esc); --op-paper: var(--pap); --op-paper-2: var(--panel-2); --op-line: var(--line); --op-gold: var(--esc);
+}
+
+/* style.css redefine as op-* em cada tela: com tema, elas seguem o elemento */
+.rt[data-sys="op"][data-el] :is(.op-ficha, .op-wiz, .op-livro, .op-mestre, .op-entry, .op-level), .rt-ov[data-sys="op"][data-el] :is(.op-wiz, .op-entry) {
+  --op-blood: var(--el); --op-blood-2: var(--esc); --op-paper: var(--pap); --op-paper-2: var(--panel-2); --op-line: var(--line); --op-gold: var(--esc);
+}
+
+/* ---------------------------------------------------------------- mesa: fundo, faixa de cima e símbolo */
+.rt[data-sys="op"][data-el] { background: var(--fundo) var(--fundo-img) center / cover no-repeat; }
+.rt[data-sys="op"][data-el]::before { background: linear-gradient(180deg, #000a 0, #0003 22%, #0003 70%, #0008 100%); }
+.rt[data-sys="op"][data-el]:is([data-tab="ficha"], [data-tab="diario"])::before { background: linear-gradient(#0009, #0009); }
+.rt[data-sys="op"][data-el]::after { content: ''; position: absolute; right: 2vw; bottom: 2vh; width: min(44vw, 440px); aspect-ratio: 1; z-index: 0; pointer-events: none; opacity: .3; background: var(--luz); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; }
+.rt[data-sys="op"][data-el] .rt-tabs { border-color: color-mix(in srgb, var(--el) 45%, #0000); }
+.rt[data-sys="op"][data-el] .rt-tab.on { box-shadow: 0 3px 0 var(--luz); }
+.rt[data-sys="op"][data-el][data-tab="ficha"] .op-tab.on { border-color: var(--luz); }
+.rt[data-sys="op"][data-el] .rt-cpchip::before { content: ''; flex: none; width: 20px; height: 20px; background: var(--luz); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; }
+.rt[data-sys="op"][data-el] .rt-cpchip > .lucide { display: none; }
+.rt[data-sys="op"][data-el] .rt-pick-i.on, .rt[data-sys="op"][data-el] .rt-pick-i:hover, .rt[data-sys="op"][data-el] .op-power { background: color-mix(in srgb, var(--el) 12%, transparent); }
+.rt[data-sys="op"][data-el] .op-stamp { box-shadow: inset 0 0 0 4px var(--papel), inset 0 0 0 5px color-mix(in srgb, var(--el) 50%, transparent); }
+.rt[data-el] .op-clue.lock { background-color: color-mix(in srgb, var(--esc) 40%, #221d1a); background-image: var(--fundo-img); }
+.rt[data-el] .op-bd.on, .rt[data-el] .rt-quick .rt-chip.on { background: var(--el); border-color: var(--luz); color: #fff; }
+.rt[data-el] :is(.op-board, .op-world:not(.bgd)) { border-color: color-mix(in srgb, var(--esc) 45%, #120c09); background: radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--el) 40%, #6a5a50) 0 1.5px, transparent 2.5px) 0 0 / 17px 17px, radial-gradient(circle at 70% 80%, #0006 0 1.5px, transparent 2.5px) 0 0 / 23px 23px, radial-gradient(ellipse at center, color-mix(in srgb, var(--esc) 42%, #54433a), color-mix(in srgb, var(--esc) 38%, #231a16)); }
+
+/* o que é aviso continua vermelho em qualquer tema: a cor do elemento não pode parecer acerto nem esconder a falha */
+.rt[data-el] :is(.op-stat, .op-points, .op-lim).bad b, .rt[data-el] .op-lim.bad, .rt[data-el] .op-cond, .rt[data-el] .op-adv-b.dis:not(.on) :is(i, small) { color: #b5121b; }
+.rt[data-sys="op"][data-el] :is(.op-stat, .op-lim, .op-cast-bar).bad, .rt[data-el] .op-cast-bad { border-color: #b5121b; }
+.rt[data-el] .op-cast-bad { background: #b5121b14; color: #6e0a0f; }
+.rt[data-el] .op-adv-b.dis.on { background: #6e0a0f; border-color: #6e0a0f; }
+.rt[data-sys="op"][data-el] .rt-tag.bad, .rt[data-sys="op"][data-el] .rt-init-act .rt-btn.danger { background: #b5121b; }
+.rt[data-el] .op-stampbox.bad { --st: #b5121b; }
+
+/* ---------------------------------------------------------------- títulos: o jeito de escrever de cada elemento */
+[data-el] :is(.rt-sec h3, .rt-modal-h b, .op-ficha h3, .rt-lobby-h h2, .op-inv-title, .op-clue-t, .op-dk-name b, .op-nr-h b), .op-tema[data-el] b, .rt-cpcard[data-el] .rt-cpcard-h b, [data-el] .op-prev b { font-family: var(--f-el); }
+.rt[data-sys="op"][data-el] .rt-sec h3 { border-bottom: 0; padding-bottom: 8px; background: linear-gradient(90deg, var(--el), color-mix(in srgb, var(--el) 15%, transparent)) left bottom / 100% 2px no-repeat; }
+[data-el="sangue"] { --t-sombra: none; }
+[data-el="morte"] { --t-sombra: 1px 0 1px #0006, 4px 1px 3px #0004, 9px 2px 6px #0003; }
+[data-el="conhecimento"] { --t-sombra: 0 1px 0 #fff8; }
+[data-el="energia"] { --t-sombra: 1.5px 0 0 #ff2a9a90, -1.5px 0 0 #14cfe090; }
+[data-el="medo"] { --t-sombra: 0 0 7px #4b466480; }
+[data-el="transmissao"] { --t-sombra: 0 0 6px #2bbf3a70; }
+[data-el="intencao"] { --t-sombra: 1px 1px 0 #d8421a55; }
+[data-el="assombracao"] { --t-sombra: 5px -3px 1px #0a86b84d, 10px -6px 2px #0a86b826; }
+[data-el="contemplacao"] { --t-sombra: 0 2px 1px #7a302466, 0 5px 2px #7a302433; }
+[data-el] :is(.rt-sec h3, .rt-modal-h b, .rt-lobby-h h2, .op-inv-title, .op-clue-t), .op-tema[data-el] b { text-shadow: var(--t-sombra); }
+[data-el="sangue"] :is(.rt-sec h3, .rt-modal-h b, .rt-lobby-h h2, .op-inv-title.ro), .op-tema[data-el="sangue"] b { text-transform: uppercase; letter-spacing: .02em; }
+[data-el="medo"] :is(.rt-sec h3, .rt-modal-h b, .rt-lobby-h h2, .op-inv-title.ro), .op-tema[data-el="medo"] b { letter-spacing: .09em; }
+[data-el="transmissao"] :is(.rt-sec h3, .rt-modal-h b, .rt-lobby-h h2, .op-inv-title.ro), .op-tema[data-el="transmissao"] b { text-transform: uppercase; letter-spacing: .04em; }
+/* títulos direto sobre o fundo escuro (Diário) */
+.rt[data-el] .rt-diario > .rt-lobby-h h2 { color: var(--luz) !important; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
+/* símbolo no cabeçalho da investigação */
+.rt[data-el] .op-inv-h { position: relative; isolation: isolate; }
+.rt[data-el] .op-inv-h::before { content: ''; position: absolute; z-index: -1; right: 250px; top: 6px; bottom: 6px; width: 150px; opacity: .16; background: var(--el); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; pointer-events: none; }
+@media (max-width: 640px) { .rt[data-el] .op-inv-h::before { right: 8px; } .rt[data-sys="op"][data-el]::after { width: 70vw; opacity: .22; } }
+
+/* ---------------------------------------------------------------- escolha do tema e cartão da campanha */
+.op-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.op-tema { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; min-height: 92px; padding: 8px 10px; text-align: left; color: #fff; border: 2px solid #0008; border-radius: 3px; background: #1a0405 var(--fundo-img) center / cover; cursor: pointer; }
+.op-tema:not([data-el]) { --fundo-img: url(rpg-op/tex/outrolado.jpg); --el: #b5121b; --luz: #fff; }
+.op-tema::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#0002 20%, #000d); }
+.op-tema[data-el]::after { content: ''; position: absolute; right: 8px; top: 7px; width: 44px; height: 44px; z-index: -1; background: var(--luz); -webkit-mask: var(--simb) right top / contain no-repeat; mask: var(--simb) right top / contain no-repeat; }
+.op-tema b { font: 400 18px/1.15 'Permanent Marker', cursive; color: #fff; }
+.op-tema small { font: 400 11px/1.3 'Tenor Sans', sans-serif; color: #ffffffd9; min-height: 14px; }
+.op-tema:hover:not(:disabled) { border-color: var(--luz, #fff); }
+.op-tema.on { border-color: #fff; box-shadow: 0 0 0 3px var(--el, #b5121b); }
+.op-tema:focus-visible { outline: 3px solid var(--luz, #fff); outline-offset: 2px; }
+.op-tema:disabled { opacity: .6; cursor: default; }
+[data-el] .op-prev { flex: none; position: relative; isolation: isolate; overflow: hidden; background: #000 var(--fundo-img) center / cover; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+[data-el] .op-prev small { color: #fffc; }
+[data-el] .op-prev::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #000b, #0003); }
+[data-el] .op-prev::after { content: ''; position: absolute; right: 16px; top: 10px; bottom: 10px; width: 100px; z-index: -1; background: var(--luz); -webkit-mask: var(--simb) right / contain no-repeat; mask: var(--simb) right / contain no-repeat; }
+.rt-cpcard[data-el] { position: relative; isolation: isolate; border-top: 5px solid var(--el); }
+.rt-cpcard[data-el]::after { content: ''; position: absolute; right: 14px; bottom: 14px; width: 110px; height: 110px; z-index: -1; opacity: .17; background: var(--el); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; pointer-events: none; }
+
+/* ---------------------------------------------------------------- marcas no texto */
+.mk-sigilo, .mk-estrangeiro { font-family: 'Sigilos', var(--f-txt, serif); font-size: 1.5em; line-height: 1.15; letter-spacing: .03em; font-style: normal; font-weight: 400; -webkit-user-select: none; user-select: none; }
+.mk-estrangeiro { font-family: 'Estrangeiro', var(--f-txt, serif); }
+.mk-sangue { color: #b5121b; font-family: 'T Sangue', 'Times New Roman', serif; text-transform: uppercase; }
+.mk-morte { color: #45433f; font-family: 'Special Elite', 'Courier New', monospace; font-style: italic; text-shadow: 1px 0 1px #0007, 5px 1px 3px #0005, 11px 2px 6px #0003; letter-spacing: .03em; }
+.mk-conhecimento { color: #865a00; font-family: 'T Conhecimento', 'Palatino Linotype', serif; }
+.mk-energia { color: #7a1fb0; font-family: 'T Energia', sans-serif; text-shadow: 1.5px 0 0 #ff2a9a90, -1.5px 0 0 #14cfe090; animation: mk-falha 4.5s steps(1) infinite; }
+.mk-medo { position: relative; padding: 0 .25em; color: #0000; background: linear-gradient(176deg, #0000 12%, #17151d 17% 80%, #0000 86%), linear-gradient(183deg, #0000 26%, #17151d 30% 92%, #0000 95%); border-radius: 3px 9px 2px 7px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: color .25s, background-size .25s; background-size: 100% 100%, 97% 100%; background-repeat: no-repeat; }
+.mk-medo:hover, .mk-medo:active { color: #17151d; background-size: 0 100%, 0 100%; }
+.mk-transmissao { color: #12680b; font-family: 'T Transmissao', Consolas, monospace; text-shadow: 0 0 5px #2bbf3a80; }
+.mk-intencao { color: #b03408; font-family: 'T Intencao', cursive; }
+.mk-assombracao { color: #052a3c; font-weight: 700; text-shadow: 0 0 5px #19b4ea, 0 0 10px #19b4eab0, 7px -4px 2px #0a86b84d; }
+.mk-contemplacao { color: #7a3024; font-weight: 700; }
+/* um trecho em sigilos dentro de um elemento fica com a cor do elemento e a letra do alfabeto */
+.mk.mk-sigilo { font-family: 'Sigilos', var(--f-txt, serif); text-transform: none; }
+.mk.mk-estrangeiro { font-family: 'Estrangeiro', var(--f-txt, serif); text-transform: none; }
+.mk-w { position: relative; display: inline-block; }
+.mk-gota { position: absolute; top: 62%; width: 2.5px; height: .55em; border-radius: 0 0 3px 3px; background: linear-gradient(#7a302400, #7a3024 45%); transform-origin: top; animation: mk-pinga 5s ease-in infinite; }
+@keyframes mk-pinga { 0% { transform: scaleY(.3); opacity: 1; } 75% { transform: scaleY(1.25); opacity: 1; } 100% { transform: translateY(.5em) scaleY(.5); opacity: 0; } }
+@keyframes mk-falha { 0%, 100% { text-shadow: 1.5px 0 0 #ff2a9a90, -1.5px 0 0 #14cfe090; } 92% { text-shadow: -4px 1px 0 #ff2a9ab0, 3px -1px 0 #14cfe0b0; } 95% { text-shadow: 3px 0 0 #3fd06ab0, -3px 0 0 #ff2a9ab0; } }
+body.no-anim .mk-gota, body.no-anim .mk-energia { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mk-gota, .mk-energia { animation: none; } }
+/* cartão trancado (só o Mestre lê): o papel é escuro, então a tinta clareia */
+.op-clue.lock .mk { color: #f6dd95; } .op-clue.lock .mk-medo:not(:hover) { color: #0000; }
+
+/* caixa de texto com os botões */
+.mk-caixa { display: flex; flex-direction: column; gap: 6px; }
+.mk-barra { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mk-b .mk { font-size: 18px; line-height: 1; margin-right: 2px; }
+.rt .mk-sel { width: auto; min-width: 0; font-size: 13px; padding: 4px 6px; }
+.mk-previa { padding: 8px 10px; border: 1px dashed var(--line); background: #fff6; text-transform: none; letter-spacing: 0; }
+.mk-previa[hidden] { display: none; }
+.mk-previa > small { display: block; margin-bottom: 2px; font: 400 10.5px var(--f-lbl, sans-serif); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.mk-tab-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; margin-top: 8px; }
+.mk-tab-g span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; background: #fff6; border: 1px solid var(--line); }
+.mk-tab-g .mk { font-size: 34px; line-height: 1; } .mk-tab-g small { font: 400 13px var(--f-lbl, sans-serif); }
