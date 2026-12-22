@@ -51,7 +51,7 @@ export function painelMusicas({ motor, andamento, escolha, campo, ritmos, recarr
     } catch (e) { avisar(e?.message || 'O treino parou com um erro. Tente de novo.'); }
     ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
   }
-  return h('div', {},
+  return h('div', { class: 'passos' },
     h('section', {}, h('h2', {}, 'Músicas'), h('p', {}, 'Escolha arquivos que você já tem no aparelho e diga de qual elemento é cada um. Se estiverem em pastas como “Sangue” e “Morte”, o Studio marca sozinho.'),
       escolha('uEl', 'Elemento das próximas músicas', [...NOMES], el, (v) => (el = v)), escolha('uCtx', 'Contexto das próximas músicas', CONTEXTOS, contexto, (v) => (contexto = v)),
       h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar músicas'), h('button', { type: 'button', onclick: () => pasta.click() }, 'Adicionar pasta'), arq, pasta), est, conta, lista),

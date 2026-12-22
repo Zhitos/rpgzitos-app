@@ -2,6 +2,7 @@
 import { h, avisar, baixar, limpo } from './tela.js';
 import { medir } from './medir.js';
 import { wav } from './som.js';
+import { cor } from './visual.js';
 import { ELEMENTOS } from './lexico.js';
 import { pedidoTema, tomIngles } from './pedido-musica.js';
 
@@ -59,9 +60,9 @@ export function secaoTemas({ motor, andamento, escolha }) {
       h('div', { class: 'linha' }, C.botaoSom(ch, 'musica', 'Ouvir o trecho', () => ['musica', { som: cortar(a.s, a.de, a.dura) }]), h('button', { type: 'button', class: 'primary', onclick: () => { if (!dono.checked) { dono.focus(); return avisar(AVISO_DONO); } usar(new Blob([wav(cortar(a.s, a.de, a.dura))], { type: 'audio/wav' }), a.n); } }, 'Usar este trecho'), h('button', { type: 'button', class: 'texto', onclick: () => { aberto = null; pintar(); } }, 'Cancelar')));
   }
   function pintar() {
-    const t = T[el], nome = NOMES.get(el);
+    const t = T[el], nome = NOMES.get(el); sec.setAttribute('style', cor(el));
     corpo.replaceChildren(
-      escolha('zEl', 'Elemento', [...NOMES].map(([k, n]) => [k, T[k] ? `${n}, com tema` : n]), el, (v) => { if (ocupado) return pintar(); el = v; aberto = null; tirarIdeias(); pintar(); corpo.querySelector(`[value=${v}]`).focus(); }),
+      escolha('zEl', 'Elemento', [...NOMES].map(([k, n]) => [k, n, T[k] && 'com tema']), el, (v) => { if (ocupado) return pintar(); el = v; aberto = null; tirarIdeias(); pintar(); corpo.querySelector(`[value=${v}]`).focus(); }),
       t ? h('div', { class: 'faixa' }, toca('z:' + t.arquivo, `Tema de ${nome}`, () => ({ arquivo: t.arquivo })), h('div', {}, h('b', {}, `Tema de ${nome}`), h('p', {}, `${t.n}. ${t.bpm} batidas por minuto, ${t.tom}.`)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: async () => baixar(`Tema de ${limpo(nome)}.wav`, await lerGuardado(t.arquivo)) }, 'Baixar'), h('button', { type: 'button', class: 'texto', onclick: () => { delete T[el]; mudou(); pintar(); setTimeout(() => { if (!Object.values(T).includes(t)) C.apagarMusica(t.arquivo); }, 10000); const de = el; avisar('Tema tirado.', ['Desfazer', () => { T[de] = t; mudou(); pintar(); }]); } }, 'Tirar')))
         : h('p', {}, `${nome} ainda não tem tema. Sem ele, as trilhas seguem só o som do elemento.`),
       aberto ? trecho() : h('div', { class: 'linha' }, h('button', { type: 'button', disabled: ocupado, onclick: () => arq.click() }, t ? 'Enviar outro trecho' : 'Enviar um trecho'), !motor.demo && h('button', { type: 'button', disabled: ocupado, onclick: criar }, 'Criar três opções com a IA'), ocupado && h('button', { type: 'button', onclick: () => (parar = true) }, 'Parar')),
@@ -69,6 +70,6 @@ export function secaoTemas({ motor, andamento, escolha }) {
       ...ideias.map((x, i) => h('div', { class: 'faixa' }, toca('z:' + x.arquivo, `Opção ${i + 1}`, () => ({ arquivo: x.arquivo })), h('div', {}, h('b', {}, `Opção ${i + 1}`)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: () => usar(x.b, 'Criado no Studio') }, 'Usar esta')))));
     C.pintarBotoes();
   }
-  ouvintes.push(pintar); pintar();
-  return h('section', { id: 'temas' }, h('h2', {}, 'Tema de cada elemento'), h('p', {}, 'O tema é a melodia curta que marca o elemento. Envie o trecho ou crie um: a IA usa esse desenho como base e refaz com outros instrumentos em cada trilha.'), corpo, arq);
+  const sec = h('section', { id: 'temas', class: 'tinge' }, h('h2', {}, 'Tema de cada elemento'), h('p', {}, 'O tema é a melodia curta que marca o elemento. Envie o trecho ou crie um: a IA usa esse desenho como base e refaz com outros instrumentos em cada trilha.'), corpo, arq);
+  ouvintes.push(pintar); pintar(); return sec;
 }

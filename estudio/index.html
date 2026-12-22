@@ -10,21 +10,24 @@
 </head>
 <body>
 <header id="topo"><span class="marca"><!--LOGO--><b>RPGzitos Studio</b></span><nav id="abas" aria-label="Páginas"></nav></header>
-<p id="demo" hidden>Prévia: a IA de arte e de música só roda no PC. Aqui, Criar arte e Treinar IA mostram exemplos, e as músicas saem na versão simples.</p>
+<p id="demo" hidden>Prévia: a IA roda só no PC. Aqui, as artes são exemplos e as músicas saem na versão simples.</p>
 <div id="aba-missao">
+<div id="abre"></div>
 <aside id="lado">
   <form id="ideia">
     <label for="fTexto">Ideia da missão</label>
-    <textarea id="fTexto" rows="7" maxlength="1500" placeholder="Ex.: crianças somem num hospital abandonado em Curitiba, e o Dr. Augusto fazia rituais de sangue no porão"></textarea>
+    <textarea id="fTexto" rows="6" maxlength="1500" placeholder="Ex.: crianças somem num hospital abandonado em Curitiba, e o Dr. Augusto fazia rituais de sangue no porão"></textarea>
     <p class="ajuda">Cite lugar, pessoas e ameaças do RPGzitos pelo nome, e elas entram na missão.</p>
     <div class="par"><div><label for="fSis">Sistema</label><select id="fSis"></select></div><div><label for="fNivel">Nível</label><select id="fNivel"></select></div></div>
     <div class="par"><div><label for="fElem">Elemento</label><select id="fElem"></select></div><div><label for="fCenas">Cenas</label><select id="fCenas"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div></div>
+    <details id="material"><summary>Usar campanha, ideias e imagens suas</summary>
     <label for="fCamp">Campanha como contexto</label>
     <div id="camp"></div><input type="file" id="fCamp" accept=".json,application/json">
     <label for="fBanco">Banco de ideias</label>
     <div id="banco"></div><input type="file" id="fBanco" multiple accept=".txt,.md,.csv,.tsv,.json,text/plain,text/csv,application/json">
     <span class="rotulo" id="rImg">Suas imagens</span>
     <div id="imagens" role="group" aria-labelledby="rImg"></div>
+    </details>
     <button class="primary" type="submit">Criar missão</button>
   </form>
   <section id="salvas" aria-label="Missões guardadas"></section>

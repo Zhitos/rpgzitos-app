@@ -13,8 +13,10 @@ import { $, h, svg, IC, avisar, limpo, baixar } from './tela.js';
 import { abaMusicas, opMusica, comporIA } from './aba-musicas.js';
 import { ligarTemas } from './aba-temas.js';
 import { abaCriar, abaTreinar, motor } from './aba-ia.js';
+import { ligarVisual, cabeca, tingir, criatura, cor } from './visual.js';
 
 const D = JSON.parse(document.getElementById('dados').textContent);
+ligarVisual(D);
 // ------------------------------------------------------------ guardar
 const CH = 'rpgzitos-estudio';
 const ler = () => { try { const l = JSON.parse(localStorage.getItem(CH) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -70,7 +72,7 @@ let nPed = 0, ctx, mestre = {}, tocando = new Map();
 oficina.onmessage = ({ data }) => { const e = espera.get(data.id); espera.delete(data.id); data.err ? e[1](new Error(data.err)) : e[0](data.a); };
 // guarda só os últimos: cada música ocupa uns 13 MB
 const daIA = async (id) => { const a = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await idb('readonly', (s) => s.get(id))).arrayBuffer()); return { e: a.getChannelData(0), d: a.getChannelData(1), taxa: a.sampleRate }; };
-const compor = (tipo, op) => { if (op.som) return Promise.resolve(op.som); if (op.arquivo) return daIA(op.arquivo); const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
+const compor = (tipo, op) => { if (op.som?.e) return Promise.resolve(op.som); if (op.arquivo) return daIA(op.arquivo); const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
 const pedidoTrilha = (t) => ['musica', t.arquivo ? { arquivo: t.arquivo } : opMusica({ humor: t.humor, elemento: M.elemento, s: t.s })];
 const guardarMusica = async (blob) => { const id = 'mus:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await idb('readwrite', (s) => s.put(blob, id)); return id; }, apagarMusica = (id) => idb('readwrite', (s) => s.delete(id)).catch(() => {});
 async function trilhaIA(t, b) {
@@ -120,7 +122,7 @@ const novaSemente = () => Math.floor(Math.random() * 4e9);
 
 function mostrar() {
   urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
-  document.body.style.setProperty('--el', corDe(M.elemento));
+  document.body.style.setProperty('--el', corDe(M.elemento)); $('#aba-missao').classList.add('aberta');
   const nome = (id) => M.pessoas.find((p) => p.id === id)?.n || M.ameacas.find((a) => a.id === id)?.n;
   const info = (t, k) => h('div', {}, h('h3', {}, t), texto('p', '', M, k));
   $('#palco').replaceChildren(
@@ -177,14 +179,15 @@ const tudoZip = comEspera(async (diz, confere) => {
 // ------------------------------------------------------------ formulário
 const opcoes = (sel, l) => $(sel).replaceChildren(...l.map(([v, t]) => h('option', { value: v }, t)));
 const elementos = () => { const v = $('#fElem').value; opcoes('#fElem', [['', 'Pela ideia'], ...ELEMENTOS[$('#fSis').value]]); $('#fElem').value = v; if ($('#fElem').selectedIndex < 0) $('#fElem').value = ''; };
-opcoes('#fSis', SISTEMAS); opcoes('#fNivel', NIVEIS); $('#fNivel').value = 'medio'; elementos(); $('#fSis').onchange = elementos;
+opcoes('#fSis', SISTEMAS.map(([v, t]) => [v, t.replace(' Paranormal', '')])); opcoes('#fNivel', NIVEIS); $('#fNivel').value = 'medio'; elementos(); $('#fSis').onchange = elementos;
 function mostrarCamp() { $('#camp').replaceChildren(...(camp ? [h('span', { title: camp.nome }, `${camp.nome || 'Campanha'} (${camp.herois.length} personagens, ${camp.diario.length} registros)`), h('button', { type: 'button', class: 'texto', onclick: () => { camp = null; mostrarCamp(); } }, 'Tirar')] : [h('button', { type: 'button', onclick: () => $('#fCamp').click() }, 'Escolher arquivo exportado')])); }
 $('#fCamp').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 90 * 1024 * 1024) return avisar('O arquivo é grande demais.'); const r = lerCampanha(await f.text()); if (r.err) return avisar(r.err); camp = r; $('#fSis').value = r.sis; elementos(); mostrarCamp(); };
 function preencher(op) { $('#fTexto').value = op.ideia || ''; $('#fSis').value = op.sis || 'op'; elementos(); $('#fElem').value = op.elemento || ''; $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; camp = op.campanha || null; mostrarCamp(); }
 $('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: $('#fSis').value, elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, campanha: camp }); };
 function vazio() {
-  const ex = [['op', 'Crianças somem num hospital abandonado em Curitiba. O Dr. Augusto Reis fazia rituais de sangue no porão.', 5], ['op', 'Um navio sem tripulação aparece no porto, com o rádio repetindo o nome dos agentes.', 4], ['d2t', 'Lobos cercam uma vila no inverno, e as pegadas levam às ruínas de um castelo.', 4]];
-  $('#palco').replaceChildren(h('div', { class: 'vazio' }, h('h1', {}, 'Escreva a ideia e receba a missão pronta para a mesa'), h('p', {}, `Cenas, personagens, mapas, pistas, música e sons saem das ${D.op.ameacas.length + D.hb.ameacas.length} ameaças, ${D.op.rituais.length} rituais e ${D.d2t.monsters.length} criaturas do RPGzitos. Tudo é feito neste aparelho, sem internet e sem custo.`), h('div', { class: 'exemplos' }, ex.map(([sis, ideia, cenas]) => h('button', { type: 'button', onclick: () => gerar({ sis, ideia, cenas, nivel: 'medio', elemento: '', campanha: null }) }, ideia)))));
+  const ex = [['sangue', 'dama-de-sangue', 'op', 'Crianças somem num hospital abandonado em Curitiba. O Dr. Augusto Reis fazia rituais de sangue no porão.', 5], ['energia', 'telopsia', 'op', 'Um navio sem tripulação aparece no porto, com o rádio repetindo o nome dos agentes.', 4], ['gelo', 'sukkalgir', 'd2t', 'Lobos cercam uma vila no inverno, e as pegadas levam às ruínas de um castelo.', 4]];
+  document.body.style.setProperty('--el', corDe('sangue')); $('#aba-missao').classList.remove('aberta');
+  $('#palco').replaceChildren(h('div', { class: 'vazio' }, h('img', { class: 'criatura', src: criatura('aniquilacao'), alt: '' }), h('h1', {}, 'Escreva a ideia e receba a missão pronta para a mesa'), h('p', {}, `Cenas, personagens, mapas, pistas, música e sons saem das ${D.op.ameacas.length + D.hb.ameacas.length} ameaças, ${D.op.rituais.length} rituais e ${D.d2t.monsters.length} criaturas do RPGzitos. Tudo é feito neste aparelho, sem internet e sem custo.`), h('div', { class: 'exemplos' }, h('h2', {}, 'Ou comece por uma destas'), ex.map(([el, bicho, sis, ideia, cenas]) => h('button', { type: 'button', class: 'tinge', style: cor(el), onclick: () => gerar({ sis, ideia, cenas, nivel: 'medio', elemento: '', campanha: null }) }, h('img', { src: criatura(bicho), alt: '' }), h('span', {}, ideia))))));
 }
 
 // ------------------------------------------------------------ banco de ideias (IndexedDB: cabe muito mais que o localStorage)
@@ -192,7 +195,7 @@ let banco = null;
 const idb = (modo, f, loja = 'b') => new Promise((ok, no) => { const a = indexedDB.open(CH, 2); a.onupgradeneeded = () => { for (const n of ['b', 'i']) if (!a.result.objectStoreNames.contains(n)) a.result.createObjectStore(n, n === 'i' ? { keyPath: 'id' } : undefined); }; a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction(loja, modo), q = f(t.objectStore(loja)); t.oncomplete = () => { a.result.close(); ok(q?.result); }; t.onerror = t.onabort = () => { a.result.close(); no(t.error); }; }; });
 async function trocarBanco(l) { banco = l.length ? indexar(l) : null; mostrarBanco(); try { await idb('readwrite', (s) => s.put(l, 'ideias')); return true; } catch { avisar('As ideias valem só até fechar: este navegador não deixou guardar.'); return false; } }
 const conta = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'ideia' : 'ideias'}`;
-function mostrarBanco() { const n = banco?.ideias.length; $('#banco').replaceChildren(...(n ? [h('span', {}, conta(n)), h('button', { type: 'button', onclick: verBanco }, 'Ver')] : []), h('button', { type: 'button', onclick: () => $('#fBanco').click() }, n ? 'Importar mais' : 'Importar suas ideias')); }
+function mostrarBanco() { arrumarEstante(); const n = banco?.ideias.length; $('#banco').replaceChildren(...(n ? [h('span', {}, conta(n)), h('button', { type: 'button', onclick: verBanco }, 'Ver')] : []), h('button', { type: 'button', onclick: () => $('#fBanco').click() }, n ? 'Importar mais' : 'Importar suas ideias')); }
 $('#fBanco').onchange = async (e) => {
   const fs = [...e.target.files]; e.target.value = '';
   let l = banco?.ideias || [], novas = 0, erro = '';
@@ -223,7 +226,7 @@ mostrarBanco(); idb('readonly', (s) => s.get('ideias')).then((l) => { if (l?.len
 
 // ------------------------------------------------------------ imagens do grupo: NPCs, itens, mapas e cenas
 const guardarImagens = async (l) => { try { await idb('readwrite', (s) => { l.forEach((i) => s.put(i)); }, 'i'); } catch { avisar('As imagens valem só até fechar: não há espaço ou este navegador não deixou guardar.'); } };
-const mostrarImagens = () => $('#imagens').replaceChildren(...CLASSES.map(([c, n]) => h('button', { type: 'button', onclick: () => verImagens(c) }, `${n} (${imagens.filter((i) => i.c === c).length})`)));
+const mostrarImagens = () => { arrumarEstante(); $('#imagens').replaceChildren(...CLASSES.map(([c, n]) => h('button', { type: 'button', onclick: () => verImagens(c) }, `${n} (${imagens.filter((i) => i.c === c).length})`))); };
 async function lerImagem(f, c) {
   const im = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = h('canvas', { width: Math.max(1, Math.round(im.width * k)), height: Math.max(1, Math.round(im.height * k)) }), g = cv.getContext('2d', { willReadFrequently: true });
   g.drawImage(im, 0, 0, cv.width, cv.height); im.close();
@@ -274,6 +277,7 @@ const CTX = {
   guardar: async (c, nome, blob) => { const i = await lerImagem(new File([blob], `${nome}.png`, { type: blob.type }), c); i.n = nome; imagens.push(i); await guardarImagens([i]); mostrarImagens(); },
 };
 ligarTemas(CTX);
+$('#abre').append(cabeca('Criar missão', 'Conte a ideia. O Studio devolve cenas, mapas, personagens, pistas e trilha.')); tingir($('#abre'), 'sangue', 'aniquilacao');
 const feitas = new Set(), MONTA = { criar: (e) => abaCriar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };
 function irAba(id) {
   if (!ABAS.some((a) => a[0] === id)) id = 'missao';
@@ -282,11 +286,22 @@ function irAba(id) {
   scrollTo({ top: 0, behavior: 'instant' });
 }
 $('#abas').append(...ABAS.map(([id, n, d]) => { const i = svg(d); i.classList.add('traco'); return h('button', { type: 'button', 'data-aba': id, onclick: () => { irAba(id); history.replaceState(null, '', id === 'missao' ? '#' : '#' + id); } }, i, h('span', {}, n)); }));
+let urlsE = [];
+const b0 = { elemento: 'conhecimento', sis: 'op', lugar: 'mansao' };
+const VITRINE = { npc: () => pintarRetrato({ arte: 11, g: 'm', oficio: 'padre' }, b0, figura), item: async () => pintarFoto({ im: await figura('rpg-op/rituais/' + D.op.rituais.find((x) => x.img?.[0] && x.el?.includes('conhecimento')).img[0]), alfa: true }, b0, figura, true), mapa: () => pintarMapa({ ...b0, tipo: 'interno', s: 3 }), fundo: () => pintarCena({ ...b0, tipo: 'nave', s: 5, hora: 'noite', local: '', vultos: 0 }, figura) };
+const amostras = {}, amostra = (c) => (amostras[c] ||= Promise.resolve(VITRINE[c]()).then((x) => x.toDataURL('image/jpeg', 0.8)));
+// as quatro prateleiras mostram as últimas imagens do grupo
+function arrumarEstante() {
+  const e = $('#prateleiras'); if (!e) return; urlsE.forEach((u) => URL.revokeObjectURL(u)); urlsE = [];
+  e.replaceChildren(...CLASSES.map(([c, n]) => { const l = imagens.filter((i) => i.c === c), us = l.slice(-3).reverse().map((i) => URL.createObjectURL(i.b)); urlsE.push(...us); const v = h('img', { alt: '' }); if (!us.length) amostra(c).then((u) => (v.src = u)).catch(() => {}); return h('button', { type: 'button', class: 'prateleira', onclick: () => verImagens(c) }, h('span', { class: 'fotos3' + (us.length ? '' : ' exemplo') }, us.length ? us.map((u) => h('img', { src: u, alt: '' })) : v), h('b', {}, n), h('small', {}, l.length ? `${l.length} ${l.length === 1 ? 'imagem' : 'imagens'}` : 'Vazia. Toque para adicionar')); }));
+  $('#quantasIdeias').textContent = banco ? `${conta(banco.ideias.length)} no banco. As que combinam entram sozinhas nas missões.` : 'Ainda não há ideias suas. Importe TXT, CSV ou JSON.';
+}
 function abaBiblioteca(e) {
-  e.append(h('div', { class: 'pagina' }, h('h1', {}, 'Biblioteca'), h('p', { class: 'intro' }, 'Tudo o que é seu e entra nas missões: imagens, ideias e uma cópia de segurança.'),
-    h('section', {}, h('h2', {}, 'Imagens'), h('div', { class: 'linha' }, CLASSES.map(([c, n]) => h('button', { type: 'button', onclick: () => verImagens(c) }, n)))),
-    h('section', {}, h('h2', {}, 'Banco de ideias'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => (banco ? verBanco() : $('#fBanco').click()) }, 'Ver ou importar ideias'))),
-    h('section', {}, h('h2', {}, 'Cópia de tudo'), $('#copia'))));
+  e.append(cabeca('Biblioteca', 'Tudo o que é seu e entra nas missões: imagens, ideias e uma cópia de segurança.'), h('div', { class: 'pagina' },
+    h('section', {}, h('h2', {}, 'Imagens'), h('div', { id: 'prateleiras' })),
+    h('div', { class: 'metades' }, h('section', { class: 'bancada' }, h('h2', {}, 'Banco de ideias'), h('p', { id: 'quantasIdeias' }), h('div', { class: 'linha' }, h('button', { type: 'button', class: 'primary', onclick: () => (banco ? verBanco() : $('#fBanco').click()) }, 'Ver ou importar ideias'))),
+      h('section', { class: 'bancada' }, h('h2', {}, 'Cópia de tudo'), $('#copia')))));
+  tingir(e, 'conhecimento'); arrumarEstante();
 }
 if (motor.demo) $('#demo').hidden = false;
 addEventListener('hashchange', () => { const a = location.hash.slice(1); if (ABAS.some((x) => x[0] === a)) irAba(a); });

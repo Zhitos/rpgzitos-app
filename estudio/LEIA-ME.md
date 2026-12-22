@@ -80,6 +80,7 @@ O comando também cria `estudio/dist/link.html`, a versão para publicar num lin
 | `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
+| `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
 | `aba-musicas.js`, `medir.js` | aba Músicas e a medição das músicas de referência |
