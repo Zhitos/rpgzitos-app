@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import electronUpdater from 'electron-updater';
-import { ia as IA } from './versao.json';
+import { ia as IA, voz as VOZ } from './versao.json';
 import { listarTreinos, conferirTreino, copiarTreino } from './treinos.js';
 
 const WIN = process.platform === 'win32';
@@ -37,12 +37,17 @@ const registro = () => fs.openSync(path.join(DADOS, 'ia.log'), 'a');
 
 // ------------------------------------------------------------ processos da IA
 const matar = (p) => { if (!p || p.exitCode != null) return; if (WIN) spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else p.kill('SIGKILL'); };
-let ia = null, pedido = null, descanso, instalador = null, numero = 0;
+// a voz tem o próprio Python: a biblioteca dela pede outra versão das peças
+const pythonVoz = () => process.env.STUDIO_PYTHON_VOZ || path.join(pastaIA(), 'python-voz', WIN ? 'Scripts/python.exe' : 'bin/python'), marcaVoz = () => path.join(pastaIA(), 'voz.txt');
+const temVoz = () => { try { return !!process.env.STUDIO_PYTHON_VOZ || (fs.readFileSync(marcaVoz(), 'utf8') === VOZ.versao && fs.existsSync(pythonVoz())); } catch { return false; } };
+let ia = null, qualIA = '', pedido = null, descanso, instalador = null, numero = 0;
 
-function ligar() {
+function ligar(qual) {
+  if (ia && qualIA !== qual) { matar(ia); ia = null; } // uma de cada vez: a memória da placa é uma só
   if (ia) return;
+  qualIA = qual;
   const log = registro();
-  const p = spawn(python(), ['-I', '-u', path.join(RECURSOS, 'motor.py'), pastaIA()], { windowsHide: true, stdio: ['pipe', 'pipe', log], env: { ...process.env, PYTHONUTF8: '1', HF_HUB_DISABLE_TELEMETRY: '1', HF_HOME: path.join(pastaIA(), 'hf'), PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' } });
+  const p = spawn(qual === 'voz' ? pythonVoz() : python(), ['-I', '-u', path.join(RECURSOS, qual === 'voz' ? 'motor_voz.py' : 'motor.py'), pastaIA()], { windowsHide: true, stdio: ['pipe', 'pipe', log], env: { ...process.env, PYTHONUTF8: '1', HF_HUB_DISABLE_TELEMETRY: '1', HF_HOME: path.join(pastaIA(), 'hf'), PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True' } });
   fs.closeSync(log);
   ia = p;
   const caiu = () => { if (ia === p) ia = null; if (pedido?.p === p) { const q = pedido; pedido = null; q.nao(ERRO('A IA fechou no meio do trabalho. Tente de novo; se repetir, feche outros programas e abra o Studio outra vez.')); } };
@@ -61,7 +66,7 @@ function ligar() {
 const cochilar = () => { clearTimeout(descanso); descanso = setTimeout(() => { if (!pedido) { matar(ia); ia = null; } }, 300000); };
 function pedir(acao, dados = {}) {
   if (pedido) return Promise.reject(ERRO('A IA já está trabalhando. Espere terminar.'));
-  clearTimeout(descanso); ligar();
+  clearTimeout(descanso); ligar(acao === 'falar' ? 'voz' : 'arte');
   return new Promise((sim, nao) => { const id = ++numero; pedido = { id, sim, nao, p: ia }; ia.stdin.write(JSON.stringify({ id, acao, ...dados }) + '\n'); }).finally(cochilar);
 }
 async function trabalhar(nome, fn) {
@@ -97,6 +102,14 @@ async function instalar() {
   const e = await pedir('estado');
   if (!e?.placa) throw ERRO('A IA foi instalada, mas não encontrou uma placa NVIDIA pronta. Atualize o driver da placa e abra o Studio de novo.');
   return true;
+}
+
+// só para quem usa a voz, na primeira vez
+async function instalarVoz() {
+  const raiz = pastaIA(); if ((await livre(raiz)) < 18) throw ERRO('A voz precisa de 18 GB livres. Libere espaço e tente de novo.');
+  await fsp.rm(marcaVoz(), { force: true }); const t = 'Preparando a voz. Só na primeira vez';
+  for (const [args, de, ate] of [[['venv', '--clear', '--managed-python', '--python', '3.12', path.join(raiz, 'python-voz')], 0.01, 0.05], [['pip', 'install', '--python', pythonVoz(), '--torch-backend', 'auto', ...VOZ.pacotes], 0.05, 0.9], [['pip', 'install', '--python', pythonVoz(), '--no-deps', VOZ.biblioteca], 0.9, 0.95]]) if (!(await rodarUv(args, t, de, ate))) return false;
+  await fsp.rm(path.join(raiz, 'cache'), { recursive: true, force: true }); await fsp.writeFile(marcaVoz(), VOZ.versao); return true;
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
@@ -137,6 +150,17 @@ const API = {
     return comPasta('studio-recorte-', (d) => trabalhar('o recorte', async () => {
       const arquivos = []; for (const [i, b] of l.entries()) { const f = path.join(d, `${i}.img`); await fsp.writeFile(f, Buffer.from(b)); arquivos.push(f); }
       const r = await pedir('recortar', { arquivos }); return r ? Promise.all(r.imagens.map((f) => fsp.readFile(f))) : null;
+    }));
+  },
+  // cada voz nova e cada fala chegam à tela pelo aviso 'feita', como as artes do lote
+  async falar(o) {
+    if (!Array.isArray(o.falas) || !o.falas.length || o.falas.length > 120 || !o.vozes) throw ERRO('Não há falas para gravar.');
+    if (!instalado()) throw ERRO('Instale a IA primeiro, em Criar arte.');
+    return comPasta('studio-voz-', (d) => trabalhar('a gravação das vozes', async () => {
+      if (!temVoz() && !(await instalarVoz())) return false;
+      const vozes = {}; for (const [i, [id, v]] of Object.entries(o.vozes).slice(0, 40).entries()) { if (!idBom(id)) continue; const amostra = path.join(d, `v${i}.wav`), nova = !v.amostra; if (!nova) await fsp.writeFile(amostra, Buffer.from(v.amostra)); vozes[id] = { instrucao: String(v.instrucao).slice(0, 400), texto: String(v.texto).slice(0, 300), semente: +v.semente || 0, nova, amostra }; }
+      const falas = o.falas.filter((f) => vozes[f.voz]).map((f, i) => ({ chave: String(f.chave).slice(0, 40), voz: f.voz, texto: String(f.texto).slice(0, 1500), arquivo: path.join(d, `f${i}.wav`) }));
+      entregas = []; try { return !!(await pedir('falar', { vozes, falas })); } finally { await Promise.allSettled(entregas); }
     }));
   },
   async treinar(o) {

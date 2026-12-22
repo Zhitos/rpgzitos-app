@@ -140,7 +140,7 @@ for (const sis of ['op', 'd2t']) {
 ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
 // --- criar tudo, apresentação e tokens
 {
-  const { planejar, PARTES } = await import('../estudio/producao.js'), { quadros, trilhaDa } = await import('../estudio/apresentar.js'), { limites, enquadrar } = await import('../estudio/tokens.js');
+  const { planejar, PARTES } = await import('../estudio/producao.js'), { marca } = await import('../estudio/vozes.js'), { quadros, trilhaDa } = await import('../estudio/apresentar.js'), { limites, enquadrar } = await import('../estudio/tokens.js');
   const m = structuredClone(missoes[0]), tudo = Object.fromEntries(PARTES.map(([p]) => [p, true])), fotos = new Map(), tem = (id) => fotos.get(id) || null, l = planejar(m, tudo, false, tem);
   const conta = (p, x = l) => x.filter((i) => i.parte === p).length;
   ok(conta('npc') === m.pessoas.length && conta('fundo') === m.cenas.length && conta('mapa') === m.cenas.length && conta('token') === m.pessoas.length && conta('musica') === 3, 'criar tudo: a missão nova pede cada parte uma vez');
@@ -148,7 +148,9 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(l.filter((x) => x.parte === 'momento').every((x) => x.rostos.length && x.rostos.length < 3 && x.rostos.every((r) => l.findIndex((y) => y.chave === r.de) < l.indexOf(x))), 'criar tudo: o retrato vem antes da cena que repete o rosto');
   ok(l.filter((x) => x.parte === 'npc').every((x) => !m.pessoas.some((p) => x.texto.includes(p.n))), 'criar tudo: o nome não vai para a descrição do retrato');
   for (const p of m.pessoas) { p.foto = 'f' + p.id; fotos.set(p.foto, { id: p.foto, rec: 1 }); } for (const c of m.cenas) { c.foto = 'a' + c.id; c.fotoMapa = 'b' + c.id; c.momento = 'c' + c.id; for (const k of [c.foto, c.fotoMapa, c.momento]) fotos.set(k, {}); } m.trilha[0].arquivo = 'x';
+  for (const p of m.pessoas) for (const f of p.falas) Object.assign(f, { a: 'x', m: marca(p.voz, f.x) }); for (const c of m.cenas) Object.assign(c.narra, { a: 'x', m: marca(m.narrador, c.leitura) });
   ok(planejar(m, tudo, false, tem).map((x) => x.chave).join() === 't:t2,t:t3', 'criar tudo: continua só do que falta');
+  m.cenas[0].leitura += ' E chove.'; ok(planejar(m, { voz: true }, false, tem).length === 1, 'voz: mudar o texto da cena pede só aquela narração de novo');
   fotos.delete(m.pessoas[0].foto); ok(planejar(m, { npc: true }, false, tem).length === 1, 'criar tudo: imagem apagada da Biblioteca volta para a lista');
   ok(planejar(m, { momento: true }, true, tem).every((x) => x.rostos.every((r) => r.foto && tem(r.foto))), 'criar tudo: rosto pronto é reaproveitado');
   const q = quadros(m), nomes = m.ameacas.map((a) => a.n);
@@ -174,6 +176,39 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(!p.err && cs.every((s, i) => fogLoad(s.blk, 30, 20, 'w').join() === abrir(m.cenas[i], 'op').w.join() && s.fog.on === abrir(m.cenas[i], 'op').nevoa), 'mapa pronto: o RPGzitos recebe as paredes e a névoa de cada cena');
   ok(r.tokens.every((t) => { const i = t.sc === 'main' ? 0 : m.cenas.findIndex((q) => q.id === t.sc); return livre(abrir(m.cenas[i], 'op'), t.x, t.y); }), 'mapa pronto: ninguém nasce dentro da parede');
   ok(paraMesa(abrir(m.cenas.at(-1), 'op')).mist.lvl === 2 && paraMesa(abrir(m.cenas.at(-1), 'd2t')).mist.on === false, 'mapa pronto: membrana só em Ordem Paranormal');
+}
+
+// ------------------------------------------------------------ pistas, ameaças, campanha, vozes e cena viva
+{
+  const { DOCS, escrever, docTexto, tipoDe } = await import('../estudio/documentos.js'), A = await import('../estudio/ameacas.js'), C = await import('../estudio/campanha.js'), V = await import('../estudio/vozes.js'), { efeitosDe, EFEITOS } = await import('../estudio/vivo.js'), H = await import('../renderer/rpg/op/homebrew.js');
+  const ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\./.test(t), maus = [];
+  for (const m of missoes.filter((q, i) => i % 7 === 0 && !q.ideia.includes('{'))) for (const k of m.pistas) { if (!DOCS[m.sis].some(([t]) => t === tipoDe(k, m.sis))) maus.push('tipo'); for (const [t] of DOCS[m.sis]) { const d = docTexto(escrever({ ...m, id: 'x' }, k, t)); if (d.length < 40 || ruim(d)) maus.push(`${t}: ${d.slice(0, 200)}`); } }
+  ok(!maus.length, `documentos: todos os tipos saem completos ${maus[0] || ''}`);
+  ok(docTexto({ corpo: 'Viu [riscado] o Mestre [/riscado] sair.', topo: '', titulo: '', assina: '' }) === 'Viu █ ██████ sair.', 'documentos: o trecho riscado não vaza no texto dos jogadores');
+  const x = 'criatura alta de braços compridos que anda pelo teto, com a boca costurada, e imita a voz de quem já morreu', f = (vd) => A.criarFicha(D, { n: 'O Coveiro Calado', x, el: 'morte', vd }, 'op'), [f1, f2, f3] = [20, 120, 400].map(f);
+  ok(f1.pv < f2.pv && f2.pv < f3.pv && f1.def < f3.def && f1.hab.length < f3.hab.length && A.mediaDano(f1.atk[0].d) < A.mediaDano(f3.atk[0].d), 'ameaças: VD maior, ficha mais forte');
+  ok(!/Mordida/.test(JSON.stringify(f3)) && f3.hab.some((h) => h.n === 'Voz Emprestada'), 'ameaças: as habilidades seguem a descrição');
+  const pl = H.planImport(H.mergeHomebrew({}, []), A.paraHomebrew([f1, { ...f2, n: 'Outra' }])); ok(pl.add.length === 2 && pl.add.every((q) => q.d.hab.length), 'ameaças: a aba Homebrew aceita o arquivo');
+  for (const sis of ['op', 'd2t']) {
+    const m = criarMissao(D, { ideia: 'Lobos cercam uma vila', sis, cenas: 4 }, 'am'), velha = m.ameacas[0], q = A.criarFicha(D, { n: 'Bicho Papão', x, el: '', vd: 80, forca: 2 }, sis); q.foto = 'f'; const n = A.colocar(m, q, 'Ameaça principal');
+    ok(m.ameacas[0] === n && !missaoTexto({ ...m, ideia: '' }).includes(velha.n) && m.cenas.at(-1).ameacas.includes(n.id), `ameaças: ${sis}: troca a principal em toda a missão`);
+    const p = B.parseBackup(JSON.stringify(campanha(m, { ['token:' + n.id]: { type: 'image/jpeg', data: 'AAAA' } }, { [n.id]: A.paraMonstro(q) }))), i = B.buildImport(p.data, { me: 'eu', sysOk: () => true, uidOk: () => true, rid: (k) => Math.random().toString(36).slice(2, 2 + k), cleanChar: (c) => c, imgId: (k) => 'img-' + k });
+    ok(!p.err && (sis === 'op' ? i.recs.some((r) => r.t === 'ameaca' && r.d.n === 'Bicho Papão' && r.d.imf) : i.recs.some((r) => r.npc?.n === 'Bicho Papão' && r.img && r.npc.ab.length)), `ameaças: ${sis}: ficha e arte entram na campanha do RPGzitos`);
+    ok(criarMissao({ ...D, minhas: [q] }, { ideia: 'O bicho papão voltou', sis }, 'z').ameacas[0].foto === 'f', `ameaças: ${sis}: citar pelo nome traz de volta com a arte`);
+  }
+  const m = criarMissao(D, { ideia: ideias[1], sis: 'op', cenas: 5 }, 'saga'); m.id = 'm0'; m.pessoas.forEach((p, i) => { p.foto = 'f' + i; });
+  const [vit, cul, tes, sus] = m.pessoas, texto = `O grupo salvou ${vit.n.split(' ')[0]}. ${cul.n} fugiu pela janela. ${tes.n} morreu. ${sus.n} desapareceu. O próximo passo é uma mina abandonada.`, li = C.lerSessao(m, texto);
+  ok(li.pessoas[vit.id] === 'aliado' && li.pessoas[cul.id] === 'inimigo' && li.pessoas[tes.id] === 'morreu' && li.pessoas[sus.id] === 'sumiu', 'campanha: o resumo diz como cada um terminou');
+  const n = C.proxima(D, m, { texto, ideia: '', destinos: li.pessoas, ameaca: 'solta' }, 'n1'), quem = (p) => n.pessoas.find((q) => q.papel === p);
+  ok(n.lugar.id === 'mina' && quem('cul').n === cul.n && quem('cul').foto === cul.foto && quem('vit').n === sus.n && !n.pessoas.some((p) => p.n === tes.n) && n.pistas.some((k) => k.x.includes(tes.n)), 'campanha: a próxima missão usa o lugar, os rostos e os mortos da sessão');
+  ok(n.ameacas[0].id === m.ameacas[0].id && n.saga.cap === 2 && n.saga.id === m.saga.id && !ruim(missaoTexto({ ...n, ideia: '' })), 'campanha: o que escapou volta');
+  const l = C.campanhaInteira(D, Object.assign(criarMissao(D, { ideia: ideias[1], sis: 'op', cenas: 4 }, 'c5'), { id: 'c5' }), 5, 'c5'), locais = new Set(l.map((q) => q.lugar.id));
+  ok(l.length === 5 && locais.size === 5 && new Set(l.map((q) => q.id)).size === 5 && l.slice(1).every((q) => q.pessoas.some((p) => p.volta) && !ruim(missaoTexto({ ...q, ideia: '' }))), 'campanha: cinco missões ligadas, em cinco lugares');
+  const j = B.parseBackup(JSON.stringify(C.juntarCampanhas(l.map((q) => campanha(q, { ['mapa:' + q.cenas[0].id]: { type: 'image/jpeg', data: 'AAAA' } })), 'Tudo'))).data, cs = new Set(['main', ...j.scenes.map((s) => s.id)]);
+  ok(j.scenes.length === 19 && j.tokens.length && j.tokens.every((t) => cs.has(t.sc)) && new Set(j.diary.map((d) => d.id)).size === j.diary.length && j.scenes.filter((s) => s.map.img).every((s) => j.images[s.map.img]), 'campanha: o RPGzitos recebe as cinco missões num arquivo só');
+  ok(missoes.filter((q) => !q.ideia.includes('{')).every((q) => q.pessoas.every((p) => V.falasDe(q, p).length === 3 && V.falasDe(q, p).every((y) => y.x.length > 20 && !ruim(y.x)) && /^(Homem|Mulher|Menin[oa]) de \d+ anos, .*fala/.test(V.descreverVoz(p)))), 'voz: toda pessoa tem voz e três falas');
+  const v = { d: 'Homem' }, y = { x: 'Oi', a: 'k' }; y.m = V.marca(v, y.x); ok(V.temFala(v, y) && !V.temFala({ d: 'Mulher' }, y) && !V.temFala(v, { ...y, x: 'Tchau' }), 'voz: a gravação só vale para a mesma voz e o mesmo texto');
+  ok(missoes.every((q) => q.cenas.every((c) => [...efeitosDe(q, c)].every((e) => EFEITOS.some(([id]) => id === e)))), 'cena viva: só efeitos que existem');
 }
 
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');

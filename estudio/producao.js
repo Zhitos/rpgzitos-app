@@ -3,16 +3,17 @@
 import { h, avisar } from './tela.js';
 import { recortarImagens } from './tokens.js';
 import { pedidoArte } from './ameacas.js';
+import { vozesFaltando, gravarFalas } from './vozes.js';
 
 export const PARTES = [
-  ['npc', 'Retratos dos personagens'], ['criatura', 'Arte das ameaças criadas por você'], ['fundo', 'Cenas vistas de frente'], ['mapa', 'Mapas vistos de cima'], ['momento', 'Personagens dentro das cenas, com o mesmo rosto'], ['token', 'Recorte de personagens e criaturas para os tokens'], ['musica', 'Músicas da trilha'],
+  ['npc', 'Retratos dos personagens'], ['criatura', 'Arte das ameaças criadas por você'], ['fundo', 'Cenas vistas de frente'], ['mapa', 'Mapas vistos de cima'], ['momento', 'Personagens dentro das cenas, com o mesmo rosto'], ['token', 'Recorte de personagens e criaturas para os tokens'], ['musica', 'Músicas da trilha'], ['voz', 'Narração das cenas e falas dos personagens'],
 ];
 const frase = (t) => String(t || '').trim().replace(/[.\s]+$/, '');
 // o nome fica de fora: a IA costuma escrever nomes na roupa
 // e a IA repete sempre a mesma cara se ninguém disser idade, pele e cabelo: eles saem da semente do personagem
 const PELE = ['pele clara', 'pele negra', 'pele morena', 'pele negra retinta', 'traços indígenas', 'pele clara com sardas', 'traços asiáticos', 'pele parda'];
 const CABELO = { f: ['cabelo crespo curto', 'cabelo liso preto comprido', 'cabelo cacheado castanho', 'cabelo castanho ondulado', 'cabelo raspado', 'tranças longas', 'cabelo escuro na altura do queixo'], m: ['cabelo crespo curto e sem barba', 'cabeça raspada e barba cheia', 'cabelo cacheado e bigode', 'cabelo comprido preso', 'cabelo liso penteado para o lado, sem barba', 'cabelo curto e barba curta', 'careca, sem barba'] };
-const idade = (p, n) => (/criança|menin/i.test(p.oficio) ? 10 : /estagi|estudante|jovem/i.test(p.oficio) ? 20 : /aposentad|viúv|benzedeira|coveiro|abade/i.test(p.oficio) ? 70 : [28, 35, 42, 51, 60, 68][n % 6]);
+export const idade = (p, n) => (/criança|menin/i.test(p.oficio) ? 10 : /estagi|estudante|jovem/i.test(p.oficio) ? 20 : /aposentad|viúv|benzedeira|coveiro|abade/i.test(p.oficio) ? 70 : [28, 35, 42, 51, 60, 68][n % 6]);
 const genero = (p, i) => (i < 14 ? (p.g === 'f' ? 'uma menina' : 'um menino') : p.g === 'f' ? 'uma mulher' : 'um homem');
 const quem = (p) => { const n = p.arte >>> 0, g = p.g === 'f' ? 'f' : 'm', i = idade(p, n); return `${genero(p, i)} de ${i} anos, ${p.oficio}, ${PELE[(n >>> 5) % PELE.length]}${i < 14 || /cabelo/.test(p.aparencia) ? '' : `, ${CABELO[g][(n >>> 10) % 7]}${i > 58 ? ', fios grisalhos' : ''}`}`; };
 // sapato no pedido faz a IA desenhar o corpo inteiro, com o rosto pequeno
@@ -33,6 +34,7 @@ export function planejar(M, quer, refazer, tem) {
   }
   if (quer.token) for (const p of [...M.pessoas, ...M.ameacas.filter((a) => a.ficha)]) if (novas.has(p.id) || (p.foto && tem(p.foto) && (refazer || !tem(p.foto).rec) && !tem(p.foto).alfa)) l.push({ parte: 'token', chave: 'token:' + p.id, nome: p.n });
   if (quer.musica) for (const t of M.trilha) if (refazer || !t.arquivo) l.push({ parte: 'musica', chave: 't:' + t.id, nome: t.n });
+  if (quer.voz) vozesFaltando(M, refazer).forEach((q, i) => l.push({ parte: 'voz', chave: 'fala:' + i, nome: q.nome, q }));
   return l;
 }
 const tempo = (s) => (s < 90 ? 'falta cerca de 1 min' : s < 5400 ? `faltam cerca de ${Math.round(s / 60)} min` : `faltam cerca de ${(s / 3600).toFixed(1).replace('.', ',')} h`);
@@ -44,7 +46,7 @@ let quer = Object.fromEntries(PARTES.map(([p]) => [p, true])), refazer = false, 
 export function faixaProducao(M, ctx, motor) {
   if (rodando?.M.id === M.id) return rodando.e;
   const falta = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, true])), false, ctx.imagem).length, comecou = M.pessoas.some((p) => p.foto) || M.trilha.some((t) => t.arquivo) || M.cenas.some((c) => c.foto || c.momento);
-  return h('section', { class: 'producao' }, h('div', {}, h('h2', {}, falta ? 'Criar tudo com IA' : 'Tudo desta missão já tem arte e música'), h('p', {}, falta ? 'Retratos, cenas, mapas, tokens e músicas, de uma vez, no estilo que você treinou.' : 'Você ainda pode refazer as partes que quiser.')), h('button', { type: 'button', class: 'primary', onclick: () => abrirProducao(M, ctx, motor) }, !falta ? 'Refazer partes' : comecou ? `Criar o que falta (${falta})` : 'Escolher e criar'));
+  return h('section', { class: 'producao' }, h('div', {}, h('h2', {}, falta ? 'Criar tudo com IA' : 'Tudo desta missão já tem arte e música'), h('p', {}, falta ? 'Retratos, cenas, mapas, tokens, músicas e vozes, de uma vez, no estilo que você treinou.' : 'Você ainda pode refazer as partes que quiser.')), h('button', { type: 'button', class: 'primary', onclick: () => abrirProducao(M, ctx, motor) }, !falta ? 'Refazer partes' : comecou ? `Criar o que falta (${falta})` : 'Escolher e criar'));
 }
 export function abrirProducao(M, ctx, motor) {
   if (rodando) return avisar('A IA já está criando uma missão. Espere terminar.');
@@ -68,7 +70,7 @@ export async function produzir(M, ctx, motor) {
   const tx = h('p', { role: 'status' }), bar = h('progress', { max: 1, value: 0, 'aria-label': 'Andamento da missão' }), bp = h('button', { type: 'button', onclick: () => { parar = true; bp.disabled = true; bp.textContent = 'Parando'; } }, 'Parar');
   const e = h('section', { class: 'producao andando' }, h('div', {}, h('h2', {}, `Criando ${M.titulo}`), tx, bar), bp); rodando = { M, e };
   const mostra = (x, v = 0) => { bar.value = (feitos + v) / total; tx.textContent = `${Math.min(feitos + 1, total)} de ${total}: ${x}${feitos > 1 ? `. ${tempo(((Date.now() - t0) / 1000 / feitos) * (total - feitos))[0].toUpperCase()}${tempo(((Date.now() - t0) / 1000 / feitos) * (total - feitos)).slice(1)}` : ''}`; };
-  const NOME = { npc: 'retrato de', criatura: 'criatura', fundo: 'cena', mapa: 'mapa de', momento: 'personagens em', token: 'recorte de', musica: 'música' }, diz = (x) => (x ? `${NOME[x.parte]} ${x.nome}` : 'terminando');
+  const NOME = { npc: 'retrato de', criatura: 'criatura', fundo: 'cena', mapa: 'mapa de', momento: 'personagens em', token: 'recorte de', musica: 'música', voz: '' }, diz = (x) => (x ? `${NOME[x.parte]} ${x.nome}`.trim() : 'terminando');
   mostra(diz(lista[0])); ctx.remontar(M);
   let erro = '';
   try {
@@ -81,6 +83,8 @@ export async function produzir(M, ctx, motor) {
       const cortes = lista.filter((x) => x.parte === 'token');
       if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...M.pessoas, ...M.ameacas].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }
       for (const x of lista.filter((y) => y.parte === 'musica')) { if (parar) break; if (await ctx.comporTrilha(M, M.trilha.find((t) => 't:' + t.id === x.chave), (t, v) => mostra(diz(x), v), parou)) feitos++; }
+      const falas = lista.filter((y) => y.parte === 'voz').map((y) => y.q);
+      if (falas.length && !parar) { mostra(falas[0].nome); await gravarFalas(falas, ctx, motor, (t) => mostra(/Gravando/.test(t) ? lista[Math.min(feitos, total - 1)].nome : t[0].toLowerCase() + t.slice(1)), parou, () => feitos++); }
     }
   } catch (x) { erro = x?.message || 'A criação parou com um erro.'; }
   rodando = null; ctx.remontar(M);

@@ -1,6 +1,7 @@
 // Modo apresentação: o Mestre escolhe o que aparece, e os jogadores veem só a imagem, sem segredos nem botões.
 // A tela dos jogadores pode ser uma segunda janela (TV, monitor, transmissão) ou esta mesma tela, cheia.
 import { h } from './tela.js';
+import { botaoOuvir, narrador, calar, falasDe, descreverVoz } from './vozes.js';
 import { EFEITOS, efeitosDe, animar } from './vivo.js';
 
 const CLIMA = { chegada: 'exploracao', testemunha: 'exploracao', investigacao: 'exploracao', perseguicao: 'confronto', revelacao: 'tensao', confronto: 'confronto' };
@@ -61,9 +62,11 @@ export function apresentar(M, ctx) {
   }
   // o próximo passo pula o que é surpresa: a ameaça só aparece quando o Mestre toca nela
   const anda = (d) => { let i = k + d; while (L[i]?.aviso) i += d; mostrar(i); }, trocaPreto = () => { preto = !preto; atualizar(); };
+  // quem está na cena fala com um toque; o texto fica só com o Mestre
+  const falasDaqui = (c) => c.pessoas.map((id) => M.pessoas.find((p) => p.id === id)).filter(Boolean).flatMap((p) => { p.voz ||= { d: descreverVoz(p) }; p.falas ||= falasDe(M, p); return [h('h3', {}, p.n), ...p.falas.filter((f) => f.x.trim()).map((f) => h('div', { class: 'falaA' }, botaoOuvir(p.voz, () => f, ctx), h('p', {}, f.x)))]; });
   const painel = h('div', { class: 'notas' }), sons = h('div', { class: 'sons' });
   function notas(c) {
-    painel.replaceChildren(...(c ? [h('h3', {}, 'Leia para o grupo'), h('p', { class: 'leitura' }, c.leitura), h('h3', {}, 'Só você vê'), h('p', {}, c.mestre)] : [h('p', {}, 'Escolha uma cena para ver o texto de leitura e as suas anotações.')]));
+    painel.replaceChildren(...(c ? [h('h3', {}, 'Leia para o grupo'), h('p', { class: 'leitura' }, c.leitura), h('div', { class: 'linha' }, botaoOuvir(narrador(M), () => ({ ...c.narra, x: c.leitura }), ctx, 'Narrar')), ...falasDaqui(c), h('h3', {}, 'Só você vê'), h('p', {}, c.mestre)] : [h('p', {}, 'Escolha uma cena para ver o texto de leitura e as suas anotações.')]));
     sons.replaceChildren(...M.trilha.map((t) => ctx.botaoSom('t:' + t.id, 'musica', t.n, () => ctx.pedidoTrilha(t, M), true)), ...(c ? c.sons.map((s) => ctx.botaoDoLugar(s, c)) : [])); ctx.pintarBotoes();
   }
   const botoes = L.map((q, i) => { const im = h('img', { alt: '', loading: 'lazy' }), b = h('button', { type: 'button', class: 'mini' + (q.aviso ? ' surpresa' : ''), onclick: () => mostrar(i) }, im, h('span', {}, q.n)); b.dataset.i = i; return b; });
@@ -94,7 +97,7 @@ export function apresentar(M, ctx) {
   };
   const aoSair = () => { if (!document.fullscreenElement && !cheia.hidden) sairCheia(); };
   dlg.onkeydown = teclas; dlg.oncancel = (e) => { if (!cheia.hidden) { e.preventDefault(); sairCheia(); } }; document.addEventListener('fullscreenchange', aoSair);
-  dlg.onclose = () => { conta++; previa.parar(); fora?.parar(); if (!cheia.hidden) sairCheia(); document.removeEventListener('fullscreenchange', aoSair); olho.disconnect(); if (janela && !janela.closed) janela.close(); janela = null; fora = null; for (const p of urls.values()) p.then((u) => u && URL.revokeObjectURL(u)).catch(() => {}); dlg.replaceChildren(); };
+  dlg.onclose = () => { conta++; calar(); previa.parar(); fora?.parar(); if (!cheia.hidden) sairCheia(); document.removeEventListener('fullscreenchange', aoSair); olho.disconnect(); if (janela && !janela.closed) janela.close(); janela = null; fora = null; for (const p of urls.values()) p.then((u) => u && URL.revokeObjectURL(u)).catch(() => {}); dlg.replaceChildren(); };
   dlg.replaceChildren(h('header', {}, h('h2', { id: 'aTit' }, 'Apresentar'), bFora, h('button', { type: 'button', onclick: entrarCheia }, 'Tela cheia aqui'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')),
     h('div', { class: 'mestre2' }, h('div', { class: 'agora' }, casa, h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => anda(-1) }, 'Anterior'), h('button', { type: 'button', onclick: () => anda(1) }, 'Próxima'), bPreto, agora), avisa, h('div', { class: 'opcoesA' }, marca('Mostrar o nome do lugar e das pessoas', nomes, (v) => { nomes = v; atualizar(); }), marca('Tocar a música de cada cena', musica, (v) => (musica = v))), h('h3', { class: 'viva' }, 'Cena viva'), efeitos, h('h3', { class: 'viva' }, 'Música e sons'), sons, painel), h('div', { class: 'roteiro' }, grupos)), cheia);
   ares(null); notas(null); atualizar(); dlg.showModal(); botoes.forEach((b) => olho.observe(b));

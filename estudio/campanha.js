@@ -30,6 +30,8 @@ export function proxima(D, M, op, semente, banco) {
   m.id = 'm' + semente; m.saga = { ...saga, cap: saga.cap + 1 }; m.antes = { ...m.antes, id: M.id, titulo: M.titulo, texto: frase(op.texto).slice(0, 3000), usadas: [...(M.antes?.usadas || []), M.lugar.id].slice(-8) };
   // quem volta traz junto a arte, o token e o nome
   for (const q of m.ameacas) { const v = M.ameacas.find((x) => x.id === q.id); if (v?.foto) q.foto = v.foto; if (v?.tk) q.tk = v.tk; }
+  if (M.narrador) m.narrador = { ...M.narrador, a: undefined, md: undefined }; // a mesma descrição e a mesma semente dão a mesma voz
+  for (const p of m.pessoas) if (p.volta) { delete p.falas; if (p.voz) p.voz = { ...p.voz, a: undefined, md: undefined }; }
   for (const k of m.pistas) if (!k.img) k.doc = escrever(m, k);
   return m;
 }

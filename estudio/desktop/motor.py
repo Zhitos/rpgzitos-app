@@ -469,8 +469,8 @@ class Motor:
         return {"id": id_, **info, "perda": sum(perdas[-50:]) / len(perdas[-50:])}
 
 
-def main():
-    motor, fila = Motor(sys.argv[1], os.environ.get("STUDIO_DISPOSITIVO")), queue.Queue()
+def main(motor, acoes):
+    fila = queue.Queue()
 
     def ouvir():
         for linha in entrada:
@@ -491,7 +491,7 @@ def main():
         parar.clear()
         passo = lambda t, v, i=p["id"], **k: dizer(id=i, passo=t, v=round(v, 4), **k)
         try:
-            if p["acao"] not in ("estado", "gerar", "recortar", "treinar", "criar_musica", "treinar_musica"):
+            if p["acao"] not in acoes:
                 raise Aviso("Pedido desconhecido.")
             dizer(id=p["id"], ok=getattr(motor, p["acao"])(p, passo))
         except Parado as e:
@@ -510,4 +510,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(Motor(sys.argv[1], os.environ.get("STUDIO_DISPOSITIVO")), ("estado", "gerar", "recortar", "treinar", "criar_musica", "treinar_musica"))

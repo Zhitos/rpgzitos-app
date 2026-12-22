@@ -22,6 +22,12 @@ export const motorPC = P ? {
     P.aoFazer((chave, b) => feitas.push(aoFazer(chave, new Blob([b], { type: 'image/png' }))));
     try { return await com(passo, async () => { const lote = []; for (const q of op.lote) lote.push({ ...q, referencias: await abertas(q.referencias) }); return P.gerarLote({ ...op, lote }); }, parou); } finally { await Promise.allSettled(feitas); P.aoFazer(null); }
   },
+  // cada voz nova ('voz:' + id) e cada fala chegam a aoFazer(chave, blob) assim que ficam prontas
+  falar: async (op, passo, parou, aoFazer) => {
+    const feitas = [], vozes = {}; for (const [k, v] of Object.entries(op.vozes)) vozes[k] = { ...v, amostra: v.amostra ? new Uint8Array(await v.amostra.arrayBuffer()) : null };
+    P.aoFazer((chave, b) => feitas.push(aoFazer(chave, new Blob([b], { type: 'audio/wav' }))));
+    try { return await com(passo, () => P.falar({ falas: op.falas, vozes }), parou); } finally { await Promise.allSettled(feitas); P.aoFazer(null); }
+  },
   recortar: async (blobs, passo, parou) => { const r = await com(passo, async () => P.recortar(await abertas(blobs)), parou); return r && r.map((b) => new Blob([b], { type: 'image/png' })); },
   // devolve uma lista: quase sempre com uma música só
   musica: async ({ base, ...op }, passo, parou) => {
