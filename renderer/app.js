@@ -341,6 +341,31 @@ function askConfirm(text, opts = {}) {
   });
 }
 window.askConfirm = askConfirm;
+
+// RPGzitos Studio é um programa à parte: abre se estiver no PC; se não, avisa que é preciso baixar e leva ao instalador
+let abrindoStudio = false;
+async function openStudio() {
+  if (abrindoStudio) return;
+  abrindoStudio = true;
+  try {
+    toast('Abrindo o RPGzitos Studio…');
+    const r = await window.desk.studio();
+    if (r.aberto) return;
+    const que = 'O Studio cria missões, artes e músicas para as suas mesas. É um programa separado, grátis, e não vem junto com o RPGzitos.';
+    if (!r.baixar) {
+      await askConfirm(`${que}\n\n${r.semRede ? 'Não consegui procurar o instalador agora. Confira a internet e tente de novo.' : 'O instalador ainda não foi publicado. Quando for, este botão leva até ele.'}`, { title: 'O Studio não está neste PC', ok: 'Entendi', cancel: 'Fechar' });
+      return;
+    }
+    const sim = await askConfirm(`${que}\n\nO instalador tem ${r.baixar.mb} MB. Para criar artes com IA, o PC precisa de placa NVIDIA com 12 GB e 45 GB livres. Se o Windows mostrar um aviso, clique em "Mais informações" e em "Executar assim mesmo".`, { title: 'É preciso baixar o Studio', ok: 'Baixar o Studio', cancel: 'Agora não' });
+    if (!sim) return;
+    window.desk.openExternal(r.baixar.url);
+    toast('Baixando no navegador. Abra o arquivo para instalar e clique em Studio de novo.');
+  } catch {
+    toast('Não consegui abrir o Studio. Tente de novo.');
+  } finally {
+    abrindoStudio = false;
+  }
+}
 function openDialog(dlg) {
   for (const other of document.querySelectorAll('dialog[open]')) {
     if (other !== dlg && (other.dataset.closing || Number(getComputedStyle(other).opacity) < 0.05)) hardClose(other);
@@ -6671,6 +6696,8 @@ if (!isMobile) {
   $('#tbInvite').onclick = () => $('#btnInvite').click();
   $('#tbFriends').onclick = () => (VISIT ? window.desk.visit('dms') : dm?.open());
   $('#tbServer').onclick = () => $('#btnServer').click();
+  $('#tbStudio').hidden = !window.desk?.studio;
+  $('#tbStudio').onclick = openStudio;
   $('#tbSettings').onclick = () => $('#btnSettings').click();
   $('#tbAway').onclick = () => setStatus(myStatus() === 'idle' ? 'online' : 'idle');
 }
@@ -10277,6 +10304,7 @@ function loadRpg() {
   }));
 }
 const rpgApi = {
+  studio: !isMobile && window.desk?.studio ? openStudio : null,
   me: () => ({ id: me.id, name: me.name || 'Eu', color: me.color }),
   gm: () => groupOwner(),
   isGm: isRpgGm,
