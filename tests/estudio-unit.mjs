@@ -1,4 +1,4 @@
-// Testes do RPGzitos Estúdio (missões, sons, mapas e arquivo para a mesa). Rode com: npm run test:estudio
+// Testes do RPGzitos Studio (missões, sons, mapas e arquivo para a mesa). Rode com: npm run test:estudio
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -88,6 +88,18 @@ ok(!mau(mus) && mus.seg > 30, 'música sem estouro e com mais de 30 s');
 const w = wav(mus), v = new DataView(w.buffer, w.byteOffset);
 ok(String.fromCharCode(...w.slice(0, 4)) === 'RIFF' && v.getUint32(4, true) === w.length - 8, 'cabeçalho do WAV');
 ok(crc(new TextEncoder().encode('123456789')) === 0xcbf43926, 'CRC do zip');
+
+// --- som dos elementos e músicas de referência
+const { PERFIS } = await import(ROOT + 'estudio/som.js');
+const { medir, resumir, lugarDaPasta } = await import(ROOT + 'estudio/medir.js');
+const curtas = Object.fromEntries(['morte', 'sangue', 'conhecimento', 'energia', 'medo'].map((e) => [e, musica({ humor: 'tensao', elemento: e, s: 7, curta: true })]));
+ok(Object.values(curtas).every((a) => !mau(a) && a.seg < 45) && curtas.sangue.bpm > curtas.morte.bpm, 'cada elemento tem amostra curta, e Sangue é mais rápida que Morte');
+ok(Object.values(PERFIS).every((p) => Object.values(p).every((x) => x >= 0 && x <= 1)), 'controles de som entre 0 e 1');
+const bate = new Float32Array(32000 * 24); for (let b = 0; b < 48; b++) for (let i = 0; i < 4000; i++) bate[b * 16000 + i] += 0.5 * Math.exp(-i / 800) * Math.sin((i * 2 * Math.PI * [261.6, 329.6, 392, 523.2][b % 4]) / 32000);
+const md = medir(bate, 32000);
+ok(Math.abs(md.bpm - 120) <= 2 && md.tom === 'Dó maior', `mede ritmo e tom (${md.bpm}, ${md.tom})`);
+ok(medir(new Float32Array(1000), 32000) === null && resumir([]) === null, 'música curta demais não é medida');
+igual(lugarDaPasta('Músicas/Sangue/Combate/a.mp3', ['sangue', 'medo']), { elemento: 'sangue', clima: 'confronto' }, 'a pasta diz elemento e clima');
 
 // --- arquivo para a mesa: passa pelo importador de verdade do RPGzitos
 let n = 0;

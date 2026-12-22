@@ -1,0 +1,96 @@
+// Abas Criar arte e Treinar IA. No aplicativo de PC, window.motor fala com a IA local; sem ele (celular, navegador), a tela
+// funciona como demonstração: mostra desenhos feitos por regras e diz isso.
+import { h, avisar, limpo, baixar } from './tela.js';
+import { pintarRetrato, pintarCena, pintarFoto, corDe } from './arte.js';
+import { ELEMENTOS } from './lexico.js';
+
+export const TIPOS = [['npc', 'Personagem'], ['item', 'Item'], ['fundo', 'Fundo de tela']];
+const PLURAL = { npc: 'Personagens', item: 'Itens', fundo: 'Fundos de tela' };
+const RITMOS = [['rapido', 'Rápido'], ['normal', 'Normal'], ['caprichado', 'Caprichado']];
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// ------------------------------------------------------------ demonstração
+const demo = {
+  demo: true,
+  estado: async () => ({ pronto: true }),
+  treinos: async () => [{ id: 'exemplo', nome: 'Exemplo: retratos sombrios', tipo: 'npc', imagens: 32, quando: 'exemplo da prévia' }],
+  async gerar(op, ctx, passo) {
+    const out = [], tipos = ['fachada', 'corredor', 'sala', 'floresta', 'cemiterio', 'caverna', 'nave', 'mar'];
+    const t = op.texto.toLowerCase(), tipo = [['mar', /mar|navio|porto|praia/], ['floresta', /floresta|mata|bosque|trilha/], ['cemiterio', /cemit|t[úu]mulo/], ['nave', /igreja|capela|templo/], ['caverna', /caverna|por[ãa]o|t[úu]nel|mina/], ['corredor', /corredor|escola|hotel/], ['sala', /sala|quarto|biblioteca|casa/]].find(([, rx]) => rx.test(t))?.[0];
+    for (let i = 0; i < op.quantas; i++) {
+      passo(`Desenhando ${i + 1} de ${op.quantas}`, (i + 0.5) / op.quantas); await espera(350);
+      const s = ctx.novaSemente(), b = { elemento: op.elemento, sis: ELEMENTOS.op.some((e) => e[0] === op.elemento) ? 'op' : 'd2t' };
+      let c;
+      if (op.tipo === 'npc') c = await pintarRetrato({ arte: s, g: /\b(ela|mulher|freira|menina|velha|bruxa|irm[ãa]|enfermeira|m[ãa]e)\b/.test(t) ? 'f' : 'm', oficio: op.texto }, b, ctx.figura);
+      else if (op.tipo === 'fundo') c = await pintarCena({ ...b, tipo: tipo || tipos[s % tipos.length], s, hora: 'noite', lugar: 'mansao', local: op.texto, vultos: 0 }, ctx.figura);
+      else { const r = ctx.D.op.rituais.filter((x) => x.img?.[0] && x.el?.includes(op.elemento)), q = r[s % (r.length || 1)]; c = await pintarFoto({ im: await ctx.figura(q ? 'rpg-op/rituais/' + q.img[0] : 'rpg-op/tex/paper.jpg'), alfa: true }, b, ctx.figura, true); }
+      out.push(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)));
+    }
+    return out;
+  },
+  async treinar(op, passo, parou) {
+    for (const [ate, t] of [[0.08, 'Preparando as imagens'], [0.92, 'Aprendendo o estilo'], [1, 'Guardando o treino']]) for (let p = ate === 0.08 ? 0 : ate === 1 ? 0.92 : 0.08; p < ate; p += 0.02) { if (parou()) return null; passo(t, p); await espera(110); }
+    return null;
+  },
+};
+export const motor = window.motor || demo;
+
+// ------------------------------------------------------------ peças
+const escolha = (nome, titulo, l, v, muda) => h('fieldset', { class: 'escolha' }, h('legend', {}, titulo), l.map(([id, n]) => h('label', {}, h('input', { type: 'radio', name: nome, value: id, checked: id === v, onchange: () => muda(id) }), h('span', {}, nome.endsWith('El') && h('i', { style: `--c:${corDe(id)}` }), n))));
+const campo = (id, n, ...c) => h('div', { class: 'campo' }, h('label', { for: id }, n), ...c);
+const andamento = () => { const t = h('p', { role: 'status' }), b = h('progress', { max: 1, value: 0, 'aria-label': 'Andamento' }), e = h('div', { class: 'campo', hidden: true }, t, b); return { e, passo: (x, v) => { e.hidden = false; t.textContent = x; b.value = v; }, fim: () => { e.hidden = true; } }; };
+let treinos = [], ouvintes = [];
+const recarregar = async () => { try { treinos = await motor.treinos(); } catch { treinos = []; } ouvintes.forEach((f) => f()); };
+
+// ------------------------------------------------------------ criar
+export function abaCriar(raiz, ctx) {
+  let tipo = 'npc', el = 'sangue', quantas = 2, ocupado = false; const obras = [];
+  const texto = h('textarea', { id: 'cTexto', rows: 5, maxlength: 800 }), estilo = h('select', { id: 'cEstilo' }), qual = h('select', { id: 'cQual' }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada')), qt = h('select', { id: 'cQt', onchange: (e) => (quantas = +e.target.value) }, [1, 2, 3, 4].map((n) => h('option', { value: n, selected: n === quantas }, String(n))));
+  const missao = h('select', { id: 'cMissao', onchange: (e) => { if (e.target.value) texto.value = e.target.value; e.target.value = ''; } }), A = andamento(), saida = h('div'), bt = h('button', { type: 'button', class: 'primary', onclick: gerar }, 'Criar arte');
+  const EX = { npc: 'Ex.: freira idosa de olhar cansado, hábito preto, segurando um rosário partido', item: 'Ex.: adaga de osso com símbolos gravados no cabo', fundo: 'Ex.: corredor de hospital abandonado, luz vermelha no fim' };
+  const estilos = () => { const v = estilo.value; estilo.replaceChildren(h('option', { value: '' }, 'Sem treino'), ...treinos.filter((t) => t.tipo === tipo).map((t) => h('option', { value: t.id }, t.nome))); estilo.value = v; if (estilo.selectedIndex < 0) estilo.selectedIndex = estilo.length > 1 ? 1 : 0; };
+  const daMissao = () => { const M = ctx.missao(), l = !M ? [] : tipo === 'npc' ? M.pessoas.map((p) => [p.n, `${p.n}, ${p.oficio}. Tem ${p.aparencia}.`]) : tipo === 'fundo' ? M.cenas.map((c) => [c.n, `${c.n}, ${M.lugar.n}. ${c.leitura}`]) : (M.itens || []).map((i) => [i.n, `${i.n}. ${i.x}`]); missao.replaceChildren(h('option', { value: '' }, l.length ? 'Escolher da missão aberta' : 'Nenhuma missão com isso aberta'), ...l.map(([n, v]) => h('option', { value: v }, n))); missao.disabled = !l.length; };
+  const troca = () => { texto.placeholder = EX[tipo]; estilos(); daMissao(); };
+  function pintar() {
+    saida.replaceChildren(obras.length ? h('div', { class: 'obras' + (obras.every((o) => o.tipo === 'fundo') ? ' largas' : '') }, obras.map((o) => h('div', { class: 'obra' }, h('img', { src: o.url, alt: o.texto || PLURAL[o.tipo] }), motor.demo && h('small', {}, o.tipo === 'item' ? 'Exemplo com um símbolo do livro. No PC, a IA desenha o item que você descreveu.' : 'Exemplo desenhado por regras. No PC, a IA segue a sua descrição.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; await ctx.guardar(o.tipo, (o.texto.split(/[,.]/)[0] || 'arte').slice(0, 60), o.blob); b.textContent = 'Guardada'; } }, 'Guardar'), h('button', { type: 'button', onclick: () => baixar(`${limpo(o.texto || 'arte')}.jpg`, o.blob) }, 'Baixar'))))) : h('div', { class: 'nadinha' }, h('b', {}, 'As artes aparecem aqui'), 'Guarde as que gostar: elas vão para a Biblioteca e entram nas próximas missões.'));
+  }
+  async function gerar() {
+    if (ocupado) return; if (!texto.value.trim()) { texto.focus(); return avisar('Descreva a arte primeiro.'); }
+    ocupado = true; bt.disabled = true; const op = { tipo, elemento: el, texto: texto.value.trim(), treino: estilo.value, qualidade: qual.value, quantas };
+    try { for (const b of await motor.gerar(op, ctx, A.passo)) obras.unshift({ tipo, texto: op.texto, blob: b, url: URL.createObjectURL(b) }); pintar(); } catch (e) { avisar(e?.message || 'Não deu para criar a arte. Tente de novo.'); }
+    ocupado = false; bt.disabled = false; A.fim();
+  }
+  raiz.append(h('div', { class: 'pagina' }, h('h1', {}, 'Criar arte'), h('p', { class: 'intro' }, 'Diga o que você quer ver. A IA desenha no seu computador, no estilo que você treinou.'), h('div', { class: 'duas' },
+    h('div', {}, escolha('cTipo', 'O que criar', TIPOS, tipo, (v) => { tipo = v; troca(); }), campo('cMissao', 'Usar alguém ou algo da missão', missao), campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', [...ELEMENTOS.op, ...ELEMENTOS.d2t], el, (v) => (el = v)), campo('cEstilo', 'Estilo treinado', estilo), h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt), A.e), saida)));
+  ouvintes.push(estilos); troca(); pintar(); recarregar();
+  document.querySelector('[data-aba=criar]').addEventListener('click', daMissao);
+}
+
+// ------------------------------------------------------------ treinar
+export function abaTreinar(raiz, ctx) {
+  let tipo = 'npc', ritmo = 'normal', fotos = [], parar = false, ocupado = false;
+  const nome = h('input', { type: 'text', id: 'tNome', maxlength: 60, placeholder: 'Ex.: Retratos da nossa mesa' }), dono = h('input', { type: 'checkbox', id: 'tDono' }), arq = h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true }), imp = h('input', { type: 'file', accept: '.rpgtreino,.zip', hidden: true });
+  const conta = h('p', {}), grade = h('div', { class: 'legendas' }), A = andamento(), lista = h('ul', { class: 'treinos' }), bt = h('button', { type: 'button', class: 'primary', onclick: treinar }, 'Treinar'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
+  const AJUDA = { npc: 'Retratos e corpos inteiros, com poses e luzes variadas.', item: 'Um objeto por imagem, de preferência com fundo simples.', fundo: 'Lugares sem personagens em destaque.' }, dica = h('p', {});
+  function pintar() {
+    dica.textContent = `${AJUDA[tipo]} De 20 a 50 imagens boas ensinam mais que centenas parecidas.`;
+    conta.textContent = fotos.length ? `${fotos.length} ${fotos.length === 1 ? 'imagem' : 'imagens'}.${fotos.length < 10 ? ' Com menos de 10, o estilo quase não aparece.' : ''} Descreva em poucas palavras o que há em cada uma.` : '';
+    grade.replaceChildren(...fotos.map((f) => h('div', {}, h('img', { src: f.url, alt: f.legenda || 'Imagem sem descrição' }), (() => { const t = h('textarea', { 'aria-label': 'Descrição da imagem', maxlength: 300, placeholder: 'ocultista de capuz, luz vermelha', oninput: (e) => (f.legenda = e.target.value) }); t.value = f.legenda; return t; })(), h('button', { type: 'button', class: 'texto', onclick: () => { URL.revokeObjectURL(f.url); fotos = fotos.filter((x) => x !== f); pintar(); } }, 'Tirar'))));
+  }
+  const pintarTreinos = () => lista.replaceChildren(...(treinos.length ? treinos.map((t) => h('li', {}, h('div', {}, h('b', {}, t.nome), h('p', {}, `${PLURAL[t.tipo]}, ${t.imagens} imagens, ${t.quando}`)), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => (motor.demo ? avisar('No PC, isto salva um arquivo para você mandar aos seus colegas.') : motor.exportar(t.id).then((ok) => ok && avisar('Treino exportado.'), (e) => avisar(e.message))) }, 'Exportar'), !motor.demo && h('button', { type: 'button', class: 'texto', onclick: async () => { await motor.apagarTreino(t.id); recarregar(); } }, 'Apagar')))) : [h('div', { class: 'nadinha' }, h('b', {}, 'Nenhum treino ainda'), 'Treine com as suas imagens ou importe o treino de um colega.')]));
+  arq.onchange = async () => { const fs = [...arq.files]; arq.value = ''; let ruim = 0; for (const f of fs) { try { const i = await ctx.lerImagem(f, tipo); fotos.push({ blob: i.b, url: URL.createObjectURL(i.b), legenda: i.n }); } catch { ruim++; } } pintar(); if (ruim) avisar(`Não consegui ler ${ruim} ${ruim === 1 ? 'arquivo' : 'arquivos'}. Use PNG, JPG ou WEBP.`); };
+  imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; if (motor.demo) return avisar('No PC, isto instala o treino que um colega mandou.'); try { await motor.importar(f); await recarregar(); avisar('Treino importado. Escolha ele em Criar arte.'); } catch (e) { avisar(e.message); } };
+  async function treinar() {
+    if (ocupado) return;
+    if (!motor.demo) { if (fotos.length < 5) return avisar('Adicione pelo menos 5 imagens.'); if (!nome.value.trim()) { nome.focus(); return avisar('Dê um nome ao treino.'); } if (!dono.checked) { dono.focus(); return avisar('Confirme que você pode usar essas imagens.'); } }
+    ocupado = true; parar = false; bt.disabled = true; bp.hidden = false;
+    try { const r = await motor.treinar({ tipo, ritmo, nome: nome.value.trim(), fotos }, (t, v) => A.passo((motor.demo ? 'Demonstração: ' : '') + t, v), () => parar); if (r) { await recarregar(); avisar('Treino pronto. Escolha ele em Criar arte.'); } else avisar(parar ? 'Treino parado.' : 'É assim que o treino aparece. No PC, leva algumas horas e o estilo fica guardado.'); } catch (e) { avisar(e?.message || 'O treino parou com um erro. Tente de novo.'); }
+    ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
+  }
+  raiz.append(h('div', { class: 'pagina' }, h('h1', {}, 'Treinar IA'), h('p', { class: 'intro' }, 'Ensine o estilo das suas artes. As imagens e o treino ficam no seu computador; nada é enviado se você não exportar.'),
+    h('section', {}, h('h2', {}, 'O que você vai ensinar'), h('p', {}, 'Faça um treino para cada tipo: misturar atrapalha.'), escolha('tTipo', 'As imagens são', TIPOS.map(([v]) => [v, PLURAL[v]]), tipo, (v) => { tipo = v; pintar(); })),
+    h('section', {}, h('h2', {}, 'Imagens'), dica, h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar imagens'), arq), conta, grade),
+    h('section', {}, h('h2', {}, 'Treino'), h('p', {}, 'O Rápido serve para testar. O Caprichado demora mais e costuma ficar mais fiel.'), h('div', { style: 'max-width:480px' }, campo('tNome', 'Nome do treino', nome), escolha('tRitmo', 'Tempo de treino', RITMOS, ritmo, (v) => (ritmo = v)), h('label', { class: 'marcar' }, dono, 'As imagens são minhas ou tenho permissão do autor'), h('div', { class: 'linha' }, bt, bp), A.e)),
+    h('section', {}, h('h2', {}, 'Seus treinos'), h('p', {}, 'Exporte para um colega usar o mesmo estilo no computador dele. Ele abre em Importar treino.'), h('div', { class: 'linha', style: 'margin-bottom:16px' }, h('button', { type: 'button', onclick: () => imp.click() }, 'Importar treino'), imp), lista)));
+  ouvintes.push(pintarTreinos); pintar(); recarregar();
+}

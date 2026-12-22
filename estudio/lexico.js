@@ -1,4 +1,4 @@
-// O vocabulário do Estúdio: lugares, temas e gente. O que é do RPG (ameaças, rituais, origens, raças, tabelas do
+// O vocabulário do Studio: lugares, temas e gente. O que é do RPG (ameaças, rituais, origens, raças, tabelas do
 // gerador) vem dos arquivos do RPGzitos; aqui ficam só as frases que costuram tudo.
 //
 // Lugar: pal = palavras que o identificam na ideia (m/f = gênero), nomes = nome próprio possível, comodos = onde as cenas

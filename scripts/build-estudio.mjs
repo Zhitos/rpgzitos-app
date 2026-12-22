@@ -1,4 +1,4 @@
-// Monta o RPGzitos Estúdio num arquivo só (estudio/dist/RPG-Studio.html), que abre com dois cliques e sem internet:
+// Monta o RPGzitos Studio num arquivo só (estudio/dist/RPGzitos-Studio.html), que abre com dois cliques e sem internet:
 // código, dados do RPG e as imagens usadas vão embutidos. Rode com: npm run estudio
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +31,6 @@ for (const [k, v] of Object.entries(troca)) html = html.replace(k, () => v);
 const web = html.replace(/<!--CSP-->.*?<!--\/CSP-->/s, '').replace('<!--BUSCA-->', '<meta name="claude:search" content="Gerador de missões de RPG em português. A pessoa escreve uma ideia e recebe cenas com arte e mapa, personagens com retrato, ameaças, itens, pistas, música e sons. Também importa um banco de ideias e imagens próprias. Página escura, com capa ilustrada e um formulário ao lado.">');
 html = html.replace(/<!--(BUSCA|\/?CSP)-->/g, '');
 fs.mkdirSync(E + 'dist', { recursive: true });
-fs.writeFileSync(E + 'dist/RPG-Studio.html', html);
+fs.writeFileSync(E + 'dist/RPGzitos-Studio.html', html);
 fs.writeFileSync(E + 'dist/link.html', web);
-console.log(`estudio/dist/RPG-Studio.html: ${(html.length / 1048576).toFixed(1)} MB, ${Object.keys(img).length} imagens${fonte ? '' : ' (sem a fonte Inter: rode npm ci antes)'}`);
+console.log(`estudio/dist/RPGzitos-Studio.html: ${(html.length / 1048576).toFixed(1)} MB, ${Object.keys(img).length} imagens${fonte ? '' : ' (sem a fonte Inter: rode npm ci antes)'}`);

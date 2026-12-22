@@ -1,4 +1,4 @@
-// Tela do Estúdio. As missões são só texto e sementes (cabem no localStorage); artes, música e sons são refeitos na hora.
+// Tela do Studio. As missões são só texto e sementes (cabem no localStorage); artes, música e sons são refeitos na hora.
 import { criarMissao, missaoTexto, lerCampanha, NIVEIS, SISTEMAS } from './missao.js';
 import { ELEMENTOS } from './lexico.js';
 import { pintarCena, pintarRetrato, pintarPista, pintarAmeaca, pintarFoto, corDe } from './arte.js';
@@ -9,31 +9,11 @@ import { lerIdeias, juntar, indexar, buscar, TIPOS } from './banco.js';
 import { CLASSES, nomeDeArquivo, vestir, novoItem } from './imagens.js';
 import { zip } from './zip.js';
 import { hash } from './sorte.js';
+import { $, h, svg, IC, avisar, limpo, baixar } from './tela.js';
+import { abaMusicas, opMusica } from './aba-musicas.js';
+import { abaCriar, abaTreinar, motor } from './aba-ia.js';
 
 const D = JSON.parse(document.getElementById('dados').textContent);
-const $ = (s) => document.querySelector(s);
-function h(tag, at = {}, ...filhos) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(at || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e[k] = v; else if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v); }
-  e.append(...filhos.flat().filter((x) => x != null && x !== false));
-  return e;
-}
-const svg = (d) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 16 16'); e.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(e.namespaceURI, 'path'); p.setAttribute('d', d); e.append(p); return e; };
-const IC = { toca: 'M4 2.5v11l9-5.5z', para: 'M3.5 3.5h9v9h-9z', roda: 'M8 1a7 7 0 1 1-6.6 4.7l1.9.6A5 5 0 1 0 8 3z' };
-let sumir;
-const avisar = (t, acao) => { clearTimeout(sumir); $('#aviso').replaceChildren(t, ...(acao ? [h('button', { class: 'texto', onclick: () => { acao[1](); $('#aviso').replaceChildren(); } }, acao[0])] : [])); sumir = setTimeout(() => $('#aviso').replaceChildren(), acao ? 8000 : 4000); };
-const limpo = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, '-').trim().slice(0, 60) || 'arquivo';
-// no link do Claude, a página só salva arquivo pedindo ao aplicativo em volta (e ele não aceita .wav solto)
-const claude = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : null;
-async function baixar(nome, blob) {
-  if (!claude) return baixarAqui(nome, blob);
-  if (nome.endsWith('.wav')) [nome, blob] = [nome.replace(/wav$/, 'zip'), zip([[nome, new Uint8Array(await blob.arrayBuffer())]])];
-  const d = await claude;
-  if (!d) { avisar('Este aplicativo não deixa salvar arquivos. Abra o mesmo link no navegador para baixar.'); return false; }
-  try { await d.save({ filename: nome, data: blob }); return true; } catch (e) { avisar(e?.code === 'declined' ? 'O arquivo não foi salvo.' : e?.code === 'too_large' ? 'O arquivo é grande demais para este aplicativo. Abra o link no computador.' : e?.code === 'rate_limited' ? 'Já há um arquivo esperando sua resposta. Tente de novo daqui a pouco.' : 'Este aplicativo não deixou salvar. Abra o mesmo link no navegador para baixar.'); return false; }
-}
-const baixarAqui = (nome, blob) => { const u = URL.createObjectURL(blob); h('a', { href: u, download: nome }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; };
-
 // ------------------------------------------------------------ guardar
 const CH = 'rpgzitos-estudio';
 const ler = () => { try { const l = JSON.parse(localStorage.getItem(CH) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -89,7 +69,7 @@ let nPed = 0, ctx, mestre = {}, tocando = new Map();
 oficina.onmessage = ({ data }) => { const e = espera.get(data.id); espera.delete(data.id); data.err ? e[1](new Error(data.err)) : e[0](data.a); };
 // guarda só os últimos: cada música ocupa uns 13 MB
 const compor = (tipo, op) => { const ch = tipo + JSON.stringify(op); if (!prontos.has(ch)) { const p = new Promise((ok, no) => { espera.set(++nPed, [ok, no]); oficina.postMessage({ id: nPed, tipo, op }); }); p.catch(() => prontos.delete(ch)); prontos.set(ch, p); if (prontos.size > 24) prontos.delete(prontos.keys().next().value); } return prontos.get(ch); };
-const pedidoTrilha = (t) => ['musica', { humor: t.humor, elemento: M.elemento, s: t.s }];
+const pedidoTrilha = (t) => ['musica', opMusica({ humor: t.humor, elemento: M.elemento, s: t.s })];
 const pedidoSom = (id, c) => ['som', { som: id, s: hash(M.id + c.id + id + (c.versao || '')), elemento: M.elemento, tam: M.ameacas[0]?.tam }];
 function audio() {
   if (!ctx) { ctx = new AudioContext(); for (const [k, v] of [['musica', 0.7], ['som', 0.6]]) { mestre[k] = ctx.createGain(); mestre[k].gain.value = v; mestre[k].connect(ctx.destination); } }
@@ -193,7 +173,7 @@ function preencher(op) { $('#fTexto').value = op.ideia || ''; $('#fSis').value =
 $('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: $('#fSis').value, elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, campanha: camp }); };
 function vazio() {
   const ex = [['op', 'Crianças somem num hospital abandonado em Curitiba. O Dr. Augusto Reis fazia rituais de sangue no porão.', 5], ['op', 'Um navio sem tripulação aparece no porto, com o rádio repetindo o nome dos agentes.', 4], ['d2t', 'Lobos cercam uma vila no inverno, e as pegadas levam às ruínas de um castelo.', 4]];
-  $('#palco').replaceChildren(h('div', { class: 'vazio' }, h('h1', {}, 'Escreva a ideia e receba a missão pronta para a mesa'), h('p', {}, `Cenas, personagens, mapas, pistas, música e sons saem das ${D.op.ameacas.length + D.hb.ameacas.length} ameaças, ${D.op.rituais.length} rituais e ${D.d2t.monsters.length} criaturas do RPGzitos. Tudo é feito neste computador, sem internet e sem custo.`), h('div', { class: 'exemplos' }, ex.map(([sis, ideia, cenas]) => h('button', { type: 'button', onclick: () => gerar({ sis, ideia, cenas, nivel: 'medio', elemento: '', campanha: null }) }, ideia)))));
+  $('#palco').replaceChildren(h('div', { class: 'vazio' }, h('h1', {}, 'Escreva a ideia e receba a missão pronta para a mesa'), h('p', {}, `Cenas, personagens, mapas, pistas, música e sons saem das ${D.op.ameacas.length + D.hb.ameacas.length} ameaças, ${D.op.rituais.length} rituais e ${D.d2t.monsters.length} criaturas do RPGzitos. Tudo é feito neste aparelho, sem internet e sem custo.`), h('div', { class: 'exemplos' }, ex.map(([sis, ideia, cenas]) => h('button', { type: 'button', onclick: () => gerar({ sis, ideia, cenas, nivel: 'medio', elemento: '', campanha: null }) }, ideia)))));
 }
 
 // ------------------------------------------------------------ banco de ideias (IndexedDB: cabe muito mais que o localStorage)
@@ -207,7 +187,7 @@ $('#fBanco').onchange = async (e) => {
   let l = banco?.ideias || [], novas = 0, erro = '';
   for (const f of fs) {
     if (f.size > 60 * 1024 * 1024) { erro = `“${f.name}” é grande demais (passa de 60 MB).`; continue; }
-    const b = await f.arrayBuffer(); let t = new TextDecoder().decode(b); if (t.includes('\ufffd')) t = new TextDecoder('windows-1252').decode(b); // CSV salvo pelo Excel
+    const b = await f.arrayBuffer(); let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { t = new TextDecoder('windows-1252').decode(b); } // CSV salvo pelo Excel
     const r = lerIdeias(f.name, t); if (r.err) { erro = r.err; continue; }
     const j = juntar(l, r.ideias); l = j.ideias; novas += j.novas;
   }
@@ -256,18 +236,18 @@ function verImagens(c, escolha) {
   };
   const bt = h('button', { type: 'button', class: 'primary', onclick: () => arq.click() }, 'Adicionar imagens');
   dlg.replaceChildren(h('header', {}, h('h2', { id: 'gTit' }, escolha ? 'Escolher imagem' : CLASSES.find((x) => x[0] === c)[1]), bt, escolha?.atual && c !== 'item' && h('button', { type: 'button', onclick: () => pegar('') }, 'Voltar ao desenho'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar'), arq),
-    h('div', { class: 'fotos' }, h('p', { class: 'ajuda nada' }, `${AJUDA[c]} É pelo nome que o RPG Studio sabe onde usar cada imagem sozinho.`), l.map((i) => { const u = URL.createObjectURL(i.b); urlsG.push(u); return h('div', {}, h('img', { src: u, alt: i.n || 'Imagem sem nome', loading: 'lazy' }), h('input', { value: i.n, maxlength: 80, placeholder: 'Sem nome', 'aria-label': 'Nome da imagem', onchange: (e) => { i.n = e.target.value.trim(); guardarImagens([i]); } }), escolha ? h('button', { type: 'button', onclick: () => pegar(i.id) }, 'Usar') : h('button', { type: 'button', class: 'texto', onclick: () => { imagens = imagens.filter((x) => x !== i); idb('readwrite', (s) => s.delete(i.id), 'i').catch(() => {}); mostrarImagens(); verImagens(c); avisar('Imagem apagada.', ['Desfazer', () => { imagens.push(i); guardarImagens([i]); mostrarImagens(); if (dlg.open) verImagens(c); }]); } }, 'Apagar')); })));
+    h('div', { class: 'fotos' }, h('p', { class: 'ajuda nada' }, `${AJUDA[c]} É pelo nome que o RPGzitos Studio sabe onde usar cada imagem sozinho.`), l.map((i) => { const u = URL.createObjectURL(i.b); urlsG.push(u); return h('div', {}, h('img', { src: u, alt: i.n || 'Imagem sem nome', loading: 'lazy' }), h('input', { value: i.n, maxlength: 80, placeholder: 'Sem nome', 'aria-label': 'Nome da imagem', onchange: (e) => { i.n = e.target.value.trim(); guardarImagens([i]); } }), escolha ? h('button', { type: 'button', onclick: () => pegar(i.id) }, 'Usar') : h('button', { type: 'button', class: 'texto', onclick: () => { imagens = imagens.filter((x) => x !== i); idb('readwrite', (s) => s.delete(i.id), 'i').catch(() => {}); mostrarImagens(); verImagens(c); avisar('Imagem apagada.', ['Desfazer', () => { imagens.push(i); guardarImagens([i]); mostrarImagens(); if (dlg.open) verImagens(c); }]); } }, 'Apagar')); })));
   if (!dlg.open) dlg.showModal();
 }
 
 // ------------------------------------------------------------ cópia de tudo, para levar a outro aparelho
 const salvarCopia = comEspera(async (diz) => {
   diz('Preparando…'); const im = []; for (const i of imagens) im.push({ ...i, b: undefined, tipo: i.b.type, data: await b64(i.b) });
-  if (await baixar('RPG Studio - copia.json', new Blob([JSON.stringify({ app: 'rpgzitos-estudio', v: 1, missoes: guardadas, ideias: banco?.ideias || [], imagens: im })], { type: 'application/json' }))) avisar('Cópia salva. No outro aparelho, use Abrir cópia.');
+  if (await baixar('RPGzitos Studio - copia.json', new Blob([JSON.stringify({ app: 'rpgzitos-estudio', v: 1, missoes: guardadas, ideias: banco?.ideias || [], imagens: im })], { type: 'application/json' }))) avisar('Cópia salva. No outro aparelho, use Abrir cópia.');
 });
 async function abrirCopia(f) {
   let v; try { v = JSON.parse(await f.text()); } catch { v = null; }
-  if (v?.app !== 'rpgzitos-estudio') return avisar('Esse arquivo não é uma cópia do RPG Studio.');
+  if (v?.app !== 'rpgzitos-estudio') return avisar('Esse arquivo não é uma cópia do RPGzitos Studio.');
   const tem = new Set(imagens.map((i) => i.id)), novas = [];
   for (const i of Array.isArray(v.imagens) ? v.imagens : []) { if (tem.has(i?.id) || typeof i?.id !== 'string' || !CLASSES.some((c) => c[0] === i.c) || !/^image\/(png|jpeg|webp)$/.test(i.tipo)) continue; try { novas.push({ id: i.id, c: i.c, n: String(i.n || '').slice(0, 80), alfa: !!i.alfa, b: new Blob([Uint8Array.from(atob(i.data), (x) => x.charCodeAt(0))], { type: i.tipo }) }); } catch { /* imagem estragada: fica de fora */ } }
   imagens.push(...novas); await guardarImagens(novas); mostrarImagens();
@@ -276,6 +256,30 @@ async function abrirCopia(f) {
   avisar(`Cópia aberta: ${ms.length} missões, ${conta(j.novas)} e ${novas.length} imagens novas.`);
 }
 const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirCopia(f); } });
+// ------------------------------------------------------------ abas
+const ABAS = [['missao', 'Missão', 'M3 2.5h7l3 3v8H3zM5 8h6M5 10.5h6'], ['criar', 'Criar arte', 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 1.5-1.5 3 3M10 6h.01'], ['treinar', 'Treinar IA', 'M8 2.2v2M8 11.8v2M2.2 8h2M11.8 8h2M4.7 4.7h6.6v6.6H4.7zM7 7h2v2H7z'], ['musicas', 'Músicas', 'M6 12V3.5l7-1.3v8.3M6 12a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 0 1 6 12zM13 10.5a1.7 1.7 0 1 1-3.4 0 1.7 1.7 0 0 1 3.4 0z'], ['biblioteca', 'Biblioteca', 'M3 2.5v11M6 2.5v11M8.5 3l3.8 10.2']];
+const CTX = {
+  tocar, parar, pararTudo, compor, botaoSom, pintarBotoes, D, figura, novaSemente, idb: (...a) => idb(...a), base64: (b) => b64(b), missao: () => M, imagens: () => imagens, lerImagem: (f, c) => lerImagem(f, c),
+  guardar: async (c, nome, blob) => { const i = await lerImagem(new File([blob], `${nome}.png`, { type: blob.type }), c); i.n = nome; imagens.push(i); await guardarImagens([i]); mostrarImagens(); },
+};
+const feitas = new Set(), MONTA = { criar: (e) => abaCriar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };
+function irAba(id) {
+  if (!ABAS.some((a) => a[0] === id)) id = 'missao';
+  for (const [a] of ABAS) { $('#aba-' + a).hidden = a !== id; document.querySelector(`[data-aba=${a}]`).setAttribute('aria-current', a === id ? 'page' : 'false'); }
+  if (MONTA[id] && !feitas.has(id)) { feitas.add(id); MONTA[id]($('#aba-' + id)); }
+  scrollTo({ top: 0, behavior: 'instant' });
+}
+$('#abas').append(...ABAS.map(([id, n, d]) => { const i = svg(d); i.classList.add('traco'); return h('button', { type: 'button', 'data-aba': id, onclick: () => { irAba(id); history.replaceState(null, '', id === 'missao' ? '#' : '#' + id); } }, i, h('span', {}, n)); }));
+function abaBiblioteca(e) {
+  e.append(h('div', { class: 'pagina' }, h('h1', {}, 'Biblioteca'), h('p', { class: 'intro' }, 'Tudo o que é seu e entra nas missões: imagens, ideias e uma cópia de segurança.'),
+    h('section', {}, h('h2', {}, 'Imagens'), h('div', { class: 'linha' }, CLASSES.map(([c, n]) => h('button', { type: 'button', onclick: () => verImagens(c) }, n)))),
+    h('section', {}, h('h2', {}, 'Banco de ideias'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => (banco ? verBanco() : $('#fBanco').click()) }, 'Ver ou importar ideias'))),
+    h('section', {}, h('h2', {}, 'Cópia de tudo'), $('#copia'))));
+}
+if (motor.demo) $('#demo').hidden = false;
+addEventListener('hashchange', () => { const a = location.hash.slice(1); if (ABAS.some((x) => x[0] === a)) irAba(a); });
+irAba(location.hash.slice(1));
+
 $('#copia').append(h('p', {}, 'Missões, ideias e imagens ficam só neste aparelho. Salve uma cópia para não perder ou para usar em outro.'), h('button', { type: 'button', onclick: salvarCopia }, 'Salvar cópia'), h('button', { type: 'button', onclick: () => arqCopia.click() }, 'Abrir cópia'), arqCopia);
 mostrarImagens(); idb('readonly', (s) => s.getAll(), 'i').then((l) => { imagens = [...l, ...imagens]; mostrarImagens(); }).catch(() => {});
 // uma versão nova da página recarrega quem está com ela aberta: devolve o que estava escrito

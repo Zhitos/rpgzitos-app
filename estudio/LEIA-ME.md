@@ -1,4 +1,4 @@
-# RPG Studio
+# RPGzitos Studio
 
 Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, três
 músicas e os sons de cada lugar. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
@@ -8,10 +8,10 @@ rituais, origens, criaturas, símbolos e ilustrações. Não usa internet, chave
 
 ```bash
 npm ci --ignore-scripts
-npm run estudio        # cria estudio/dist/RPG-Studio.html
+npm run estudio        # cria estudio/dist/RPGzitos-Studio.html
 ```
 
-Abra o `RPG-Studio.html` com dois cliques. As missões ficam guardadas no navegador.
+Abra o `RPGzitos-Studio.html` com dois cliques. As missões ficam guardadas no navegador.
 
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são

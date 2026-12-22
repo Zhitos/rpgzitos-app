@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src blob:"><!--/CSP-->
-<title>RPGzitos Estúdio</title>
+<title>RPGzitos Studio</title>
 <!--BUSCA-->
 <!--ICONE--><style>/*CSS*/</style>
 </head>
 <body>
+<header id="topo"><span class="marca"><!--LOGO--><b>RPGzitos Studio</b></span><nav id="abas" aria-label="Páginas"></nav></header>
+<p id="demo" hidden>Prévia: missões, músicas e sons já funcionam. A IA de imagem só roda no PC, então Criar arte e Treinar IA mostram exemplos.</p>
+<div id="aba-missao">
 <aside id="lado">
-  <header><!--LOGO--><b>Estúdio</b></header>
   <form id="ideia">
     <label for="fTexto">Ideia da missão</label>
     <textarea id="fTexto" rows="7" maxlength="1500" placeholder="Ex.: crianças somem num hospital abandonado em Curitiba, e o Dr. Augusto fazia rituais de sangue no porão"></textarea>
@@ -29,6 +31,11 @@
   <section id="copia" aria-label="Cópia de tudo"></section>
 </aside>
 <main id="palco" tabindex="-1"></main>
+</div>
+<div id="aba-criar" hidden></div>
+<div id="aba-treinar" hidden></div>
+<div id="aba-musicas" hidden></div>
+<div id="aba-biblioteca" hidden></div>
 <footer id="tocador" hidden></footer>
 <dialog id="ideias" aria-labelledby="iTit"></dialog>
 <dialog id="galeria" aria-labelledby="gTit"></dialog>
