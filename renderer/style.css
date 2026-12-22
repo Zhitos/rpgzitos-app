@@ -3376,3 +3376,8 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 .rt-placeit.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel-2)); }
 .rt-placeit .muted { font-size: 12px; }
 .rt-mapbox.placing .rt-mapwrap { cursor: crosshair; }
+/* v1.6.20: "Você ainda não tem um agente" num papel, como o resto da ficha (antes ficava texto escuro no fundo escuro) */
+.rt[data-sys="op"] .op-empty-big { color: var(--tinta); background-color: var(--papel); background-image: url(rpg-op/tex/grey_bg.jpg); background-size: cover; background-position: center; background-blend-mode: multiply; border: 2px solid var(--tinta); border-left: 6px solid var(--sangue); border-radius: 3px; box-shadow: 0 5px 14px #000a; padding: 34px 26px; }
+.rt[data-sys="op"] .op-empty-big span { color: var(--tinta2); }
+.rt[data-sys="op"] .op-empty-big .rt-btn.ghost { color: var(--tinta); }
+@media (max-width: 640px) { .rt[data-sys="op"] .op-empty-big { margin: 10px; padding: 24px 16px; } }
