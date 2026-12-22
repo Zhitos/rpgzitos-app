@@ -2,7 +2,7 @@
 import { h } from './tela.js';
 import { corDe } from './arte.js';
 
-const CRIATURA = { sangue: 'kerberos', morte: 'ceifador-espiral', conhecimento: 'anjo', energia: 'tempestuoso', medo: 'vulto' };
+const CRIATURA = { sangue: 'kerberos', morte: 'ceifador-espiral', conhecimento: 'anjo', energia: 'tempestuoso', medo: 'vulto', transmissao: 'estrangeiro', intencao: 'desespero', assombracao: 'viajante', contemplacao: 'sempiternal' };
 let D = { img: {} };
 export function ligarVisual(d) { D = d; const t = D.img['rpg-op/tex/sangue_bg.jpg']; if (t) document.documentElement.style.setProperty('--tex', `url(${t})`); }
 export const criatura = (nome) => D.img[`rpg-op/ameacas/${nome}-arte.webp`] || '';

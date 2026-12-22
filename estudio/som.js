@@ -95,6 +95,7 @@ const ruido = (r, dur, corte, passa = 'baixa') => { let lp = 0; return (t) => { 
 const ESCALAS = { menor: [0, 2, 3, 5, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8, 10], harmonica: [0, 2, 3, 5, 7, 8, 11], dorico: [0, 2, 3, 5, 7, 9, 10], locrio: [0, 1, 3, 5, 6, 8, 10] };
 const JEITO_EL = {
   sangue: { esc: 'frigio', solo: 'cordas', pulso: 'coracao' }, morte: { esc: 'menor', solo: 'sino', pulso: 'relogio' }, conhecimento: { esc: 'harmonica', solo: 'caixinha', pulso: 'relogio' }, energia: { esc: 'dorico', solo: 'serra', pulso: 'arpejo' }, medo: { esc: 'locrio', solo: 'caixinha', pulso: 'coracao' },
+  transmissao: { esc: 'dorico', solo: 'serra', pulso: 'relogio' }, intencao: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, assombracao: { esc: 'menor', solo: 'cordas', pulso: 'coracao' }, contemplacao: { esc: 'frigio', solo: 'piano', pulso: 'relogio' },
   sombra: { esc: 'frigio', solo: 'cordas', pulso: 'coracao' }, fogo: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, gelo: { esc: 'menor', solo: 'caixinha', pulso: 'relogio' }, natureza: { esc: 'dorico', solo: 'piano', pulso: 'tambor' }, arcano: { esc: 'harmonica', solo: 'sino', pulso: 'arpejo' },
 };
 const PROG = { exploracao: [[0, 5, 3, 4], [0, 3, 5, 6], [0, 2, 5, 4]], tensao: [[0, 0, 1, 0], [0, 1, 0, 4], [0, 5, 1, 0]], confronto: [[0, 0, 5, 6], [0, 3, 1, 4], [0, 5, 6, 4]] };
@@ -105,6 +106,7 @@ export const CONTROLES = [['ritmo', 'Ritmo', 'lento', 'acelerado'], ['percussao'
 const pf = (ritmo, percussao, distorcao, sussurros, sinos, eletrico, vazio, grave) => ({ ritmo, percussao, distorcao, sussurros, sinos, eletrico, vazio, grave });
 export const PERFIS = {
   morte: pf(0.15, 0.15, 0.55, 0, 0.1, 0, 0.35, 0.5), sangue: pf(0.85, 1, 0.2, 0, 0, 0, 0, 0.6), conhecimento: pf(0.35, 0.05, 0, 0.8, 0.9, 0, 0.2, 0.3), energia: pf(0.65, 0.35, 0.25, 0, 0, 1, 0.1, 0.3), medo: pf(0.1, 0.1, 0.05, 0.15, 0, 0, 0.9, 1),
+  transmissao: pf(0.4, 0.15, 0.1, 0.45, 0.1, 0.75, 0.3, 0.35), intencao: pf(0.7, 0.8, 0.3, 0.1, 0.6, 0, 0, 0.5), assombracao: pf(0.15, 0.45, 0.35, 0.3, 0.7, 0.3, 0.45, 0.75), contemplacao: pf(0.2, 0.05, 0.1, 0.1, 0.75, 0, 0.72, 0.35),
   sombra: pf(0.3, 0.2, 0.15, 0.4, 0.1, 0, 0.5, 0.7), fogo: pf(0.75, 0.8, 0.2, 0, 0, 0, 0, 0.5), gelo: pf(0.3, 0.05, 0, 0.1, 0.6, 0, 0.5, 0.2), natureza: pf(0.5, 0.5, 0, 0, 0.1, 0, 0.1, 0.3), arcano: pf(0.55, 0.2, 0, 0.3, 0.7, 0.3, 0.1, 0.3),
 };
 
@@ -239,10 +241,10 @@ export const SONS = {
     const el = o.elemento, f1 = filtro(), f2 = filtro(), D = 3.4;
     let fase = 0;
     P.nota(0.15, D, (t) => {
-      const q = t / D, f = base * (0.8 + 0.9 * Math.sin(Math.PI * q ** 0.6) + 0.06 * Math.sin(TAU * 23 * t) + (el === 'medo' || el === 'sombra' ? 0.8 * q : 0));
+      const q = t / D, f = base * (0.8 + 0.9 * Math.sin(Math.PI * q ** 0.6) + 0.06 * Math.sin(TAU * 23 * t) + (['medo', 'assombracao', 'sombra'].includes(el) ? 0.8 * q : 0));
       fase += f / TAXA;
-      let s = (fase % 1) * 2 - 1 + 0.7 * (((fase * 0.503) % 1) * 2 - 1) + (r() * 2 - 1) * (el === 'morte' || el === 'gelo' ? 1.5 : 0.6);
-      if (el === 'energia' || el === 'arcano') s *= Math.sin(TAU * 31 * t) > 0 ? 1.3 : 0.2;
+      let s = (fase % 1) * 2 - 1 + 0.7 * (((fase * 0.503) % 1) * 2 - 1) + (r() * 2 - 1) * (['morte', 'contemplacao', 'gelo'].includes(el) ? 1.5 : 0.6);
+      if (['energia', 'transmissao', 'arcano'].includes(el)) s *= Math.sin(TAU * 31 * t) > 0 ? 1.3 : 0.2;
       const ab = Math.sin(Math.PI * q);
       return (f1(s, 260 + 700 * ab, 0.22)[1] + 0.6 * f2(s, 900 + 1500 * ab, 0.2)[1]) * env(t, D, 0.12, 1.1);
     }, 0.6);

@@ -13,6 +13,7 @@ const carregar = (src) => new Promise((ok) => { const i = new Image(); i.onload 
 // cor: tom do elemento; céu e sombra puxam para ele, a luz é o oposto morno ou frio
 const PALETA = {
   sangue: ['#c3202a', '#1b0a10', '#f0a070'], morte: ['#8fa38c', '#0f1513', '#dfe6c4'], conhecimento: ['#d8a823', '#17120a', '#ffe2a0'], energia: ['#a63fd0', '#120a20', '#8fe6ff'], medo: ['#aebbd2', '#0d1017', '#f2f5ff'],
+  transmissao: ['#3aa832', '#07140a', '#e8e58a'], intencao: ['#dc4a26', '#1c0b08', '#ffb27a'], assombracao: ['#1e9fd2', '#07121a', '#b8ecff'], contemplacao: ['#a5503a', '#150c09', '#e3b48a'],
 };
 export const corDe = (el) => (PALETA[el] || PALETA.morte)[0];
 function paleta(el, hora) {
@@ -222,7 +223,7 @@ export async function pintarCena(o, figura) {
     g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgba(p.cor, 0.45); g.fillRect(0, 0, w, h); g.restore();
     g.fillStyle = degrade(g, 0, 0, 0, h, rgba(p.preto, 0.05), rgba(p.preto, 0.1), rgba(p.preto, 0.5)); g.fillRect(0, 0, w, h); e = { x: 0.62, chao: h * 0.94 };
   } else e = (PINTOR[o.tipo] || PINTOR.sala)(g, r, w, h, p, o);
-  const simb = o.sis === 'op' && o.simbolo && !o.foto && !o.limpo && (await figura(`rpg-op/elementos/${o.elemento}.webp`));
+  const simb = o.sis === 'op' && o.simbolo && !o.foto && !o.limpo && (await figura(`simbolo:${o.elemento}`));
   if (simb) { const [x, y, l, a] = e.simbolo || [e.x * w, h * 0.88, 380, 90]; g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.85; g.translate(x, y); g.shadowColor = p.cor; g.shadowBlur = 26; g.strokeStyle = p.cor; g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, l / 1.7, a / 1.5, 0, 0, 7); g.stroke(); g.drawImage(tingir(simb, mix(p.cor, p.luz, 0.3)), -l / 2, -a / 2, l, a); g.restore(); luz(g, x, y, l * 0.8, p.cor, 0.45); }
   for (const a of o.ameacas || []) {
     const im = await recorte(a, figura, p); if (!im) continue;
@@ -243,7 +244,7 @@ export async function pintarRetrato(q, o, figura) {
   // o.semFundo: só a pessoa, com transparência, para o token
   const [w, h] = TELA.retrato, [cv, g] = folha(w, h), r = sorte('rosto' + q.arte), p = paleta(o.elemento, 'noite'), fem = q.g === 'f', of = norm(q.oficio);
   g.fillStyle = degrade(g, 0, 0, w, h, mix(p.meio, p.cor, 0.35), p.fundo); g.fillRect(0, 0, w, h); g.save(); g.globalAlpha = 0.6; g.drawImage(tingir(nuvem(r, 240, 300, 5), p.preto), 0, 0, w, h); g.restore();
-  const simb = o.sis === 'op' && (await figura(`rpg-op/elementos/${o.elemento}.webp`)); if (simb) { 
+  const simb = o.sis === 'op' && (await figura(`simbolo:${o.elemento}`)); if (simb) { 
     const t = tingir(simb, p.luz, 540, 505), k = t.getContext('2d'), m = k.createRadialGradient(270, 252, 120, 270, 252, 262);
     m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); k.globalCompositeOperation = 'destination-in'; k.fillStyle = m; k.fillRect(0, 0, 540, 505);
     g.save(); g.globalAlpha = 0.24; g.drawImage(t, w / 2 - 270, 40); g.restore();

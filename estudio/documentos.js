@@ -2,6 +2,7 @@
 // k = { x: o que a pista é (o Mestre lê), doc: { tipo, topo, titulo, corpo, assina } } (os jogadores leem o doc)
 import { sorte } from './sorte.js';
 import { h, avisar } from './tela.js';
+import { RASTRO } from './elementos.js';
 
 export const DOCS = { op: [['carta', 'Carta'], ['bilhete', 'Bilhete'], ['diario', 'Página de diário'], ['jornal', 'Jornal'], ['laudo', 'Laudo'], ['ocorrencia', 'Boletim de ocorrência'], ['recibo', 'Recibo'], ['prova', 'Ficha de evidência']], d2t: [['carta', 'Carta selada'], ['bilhete', 'Bilhete'], ['diario', 'Página de diário'], ['cartaz', 'Cartaz'], ['prova', 'Rol de achados']] };
 const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -16,7 +17,7 @@ export function tipoDe(k, sis) {
 export function escrever(M, k, tipo = tipoDe(k, M.sis), vez = 0) {
   const r = sorte(`doc${M.id || M.semente}${k.id}${tipo}${vez}`), q = (p) => M.pessoas.find((x) => x.papel === p), V = q('vit') || M.pessoas[0], C = q('cul') || M.pessoas[1] || V, T = q('tes') || V, c = M.cenas.find((x) => x.id === k.cena) || M.cenas[0];
   const dia = r.int(3, 26), mes = MES[r.int(0, 11)], d = (n) => `${Math.max(1, dia - n)} de ${mes}`, nl = sem(M.lugar.n), eL = sem(M.lugar.em), cid = M.lugar.cidade || '', o = (p) => (p.g === 'f' ? 'a' : 'o'), hora = `${r.int(1, 4)}h${r.um(['07', '12', '33', '48'])}`, x = sem(k.x), num = r.int(1100, 9870);
-  const cita = M.cenas[r.int(0, M.cenas.length - 1)].n.toLowerCase(), sinal = r.um({ sangue: ['um cheiro de ferro que não sai da roupa', 'o calor nas paredes'], morte: ['a poeira que volta toda manhã', 'o relógio que anda para trás'], conhecimento: ['a frase que todos sabem e ninguém ensinou', 'as páginas que mudam de lugar'], energia: ['a luz que pisca no ritmo de uma respiração', 'o rádio desligado que responde'], medo: ['o silêncio que chega antes', 'a porta que não existia ontem'] }[M.elemento] || ['as marcas no chão', 'o que se ouve depois do sino']);
+  const cita = M.cenas[r.int(0, M.cenas.length - 1)].n.toLowerCase(), sinal = r.um(RASTRO[M.elemento] || ['as marcas no chão', 'o que se ouve depois do sino']);
   const em = /^[oa]s?\s/.test(sinal) ? 'n' + sinal : 'em ' + sinal;
   // o que a pista prova precisa estar no papel, com as palavras de quem escreveu
   const D = {
@@ -32,19 +33,27 @@ export function escrever(M, k, tipo = tipoDe(k, M.sis), vez = 0) {
     prova: () => ({ topo: `Item ${r.int(2, 19)} · Caso ${num}`, titulo: M.sis === 'op' ? 'Ficha de evidência' : 'Rol de achados', corpo: `Encontrado em: ${c.n}, ${nl}\nPor: ${T.n}\nHora: ${hora}\n\nDescrição: ${x}.\n\nEstado: ${r.um(['limpo demais para o lugar', 'ainda morno ao ser recolhido', 'sem poeira, ao contrário do resto'])}.\n\nLiga-se a: ${V.n} e a mais alguém. Conferir ${C.n}.`, assina: '' }),
     cartaz: () => ({ topo: r.um(['Por ordem do conselho', 'Aviso ao povo']), titulo: r.um(['Procura-se', 'Recompensa']), corpo: `${V.n.toUpperCase()}\n${V.oficio}\n\nVist${o(V)} pela última vez perto daqui: ${cita}.\n\n${x}.\n\n${r.int(5, 40) * 10} moedas de ouro a quem trouxer notícia. Falar com ${C.n}.`, assina: '' }),
   };
-  return { tipo, ...(D[tipo] || D.prova)() };
+  const doc = { tipo, ...(D[tipo] || D.prova)() }, alfa = { conhecimento: 'sigilo', intencao: 'sigilo', transmissao: 'estrangeiro' }[M.elemento];
+  // nos elementos que se manifestam por escrito, quem escreveu deixou o lugar da próxima busca cifrado
+  if (alfa && ['carta', 'bilhete', 'diario'].includes(tipo)) doc.corpo += `\n\n[${alfa}]${cita}[/${alfa}]`;
+  return doc;
 }
 
-export const docTexto = (d) => [d.topo, d.titulo, d.corpo.replace(/\[riscado\]([^]*?)\[\/riscado\]/g, (_, t) => t.trim().replace(/\S/g, '█')), d.assina].filter(Boolean).join('\n\n');
+// os dois alfabetos do grupo (renderer/rpg-op/alfabetos): o trecho entre as marcas sai desenhado com eles, e o texto continua
+// editável. As marcas são as mesmas do RPGzitos, para o texto poder ser copiado de um para o outro
+export const ALFABETOS = { sigilo: 'Sigilos de Conhecimento', estrangeiro: 'Sinais do Estrangeiro' };
+// cifra: o que fica no lugar dos trechos em sigilos; sem ela, vai a tradução (só para o Mestre)
+export const docTexto = (d, cifra = '$2') => [d.topo, d.titulo, d.corpo.replace(/\[riscado\]([^]*?)\[\/riscado\]/g, (_, t) => t.trim().replace(/\S/g, '█')), d.assina].map((t) => t && t.replace(/\[(sigilo|estrangeiro)\]([^]*?)\[\/\1\]/g, cifra)).filter(Boolean).join('\n\n');
 
 // ------------------------------------------------------------ desenho
 const LETRA = { mao: 'Caveat, "Segoe Print", cursive', maquina: '"Special Elite", "Courier New", monospace', jornal: '"Old Standard TT", Georgia, serif', titulo: 'Grenze, Georgia, serif' };
 export async function pintarDoc(k, o, figura, foto) {
-  const d = k.doc, W = 1000, r = sorte('papel' + k.id + d.corpo.length), sis = o.sis; await Promise.all(Object.values(LETRA).map((f) => document.fonts.load(`30px ${f.split(',')[0]}`, 'Aç').catch(() => {})));
+  const d = k.doc, W = 1000, r = sorte('papel' + k.id + d.corpo.length), sis = o.sis; await Promise.all([...Object.values(LETRA).map((f) => f.split(',')[0]), ...Object.values(ALFABETOS).map((f) => `"${f}"`)].map((f) => document.fonts.load(`30px ${f}`, 'Aç').catch(() => {})));
   const mao = ['carta', 'bilhete', 'diario'].includes(d.tipo), L = d.tipo === 'jornal' ? LETRA.jornal : mao ? LETRA.mao : sis === 'd2t' ? LETRA.titulo : LETRA.maquina, corp = d.tipo === 'bilhete' ? 58 : mao ? 45 : d.tipo === 'jornal' ? 27 : d.tipo === 'cartaz' ? 38 : 29, tinta = mao ? r.um(['#1f2a4d', '#241c18']) : '#231d19';
   const mede = document.createElement('canvas').getContext('2d'), alt = Math.round(corp * (mao ? 1.18 : 1.42)), mx = d.tipo === 'jornal' ? 70 : 96;
   // cada palavra vira { t, w, risca }; [riscado] cobre com tinta
-  const linhas = (txt, larg) => { mede.font = `${corp}px ${L}`; const esp = mede.measureText(' ').width, out = []; let risca = false; for (const par of txt.split('\n')) { let lin = [], w = 0; for (const p of par.replace(/\[\/?riscado\]/g, ' $& ').split(/\s+/).filter(Boolean)) { if (p === '[riscado]') { risca = true; continue; } if (p === '[/riscado]') { risca = false; continue; } const lw = mede.measureText(p).width; if (lin.length && w + esp + lw > larg) { out.push(lin); lin = []; w = 0; } lin.push({ t: p, w: lw, risca }); w += (lin.length > 1 ? esp : 0) + lw; } out.push(lin); } return { out, esp }; };
+  const fonteDe = (a) => (a ? `${Math.round(corp * 1.3)}px "${ALFABETOS[a]}", ${L}` : `${corp}px ${L}`);
+  const linhas = (txt, larg) => { mede.font = `${corp}px ${L}`; const esp = mede.measureText(' ').width, out = []; let risca = false, alfa = ''; for (const par of txt.split('\n')) { let lin = [], w = 0; for (const p of par.replace(/\[\/?(?:riscado|sigilo|estrangeiro)\]/g, ' $& ').split(/\s+/).filter(Boolean)) { if (p === '[riscado]') { risca = true; continue; } if (p === '[/riscado]') { risca = false; continue; } const mc = /^\[(\/?)(sigilo|estrangeiro)\]$/.exec(p); if (mc) { alfa = mc[1] ? '' : mc[2]; continue; } mede.font = fonteDe(alfa); const lw = mede.measureText(p).width; if (lin.length && w + esp + lw > larg) { out.push(lin); lin = []; w = 0; } lin.push({ t: p, w: lw, risca, alfa }); w += (lin.length > 1 ? esp : 0) + lw; } out.push(lin); } return { out, esp }; };
   const colunas = d.tipo === 'jornal' ? 2 : 1, gap = 40, larg = (W - 2 * mx - gap * (colunas - 1)) / colunas, { out, esp } = linhas(d.corpo, larg), porCol = Math.ceil(out.length / colunas);
   mede.font = `600 60px ${L}`; const tl = d.tipo === 'jornal' ? 66 : d.tipo === 'cartaz' ? 112 : mao ? 54 : 46, quebra = (t, f, max) => { mede.font = f; const l = []; let s = ''; for (const p of t.split(/\s+/)) { if (s && mede.measureText(s + ' ' + p).width > max) { l.push(s); s = p; } else s = s ? s + ' ' + p : p; } return s ? [...l, s] : l; }, ft = `600 ${tl}px ${d.tipo === 'jornal' ? LETRA.jornal : d.tipo === 'cartaz' ? LETRA.titulo : L}`, tit = quebra(d.titulo || '', ft, W - 2 * mx);
   const cab = d.tipo === 'jornal' ? 190 : mao ? 90 : 120, hf = d.tipo === 'jornal' && foto ? 380 : 0, H = Math.max(d.tipo === 'bilhete' ? 620 : 1000, Math.min(2400, cab + (d.topo ? 60 : 0) + tit.length * tl * 1.06 + 40 + hf + porCol * alt + (d.assina ? 130 : 40) + 90));
@@ -66,7 +75,7 @@ export async function pintarDoc(k, o, figura, foto) {
   g.font = `${corp}px ${L}`; const y0 = y; g.textAlign = 'left';
   out.forEach((lin, i) => {
     const c = Math.floor(i / porCol); let X = mx + c * (larg + gap); const Y = y0 + ((i % porCol) + 0.8) * alt, tot = lin.reduce((s, q) => s + q.w, 0) + esp * (lin.length - 1); if (d.tipo === 'cartaz') X = (W - tot) / 2;
-    lin.forEach((q, j) => { const dy = mao ? r.entre(-1.6, 1.6) : 0; g.fillText(q.t, X, Y + dy); if (q.risca) { g.save(); g.fillStyle = '#15110f'; g.fillRect(X - 5, Y - corp * 0.78, q.w + 10 + (lin[j + 1]?.risca ? esp : 0), corp * 1.02); g.restore(); } X += q.w + esp; });
+    lin.forEach((q, j) => { const dy = mao ? r.entre(-1.6, 1.6) : 0; g.font = fonteDe(q.alfa); g.fillText(q.t, X, Y + dy); if (q.risca) { g.save(); g.fillStyle = '#15110f'; g.fillRect(X - 5, Y - corp * 0.78, q.w + 10 + (lin[j + 1]?.risca ? esp : 0), corp * 1.02); g.restore(); } X += q.w + esp; });
   });
   y = y0 + porCol * alt;
   if (d.assina) { const f = d.tipo === 'jornal' ? `italic 26px ${LETRA.jornal}` : `${mao ? 54 : 62}px ${LETRA.mao}`; g.font = f; g.textAlign = 'right'; g.fillStyle = d.tipo === 'jornal' ? tinta : '#1f2a4d'; if (!mao && d.tipo !== 'jornal') { g.lineWidth = 1.5; g.beginPath(); g.moveTo(W - mx - 400, y + 88); g.lineTo(W - mx, y + 88); g.stroke(); } g.fillText(d.assina, W - mx - (mao || d.tipo === 'jornal' ? 0 : 30), y + 76, W - 2 * mx); }
@@ -83,9 +92,16 @@ export function abrirDoc(k, M, desenhar, mudou) {
   const im = h('img', { alt: 'Prévia do documento' }), campos = h('div', { class: 'ajustesA' });
   const pintar = async () => { const n = ++conta, cv = await desenhar({ ...k, doc: d }), b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.88)); if (n !== conta || !dlg.open) return; if (u) URL.revokeObjectURL(u); u = URL.createObjectURL(b); im.src = u; }, logo = () => { clearTimeout(esp); esp = setTimeout(() => pintar().catch(() => {}), 350); };
   const cmp = (id, rot, ch, max, area) => { const e = h(area ? 'textarea' : 'input', { id, maxlength: max, ...(area ? { rows: 12 } : { type: 'text' }), oninput: () => { d[ch] = e.value; logo(); } }); e.value = d[ch] || ''; return h('div', { class: 'campo' }, h('label', { for: id }, rot), e); };
+  // envolve o trecho selecionado com a marca; tocar de novo com o mesmo trecho tira
+  const marcar = (m) => {
+    const t = document.getElementById('dcCorpo'), txt = t.value; let a = t.selectionStart, b = t.selectionEnd; if (a === b) { t.focus(); return avisar('Selecione primeiro o trecho do texto.'); }
+    while (a && /\S/.test(txt[a]) && /\S/.test(txt[a - 1])) a--; while (b < txt.length && /\S/.test(txt[b - 1]) && /\S/.test(txt[b])) b++; // palavra pela metade vira palavra inteira
+    const x = txt.slice(a, b), ab = `[${m}]`, fe = `[/${m}]`, tem = x.startsWith(ab) && x.endsWith(fe), novo = tem ? x.slice(ab.length, -fe.length) : ab + x + fe;
+    t.setRangeText(novo, a, b, 'select'); d.corpo = t.value; t.focus(); logo();
+  };
   const montar = () => {
     const s = h('select', { id: 'dcTipo', onchange: () => { d = escrever(M, k, s.value, vez); montar(); logo(); } }, DOCS[M.sis].map(([v, t]) => h('option', { value: v }, t))); s.value = d.tipo;
-    campos.replaceChildren(h('div', { class: 'campo' }, h('label', { for: 'dcTipo' }, 'Tipo de papel'), s), cmp('dcTopo', 'Data ou número', 'topo', 80), cmp('dcTit', 'Título', 'titulo', 100), cmp('dcCorpo', 'Texto que os jogadores leem', 'corpo', 1400, true), h('p', { class: 'dica' }, 'Para cobrir um trecho com tinta, escreva [riscado] antes e [/riscado] depois.'), cmp('dcAss', 'Assinatura', 'assina', 50));
+    campos.replaceChildren(h('div', { class: 'campo' }, h('label', { for: 'dcTipo' }, 'Tipo de papel'), s), cmp('dcTopo', 'Data ou número', 'topo', 80), cmp('dcTit', 'Título', 'titulo', 100), cmp('dcCorpo', 'Texto que os jogadores leem', 'corpo', 1400, true), h('div', { class: 'linha' }, [['sigilo', 'Sigilos de Conhecimento'], ['estrangeiro', 'Sinais do Estrangeiro'], ['riscado', 'Cobrir com tinta']].map(([m, n]) => h('button', { type: 'button', onclick: () => marcar(m) }, n))), h('p', { class: 'dica' }, 'Selecione um trecho do texto e toque em uma das opções. Os jogadores veem os símbolos; a tradução fica só aqui, para você.'), cmp('dcAss', 'Assinatura', 'assina', 50));
   };
   const fim = (doc, t) => { if (doc) k.doc = doc; else delete k.doc; dlg.close(); mudou(); avisar(t); };
   dlg.onclose = () => { conta++; clearTimeout(esp); if (u) URL.revokeObjectURL(u); u = null; };

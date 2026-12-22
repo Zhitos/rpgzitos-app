@@ -3,7 +3,7 @@ import { h, avisar, baixar, limpo } from './tela.js';
 import { medir } from './medir.js';
 import { wav } from './som.js';
 import { cor } from './visual.js';
-import { ELEMENTOS } from './lexico.js';
+import { ELEMENTOS } from './elementos.js';
 import { pedidoTema, tomIngles } from './pedido-musica.js';
 
 const CH = 'rpgzitos-studio-temas', NOMES = new Map(ELEMENTOS);

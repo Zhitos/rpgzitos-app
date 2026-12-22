@@ -52,7 +52,8 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 | --- | --- |
 | `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. Em Criar tudo, a pessoa escolhe: **Paredes prontas** (a IA repinta por cima da planta) ou **Desenho livre** (paredes marcadas à mão) |
 | `vivo.js` | Chuva, névoa, luz falhando e outros efeitos da apresentação |
-| `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores |
+| `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores. Trechos entre `[sigilo]` ou `[estrangeiro]` saem com os alfabetos de `renderer/rpg-op/alfabetos` |
+| `elementos.js` | O que faz cada elemento ser ele mesmo: descrição, clima, rastro, criatura, habilidade e as palavras que o chamam. As quatro uniões também ficam aqui |
 | `ameacas.js` | Ficha, habilidades e pedido de arte a partir da descrição de uma criatura |
 | `campanha.js` | Missões ligadas: lê o resumo da sessão, traz de volta quem sobrou e junta tudo num arquivo |
 | `vozes.js` | Voz e falas de cada pessoa, e a narração das cenas |

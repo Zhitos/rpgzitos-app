@@ -1,7 +1,8 @@
 // Tela do Studio. As missões são só texto e sementes (cabem no localStorage); artes, música e sons são refeitos na hora.
 import { criarMissao, missaoTexto, lerCampanha, NIVEIS } from './missao.js';
 import { sistema, trocarSistema, aoTrocarSistema, nomeSistema, seletorSistema, contextoDo } from './sistema.js';
-import { ELEMENTOS, elementoAtual, atualizarMissao } from './lexico.js';
+import { elementoAtual, atualizarMissao } from './lexico.js';
+import { ELEMENTOS, SOBRE, uniao } from './elementos.js';
 import { pintarCena, pintarRetrato, pintarPista, pintarAmeaca, pintarFoto, corDe } from './arte.js';
 import { pintarMapa, pintarFotoMapa } from './mapa.js';
 import { SONS, somNome, somRepete, wav } from './som.js';
@@ -53,7 +54,7 @@ const PINTA = {
   fundo: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, limpo: true, tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n }, figura); },
   item: async (id) => { const f = await foto(M.itens.find((x) => x.id === id).foto); return f ? pintarFoto(f, base(), figura, true) : pintarFoto({ im: await figura('rpg-op/tex/paper.jpg'), alfa: false }, base(), figura, true); },
   cena: async (id) => { const c = M.cenas.find((x) => x.id === id); return pintarCena({ ...base(), foto: (await foto(c.foto))?.im, tipo: c.arte.tipo, s: c.arte.s, hora: c.hora, local: c.n, ameacas: c.ameacas.map((a) => M.ameacas.find((x) => x.id === a)).filter(Boolean), qtd: c.qtd, simbolo: ['revelacao', 'confronto'].includes(c.ato) }, figura); },
-  mapa: async (id) => { const c = M.cenas.find((x) => x.id === id), f = await foto(c.fotoMapa); return f ? pintarFotoMapa(f.im) : desenharMapa(c, M, M.sis === 'op' && c.ato === 'confronto' ? await figura(`rpg-op/elementos/${M.elemento}.webp`) : null); },
+  mapa: async (id) => { const c = M.cenas.find((x) => x.id === id), f = await foto(c.fotoMapa); return f ? pintarFotoMapa(f.im) : desenharMapa(c, M, M.sis === 'op' && c.ato === 'confronto' ? await figura(`simbolo:${M.elemento}`) : null); },
   rosto: async (id) => { const p = M.pessoas.find((x) => x.id === id), f = await foto(p.foto); return f ? pintarFoto(f, base(), figura) : pintarRetrato(p, base(), figura); },
   ameaca: async (id) => { const a = M.ameacas.find((x) => x.id === id), i = imagem(a.foto); return i && !i.rec && !i.alfa ? pintarFoto(await foto(a.foto), base(), figura) : pintarAmeaca(a, base(), figura); },
   pista: (id) => papel(M.pistas.find((x) => x.id === id)),
@@ -245,13 +246,14 @@ const tudoZip = comEspera(async (diz, confere) => {
 // ------------------------------------------------------------ formulário
 const opcoes = (sel, l) => $(sel).replaceChildren(...l.map(([v, t]) => h('option', { value: v }, t)));
 const elementos = () => { const v = $('#fElem').value; opcoes('#fElem', [['', 'Pela ideia'], ...ELEMENTOS]); $('#fElem').value = v; if ($('#fElem').selectedIndex < 0) $('#fElem').value = ''; };
+const sobreEl = () => { const v = $('#fElem').value, u = uniao(v); $('#fSobre').hidden = !v; $('#fSobre').textContent = v ? `${u && u + '. '}${SOBRE[v]}` : ''; }; $('#fElem').addEventListener('change', sobreEl);
 opcoes('#fNivel', NIVEIS); $('#fNivel').value = 'medio'; elementos();
 const IDEIA = { op: $('#fTexto').placeholder, d2t: 'Ex.: crianças somem numa vila ao pé da montanha, e o velho moleiro fazia rituais de sangue na cripta da capela' }, dica = () => ($('#fTexto').placeholder = IDEIA[sistema()]);
 aoTrocarSistema(() => { dica(); if (!M) vazio(); }); dica();
 $('#abas').before(seletorSistema((v) => { if (M && M.sis !== v) avisar(`O que você criar agora sai em ${nomeSistema(v)}. A missão aberta continua em ${nomeSistema(M.sis)}.`); }));
 function mostrarCamp() { $('#camp').replaceChildren(...(camp ? [h('span', { title: camp.nome }, `${camp.nome || 'Campanha'} (${camp.herois.length} personagens, ${camp.diario.length} registros)`), h('button', { type: 'button', class: 'texto', onclick: () => { camp = null; mostrarCamp(); } }, 'Tirar')] : [h('button', { type: 'button', onclick: () => $('#fCamp').click() }, 'Escolher arquivo exportado')])); }
 $('#fCamp').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 90 * 1024 * 1024) return avisar('O arquivo é grande demais.'); const r = lerCampanha(await f.text()); if (r.err) return avisar(r.err); camp = r; trocarSistema(r.sis); mostrarCamp(); };
-function preencher(op) { $('#fTexto').value = op.ideia || ''; trocarSistema(op.sis); $('#fElem').value = op.elemento || ''; $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; camp = op.campanha || null; mostrarCamp(); }
+function preencher(op) { $('#fTexto').value = op.ideia || ''; trocarSistema(op.sis); $('#fElem').value = op.elemento || ''; sobreEl(); $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; camp = op.campanha || null; mostrarCamp(); }
 $('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: sistema(), elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, campanha: camp }); if ($('#fTudo').checked) produzir(M, CTX, motor); };
 // na prévia por link, uma missão pronta mostra o que a IA do PC faz de verdade
 async function abrirExemplo() {

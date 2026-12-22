@@ -8,7 +8,8 @@ import { abrir, paraMesa, livre } from './ambiente.js';
 // img: { chave: { type, data } } com as chaves mapa:c1, cena:c1, rosto:p1, pista:k1 (as que faltarem ficam sem imagem)
 // ocupa(c): casas de parede e de objeto do desenho do mapa
 // o jogador lê o documento; o que a pista prova fica nas notas do Mestre
-const lido = (k) => (k.doc ? docTexto(k.doc) : k.x);
+// o jogador lê este texto: com a imagem do documento, o trecho cifrado fica só nela; sem imagem, vai com as marcas que o RPGzitos desenha
+const lido = (k, img) => (k.doc ? docTexto(k.doc, img ? '(trecho em símbolos, veja a imagem)' : '$&') : k.x);
 export function campanha(m, img = {}, brutos = {}, ocupa = () => null) {
   const tem = (k) => (img[k] ? k : '');
   const corta = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
@@ -34,8 +35,8 @@ export function campanha(m, img = {}, brutos = {}, ocupa = () => null) {
     ...m.cenas.map((c, i) => ({ id: 'h' + c.id, t: 'handout', title: corta(`Cena ${i + 1}: ${c.n}`, 80), text: c.leitura, img: tem('cena:' + c.id), rev: false })),
     ...(m.itens || []).map((i) => ({ id: i.id, t: 'handout', title: corta('Item: ' + i.n, 80), text: i.x, img: tem('item:' + i.id), rev: false })),
     ...m.pistas.map((k) => (m.sis === 'op'
-      ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: lido(k), img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt } }
-      : { id: k.id, t: 'handout', title: corta('Pista: ' + k.n, 80), text: lido(k), img: tem('pista:' + k.id), rev: false })),
+      ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: lido(k, tem('pista:' + k.id)), img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt } }
+      : { id: k.id, t: 'handout', title: corta('Pista: ' + k.n, 80), text: lido(k, tem('pista:' + k.id)), img: tem('pista:' + k.id), rev: false })),
   ];
   return {
     app: 'rpgzitos', type: 'campaign', v: 1, exported: new Date().toISOString(), sys: m.sis, campaign: { name: corta(m.titulo, 60), desc: corta(m.resumo, 400) },

@@ -100,6 +100,12 @@ ok(pedidoMusica({ elemento: 'sangue', clima: 'confronto' }).bpm > pedidoMusica({
 igual(['Ré# menor', 'Dó maior', 'x'].map(tomIngles), ['D# minor', 'C major', ''], 'IA de música: tom traduzido');
 igual(new Set(CONTEXTOS.map(([c]) => frase('morte', 'tensao', undefined, '', c))).size, CONTEXTOS.length, 'IA de música: cada contexto muda o pedido');
 ok(CONTEXTOS.every(([c]) => frase('morte', 'tensao', undefined, '', c).includes('detuned old piano')), 'IA de música: o contexto não tira a marca do elemento');
+{
+  const { FAIXAS, faixasDe, reconhecer } = await import('../estudio/faixas.js'), { ELEMENTOS } = await import('../estudio/elementos.js'), ids = ELEMENTOS.map((e) => e[0]);
+  ok(ids.every((e) => faixasDe(e, 'confronto').length > 2) && FAIXAS.every((f) => f.climas.length && f.els.every((e) => ids.includes(e)) && /track\/\w{22}$/.test(f.url)), `faixas do Ordem: ${FAIXAS.length}, todas com elemento, clima e link`);
+  igual(['01 - JuVi - Spiralis.mp3', 'Músicas/Alheios.wav', 'Sangue frio.mp3', 'minha trilha.ogg'].map((n) => reconhecer(n)?.els[0] || ''), ['morte', 'transmissao', '', ''], 'faixas do Ordem: o nome do arquivo diz o elemento, sem confundir');
+  ok(frase('sangue', 'confronto').includes('heavy metal') && frase('medo', 'calmaria', undefined, '', '', 'abertura').includes('opening title') && new Set(ids.map((e) => frase(e, 'tensao'))).size === 9, 'IA de música: cada elemento e cada momento pede um som próprio');
+}
 { const p = pedidoMusica({ elemento: 'medo', clima: 'tensao', ref: { bpm: 90 }, tom: 'E minor' }), t = pedidoTema('sangue', 1); igual([p.bpm, p.tom, t.quantas, t.duracao], [90, 'E minor', 3, 15], 'IA de música: a trilha usa o ritmo e o tom da base'); }
 {
   const { conferirTreino, copiarTreino } = await import('../estudio/desktop/treinos.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
@@ -186,6 +192,7 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   for (const m of missoes.filter((q, i) => i % 7 === 0 && !q.ideia.includes('{'))) for (const k of m.pistas) { if (!DOCS[m.sis].some(([t]) => t === tipoDe(k, m.sis))) maus.push('tipo'); for (const [t] of DOCS[m.sis]) { const d = docTexto(escrever({ ...m, id: 'x' }, k, t)); if (d.length < 40 || ruim(d)) maus.push(`${t}: ${d.slice(0, 200)}`); } }
   ok(!maus.length, `documentos: todos os tipos saem completos ${maus[0] || ''}`);
   ok(docTexto({ corpo: 'Viu [riscado] o Mestre [/riscado] sair.', topo: '', titulo: '', assina: '' }) === 'Viu █ ██████ sair.', 'documentos: o trecho riscado não vaza no texto dos jogadores');
+  { const d = { corpo: 'Vá até [sigilo]o porão da capela[/sigilo] hoje.', topo: '', titulo: '', assina: '' }; igual([docTexto(d), docTexto(d, '(símbolos)'), docTexto(d, '$&')], ['Vá até o porão da capela hoje.', 'Vá até (símbolos) hoje.', d.corpo], 'documentos: o trecho em sigilos só aparece traduzido para o Mestre'); }
   const x = 'criatura alta de braços compridos que anda pelo teto, com a boca costurada, e imita a voz de quem já morreu', f = (vd) => A.criarFicha(D, { n: 'O Coveiro Calado', x, el: 'morte', vd }, 'op'), [f1, f2, f3] = [20, 120, 400].map(f);
   ok(f1.pv < f2.pv && f2.pv < f3.pv && f1.def < f3.def && f1.hab.length < f3.hab.length && A.mediaDano(f1.atk[0].d) < A.mediaDano(f3.atk[0].d), 'ameaças: VD maior, ficha mais forte');
   ok(!/Mordida/.test(JSON.stringify(f3)) && f3.hab.some((h) => h.n === 'Voz Emprestada'), 'ameaças: as habilidades seguem a descrição');
@@ -214,8 +221,14 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
 
 // ------------------------------------------------------------ elementos: só os que existem no RPGzitos
 {
-  const { ELEMENTOS, elementoAtual, atualizarMissao, CLIMA, CLIMA_D2T } = await import('../estudio/lexico.js'), { ELEM } = await import('../renderer/rpg/op/rules.js'), ids = ELEMENTOS.map(([id]) => id);
-  ok(ids.join() === Object.keys(ELEM).filter((k) => ELEM[k].base).join() && ELEMENTOS.every(([id, n]) => ELEM[id].n === n), 'elementos: os mesmos do RPGzitos');
+  const { norm, sorte } = await import('../estudio/sorte.js'), { criarFicha } = await import('../estudio/ameacas.js');
+  const { elementoAtual, atualizarMissao } = await import('../estudio/lexico.js'), { ELEMENTOS, PARTES, PUROS, SOBRE, CLIMA, CLIMA_D2T, RASTRO, FORCA, PODER, BICHO, ELEM_RX, sugerirBicho, elementoDaIdeia } = await import('../estudio/elementos.js'), { ELEM } = await import('../renderer/rpg/op/rules.js'), ids = ELEMENTOS.map(([id]) => id);
+  ok(PUROS.join() === Object.keys(ELEM).filter((k) => ELEM[k].base && !PARTES[k]).join() && ELEMENTOS.every(([id, n]) => !ELEM[id] || ELEM[id].n === n), 'elementos: os cinco do livro são os mesmos do RPGzitos');
+  ok(ids.length === 9 && Object.entries(PARTES).every(([u, p]) => ids.includes(u) && p.every((e) => PUROS.includes(e))), 'elementos: as quatro uniões vêm de dois elementos do livro');
+  ok(ids.every((id) => [SOBRE, RASTRO, FORCA, PODER, BICHO, ELEM_RX, PERFIS].every((t) => t[id])), 'elementos: nenhum ficou sem descrição, som, força ou criatura');
+  igual(['A Transmissão tomou o rádio da cidade', 'Um pintor viciado na tinta', 'O vulcão acordou e a vila sonha', 'Cada estigma cobra um desejo', 'Um rádio toca sozinho'].map((t) => elementoDaIdeia(norm(t), 'op')), ['transmissao', 'contemplacao', 'assombracao', 'intencao', 'energia'], 'elementos: a ideia chama as uniões');
+  for (const id of Object.keys(PARTES)) for (const sis of ['op', 'd2t']) { const m = criarMissao(D, { ideia: 'Um casarão vazio', sis, elemento: id, nivel: 'medio' }, 'u' + id); ok(m.elemento === id && m.elNome === ELEMENTOS.find((e) => e[0] === id)[1] && m.pistas.length > 2 && !/undefined|null/.test(JSON.stringify([m.cenas, m.pistas, m.resumo])), `elementos: missão de ${id} em ${sis}`); }
+  for (const id of ids) { const x = sugerirBicho(id, sorte('b' + id)), f = criarFicha(D, { n: 'Teste', x, el: id, vd: 80 }, 'op'); ok(x.length > 40 && f.hab.length >= 2 && f.hab.some((q) => q.n === PODER[id][1]) && f.hab.every((q) => !/[{}]/.test(q.x)), `elementos: criatura de ${id} tem a habilidade dele`); }
   ok(missoes.every((m) => ids.includes(m.elemento)) && ids.every((id) => CLIMA[id] && CLIMA_D2T[id]), 'elementos: toda missão usa um deles, nos dois sistemas');
   ok(criarMissao(D, { ideia: 'Neve e frio cercam a vila', sis: 'd2t' }, 'e').elemento === 'morte' && criarMissao(D, { ideia: 'Um mago perdeu as runas', sis: 'd2t' }, 'e').elemento === 'conhecimento', 'elementos: a ideia medieval também escolhe');
   const v = atualizarMissao({ elemento: 'gelo', elNome: 'Gelo', op: { elemento: 'gelo' }, ameacas: [{ ficha: { el: 'fogo' } }] }); ok(v.elemento === 'morte' && v.elNome === 'Morte' && v.op.elemento === 'morte' && v.ameacas[0].ficha.el === 'sangue' && elementoAtual('medo') === 'medo', 'elementos: missão antiga passa para um elemento que existe');

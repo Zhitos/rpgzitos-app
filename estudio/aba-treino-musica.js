@@ -1,7 +1,8 @@
 // Treinar IA, parte das músicas: cada arquivo é ligado a um elemento, e cada elemento vira um treino próprio.
 import { h, avisar } from './tela.js';
-import { ELEMENTOS } from './lexico.js';
-import { medir, lugarDaPasta } from './medir.js';
+import { ELEMENTOS } from './elementos.js';
+import { medir } from './medir.js';
+import { lugar as ondeFica } from './aba-musicas.js';
 import { frase, tomIngles, CONTEXTOS } from './pedido-musica.js';
 import { sistema } from './sistema.js';
 
@@ -33,7 +34,7 @@ export function painelMusicas({ motor, doSistema, andamento, escolha, campo, rit
       est.textContent = `Lendo ${i + 1} de ${fs.length}: ${f.name}`;
       try {
         const a = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await f.arrayBuffer()), m = medir(a.getChannelData(0), a.sampleRate); if (!m) throw new Error('curta');
-        const lugar = lugarDaPasta(f.webkitRelativePath || f.name, [...NOMES.keys()]);
+        const lugar = ondeFica(f.webkitRelativePath || f.name, [...NOMES.keys()]);
         l = [...l.filter((x) => x.n !== f.name), { f, n: f.name, elemento: lugar.elemento || el, clima: lugar.clima || (m.forca > 0.66 ? 'confronto' : 'tensao'), bpm: m.bpm, tom: m.tom, contexto, extra: '' }];
       } catch { ruim++; }
       await new Promise((r) => setTimeout(r));
@@ -53,9 +54,9 @@ export function painelMusicas({ motor, doSistema, andamento, escolha, campo, rit
     ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
   }
   return h('div', { class: 'passos' },
-    h('section', {}, h('h2', {}, 'Músicas'), h('p', {}, 'Escolha arquivos que você já tem no aparelho e diga de qual elemento é cada um. Se estiverem em pastas como “Sangue” e “Morte”, o Studio marca sozinho.'),
+    h('section', {}, h('h2', {}, 'Músicas'), h('p', {}, 'Escolha arquivos que você já tem no aparelho e diga de qual elemento é cada um. Se estiverem em pastas como “Sangue” e “Morte”, o Studio marca sozinho. Ele também reconhece pelo nome as faixas da trilha do Ordem.'),
       escolha('uEl', 'Elemento das próximas músicas', [...NOMES], el, (v) => (el = v)), escolha('uCtx', 'Contexto das próximas músicas', CONTEXTOS, contexto, (v) => (contexto = v)),
       h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar músicas'), h('button', { type: 'button', onclick: () => pasta.click() }, 'Adicionar pasta'), arq, pasta), est, conta, lista),
     h('section', {}, h('h2', {}, 'Treino das músicas'), h('p', {}, 'Cada elemento vira um treino separado, para um não misturar com o outro. De 5 a 15 músicas por elemento já ensinam bem.'), h('div', { style: 'max-width:480px' }, campo('uNome', 'Nome do treino', nome), doSistema(), escolha('uRitmo', 'Tempo de treino', ritmos, ritmo, (v) => (ritmo = v)),
-      h('p', { class: 'dica' }, 'Baixar ou ouvir uma música de graça não dá permissão para treinar com ela. Use músicas suas ou que o autor liberou para isso.'), h('label', { class: 'marcar' }, dono, 'As músicas são minhas ou tenho permissão do autor para treinar'), h('div', { class: 'linha' }, bt, bp), A.e)));
+      h('p', { class: 'dica' }, 'Baixar ou ouvir uma música de graça não dá permissão para treinar com ela. Use músicas suas ou que o autor liberou para isso. Se ele pôs uma condição, como o app não virar produto, ela também vale para o treino que você exportar.'), h('label', { class: 'marcar' }, dono, 'As músicas são minhas ou tenho permissão do autor para treinar'), h('div', { class: 'linha' }, bt, bp), A.e)));
 }

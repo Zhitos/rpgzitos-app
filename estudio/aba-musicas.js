@@ -2,9 +2,11 @@
 import { h, avisar, limpo, baixar } from './tela.js';
 import { PERFIS, CONTROLES, SONS, somNome, somRepete, wav } from './som.js';
 import { medir, resumir, lugarDaPasta } from './medir.js';
-import { ELEMENTOS, elementoAtual } from './lexico.js';
+import { elementoAtual } from './lexico.js';
+import { ELEMENTOS } from './elementos.js';
+import { faixasDe, reconhecer } from './faixas.js';
 import { secaoTemas, temaDe, aoMudarTemas, baseDoTema, baseDe, abrirSom, DONO, AVISO_DONO } from './aba-temas.js';
-import { pedidoMusica, CONTEXTOS } from './pedido-musica.js';
+import { pedidoMusica, CONTEXTOS, MOMENTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo, cor } from './visual.js';
 import { sistema, aoTrocarSistema, contextoDo } from './sistema.js';
 import { motor, treinosDe, aoMudarTreinos, recarregar, andamento } from './aba-ia.js';
@@ -12,8 +14,9 @@ import { motor, treinosDe, aoMudarTreinos, recarregar, andamento } from './aba-i
 export const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
 const JEITO = {
   morte: 'Lenta e arrastada, com uma distorção leve.', sangue: 'Intensa, com percussão forte e acelerada.', conhecimento: 'Sussurros, sinos e notas longas.', energia: 'Sons elétricos, falhas e ritmo imprevisível.', medo: 'Quase silêncio, graves profundos e tensão.',
+  transmissao: 'Sintetizadores frios, coro numa sílaba só e bipes em código.', intencao: 'Violinos, guitarra e bateria, com um sino que marca as viradas.', assombracao: 'Violinos arrastados, tambores fundos, notas que travam e um sino distante.', contemplacao: 'Violino e piano sozinhos, sons agudos, sino abafado e muito vazio.',
 };
-const AMOSTRAS = [['morte', 'tensao'], ['sangue', 'confronto'], ['conhecimento', 'tensao'], ['energia', 'confronto'], ['medo', 'tensao']];
+const AMOSTRAS = [['morte', 'tensao'], ['sangue', 'confronto'], ['conhecimento', 'tensao'], ['energia', 'confronto'], ['medo', 'tensao'], ['transmissao', 'tensao'], ['intencao', 'confronto'], ['assombracao', 'tensao'], ['contemplacao', 'tensao']];
 const CH = 'rpgzitos-studio-som';
 let E = { perfis: {}, refs: [], usar: true, feitas: [], modo: 'ia' };
 try { E = { ...E, ...JSON.parse(localStorage.getItem(CH) || '{}') }; } catch { /* começa do padrão */ }
@@ -29,17 +32,19 @@ export function opMusica(op) {
 // quantos dos oito passos da IA seguem a base
 const FORCAS = [[0.375, 'Leve'], [0.625, 'Média'], [0.875, 'Forte']];
 // treino e base: undefined usa o treino mais novo e o tema daquele elemento; '' e null não usam nada
-export async function comporIA({ elemento, clima, extra = '', contexto = '', duracao = 60, treino, base, sis = sistema() }, passo, parou = () => false) {
+export async function comporIA({ elemento, clima, extra = '', contexto = '', momento = '', duracao = 60, treino, base, sis = sistema() }, passo, parou = () => false) {
   if (!(await motor.estado()).instalado) throw new Error('Instale a IA primeiro, em Criar arte.');
   if (treino === undefined) { await recarregar(); treino = treinosDe('musica', elemento, sis)[0]?.id || ''; }
   const ref = E.usar ? refDe(elemento, clima) : null;
   if (base === undefined) base = await baseDoTema(elemento, 0.625);
-  const l = await motor.musica({ ...pedidoMusica({ elemento, clima, extra, contexto, duracao, ref: base?.ref || ref, tom: base?.tom, perfil: E.perfis[elemento], s: Math.floor(Math.random() * 6) }), treino, base: base?.base }, passo, parou);
+  const l = await motor.musica({ ...pedidoMusica({ elemento, clima, extra, contexto, momento, duracao, ref: base?.ref || ref, tom: base?.tom, perfil: E.perfis[elemento], s: Math.floor(Math.random() * 6) }), treino, base: base?.base }, passo, parou);
   return l && l[0];
 }
 
+// a pasta manda; sem ela, o nome de uma faixa conhecida do Ordem diz o elemento e o clima
+export function lugar(caminho, ids) { const p = lugarDaPasta(caminho, ids), f = reconhecer(caminho); return { elemento: p.elemento || f?.els[0] || '', clima: p.clima || f?.climas[0] || '' }; }
 export function abaMusicas(raiz, ctx) {
-  let fino = false, el = 'morte', clima = 'tensao', extra = '', contexto = contextoDo(sistema()), seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
+  let fino = false, el = 'morte', clima = 'tensao', extra = '', momento = '', contexto = contextoDo(sistema()), seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
   const nomes = new Map(ELEMENTOS);
   const criador = h('div'), lista = h('div'), refs = h('div');
   const botao = (ch, nome, op) => ctx.botaoSom(ch, 'musica', nome, () => ['musica', op()], true, true);
@@ -61,7 +66,15 @@ export function abaMusicas(raiz, ctx) {
       onde !== 'nada' && escolha('mFor', 'Quanto seguir', FORCAS, forca, (v) => (forca = v)),
       h('p', { class: 'dica' }, onde === 'tema' ? 'A melodia do tema volta em alguns momentos, com os instrumentos desta trilha. No leve, ela pode quase sumir.' : onde === 'musica' ? 'A trilha acompanha a melodia e o ritmo dessa música do começo ao fim, com outros instrumentos.' : tema ? 'A IA compõe do zero, sem o tema.' : 'A IA compõe do zero. Para ela seguir uma melodia sua, crie o tema deste elemento na parte Temas.'));
     const c = escolha('mCtx', 'Contexto', CONTEXTOS, contexto, (v) => (contexto = v));
-    return [c, base, h('div', { class: 'campo' }, h('label', { for: 'mExtra' }, 'O que mais ela deve ter'), x), h('div', { class: 'par' }, h('div', {}, h('label', { for: 'mTreino' }, 'Som treinado'), t), h('div', {}, h('label', { for: 'mDur' }, 'Duração'), d))];
+    const hora = h('select', { id: 'mHora', onchange: (e) => (momento = e.target.value) }, MOMENTOS.map(([v, n]) => h('option', { value: v }, n))); hora.value = momento;
+    return [c, h('div', { class: 'campo' }, h('label', { for: 'mHora' }, 'Momento da sessão'), hora), base, h('div', { class: 'campo' }, h('label', { for: 'mExtra' }, 'O que mais ela deve ter'), x), h('div', { class: 'par' }, h('div', {}, h('label', { for: 'mTreino' }, 'Som treinado'), t), h('div', {}, h('label', { for: 'mDur' }, 'Duração'), d))];
+  }
+  // as faixas do Ordem com este elemento, para ouvir antes de pedir; abrem no Spotify
+  let ouvindo = false;
+  function ouvir() {
+    const l = faixasDe(el, clima), nome = CLIMAS.find((c) => c[0] === clima)[1].toLowerCase(), da = l.filter((f) => f.climas.includes(clima)).length;
+    return h('details', { class: 'fino', open: ouvindo, ontoggle: (e) => (ouvindo = e.target.open) }, h('summary', {}, `Ouvir no Ordem: ${l.length} ${l.length === 1 ? 'faixa' : 'faixas'} de ${nomes.get(el)}`), h('p', { class: 'dica' }, da ? `As de ${nome} vêm primeiro. Abrem no Spotify e servem só de referência.` : `Nenhuma é de ${nome}. Abrem no Spotify e servem só de referência.`),
+      h('ul', { class: 'faixasO' }, l.map((f) => h('li', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener' }, f.n), h('small', {}, ` ${f.climas.map((k) => CLIMAS.find((c) => c[0] === k)[1]).join(' e ')}, ${f.temporada}`)))));
   }
   function pintarCriador() {
     const p = { ...PERFIS[el], ...E.perfis[el] }, ref = E.usar && refDe(el, clima);
@@ -72,6 +85,7 @@ export function abaMusicas(raiz, ctx) {
       escolha('mEl', 'Elemento', ELEMENTOS, el, (v) => { el = v; estilo = undefined; pintarCriador(); if (!E.feitas.length) pintarLista(); criador.querySelector(`[value=${v}]`).focus(); }),
       escolha('mCl', 'Clima', CLIMAS, clima, (v) => { clima = v; pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       h('p', { class: 'intro' }, JEITO[el], ref && ` Seguindo ${ref.n} ${ref.n === 1 ? 'música sua' : 'músicas suas'}: por volta de ${ref.bpm} batidas por minuto.`),
+      ouvir(),
       ...(ia ? camposIA() : []),
       h('details', { class: 'fino', open: fino, ontoggle: (e) => (fino = e.target.open) }, h('summary', {}, 'Ajuste fino do som'), CONTROLES.map(([k, n, a, b]) => h('div', { class: 'controle' }, h('label', { for: 'c-' + k }, n), h('input', { type: 'range', id: 'c-' + k, min: 0, max: 1, step: 0.05, value: p[k], onchange: (e) => { E.perfis[el] = { ...PERFIS[el], ...E.perfis[el], [k]: +e.target.value }; gravar(); volta.disabled = false; } }), h('small', {}, h('span', {}, a), h('span', {}, b))))),
       h('div', { class: 'linha', style: 'margin-top:16px' }, bc, bp), A.e);
@@ -83,10 +97,10 @@ export function abaMusicas(raiz, ctx) {
       if (ocupado) return;
       const com = seguir === 'tema' && !temaDe(el) ? 'nada' : seguir;
       if (com === 'musica') { if (!dele) return avisar('Escolha a música que a trilha vai seguir.'); if (!dele.dono) { criador.querySelector('#mDono').focus(); return avisar(AVISO_DONO); } }
-      ocupado = true; parar = false; bc.disabled = true; bp.hidden = false; const de = el, cl = clima, tx = extra.trim(), ct = contexto, fo = forca, md = dele;
+      ocupado = true; parar = false; bc.disabled = true; bp.hidden = false; const de = el, cl = clima, tx = extra.trim(), ct = contexto, mo = momento, fo = forca, md = dele;
       try {
-        const b = await comporIA({ elemento: de, clima: cl, extra: tx, contexto: ct, duracao, treino: estilo, base: com === 'nada' ? null : com === 'tema' ? await baseDoTema(de, fo) : baseDe(md.f, md.m, 'musica', fo) }, A.passo, () => parar);
-        if (b) { const arquivo = await ctx.guardarMusica(b), n = E.feitas.filter((x) => x.op.elemento === de).length + 1, m = { id: 'x' + arquivo.slice(4), n: `${nomes.get(de)}, ${CLIMAS.find((c) => c[0] === cl)[1].toLowerCase()} ${n}`, x: [ct && CONTEXTOS.find((c) => c[0] === ct)[1], com === 'tema' && 'Com o tema do elemento', com === 'musica' && `Seguindo ${md.n}`, tx].filter(Boolean).join('. '), op: { elemento: de, humor: cl, arquivo } }; E.feitas = [m, ...E.feitas]; gravar(); pintarLista(); ctx.tocar('m:' + m.id, 'musica', m.n, ['musica', m.op], true); }
+        const b = await comporIA({ elemento: de, clima: cl, extra: tx, contexto: ct, momento: mo, duracao, treino: estilo, base: com === 'nada' ? null : com === 'tema' ? await baseDoTema(de, fo) : baseDe(md.f, md.m, 'musica', fo) }, A.passo, () => parar);
+        if (b) { const arquivo = await ctx.guardarMusica(b), n = E.feitas.filter((x) => x.op.elemento === de).length + 1, m = { id: 'x' + arquivo.slice(4), n: `${nomes.get(de)}, ${CLIMAS.find((c) => c[0] === cl)[1].toLowerCase()} ${n}`, x: [ct && CONTEXTOS.find((c) => c[0] === ct)[1], mo && MOMENTOS.find((c) => c[0] === mo)[1], com === 'tema' && 'Com o tema do elemento', com === 'musica' && `Seguindo ${md.n}`, tx].filter(Boolean).join('. '), op: { elemento: de, humor: cl, arquivo } }; E.feitas = [m, ...E.feitas]; gravar(); pintarLista(); ctx.tocar('m:' + m.id, 'musica', m.n, ['musica', m.op], true); }
       } catch (e) { avisar(e?.message || 'Não deu para compor. Tente de novo.'); }
       ocupado = false; bc.disabled = false; bp.hidden = true; A.fim(); return;
     }
@@ -109,7 +123,7 @@ export function abaMusicas(raiz, ctx) {
       est.textContent = `Medindo ${i + 1} de ${fs.length}: ${f.name}`;
       try {
         const c = new OfflineAudioContext(1, 1, 22050), a = await c.decodeAudioData(await f.arrayBuffer()), m = medir(a.getChannelData(0), a.sampleRate); if (!m) throw new Error('curta');
-        const l = lugarDaPasta(f.webkitRelativePath || f.name, ids), n = f.name.replace(/\.[^.]+$/, '');
+        const l = lugar(f.webkitRelativePath || f.name, ids), n = f.name.replace(/\.[^.]+$/, '');
         E.refs = [...E.refs.filter((x) => x.n !== n), { n, elemento: l.elemento || el, clima: l.clima || '', ...m }]; ok++;
       } catch { sem++; }
       await new Promise((r) => setTimeout(r));
@@ -126,7 +140,7 @@ export function abaMusicas(raiz, ctx) {
 
   const ir = (id, n) => h('button', { type: 'button', class: 'texto', onclick: () => raiz.querySelector('#' + id).scrollIntoView() }, n);
   raiz.append(cabeca('Músicas', 'No PC, uma IA compõe as trilhas no seu computador e pode aprender com as suas músicas, em Treinar IA. Cada elemento tem um som próprio.', h('nav', { class: 'saltos', 'aria-label': 'Partes desta página' }, ir('amostras', 'Ouvir'), ir('compor', 'Criar'), ir('temas', 'Temas'), ir('refs', 'Referências'), ir('efeitos', 'Sons'))), h('div', { class: 'pagina' },
-    h('section', { id: 'amostras' }, h('h2', {}, 'Ouça os cinco elementos'), h('p', {}, 'Uma amostra curta de cada um, na versão simples. As da IA vão soar diferentes.'), h('div', { class: 'discos' }, AMOSTRAS.map(([e, c]) => { const op = () => ({ humor: c, elemento: e, s: 7, curta: true }), n = `Amostra de ${nomes.get(e)}`; return h('article', { class: 'disco tinge', style: cor(e) }, h('div', { class: 'arte' }, selo(e), botao('a:' + e, n, op)), h('h3', {}, nomes.get(e)), h('p', {}, JEITO[e]), h('button', { type: 'button', class: 'texto', onclick: salvarWav(n, op) }, 'Baixar')); }))),
+    h('section', { id: 'amostras' }, h('h2', {}, 'Ouça os elementos'), h('p', {}, 'Uma amostra curta de cada um, na versão simples. As da IA vão soar diferentes.'), h('div', { class: 'discos' }, AMOSTRAS.map(([e, c]) => { const op = () => ({ humor: c, elemento: e, s: 7, curta: true }), n = `Amostra de ${nomes.get(e)}`; return h('article', { class: 'disco tinge', style: cor(e) }, h('div', { class: 'arte' }, selo(e), botao('a:' + e, n, op)), h('h3', {}, nomes.get(e)), h('p', {}, JEITO[e]), h('button', { type: 'button', class: 'texto', onclick: salvarWav(n, op) }, 'Baixar')); }))),
     h('section', { id: 'compor' }, h('h2', {}, 'Criar uma música'), arqBase, h('div', { class: 'duas', style: '--x:1' }, h('div', { class: 'bancada' }, criador), h('div', { class: 'parede' }, lista))),
     secaoTemas({ motor, andamento, escolha }),
     h('section', { id: 'refs' }, h('h2', {}, 'Suas músicas como referência'), h('p', {}, 'Escolha arquivos de música que você já tem. O Studio mede ritmo, tom e força aqui no aparelho e usa só esses números: não copia a melodia e não envia nada. Separe em pastas como “Sangue” e “Combate” para ele saber onde usar.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => pasta.click() }, 'Escolher pasta'), h('button', { type: 'button', onclick: () => arq.click() }, 'Escolher músicas'), arq, pasta), est, refs),

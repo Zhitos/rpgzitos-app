@@ -35,6 +35,24 @@ CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",
     "conhecimento": "Luz dourada, símbolos antigos, velas e mistério.", "energia": "Luz roxa e azul elétrica, faíscas e distorções.",
     "medo": "Quase sem luz, névoa branca, vazio e silêncio.",
+    "transmissao": "Luz verde fria e amarelo pálido, chiado e interferência.", "intencao": "Luz vermelha e laranja, sombras duras, traços vermelhos rabiscados no ar.",
+    "assombracao": "Luz azul ciano sobre preto, fumaça azul fantasmagórica, cinza no ar.", "contemplacao": "Tons marrons e pretos, luz fraca e quente, tinta marrom escorrendo.",
+}
+# do que o elemento é feito: entra nos lugares e nas criaturas, não nos retratos nem nos itens
+LUGAR = {
+    "sangue": "Metal enferrujado e poças de um líquido vermelho e grosso.", "morte": "Lodo preto nas frestas, madeira apodrecida e marcas em espiral.",
+    "conhecimento": "Inscrições de símbolos desconhecidos nas paredes, papéis e ouro velho.", "energia": "Uma chama líquida roxa e azul e faíscas no ar.",
+    "medo": "Névoa rente ao chão e o ar distorcido como vidro torto.", "transmissao": "Cabos grossos pelas paredes, telas com chiado verde e ácido verde brilhante no chão.",
+    "intencao": "Rasgos vermelhos no ar como rabiscos e pequenos glifos vermelhos nas paredes.", "assombracao": "Cinza de vulcão no chão, fumaça azul rasteira e raios azuis ao longe.",
+    "contemplacao": "Tinta marrom viscosa escorrendo das paredes, que parecem derreter.",
+}
+LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
+CORPO = {
+    "sangue": "Pele avermelhada com carne exposta, garras e dentes afiados.", "morte": "Corpo seco e escuro, ossos à mostra, cinzas e tentáculos de lodo preto.",
+    "conhecimento": "Quase humana, membros longos e finos, símbolos gravados na pele e brilho dourado nos olhos.", "energia": "Corpo etéreo de chama roxa e azul, em transformação.",
+    "medo": "Forma pálida e impossível, contorno que se desfaz em névoa.", "transmissao": "Quase humana mas errada, magra, com roupas comuns, pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
+    "intencao": "Magra e alongada, de roupas escuras rasgadas, contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Corpo espectral azul translúcido, partes do rosto repetidas, envolta em fumaça azul.",
+    "contemplacao": "Magra e torta, de roupas encharcadas, derretendo em tinta marrom quase preta, veias saltadas, sem rosto.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
 ESTILO = {
@@ -261,7 +279,12 @@ class Motor:
         rosto = {0: "", 1: "A mesma pessoa da imagem de referência, com exatamente o mesmo rosto, cabelo, idade e tom de pele."}.get(gente, "As mesmas pessoas das imagens de referência, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele.")
         if gente and q["tipo"] == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
             rosto = "Repinte a planta da imagem de referência com acabamento realista. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
-        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO[sis], "Mundo de fantasia medieval." if treino and sis == "d2t" else "", rosto, quadro, q["texto"].strip().rstrip(".") + ".", CLIMA.get(q.get("elemento"), "")] if x)
+        el, marca = q.get("elemento"), ""
+        if q["tipo"] in ("fundo", "momento", "mapa"):
+            marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
+        elif q["tipo"] == "criatura":
+            marca = CORPO.get(el, "")
+        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO[sis], "Mundo de fantasia medieval." if treino and sis == "d2t" else "", rosto, quadro, q["texto"].strip().rstrip(".") + ".", marca, CLIMA.get(q.get("elemento"), "")] if x)
 
     def referencia(self, f):
         from PIL import Image, ImageOps
