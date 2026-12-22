@@ -46,7 +46,7 @@ export function installGrimorio(T, hooks, V, U) {
     // homebrew do grupo: rituais e poderes entram nas listas da ficha, com a marca Homebrew
     const HB = hooks.homebrew?.() || {};
     const hbTag = (x) => ({ hbw: 1, fonte: x.fonte, autor: x.autor });
-    const hbRit = (HB.rituais || []).map((r) => ({ ...r, ...hbTag(r), img: [], el: r.el || [] }));
+    const hbRit = (HB.rituais || []).map((r) => ({ ...r, ...hbTag(r), el: r.el || [] }));
     const hbPw = (HB.poderes || []).map((p) => ({ n: p.n, x: p.x, req: p.req || '', el: p.el || 'geral', ...hbTag(p) }));
     D.rituais = [...B.rituais, ...hbRit, ...ok.filter((r) => r.t === 'ritual').map((r) => ({ ...r.d, id: r.id, el: r.d.el || [], img: [], hb: 1, by: author(r), nel: undefined, sym: undefined, symf: /^f:[a-z0-9]{6,40}$/i.test(r.d.sym || '') ? r.d.sym : '', symu: r.d.symu || r.uid }))];
     const pw = ok.filter((r) => r.t === 'poder');
@@ -437,7 +437,7 @@ export function installGrimorio(T, hooks, V, U) {
       const all = c.get();
       const res = all.filter((it) => elMatch(c, it) && classMatch(c, it) && powerMatch(c, it) && (c.id !== 'rituais' || !G.ci || it.ci === G.ci) && (!nq || norm(c.title(it)).includes(nq) || (nq.length > 3 && norm(it.x || '').includes(nq))));
       fill(list, ...res.slice(0, 300).map((it) => h('button', { class: 'rt-pick-i' + (G.selKey === keyOf(c, it) ? ' on' : ''), onclick: () => { G.selKey = keyOf(c, it); draw(); if (matchMedia('(max-width: 760px)').matches) { const sc = detail.closest('.op-grim'); sc?.scrollTo({ top: detail.offsetTop - 8, behavior: 'smooth' }); } } },
-        c.id === 'rituais' && it.img?.[0] ? h('img', { class: 'op-thumb', src: 'rpg-op/rituais/' + it.img[0], alt: '', loading: 'lazy' }) : c.id === 'rituais' && it.symf ? V.fileImg(it.symf, it.symu, 'op-thumb', '') : c.id === 'rituais' ? U.elSym(it.el[0], 28) : null,
+        c.id === 'rituais' && O.ritualImgs(it)[0] ? h('img', { class: 'op-thumb', src: O.ritualImgs(it)[0], alt: '', loading: 'lazy' }) : c.id === 'rituais' && it.symf ? V.fileImg(it.symf, it.symu, 'op-thumb', '') : c.id === 'rituais' ? U.elSym(it.el[0], 28) : null,
         h('span', 'op-pi-t', h('b', null, c.title(it)), h('small', null, c.sub(it))))), res.length > 300 ? h('div', 'muted', `Mais ${res.length - 300} itens: use a busca`) : null, !res.length ? h('div', 'muted', 'Nada encontrado.') : null);
       // as listas de poderes, habilidades e trilhas são remontadas a cada chamada: o item escolhido é achado pela chave, não pela identidade
       const cur = G.selKey ? all.find((it) => keyOf(c, it) === G.selKey) : null;

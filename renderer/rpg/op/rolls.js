@@ -116,7 +116,7 @@ export function installRolls(T, hooks, V, U) {
     if (sym) return h('img', { class: 'op-rsym', src: sym, alt: name || '' });
     return U.elSym(el, 64) || h('span', 'op-elsym');
   }
-  const ritualSymSrc = (r) => (r.img?.[0] ? { sym: 'rpg-op/rituais/' + r.img[0] } : r.symf ? { sym: r.symf, symu: r.symu } : {});
+  const ritualSymSrc = (r) => (O.ritualImgs(r)[0] ? { sym: O.ritualImgs(r)[0] } : r.symf ? { sym: r.symf, symu: r.symu } : {});
   U.symNode = symNode;
 
   hooks.logCard = (r) => {

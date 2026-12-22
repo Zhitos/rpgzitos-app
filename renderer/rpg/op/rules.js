@@ -35,6 +35,9 @@ export function threatBanner(m) {
 }
 // imagem guardada no pacote (só caminhos do próprio app)
 export const assetImg = (p) => (typeof p === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(p) ? p : '');
+// símbolos de um ritual: os do livro guardam só o nome do arquivo; os do homebrew, o caminho inteiro
+// (symf é a imagem que o grupo enviou: quando existe, vale no lugar da do pacote)
+export const ritualImgs = (r) => (Array.isArray(r?.img) && !r.symf ? r.img : []).map((f) => (r.hbw ? assetImg(f) : 'rpg-op/rituais/' + f)).filter(Boolean);
 export const elemId = (n) => norm(String(n || '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
 // cor legível sobre a etiqueta (preto ou branco)
 export const textOn = (hex) => {

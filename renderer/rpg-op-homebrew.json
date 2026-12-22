@@ -5,7 +5,8 @@
   "Toca dos Monstros": {},
   "Culto da Criação": {},
   "Marcas Fragmentadas": {},
-  "Comunidade": {}
+  "Comunidade": {},
+  "Wiki Ordem Paranormal": {}
  },
  "ameacas": [
   {
@@ -3718,7 +3719,1221 @@
    "art": "rpg-op/homebrew/zumbificado-arte.webp"
   }
  ],
- "rituais": [],
+ "rituais": [
+  {
+   "id": "hw-armadilha",
+   "n": "Armadilha",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 ser ou objeto",
+   "du": "1 dia",
+   "re": "Fortitude reduz à metade",
+   "ver": 5,
+   "x": "Você marca o símbolo no alvo. A marca dói: um ser marcado perde 1d6 PV por hora. Se o marcado sofrer dano de Energia ou for tocado por uma criatura de Energia, ele explode: sofre 10d8 pontos de dano de Conhecimento, e quem o tocou ou está a até 3m sofre o mesmo. Um ser involuntário anula a marca com um teste de Vontade. Verdadeiro (+5 PE): muda o dano para 15d8. Requer 4º círculo.\n\nOrigem: Vendeta Oculta 2. Usado por Giacomo Argento, para matar a Criatura do Lago. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-armadura-diabolica",
+   "n": "Armadura de Sangue Diabólica",
+   "el": [
+    "sangue",
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: você ou 1 aliado",
+   "du": "cena",
+   "re": "",
+   "dis": 1,
+   "x": "O sangue cobre o alvo como uma armadura viva, que não ocupa espaço e se soma a outras proteções. Ele recebe +5 na Defesa e resistência a balístico, corte, impacto e perfuração 5. Discente (+1 PE): contra o primeiro ataque que o alvo receber, o bônus na Defesa é +10 em vez de +5. Requer 3º círculo.\n\nOrigem: Hexatombe. Usado por Juan (Henri), ao levar um tiro pelas costas. Na mesa original: 6 PD, +1 PD para aprimorar. Usa Sangue com Intenção, a mistura de Sangue e Conhecimento. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-assombracao-forcada",
+   "n": "Assombração Forçada",
+   "el": [
+    "conhecimento",
+    "energia"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 cadáver",
+   "du": "permanente",
+   "re": "Vontade anula",
+   "x": "Você grava o símbolo no caixão ou no corpo de um morto e prende o espírito dele a um local de até 100m de raio. O espírito não pode sair dali nem descansar, e assombra o lugar de acordo com a morte que teve. O Mestre define a ficha dele. Destruir o símbolo liberta o espírito.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Vanessa Ângelo, na Mansão Endiabrada. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-bencao-maldita",
+   "n": "Bênção Maldita",
+   "el": [
+    "energia",
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "pessoal",
+   "tg": "Alvo: você",
+   "du": "cena ou até gastar os dados",
+   "re": "",
+   "dis": 3,
+   "x": "Você espia o próprio futuro. Escolha uma perícia e role 1d20 cinco vezes, anotando os resultados na ordem. Nos seus próximos cinco testes dessa perícia, você não rola: usa esses resultados, na ordem em que saíram, e soma os seus bônus normalmente. Você só pode ter uma Bênção Maldita ativa. Discente (+3 PE): você escolhe em que ordem usa os cinco resultados. Requer 3º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Erin Parker e Gal. Na mesa original: 5 Pontos de Ocultismo. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-blackout",
+   "n": "Blackout",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser",
+   "du": "1 rodada",
+   "re": "Vontade parcial",
+   "dis": 2,
+   "ver": 6,
+   "x": "A mente do alvo se apaga por um instante. Ele fica confuso pela duração; se passar no teste de resistência, fica frustrado. Discente (+2 PE): aumenta o número de alvos em 1. Requer 2º círculo. Verdadeiro (+6 PE): aumenta o número de alvos em 3. Requer 3º círculo.\n\nOrigem: Calamidade. Usado por Damir Lukic, contra Alonzo Leone. Na mesa original: 3 PE, e +2 PE por alvo a mais. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-bolsa-do-sangue",
+   "n": "Bolsa do Sangue",
+   "el": [
+    "sangue"
+   ],
+   "ci": 1,
+   "ex": "padrão",
+   "al": "toque",
+   "tg": "Alvo: 1 ser",
+   "du": "instantânea",
+   "re": "",
+   "dis": 2,
+   "ver": 5,
+   "x": "Você dá do seu próprio sangue ao alvo. Perca até 10 PV; ele recupera o dobro desse valor. Você não pode ficar com menos de 1 PV por causa deste ritual. Discente (+2 PE): muda o limite para 20 PV e o alvo deixa de estar sangrando ou morrendo. Requer 2º círculo. Verdadeiro (+5 PE): muda o limite para 40 PV. Requer 3º círculo.\n\nOrigem: Hexatombe. Usado por Alvira, para curar Henri depois do terceiro sacrifício. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-bomba-relogio",
+   "n": "Bomba-Relógio",
+   "el": [
+    "energia"
+   ],
+   "ci": 3,
+   "ex": "completa",
+   "al": "pessoal",
+   "tg": "Alvo: você",
+   "du": "1d4+1 rodadas",
+   "re": "Reflexos reduz à metade",
+   "ver": 4,
+   "x": "Você entra em transe, com olhos e mãos em roxo, soltando descargas e gritos agudos. Não pode agir nem se deslocar. No fim da duração, você explode: todos a até 9m sofrem 10d6 pontos de dano de Energia e você fica com 0 PV, morrendo. Se ficar inconsciente antes disso, o ritual é interrompido e você dorme por uma semana. Verdadeiro (+4 PE): muda o dano para 16d6 e a área para 15m. Você morre na explosão. Requer 4º círculo.\n\nOrigem: Vendeta Oculta 2. Usado por Eliana Mendonça, em um avião rumo ao Caribe. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-capturar-momento",
+   "n": "Capturar Momento",
+   "el": [
+    "morte",
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 superfície",
+   "du": "1 dia",
+   "re": "",
+   "ver": 7,
+   "x": "Você desenha o símbolo com Lodo e ele se abre em espiral pelo lugar. Enquanto o ritual durar, você pode gastar uma ação de movimento para ver e ouvir tudo a até 15m do símbolo, de qualquer distância. Você pode manter até 5 símbolos ao mesmo tempo. Apagar o símbolo encerra o efeito. Verdadeiro (+7 PE): o ritual vira Consumir Momento, a versão melhorada: com uma ação padrão, você consome os símbolos ativos que quiser. Cada um explode e os seres a até 6m dele sofrem 8d8 pontos de dano de Morte (Fortitude reduz à metade). Um ser só sofre o dano de uma explosão. Requer 4º círculo.\n\nOrigem: Hexatombe. Usado por Labirinto e Remi, na Mansão Abandonada e na Igreja Antiga. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-cartas-do-destino",
+   "n": "Cartas do Destino",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 1,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser",
+   "du": "instantânea",
+   "re": "Vontade parcial",
+   "dis": 2,
+   "ver": 5,
+   "x": "Você lança um símbolo em forma de carta contra a mente do alvo, que sofre 2d6 pontos de dano de Conhecimento e fica pasmo por uma rodada. Se passar no teste de resistência, sofre metade do dano e não fica pasmo. Discente (+2 PE): o símbolo fica na mente do alvo até o fim da cena e você sabe sempre a direção e a posição dele. Requer 2º círculo. Verdadeiro (+5 PE): como discente, e muda o dano para 6d6. Requer 3º círculo.\n\nOrigem: Calamidade. Usado por Yuki, que tira a carta da espada. Na mesa original: 2 PE e 2d6 de dano, +2 PE para marcar o alvo. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-censura-escripta",
+   "n": "Censura Escripta",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 documento, arquivo ou gravação",
+   "du": "permanente",
+   "re": "",
+   "ver": 4,
+   "x": "Escolha um assunto, nome ou acontecimento. Tudo o que o alvo diz sobre ele fica censurado: letras viram borrões, vozes viram chiado e imagens perdem o rosto. Cópias feitas depois já saem censuradas. Quem tenta decifrar o trecho precisa de um teste de Ocultismo contra a DT do ritual e, mesmo passando, descobre só uma pista à escolha do Mestre. Dissipar Ritual desfaz a censura. Verdadeiro (+4 PE): afeta também todas as cópias que já existem do mesmo documento, onde quer que estejam. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por os Escriptas, para esconder a própria existência. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-chama-de-protecao",
+   "n": "Chama de Proteção",
+   "el": [
+    "conhecimento",
+    "energia",
+    "medo"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 fogueira",
+   "du": "até o amanhecer",
+   "re": "",
+   "x": "Com as oferendas sobre o símbolo e todo outro fogo do lugar apagado, você acende uma chama dourada. Criaturas paranormais não entram a até 100m dela por vontade própria; as que já estiverem dentro sofrem –2d20 em todos os testes. A preparação leva 1 hora e exige desenhar as partes do símbolo na ordem certa (Ocultismo DT 25). Errar a ordem faz a chama nascer fraca, com 10m de alcance. Cada tipo de oferenda dá ao grupo um benefício escolhido pelo Mestre. A chama morre se for apagada ou se alguém acender outro fogo na área.\n\nOrigem: A Vigília. Usado por Marban, Idir, Cuán, Mugain, Mael e Bran, em Treb Ciach, no ano 890, no dia de Samhain. Também chamado de “Círculo Mágico”. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-cicatrizacao-em-area",
+   "n": "Cicatrização em Área",
+   "el": [
+    "morte"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: seres escolhidos",
+   "du": "instantânea",
+   "re": "",
+   "dis": 4,
+   "ver": 9,
+   "x": "Um brilho rosado acelera o tempo das feridas de todos ao redor. Cada alvo recupera 4d8+4 PV e envelhece 1 ano. Discente (+4 PE): muda a cura para 6d8+6. Requer 4º círculo. Verdadeiro (+9 PE): muda o alcance para médio, a cura para 8d8+8 e remove as condições fatigado e exausto. Requer 4º círculo e afinidade com Morte.\n\nOrigem: Calamidade. Usado por Rana, com dois leques. A wiki não diz o elemento; aqui segue o de Cicatrização. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-contemplar-anjo",
+   "n": "Contemplar Anjo",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "médio",
+   "tg": "Área: 1 recinto preparado",
+   "du": "1 rodada",
+   "re": "Vontade parcial",
+   "x": "A silhueta de um Anjo aparece por alguns segundos. Todos os que a veem, menos você, sofrem 8d6 pontos de dano mental e ficam cegos para sempre. Quem passar no teste sofre metade do dano e fica cego só até o fim da cena; quem fechar os olhos a tempo (Reflexos DT 25) não sofre nada. O recinto precisa ser preparado por cinco cerimônias, uma por semana, com o mesmo público.\n\nOrigem: Vendeta Oculta 2. Usado por Antonio Argento, na igreja da Villa Argento. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-cura-de-conhecimento",
+   "n": "Cura de Conhecimento",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 4,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: seres escolhidos",
+   "du": "instantânea",
+   "re": "",
+   "x": "Sigilos dourados reescrevem a história das feridas, como se elas nunca tivessem acontecido. Os alvos recuperam todos os PV, toda a Sanidade e todos os PE e perdem as condições causadas por ferimento, veneno ou medo. Você não recupera PE com este ritual. Um ser só pode ser curado assim uma vez por missão. Pela força do efeito, o Mestre pode deixar este ritual só para entidades.\n\nOrigem: Calamidade. Usado por a Magistrada, com a Equipe Abutres, e Kian, com seus Marcados. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-curiosidade-morbida",
+   "n": "Olhar da Curiosidade Mórbida",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser que possa ver você",
+   "du": "cena",
+   "re": "Vontade (veja texto)",
+   "ver": 5,
+   "x": "Você marca o símbolo na testa e provoca o alvo a olhar de volta. Ele escolhe. Se olhar, faz um teste de Vontade: se passar, nada sofre; se falhar, fica fascinado; se falhar por 10 ou mais, vira seu servo até o fim da cena e obedece a ordens que não o matem. Se evitar olhar, fica cego em relação a você e sofre –2d20 em todos os testes até o fim da cena ou até decidir olhar. Verdadeiro (+5 PE): muda o alvo para “até 3 seres que possam ver você”. Requer 4º círculo.\n\nOrigem: Hexatombe. Usado por Velisar, contra o Colosso e contra Lena. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-dama-de-sangue",
+   "n": "Invocação da Dama de Sangue",
+   "el": [
+    "sangue",
+    "morte"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 hospedeiro",
+   "du": "permanente",
+   "re": "",
+   "x": "Traz a Dama de Sangue para a Realidade. Exige o Símbolo da Orquídea em contato com 7 sacrifícios, em 7 condições diferentes e com 7 flores específicas, e um hospedeiro com sementes de Orquídea de Sangue na coluna, sacrificado no fim. Os preparos levam dias ou semanas e são a pista e o prazo da investigação: cada sacrifício impedido atrasa o culto. Completo o ritual, a Dama surge no corpo do hospedeiro, com a ficha definida pelo Mestre. É um ritual de culto, não de agente.\n\nOrigem: Casos do Livro de Regras (Os Espinhos da Aurora Escarlate). Usado por o culto Sanguis Orchid. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-derreter-criaturas-de-sangue",
+   "n": "Derreter Criaturas de Sangue",
+   "el": [
+    "sangue"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 criatura",
+   "du": "instantânea",
+   "re": "Fortitude anula",
+   "dis": 3,
+   "ver": 7,
+   "x": "Você segura uma corrente que escorre sangue e o sangue da criatura ferve. Uma criatura de Sangue sofre 4d10+5 pontos de dano de Sangue, que ignora a resistência e a imunidade dela; outras criaturas sofrem 2d10. Não funciona em pessoas nem em animais comuns. Discente (+3 PE): muda o dano para 6d10+10 em criaturas de Sangue e 3d10 nas outras. Requer 3º círculo. Verdadeiro (+7 PE): muda o alvo para “criaturas escolhidas”. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Dante, que chama o ritual de “Brute”; também aparece no diário de Mia, em Enigma do Medo. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-destruicao-temporal",
+   "n": "Destruição Temporal",
+   "el": [
+    "morte"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser ou objeto",
+   "du": "instantânea",
+   "re": "Fortitude reduz à metade",
+   "dis": 3,
+   "ver": 7,
+   "x": "Suas veias escurecem e, com um estalo de dedos, o tempo corre depressa demais para o alvo, que apodrece e se desfaz. Ele sofre 5d8 pontos de dano de Morte. Um objeto não tem direito a teste. Se o dano reduzir o alvo a 0 PV, sobram só restos dele. Discente (+3 PE): muda o dano para 8d8. Requer 3º círculo. Verdadeiro (+7 PE): muda o alcance para médio e o dano para 12d8. Requer 4º círculo e afinidade com Morte.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Dante, que chama o ritual de “Rotura”. Na mesa original: 5 Pontos de Ocultismo e 2d8 de dano. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-disparo-de-energia",
+   "n": "Disparo de Energia Concentrado",
+   "el": [
+    "energia"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser ou objeto",
+   "du": "instantânea",
+   "re": "Reflexos reduz à metade",
+   "dis": 4,
+   "ver": 8,
+   "x": "Você junta as mãos como uma arma e dispara Energia pura. O alvo sofre 6d6 pontos de dano de Energia. Discente (+4 PE): muda o dano para 10d6. Requer 3º círculo. Verdadeiro (+8 PE): muda o dano para 14d6. Requer 4º círculo.\n\nOrigem: Calamidade. Usado por Dante, contra Kian. Na mesa original: 3 PE e 6d6 de dano, +2d6 a cada 2 PE, até 14d6 com 11 PE. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-dissipar-espiritos",
+   "n": "Dissipar Espíritos",
+   "el": [
+    "energia"
+   ],
+   "ci": 1,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser",
+   "du": "instantânea",
+   "re": "Vontade reduz à metade",
+   "dis": 2,
+   "ver": 5,
+   "x": "Flores roxas caem sobre o alvo, que se contorce. Uma criatura de Energia sofre 2d10 pontos de dano de Energia, que ignora a resistência e a imunidade dela. Qualquer outro ser sofre metade desse dano. Discente (+2 PE): muda o dano para 4d10. Requer 2º círculo. Verdadeiro (+5 PE): muda o dano para 7d10 e uma criatura de Energia que falhe no teste fica paralisada por uma rodada. Requer 3º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Kaiser, que chama o ritual de “Acácia”. Na mesa original: 3 Pontos de Ocultismo e 2d10 de dano. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-distorcer-o-tempo",
+   "n": "Distorcer o Tempo",
+   "el": [
+    "morte"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: até 2 seres",
+   "du": "1d4 rodadas",
+   "re": "Vontade parcial",
+   "ver": 5,
+   "x": "O tempo passa mais devagar para os alvos. Eles perdem os turnos durante a duração; para eles, nada aconteceu nesse intervalo. Ao sofrer dano, o alvo pode repetir o teste para voltar ao tempo normal. Quem passar no primeiro teste fica lento por uma rodada. Um ser só pode ser afetado uma vez por cena. Verdadeiro (+5 PE): muda o alvo para “seres escolhidos”. Requer 4º círculo e afinidade com Morte.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Jushur, contra Bruno e Luciano Carvalho. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-espelho",
+   "n": "Espelho",
+   "el": [
+    "sangue",
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 pessoa",
+   "du": "cena",
+   "re": "Vontade anula",
+   "dis": 4,
+   "ver": 9,
+   "x": "Um clone de carne e sangue, idêntico ao alvo, surge em um espaço livre a até 9m. O clone tem a aparência, a voz e as memórias superficiais do alvo, usa a ficha dele com metade dos PV, não tem PE e age no seu turno, seguindo as suas ordens. A mais de 1km de você, manter o clone exige gastar 1 PE por cena. Ao chegar a 0 PV, ele se desfaz em sangue. Discente (+4 PE): muda a duração para 1 dia. Requer 4º círculo. Verdadeiro (+9 PE): cria até 3 clones. Requer 4º círculo e afinidade com Sangue.\n\nOrigem: Ordem Paranormal: Desconjuração e Hexatombe. Usado por Anthony Scelto e Giovanni Opspor. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-explosao",
+   "n": "Explosão",
+   "el": [
+    "energia",
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Área: explosão de 9m de raio",
+   "du": "instantânea",
+   "re": "Fortitude parcial",
+   "dis": 4,
+   "ver": 9,
+   "x": "Você marca um ponto e, no início do seu próximo turno, ele explode em uma onda de impulso, mesmo que você esteja inconsciente. Todos na área, inclusive você, sofrem 8d6 pontos de dano de Energia, são empurrados 9m e ficam caídos. Quem passar no teste sofre metade do dano e não é empurrado. Discente (+4 PE): você escolhe se a explosão é imediata ou espera até 3 rodadas. Requer 4º círculo. Verdadeiro (+9 PE): muda o dano para 14d6 e quem falhar por 10 ou mais fica inconsciente. Requer 4º círculo.\n\nOrigem: Enigma do Medo. Usado por Calisto Besatt, no fim da luta contra o Senhor Veríssimo. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-flashback",
+   "n": "Flashback",
+   "el": [
+    "medo",
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "toque",
+   "tg": "Alvo: 1 pessoa",
+   "du": "instantânea",
+   "re": "",
+   "ver": 3,
+   "x": "O alvo se corta com um objeto amaldiçoado e vê, com todos os sentidos, uma cena do passado ligada a esse objeto. O Mestre descreve o momento. A visão dura poucos segundos para quem está de fora e causa 1d6 pontos de dano mental. Verdadeiro (+3 PE): o alvo faz uma pergunta sobre a cena e o Mestre responde com a verdade. Requer 3º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por uma adaga de cristal que mostrava como Arnaldo Fritz virou O Anfitrião. Na série, não podia ser aprendido ao transcender. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-forma-fantasmagorica",
+   "n": "Forma Fantasmagórica",
+   "el": [
+    "energia"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "pessoal",
+   "tg": "Alvo: você",
+   "du": "cena",
+   "re": "",
+   "dis": 3,
+   "ver": 7,
+   "x": "Seus braços perdem a consistência e suas mãos viram garras longas de Energia. Seus ataques desarmados causam 1d8 pontos de dano de Energia, mais 1d6 de dano mental, contam como armas ágeis e ignoram a resistência a dano de proteções comuns. Discente (+3 PE): muda o dano das garras para 2d8 de Energia e 2d6 mental. Requer 3º círculo. Verdadeiro (+7 PE): seu corpo inteiro muda. Além do efeito discente, você recebe resistência a balístico, corte, impacto e perfuração 10 e pode atravessar objetos de até 30 cm. Requer 4º círculo e afinidade com Energia.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por membros da Produção do Anfitrião. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-graduacao",
+   "n": "Graduação",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "ilimitado",
+   "tg": "Alvo: 1 pessoa que esteja vendo o símbolo",
+   "du": "cena",
+   "re": "Vontade anula",
+   "ver": 4,
+   "x": "O símbolo fica escrito em um papel ou objeto. Quando uma pessoa olha para ele, você pode apagar a consciência dela e falar pela boca do alvo, vendo e ouvindo o que está ao redor. O corpo só fala e gesticula: não ataca, não se desloca e não conjura. O alvo acorda sem lembrar do que disse. Verdadeiro (+4 PE): o alvo também pode se deslocar e fazer ações simples que não o machuquem. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Anthony Scelto, falando por Bruno nos Corredores. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-gritos",
+   "n": "Gritos",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 1,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser",
+   "du": "cena",
+   "re": "Vontade parcial",
+   "dis": 2,
+   "ver": 5,
+   "x": "O alvo ouve dezenas de gritos no fundo dos ouvidos, como se almas presas tentassem fugir da mente dele. Ele sofre –1d20 em todos os testes. No início de cada turno dele, pode repetir o teste de resistência para encerrar o efeito. Se passar no primeiro teste, sofre –1d20 só no próximo teste que fizer. Discente (+2 PE): o alvo também fica surdo enquanto durar o efeito. Requer 2º círculo. Verdadeiro (+5 PE): muda o alvo para “até 5 seres”. Requer 3º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Sidney Souza, o síndico do Edifício Novo Amanhecer, com arame farpado no braço. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-ilusao",
+   "n": "Ilusão",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Área: 1 construção ou local de até 30m de raio",
+   "du": "permanente enquanto o símbolo existir",
+   "re": "Vontade desacredita",
+   "ver": 4,
+   "x": "Você grava o símbolo no chão e muda a aparência, os sons e os cheiros do lugar. A ilusão não cria nada sólido nem causa dano. Quem interage com ela pode fazer um teste de Vontade para perceber o truque. Verdadeiro (+4 PE): além disso, quem sai do lugar esquece os rostos das pessoas que viu ali. Requer 4º círculo.\n\nOrigem: A Vigília. Usado por Marban, na própria cabana. Na wiki, o esquecimento do rosto dele pode ou não vir deste ritual. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-ilusao-lacerante",
+   "n": "Ilusão Lacerante",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser",
+   "du": "instantânea",
+   "re": "Vontade anula",
+   "dis": 3,
+   "ver": 7,
+   "x": "A ilusão é tão real que o corpo do alvo reage como se fosse verdade. Ele sofre 3d6 pontos de dano de um tipo à sua escolha, de acordo com a ilusão, e fica abalado até o fim da cena. Discente (+3 PE): aumenta o número de alvos em 1. Requer 3º círculo. Verdadeiro (+7 PE): aumenta o número de alvos em 1 e muda o dano para 7d6. Requer 4º círculo.\n\nOrigem: RPG do Balela. Usado por Cellbit. Na mesa original: 6 PE e 3d6 de dano, +3 PE por alvo a mais e +2 PE para +2d6 de dano. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-imersao",
+   "n": "Imersão",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 lápide ou objeto ligado a um morto",
+   "du": "cena",
+   "re": "",
+   "x": "Você passa Lodo no alvo, desenha o símbolo ao redor e se concentra. Você revive uma memória marcante da pessoa ligada ao alvo, com todos os sentidos, e pode andar por ela, mas não mudar o que aconteceu. O Mestre descreve a cena. Enquanto dura, seu corpo fica indefeso. Memórias de morte violenta causam 2d6 pontos de dano mental. Na história, só funciona nas lápides do Perímetro com a Marca do Medo; o Mestre pode manter essa regra.\n\nOrigem: Enigma do Medo. Usado por Calisto Besatt, Uriel Theodoro Portlash, Mia, Lupi e Jaser. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-impulso-de-eletricidade",
+   "n": "Impulso de Eletricidade",
+   "el": [
+    "energia"
+   ],
+   "ci": 2,
+   "ex": "reação",
+   "al": "curto",
+   "tg": "Alvo: 1 ser que acabou de ferir você",
+   "du": "instantânea",
+   "re": "Reflexos reduz à metade",
+   "dis": 3,
+   "ver": 7,
+   "x": "Os raios que correm no seu corpo saltam para quem feriu você: o alvo sofre 4d6 pontos de dano de Energia. Depois, o raio pula para o ser mais próximo a até 6m, amigo ou inimigo, que sofre 1d6 a menos, e assim por diante, até não haver outro alvo ou o dano acabar. Cada ser é atingido só uma vez. Discente (+3 PE): muda o dano inicial para 6d6. Requer 3º círculo. Verdadeiro (+7 PE): muda o dano inicial para 9d6 e você escolhe para quem o raio pula. Requer 4º círculo.\n\nOrigem: Calamidade. Usado por Vinicio Ludos, contra Carina Leone e Balu. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-invocacao",
+   "n": "Invocação",
+   "el": [
+    "morte",
+    "sangue"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "curto",
+   "tg": "Alvo: 1 ponto no chão",
+   "du": "cena",
+   "re": "",
+   "x": "Você abre uma passagem para o Outro Lado e dá forma a uma criatura paranormal que ainda não existe em registro nenhum. O Mestre escolhe ou cria a criatura, com VD até 4 vezes o seu NEX. Ela surge no ponto escolhido e não obedece a você: ao surgir, faça um teste de Ocultismo contra DT 30; se passar, ela ataca primeiro os seus inimigos. No fim da cena, ela continua na Realidade se ainda estiver viva.\n\nOrigem: A Ordem Paranormal. Usado por Álvaro Augusto, que nunca chegou a completar o ritual. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-labirinto-mental",
+   "n": "Labirinto Mental",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser",
+   "du": "1d4 rodadas",
+   "re": "Vontade anula",
+   "dis": 3,
+   "x": "O alvo se vê no centro de um universo amarelado, cheio de linhas de labirinto. Em cada turno, ele gasta as ações para se deslocar em uma direção aleatória (role 1d8). Ele repete o teste de resistência se o caminho o levar a um perigo claro, como uma queda. Discente (+3 PE): o ritual vira o Labirinto Abissal, a versão melhorada: você escolhe a direção em cada turno. Requer 3º círculo.\n\nOrigem: Hexatombe. Usado por Labirinto e Remi, contra um Transtornado e contra Jae. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-leitura-psiquica",
+   "n": "Leitura Psíquica",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser",
+   "du": "sustentada",
+   "re": "Vontade anula",
+   "dis": 3,
+   "ver": 7,
+   "x": "Você lê os pensamentos superficiais e as intenções do alvo. Enquanto o ritual durar, você sabe o que ele pretende fazer no próximo turno, recebe +5 na Defesa e nos testes de resistência contra ele e +5 em Intuição e Enganação com ele. Ler a mente de uma criatura paranormal custa 1d6 pontos de Sanidade por rodada. Discente (+3 PE): você também pode fazer uma pergunta por rodada, que a mente do alvo responde com a verdade que ele conhece. Requer 3º círculo. Verdadeiro (+7 PE): muda o alvo para “até 3 seres”. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Dante. Na mesa original: 6 Pontos de Ocultismo e alvo a até 5 metros. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-levitacao",
+   "n": "Levitação",
+   "el": [
+    "energia"
+   ],
+   "ci": 1,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: objetos somando até 5 espaços",
+   "du": "sustentada",
+   "re": "Vontade anula (se em posse de alguém)",
+   "dis": 2,
+   "ver": 5,
+   "x": "Você ergue os alvos e os move até 9m por rodada, com precisão de uma mão firme. Pode girar, abrir e virar objetos leves, mas não usar armas. Um objeto arremessado causa 1d6 pontos de dano de impacto (ação de movimento). Discente (+2 PE): muda o limite para 15 espaços e o arremesso para 3d6. Requer 2º círculo. Verdadeiro (+5 PE): também pode erguer seres médios ou menores, que têm direito a um teste de Vontade para evitar. Requer 3º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Kian, com as fotos de Kaiser. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-ligacao-telepatica",
+   "n": "Ligação Telepática",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 1,
+   "ex": "padrão",
+   "al": "toque",
+   "tg": "Alvo: até 5 pessoas voluntárias",
+   "du": "1 hora",
+   "re": "",
+   "dis": 2,
+   "ver": 5,
+   "x": "Você marca o símbolo em cada alvo. Pela duração, todos os marcados conversam por pensamento, a qualquer distância. É uma versão em grupo, e mais curta, do elo de Invadir Mente. Discente (+2 PE): muda a duração para 1 dia. Requer 2º círculo. Verdadeiro (+5 PE): muda o alvo para “até 10 pessoas voluntárias” e os marcados sentem quando um deles fica machucado ou morrendo. Requer 3º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por ninguém; era uma das opções de Dante ao transcender. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-maldicao-sanguinea",
+   "n": "Maldição Sanguínea",
+   "el": [
+    "sangue"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser que você veja",
+   "du": "cena",
+   "re": "Fortitude anula",
+   "dis": 3,
+   "ver": 7,
+   "x": "Com um olhar, você apodrece o sangue do alvo, que treme sem controle. Ele fica abalado e sofre –1d20 em todos os testes até o fim da cena. Discente (+3 PE): o alvo também fica enjoado por 1d4 rodadas. Requer 3º círculo. Verdadeiro (+7 PE): muda o alvo para “até 5 seres que você veja”. Requer 4º círculo.\n\nOrigem: Hexatombe. Usado por Raziel, contra Jasper. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-mapa-sanguineo",
+   "n": "Mapa Sanguíneo",
+   "el": [
+    "sangue",
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "completa",
+   "al": "pessoal",
+   "tg": "Área: círculo de 1km de raio",
+   "du": "cena",
+   "re": "",
+   "dis": 3,
+   "x": "Você segura arame farpado com as duas mãos, perde 1d6 PV e desenha com o sangue um mapa que mostra, em tempo real, a posição de todos os seres na área. O mapa não diz quem é cada um. Discente (+3 PE): o ritual vira a Revelação Sanguínea, a versão melhorada: o mapa também mostra a intenção geral e o estado de saúde de cada ser. Requer 3º círculo.\n\nOrigem: Hexatombe. Usado por Labirinto e Remi. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-onda-de-choque",
+   "n": "Onda de Choque",
+   "el": [
+    "energia"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "pessoal",
+   "tg": "Área: explosão de 6m de raio",
+   "du": "instantânea",
+   "re": "Fortitude parcial",
+   "dis": 3,
+   "ver": 7,
+   "x": "Seu corpo treme e solta raios para todos os lados. Os outros seres na área sofrem 4d6 pontos de dano de Energia e ficam atordoados por uma rodada. Quem passar no teste sofre metade do dano e não fica atordoado. Um mesmo ser só pode ficar atordoado por este ritual uma vez por cena. Discente (+3 PE): muda o dano para 7d6. Requer 3º círculo. Verdadeiro (+7 PE): muda o dano para 10d6 e a área para 12m de raio. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por o Diretor da Produção. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-paralisia",
+   "n": "Paralisia",
+   "el": [
+    "energia"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 ser",
+   "du": "sustentada",
+   "re": "Vontade anula",
+   "dis": 3,
+   "ver": 7,
+   "x": "Um clarão de Energia trava os músculos do alvo, que fica paralisado, mas ainda consegue falar. No fim de cada turno dele, o alvo repete o teste de resistência para encerrar o efeito. Um ser que passe no teste fica imune a este ritual até o fim da cena. Discente (+3 PE): muda o alvo para “até 3 seres”. Requer 3º círculo. Verdadeiro (+7 PE): muda o alvo para “seres escolhidos”. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração e Calamidade. Usado por Rana, com um leque. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-paralisia-de-sangue",
+   "n": "Paralisia de Sangue",
+   "el": [
+    "sangue"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser marcado",
+   "du": "1d4 rodadas",
+   "re": "Fortitude anula",
+   "dis": 3,
+   "ver": 7,
+   "x": "O alvo precisa ter o símbolo marcado no corpo (se for involuntário, com um ataque corpo a corpo que acerte). Você aperta arame farpado no braço, perde 1d6 PV e o sangue do alvo endurece: ele fica paralisado pela duração. No início de cada turno dele, o alvo repete o teste para se soltar. Discente (+3 PE): marcar o alvo faz parte da conjuração, que passa a incluir um ataque corpo a corpo. Requer 3º círculo. Verdadeiro (+7 PE): enquanto paralisado, o alvo também sofre 4d6 pontos de dano de Sangue por rodada. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Arthur Cervero, que chama o ritual de “Dystopia”, contra Enpap-X. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-passagem-de-conhecimento",
+   "n": "Passagem de Conhecimento",
+   "el": [
+    "conhecimento",
+    "sangue"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 2 pessoas",
+   "du": "permanente",
+   "re": "Vontade anula",
+   "ver": 5,
+   "x": "As mentes dos dois alvos trocam de corpo. Cada um mantém Intelecto, Presença, perícias, poderes e rituais, e passa a usar Agilidade, Força, Vigor e deslocamento do corpo novo. Um alvo involuntário tem direito a um teste de Vontade; se um deles passar, a troca não acontece. Conjurar o ritual outra vez nos mesmos alvos desfaz a troca. Verdadeiro (+5 PE): em vez de trocar, você põe a mente de um alvo no corpo do outro. As duas mentes dividem o corpo em tempos alternados ou, se o dono do corpo falhar em um segundo teste de Vontade, a mente nova se sobrepõe à dele. Requer afinidade com Conhecimento.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Agatha Volkomenn e Kian. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-passagem-de-sangue",
+   "n": "Passagem de Sangue",
+   "el": [
+    "sangue",
+    "conhecimento"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 pessoa",
+   "du": "permanente",
+   "re": "Vontade anula",
+   "x": "Você funde a sua mente com a do alvo em um único corpo, à sua escolha entre os dois. As duas consciências passam a dividir memórias, perícias treinadas e vontade; o corpo que sobra fica vazio e morre no fim da cena. Se o alvo passar no teste de resistência, nada acontece e ele fica imune a este ritual por um dia. O Mestre decide como as duas personalidades convivem.\n\nOrigem: A Ordem Paranormal. Usado por Álvaro Augusto. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-passagem-expandido",
+   "n": "Passagem de Conhecimento Expandido",
+   "el": [
+    "conhecimento",
+    "sangue"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "médio",
+   "tg": "Alvo: até 10 pessoas",
+   "du": "permanente até ser desfeito",
+   "re": "Vontade anula",
+   "x": "Versão modificada da Passagem de Conhecimento. Você forma até cinco pares entre os alvos e as mentes de cada par trocam de corpo ao mesmo tempo, com as mesmas regras do ritual original. Você pode deixar inertes os corpos que não vai usar: eles ficam inconscientes, sem precisar de comida nem água, e correm o risco de virar Anulados. Um par em que alguém passe no teste de resistência não troca, mas os outros trocam.\n\nOrigem: Hexatombe. Usado por Agatha Volkomenn, para infiltrar os agentes no Hexatombe. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-pavor-anormal",
+   "n": "Pavor Anormal",
+   "el": [
+    "conhecimento",
+    "medo"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser que você veja",
+   "du": "1d6 rodadas",
+   "re": "Vontade parcial",
+   "dis": 3,
+   "ver": 7,
+   "x": "Você sobe no símbolo desenhado no chão e enche o alvo de pavor e paranoia. Ele fica paralisado pela duração, mas recebe +2d20 em Percepção: ouve e encontra tudo ao redor. Se passar no teste de resistência, fica só abalado pela duração. Discente (+3 PE): o alvo paralisado não recebe o bônus em Percepção. Requer 3º círculo. Verdadeiro (+7 PE): muda o alvo para “até 3 seres que você veja”. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Joui Jouki, com o papel deixado pelo Espreitador. Na mesa original: 5 Pontos de Ocultismo e 1d6 rodadas. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-poluicao-mental",
+   "n": "Poluição Mental",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "curto",
+   "tg": "Alvo: 1 pessoa",
+   "du": "sustentada",
+   "re": "Vontade parcial",
+   "dis": 3,
+   "ver": 7,
+   "x": "Ideias demais tomam a mente do alvo; depois elas se tornam absurdas, violentas e nojentas. O alvo sofre 2d6 pontos de dano mental no início de cada turno dele e fica desprevenido. Se passar no teste de resistência, sofre o dano só uma vez e o ritual termina. O alvo repete o teste no fim de cada turno. Discente (+3 PE): muda o dano para 3d6 e o alvo também fica frustrado. Requer 3º círculo. Verdadeiro (+7 PE): muda o alvo para “pessoas escolhidas”. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Nergal e a Produção Verde. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-portal",
+   "n": "Portal",
+   "el": [
+    "energia"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 porta ou passagem",
+   "du": "cena",
+   "re": "",
+   "ver": 5,
+   "x": "Você se concentra em uma porta fechada e, ao abri-la, ela dá para outro lugar que você conheça, na mesma dimensão. Só atravessa quem você permitir; para os outros, é uma porta comum. O portal funciona nos dois sentidos e se fecha no fim da cena ou quando você quiser (ação livre). Verdadeiro (+5 PE): muda a duração para 1 dia. Requer afinidade com Energia.\n\nOrigem: Calamidade. Usado por Rana, para fugir da Mansão Leone. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-protecao-de-energia",
+   "n": "Proteção de Energia",
+   "el": [
+    "energia"
+   ],
+   "ci": 2,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 porta, estátua, baú ou objeto",
+   "du": "permanente até disparar 5 vezes",
+   "re": "Fortitude reduz à metade",
+   "dis": 3,
+   "ver": 7,
+   "x": "Você protege o alvo e define quem ou o que pode tocá-lo (uma chave, uma máscara, uma senha). Quem se aproxima do jeito errado sofre 2d6 pontos de dano de Energia e 1d6 de dano mental. A cada disparo na mesma cena, os dois danos aumentam em 1 dado. O jeito certo desliga o ritual sem dano. Discente (+3 PE): muda o dano inicial para 4d6 e 2d6. Requer 3º círculo. Verdadeiro (+7 PE): muda o dano inicial para 6d6 e 3d6, e o ritual não tem limite de disparos. Requer 4º círculo.\n\nOrigem: Calamidade. Usado por a Produção do Anfitrião, na entrada da Semper Clausa. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-protecao-sigilosa",
+   "n": "Proteção Sigilosa",
+   "el": [
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Área: esfera de 6m de raio ou 1 objeto",
+   "du": "cena",
+   "re": "",
+   "ver": 4,
+   "x": "Sigilos dourados cobrem a área ou o objeto. Seres dentro da área recebem +5 na Defesa e nos testes de resistência, e o objeto protegido recebe resistência a dano 20. Um inimigo que tente entrar precisa passar em um teste de Vontade; se falhar, não consegue entrar nesta rodada. O ritual acaba se você morrer. Verdadeiro (+4 PE): a proteção também barra criaturas paranormais de VD até o dobro do seu NEX, sem direito a teste. Requer 4º círculo.\n\nOrigem: Hexatombe. Usado por Alê, no globo da morte onde Caíto estava. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-rajada-caotica",
+   "n": "Rajada Caótica",
+   "el": [
+    "energia"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "médio",
+   "tg": "Alvo: 1 ser",
+   "du": "instantânea",
+   "re": "Reflexos reduz à metade",
+   "dis": 4,
+   "x": "Você traça as linhas do labirinto e um raio rosado sai dos componentes eletrônicos na sua mão. O alvo sofre 8d8 pontos de dano de Energia. Discente (+4 PE): o ritual vira a Tempestade Caótica, a versão melhorada: muda o dano para 8d10. Requer 4º círculo.\n\nOrigem: Hexatombe. Usado por Labirinto e Remi, contra o Anulado e os Couraças. O dano é o da wiki. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-reacao",
+   "n": "Reação",
+   "el": [
+    "energia",
+    "sangue"
+   ],
+   "ci": 2,
+   "ex": "reação",
+   "al": "pessoal",
+   "tg": "Alvo: você",
+   "du": "instantânea",
+   "re": "",
+   "dis": 3,
+   "ver": 7,
+   "x": "Conjure quando sofrer dano de um ataque corpo a corpo ou à distância, com um aparelho eletrônico na mão. Você sofre só metade do dano; a outra metade volta para o agressor como dano de Energia e também atinge a sua mente: você perde Sanidade igual à metade do dano devolvido. Discente (+3 PE): você não perde Sanidade. Requer 3º círculo. Verdadeiro (+7 PE): o agressor sofre como dano de Energia o valor total do ataque. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Luciano Carvalho. Na mesa original: 5 Pontos de Ocultismo e uma reação. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-sentir-atraves",
+   "n": "Sentir Através",
+   "el": [
+    "conhecimento",
+    "sangue"
+   ],
+   "ci": 2,
+   "ex": "padrão",
+   "al": "ilimitado",
+   "tg": "Alvo: 1 ser ou objeto marcado",
+   "du": "5 minutos",
+   "re": "",
+   "dis": 3,
+   "ver": 7,
+   "x": "Este ritual usa dois símbolos: o de Absorção, em você, e o de Emissão, no alvo (marcar um ser involuntário exige um ataque ou que ele não perceba). Enquanto o ritual durar, você vê e ouve tudo o que o marcado vê e ouve; se for um objeto, vê e ouve a partir dele. Você fica desprevenido enquanto observa. A marca de Emissão dura até ser apagada. Discente (+3 PE): muda a duração para 1 hora e você não fica desprevenido. Requer 3º círculo. Verdadeiro (+7 PE): você também pode falar pelo marcado, com a sua voz. Requer 4º círculo.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Anthony Scelto, Vanessa Ângelo e Kaiser, que chama o ritual de “Dendrobium”. Na mesa original: 6 Pontos de Ocultismo. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-sugada-mortal",
+   "n": "Sugada Mortal",
+   "el": [
+    "morte",
+    "sangue"
+   ],
+   "ci": 4,
+   "ex": "padrão",
+   "al": "toque",
+   "tg": "Alvo: 1 ser",
+   "du": "permanente",
+   "re": "Fortitude parcial",
+   "x": "Você arranca parte da vitalidade do alvo, que perde 2 pontos de Vigor para sempre e recalcula os PV. Se o Vigor chegar a 0, ele fica morrendo. Se passar no teste de resistência, perde 1 ponto de Vigor só até o fim da cena. O mesmo alvo só pode sofrer a perda permanente uma vez.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Gal, que poderia usar o ritual na luta final. Na mesa original: –2 de Constituição permanente. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-toque-da-morte",
+   "n": "Toque da Morte",
+   "el": [
+    "morte"
+   ],
+   "ci": 3,
+   "ex": "padrão",
+   "al": "toque",
+   "tg": "Alvo: 1 ser",
+   "du": "instantânea",
+   "re": "Fortitude reduz à metade",
+   "dis": 4,
+   "ver": 9,
+   "x": "Seu toque suga os anos do alvo, que envelhece até definhar. Ele sofre 4d10+20 pontos de dano de Morte e envelhece 1d10 anos. Se o dano levar o alvo a 0 PV, sobra só um cadáver seco, apodrecido há muitos anos, e a morte é imediata. Discente (+4 PE): muda o dano para 8d10+20. Requer 4º círculo. Verdadeiro (+9 PE): como discente, e você recupera PV igual à metade do dano causado. Requer 4º círculo e afinidade com Morte.\n\nOrigem: Ordem Paranormal: Desconjuração. Usado por Kian, em um beijo de despedida. Na mesa original: 4d10 de dano. Efeito e parte dos números vêm da wiki; o resto é sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-transferir-poder",
+   "n": "Transferir Poder",
+   "el": [
+    "morte",
+    "sangue"
+   ],
+   "ci": 4,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 símbolo com até 6 nomes",
+   "du": "permanente",
+   "re": "",
+   "x": "Você escreve um nome no centro do símbolo e até 5 ao redor, com velas, ossos, sangue e ouro. Os nomes ao redor precisam ser de parentes da pessoa no centro. Sempre que um deles morre, a pessoa no centro recebe um poder, ritual ou perícia dele, à escolha do Mestre, e perde 1d6 pontos de Sanidade máxima. Destruir o símbolo desfaz o elo, mas não devolve o que já foi transferido.\n\nOrigem: Vendeta Oculta 2. Usado por Giordano Argento, no alçapão da Mansão Argento. Junta componentes de todos os elementos. O efeito vem da wiki; elemento, círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  },
+  {
+   "id": "hw-vampirismo",
+   "n": "Vampirismo",
+   "el": [
+    "sangue",
+    "conhecimento"
+   ],
+   "ci": 3,
+   "ex": "completa",
+   "al": "toque",
+   "tg": "Alvo: 1 pessoa indefesa ou cadáver recente",
+   "du": "cena",
+   "re": "Fortitude anula",
+   "ver": 5,
+   "x": "O corpo do alvo vira uma refeição paranormal. Quem gastar 1 minuto comendo escolhe um dos vasos sanguíneos e recebe o efeito até o fim do dia. Visão: uma memória importante do alvo. Audição: um idioma que ele falava. Paladar: 4d8 PV recuperados na hora. Olfato: +2 em testes de ataque. Tato: uma perícia em que ele era treinado. Cada vaso serve a uma pessoa só e cada pessoa come uma vez. Comer carne humana custa 2d6 pontos de Sanidade a quem não tem afinidade com Sangue. Um alvo vivo sofre 6d6 pontos de dano de Sangue para cada vaso consumido. Verdadeiro (+5 PE): cada pessoa pode escolher dois vasos. Requer 4º círculo.\n\nOrigem: Hexatombe. Usado por Alvira e Raziel, com Coruja, Papagaio, Corvo e Damir Lukic. A ligação entre cada sentido e o efeito é sugestão. O efeito vem da wiki; círculo, custo e números são sugestão.",
+   "fonte": "Wiki Ordem Paranormal",
+   "autor": {
+    "n": "editores da wiki",
+    "link": "https://ordemparanormal.fandom.com/wiki/Rituais",
+    "extra": "Texto adaptado da wiki, licença CC BY-SA"
+   }
+  }
+ ],
  "poderes": [],
  "itens": []
 }

@@ -196,7 +196,8 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   iniciativa, condições automáticas (Morrendo, Machucado, Enlouquecendo, Perturbado) e dano Mental na Sanidade.
 - **Perícias** da ficha em tabela: nome inteiro, atributo, dados, bônus, **Treino** (0, +5, +10, +15) e **Outros**
   (bônus que o jogador anota à mão).
-- **Homebrew**: aba com o conteúdo feito pela comunidade, separado do Livro. Hoje tem 33 criaturas (Comunidade, Culto da
+- **Homebrew**: aba com o conteúdo feito pela comunidade, separado do Livro. Hoje tem 56 rituais (vistos nas
+  campanhas e fora do livro, adaptados da wiki de Ordem Paranormal) e 33 criaturas (Comunidade, Culto da
   Criação, Toca dos Monstros, Marcas Fragmentadas e extras), com fonte e crédito do autor. Elas também aparecem na aba Mestre
   com a marca **Homebrew** (as do livro levam a marca **Livro**) e têm filtro próprio. Veja "Como adicionar homebrew".
   O **Mestre edita** qualquer item na própria aba (inclusive a fonte e o autor), **cria** ameaças, rituais, poderes e itens,
@@ -433,10 +434,17 @@ O conteúdo da comunidade fica em `renderer/rpg-op-homebrew.json`, separado dos 
   `enig` para o Enigma de Medo, `img`/`art` para as imagens em `renderer/rpg-op/homebrew/`), com `id` começando em `hw-`,
   `fonte` (aparece como grupo) e `autor` opcional. Extras aceitos: `el2` (elementos secundários), `per` (perícias extras)
   e `sent` (sentidos).
-- **Rituais** (`ci`, `el`, `ex`, `al`, `tg`, `du`, `re`, `dis`, `ver`, `x`), **poderes** (`el` = `geral` ou o elemento, `req`,
+- **Rituais** (`ci`, `el`, `ex`, `al`, `tg`, `du`, `re`, `dis`, `ver`, `x`, `img` opcional: lista de caminhos em
+  `renderer/rpg-op/homebrew/`), **poderes** (`el` = `geral` ou o elemento, `req`,
   `x`) e **itens** (`tipo`, `cat`, `e`, `df`, `x`) aparecem na aba Homebrew; o Mestre vê as quatro listas mesmo vazias.
 - **Pelo app**: o Mestre (dono do grupo) cria, edita e esconde itens na aba Homebrew. Cada mudança é um registro
   `rpgx:hb:<lista>:<id>` do grupo, que vai por cima do arquivo e chega a todos. "Exportar" baixa tudo neste mesmo formato
   (com as mudanças); "Importar" lê o arquivo de outra mesa e grava só o que é novo ou diferente.
+- **Símbolo de ritual**: o Mestre envia a imagem no formulário do ritual. No arquivo exportado ela vai em `simbolo` (uma imagem
+  `data:` de até 400 mil caracteres); ao importar, o app guarda a imagem no grupo. Os símbolos da wiki não têm licença livre
+  indicada: por isso não estão no repositório e chegam por um arquivo separado, só para a mesa.
+- Os rituais da fonte "Wiki Ordem Paranormal" são texto adaptado de
+  [Rituais](https://ordemparanormal.fandom.com/wiki/Rituais), sob CC BY-SA. A última linha de cada um diz o que veio da wiki e o
+  que é sugestão de regra.
 - Para importar do formato do site (o pacote `ameacas.json` + `img/`), rode `python3 tools/homebrew_import.py <pasta>`:
   ele pega só as criaturas que não estão nos livros, converte a ficha e reduz as imagens. Rodar de novo atualiza.
