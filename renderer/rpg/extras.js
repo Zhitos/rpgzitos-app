@@ -4,6 +4,7 @@ import * as R from './rules.js';
 import * as B from './backup.js';
 import * as G from './gen.js';
 import { MEMB } from './fog.js';
+import { TEMAS, temaId, temaDe } from './op/temas.js';
 import { SYSTEMS, DEFAULT_SYSTEM, systemList, systemOf, systemTitle } from './systems.js';
 
 const MAX_IMG = 8 * 1024 * 1024;
@@ -181,7 +182,7 @@ export function installExtras(T) {
     const gms = T.gmUids(c).map(userName);
     const ac = T.access(c);
     const only = T.sheetsOnly(c);
-    return h('div', 'rt-cpcard sys-' + sys.id,
+    return h('div', { class: 'rt-cpcard sys-' + sys.id, 'data-el': (sys.id === 'op' && temaId(c.el)) || null },
       h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
       c.desc && h('p', 'muted', c.desc),
       h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
@@ -256,7 +257,7 @@ export function installExtras(T) {
   };
   T.campaignDialog = (cp) => {
     if (cp ? !T.isGm(cp) : !T.canCreate()) return;
-    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []), perm: { ...(cp?.perm || {}) } };
+    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, el: temaId(cp?.el), all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []), perm: { ...(cp?.perm || {}) } };
     const users = api.users().filter((u) => u.id !== me.id && u.id !== api.gm());
     const cos = api.users().filter((u) => u.id !== me.id && api.isCo(u.id)); // co-mestres que o Mestre declarou
     const mayInvite = !cp || api.isGm() || cp.gm === me.id || T.coCan(cp, 'co'); // quem criou (ou o Mestre, ou quem ele liberou) escolhe quem mais mestra
@@ -268,14 +269,19 @@ export function installExtras(T) {
     const draw = () => {
       const sys = systemOf(st.sys);
       m.el.dataset.sys = sys.id; // a janela já mostra o visual da mesa do sistema escolhido
+      if (sys.id === 'op' && st.el) m.el.dataset.el = st.el; else delete m.el.dataset.el;
       box.replaceChildren(
-        sys.id === 'op' ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, 'Ordem Paranormal'), h('span', null, 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
+        sys.id === 'op' ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
         !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : document.createDocumentFragment(),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
           ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
           : h('select', { class: 'rt-sel', onchange: (e) => { st.sys = e.target.value; draw(); } }, systemList().map((x) => h('option', { value: x.id, selected: x.id === st.sys }, systemTitle(x))))),
         h('p', 'muted', sys.desc),
+        sys.id === 'op' ? h('div', 'rt-f', h('span', null, 'Tema da campanha'),
+          h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (st.el === id ? ' on' : ''), 'data-el': id || null, disabled: !mayEdit, 'aria-pressed': String(st.el === id), title: TEMAS[id]?.d || 'O visual de sempre: papel, tinta e sangue', onclick: () => { st.el = id; draw(); } },
+            h('b', null, TEMAS[id]?.n || 'Padrão'), h('small', null, id ? temaDe(id) : 'Papel e sangue')))),
+          note('Muda o fundo, as cores, o símbolo e a letra dos títulos para todos da campanha. Dá para trocar quando quiser.')) : document.createDocumentFragment(),
         field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, disabled: !mayEdit, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
         h('div', 'rt-f', h('span', null, 'Quem joga'),
           h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', disabled: !mayEdit, checked: st.all, onchange: () => { st.all = true; draw(); } }), 'Todos do servidor'),
@@ -300,7 +306,7 @@ export function installExtras(T) {
           if (!st.all && !pl.length) return api.toast('Escolha quem joga, ou marque "Todos do servidor"');
           const id = cp?.id || 'rpgm:' + R.rid(10);
           const base = cp || { gm: api.isGm() ? undefined : me.id }; // o co-mestre que cria fica registrado como o Mestre dela
-          const keep = mayEdit ? { name, desc: st.desc.trim().slice(0, 400), pl } : { name: cp.name, desc: cp.desc || '', pl: cp.pl || [] };
+          const keep = mayEdit ? { name, desc: st.desc.trim().slice(0, 400), pl, el: st.el } : { name: cp.name, desc: cp.desc || '', pl: cp.pl || [] };
           api.put(T.cpRec({ ...base, id, ts: cp?.ts || Date.now() }, { ...keep, sys: st.sys, co: mayInvite ? [...st.co] : cp.co, perm: mayPerm ? st.perm : cp?.perm }));
           m.close();
           api.toast(cp ? 'Campanha salva' : `Campanha "${name}" criada`);
@@ -947,10 +953,11 @@ export function installExtras(T) {
     const users = api.users().filter((u) => u.id !== me.id);
     const box = h('div', 'rt-wiz');
     const m = T.modal((e ? 'Editar ' : 'Novo(a) ') + (kind === 'sessao' ? 'registro de sessão' : 'handout'), box, { wide: true });
+    const caixa = (ta) => (T.sys?.id === 'op' ? T.comMarcas(ta) : ta); // sigilos e estilos de elemento: só em Ordem Paranormal
     const draw = () => box.replaceChildren(
       h('div', 'rt-row', field('Título', h('input', { class: 'rt-in grow', value: st.title, maxLength: 80, oninput: (ev) => (st.title = ev.target.value) })),
         kind === 'sessao' && field('Nº', h('input', { class: 'rt-in sm', type: 'number', min: 0, value: st.n, oninput: (ev) => (st.n = R.clamp(R.int(ev.target.value), 0, 9999)) }))),
-      field(kind === 'sessao' ? 'O que aconteceu' : 'Texto do handout', h('textarea', { class: 'rt-in', rows: 9, maxLength: 6000, value: st.text, placeholder: kind === 'sessao' ? 'Resumo da sessão, pistas, decisões, PNJs que apareceram…' : 'Carta, rumor, pergunta do enigma, notícia do mural…', oninput: (ev) => (st.text = ev.target.value) })),
+      field(kind === 'sessao' ? 'O que aconteceu' : 'Texto do handout', caixa(h('textarea', { class: 'rt-in', rows: 9, maxLength: 6000, value: st.text, placeholder: kind === 'sessao' ? 'Resumo da sessão, pistas, decisões, PNJs que apareceram…' : 'Carta, rumor, pergunta do enigma, notícia do mural…', oninput: (ev) => (st.text = ev.target.value) }))),
       h('div', 'rt-row', btn('rt-btn ghost', 'image', st.img ? 'Trocar imagem' : 'Anexar imagem', () => T.pickImage((id) => { st.img = id; draw(); }, 8)), st.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { st.img = ''; draw(); })),
       h('div', 'rt-f', h('span', null, 'Quem vê'),
         [['draft', 'Rascunho: só eu'], ['all', 'Todos da campanha'], ['some', 'Só algumas pessoas']].map(([v, l]) => h('label', 'rt-check', h('input', { type: 'radio', name: 'dmode', checked: st.mode === v, onchange: () => { st.mode = v; draw(); } }), l)),
@@ -972,7 +979,7 @@ export function installExtras(T) {
     const who = e.to?.length ? 'Para: ' + e.to.map(userName).join(', ') : 'Todos';
     return h('div', 'rt-entrycard',
       h('div', 'rt-entry-h', h('b', null, e.title), e.t === 'sessao' && e.n ? h('span', 'rt-tag', 'Sessão ' + e.n) : null, e.t === 'pista' && e.cl?.cat ? h('span', 'rt-tag', e.cl.cat) : null, gm() && h('span', 'rt-tag ' + (e.rev ? 'ok' : 'mid'), e.t === 'pista' ? ({ hid: 'Oculta', lock: 'Trancada', rev: 'Revelada' }[e.cl?.st] || 'Oculta') : e.rev ? who : 'Rascunho'), e.img && ic('image')),
-      e.text && h('p', 'muted', e.text.length > 170 ? e.text.slice(0, 170) + '…' : e.text),
+      e.text && h('p', 'muted', T.ricoCurto(e.text, 170)),
       h('div', 'rt-row',
         btn('rt-chip', 'book', 'Abrir', () => viewEntry(e)),
         gm() && btn('rt-chip', 'pencil', 'Editar', () => (e.t === 'pista' ? T.sysx?.editClue?.(e) : editEntry(e.t, e))),

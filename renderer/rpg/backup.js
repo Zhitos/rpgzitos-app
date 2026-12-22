@@ -2,6 +2,8 @@
 // novos. Contas puras (sem tela nem rede). Tudo o que vem de fora é tratado como não confiável: campo a campo,
 // com limites, e a importação sempre cria registros NOVOS (nunca sobrescreve nada que já existe).
 
+import { temaId } from './op/temas.js';
+
 export const APP = 'rpgzitos';
 export const BACKUP_V = 1;
 export const MAX_BACKUP_CHARS = 60 * 1024 * 1024;
@@ -45,7 +47,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     v: BACKUP_V,
     exported: new Date().toISOString(),
     sys,
-    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400) },
+    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaId(cp?.el) || undefined },
     state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined } })),
@@ -245,6 +247,7 @@ export function buildImport(data, ctx) {
   });
 
   const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };
+  if (data.sys === 'op' && temaId(data.campaign?.el)) cp.el = data.campaign.el;
   return { cp, recs: [cp, ...recs], counts: { scenes: scenes.length, chars: charIds.size, tokens: recs.filter((r) => r.k === 'rpgk').length, diary: recs.filter((r) => r.k === 'rpgd').length } };
 }
 
