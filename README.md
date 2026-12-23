@@ -65,8 +65,8 @@ verde **Reiniciar** na barra de cima. Se ninguém clicar, a atualização é ins
 
 ## Sons prontos
 
-Na aba **Sons**, o botão **Sons prontos** traz efeitos e ambientes que já vêm no app (chuva, porta rangendo, trovão…). Clique para
-ouvir, use **Outra versão** para trocar de gravação e salve no soundboard. São gravações reais de domínio público (CC0), tiradas do
+Na aba **Sons**, o botão **Sons prontos** traz efeitos e ambientes que já vêm no app (vento, porta rangendo, trovão…). Clique para
+ouvir, use **Outra versão** para trocar de gravação, quando houver, e salve no soundboard. São gravações reais de domínio público (CC0), tiradas do
 FSD50K/Freesound: a lista e os autores estão em `renderer/sfx/prontos/CREDITOS.md`, e `tools/sons_prontos.py` monta a pasta.
 
 ## Som do PC na stream

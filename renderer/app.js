@@ -4496,7 +4496,7 @@ $('#sndFile').onchange = async (e) => {
 };
 
 // ----- sons prontos: gravações reais de domínio público que vão com o app (sfx/prontos, veja CREDITOS.md) -----
-// cada som tem várias gravações; "Outra versão" passa para a próxima
+// "Outra versão" passa para a próxima gravação do mesmo som, quando há mais de uma
 const SG = { list: null, pick: null, n: 0, turn: 0, buf: null, src: null };
 const noAccent = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function stopSndGen() {
@@ -4520,8 +4520,9 @@ async function runSndGen(item, n = 0) {
     if (r.ok) buf = await ctx.decodeAudioData(await r.arrayBuffer());
   } catch {}
   if (turn !== SG.turn || !$('#sndGenDlg').open) return; // clicou em outro ou fechou enquanto carregava
-  $('#sndGenAgain').disabled = false;
-  $('#sndGenAgain').textContent = `Outra versão (${n + 1}/${item.files.length})`;
+  const many = item.files.length > 1;
+  $('#sndGenAgain').disabled = !many;
+  $('#sndGenAgain').textContent = many ? `Outra versão (${n + 1}/${item.files.length})` : 'Outra versão';
   if (!buf) return toast(`Não consegui abrir "${item.name}"`);
   SG.buf = buf;
   $('#sndGenUse').disabled = false;
