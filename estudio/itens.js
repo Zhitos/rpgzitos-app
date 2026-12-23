@@ -10,14 +10,14 @@ const OBJETOS = {
   sangue: [
     ['Anel de Dentes', 'Anel de ferro enferrujado com pequenos dentes humanos presos em volta', 'Quem usa causa {dn} a mais enquanto estiver ferido, mas não consegue sair de uma briga por vontade própria.'],
     ['Cutelo que Pulsa', 'Cutelo de açougueiro enferrujado, com veias vermelhas correndo pela lâmina e o cabo coberto de carne viva', 'Depois de ferir alguém, devolve {dn} de vida a quem o segura. Se passar um dia sem ferir ninguém, tira essa vida do dono.'],
-    ['Coração em Conserva', 'Pote de vidro fechado com arame, com um coração vermelho batendo dentro de um líquido grosso', 'Bate mais rápido perto de criaturas. Quebrar o pote atrai para ali tudo que tem fome.'],
+    ['Coração em Conserva', 'Pote de vidro fechado com arame, com um órgão humano dentro de um líquido vermelho e grosso: um coração de anatomia, carnudo, com artérias cortadas em cima', 'Bate mais rápido perto de criaturas. Quebrar o pote atrai para ali tudo que tem fome.'],
     ['Gancho da Dívida', 'Gancho de açougue com corrente curta, coberto de ferrugem e de manchas vermelhas que não secam', 'Preso a uma porta, impede qualquer criatura de Sangue de passar até o amanhecer. Quem o pendura paga com {san}.'],
   ],
   morte: [
     ['Ampulheta de Cinzas', 'Ampulheta de madeira rachada, com cinzas escuras subindo em vez de cair', 'Virada, faz os últimos segundos voltarem: uma pessoa repete um teste. Quem vira envelhece um ano e perde {san}.'],
     ['Relógio que Anda para Trás', 'Relógio de bolso de prata escurecida, com o vidro trincado, ponteiros em espiral e lodo preto entre as engrenagens', 'Mostra quanto falta para a próxima morte naquele lugar. Olhar a hora uma segunda vez custa {san}.'],
     ['Vela de Sebo Preto', 'Vela torta de sebo preto com um fio de cabelo no lugar do pavio e chama cinza', 'Acesa, mostra por alguns minutos os mortos do lugar, que respondem a uma pergunta. A chama apaga com qualquer barulho alto.'],
-    ['Máscara de Barro Seco', 'Máscara funerária de barro rachado, com espirais marcadas nas bochechas e lodo escorrendo dos olhos', 'Quem veste não é notado por criaturas de Morte, desde que fique parado. A cada cena com ela, perde {san}.'],
+    ['Máscara de Barro Seco', 'Máscara funerária de barro rachado, uma peça rasa e quebrada na borda, com dois buracos pretos no lugar dos olhos, lodo escorrendo deles e espirais marcadas nas bochechas', 'Quem veste não é notado por criaturas de Morte, desde que fique parado. A cada cena com ela, perde {san}.'],
   ],
   conhecimento: [
     ['Máscara Muda', 'Máscara lisa de ouro velho, sem boca, com letras pequenas gravadas em toda a borda', 'Quem veste entende qualquer língua escrita e ganha {b} para decifrar símbolos, mas não consegue falar.'],
@@ -34,7 +34,7 @@ const OBJETOS = {
   ],
   medo: [
     ['Espelho Vazio', 'Espelho de mão com moldura branca descascada, que reflete só uma névoa pálida', 'Mostra o lugar como ele era antes do paranormal chegar. Quem procura o próprio reflexo perde {san}.'],
-    ['Chave sem Porta', 'Chave comprida e transparente, como vidro torto, com névoa branca em volta dos dentes', 'Abre qualquer porta uma única vez. O outro lado pode não ser o cômodo de sempre.'],
+    ['Chave sem Porta', 'Chave antiga e comprida feita de vidro transparente e torto, com o cabo em forma de anel, soltando névoa branca fina pelos dentes', 'Abre qualquer porta uma única vez. O outro lado pode não ser o cômodo de sempre.'],
     ['Véu de Névoa', 'Véu branco e rasgado que se desfaz em névoa nas pontas', 'Quem se cobre com ele não é visto nem ouvido enquanto prender a respiração. Ao sair, ninguém lembra do seu nome por uma hora.'],
     ['Caixinha sem Música', 'Caixinha de música de porcelana branca rachada, com uma bailarina sem rosto', 'Aberta, cala todos os sons em volta, inclusive gritos. Cada minuto de silêncio custa {san} a quem a segura.'],
   ],
@@ -47,7 +47,7 @@ const OBJETOS = {
   intencao: [
     ['Giz do Desejo', 'Pedaço de giz vermelho com pequenos símbolos riscados, soltando rabiscos vermelhos no ar', 'O que for desenhado com ele existe por uma cena. Depois some, junto com algo parecido que pertencia a quem desenhou.'],
     ['Contrato em Branco', 'Folha de papel velho com rabiscos vermelhos que se mexem e um espinho de metal dourado preso no canto', 'Quem assina ganha {b} para alcançar um único objetivo. Se desistir dele, perde {san}.'],
-    ['Coroa de Espinhos Dourados', 'Coroa pequena de espinhos de metal dourado, com riscos vermelhos em volta', 'Quem usa sabe o que cada pessoa em volta mais deseja. Tirar a coroa causa {dn}.'],
+    ['Coroa de Espinhos Dourados', 'Coroa de rei vazia, um aro aberto de galhos trançados com espinhos de metal dourado apontando para cima, com riscos vermelhos em volta', 'Quem usa sabe o que cada pessoa em volta mais deseja. Tirar a coroa causa {dn}.'],
     ['Boneco de Arame', 'Boneco de arame dourado torto, amarrado com linha vermelha e um símbolo riscado no peito', 'Repete o gesto da última pessoa que o segurou, por mais longe que ela esteja.'],
   ],
   assombracao: [
@@ -60,7 +60,7 @@ const OBJETOS = {
     ['Quadro que Escorre', 'Quadro pequeno de moldura dourada quebrada, com tinta marrom escorrendo para fora da tela', 'Mostra a lembrança mais feliz de quem olha. Para desviar o olhar é preciso um teste difícil, e cada falha custa {san}.'],
     ['Pincel do Viciado', 'Pincel velho de cabo mordido, com tinta marrom quase preta que nunca seca', 'O que for pintado engana os olhos de todos por uma cena. Quem pinta fica com vontade de pintar de novo.'],
     ['Olho de Vidro', 'Olho de vidro com a pupila enorme e tinta marrom escorrendo em volta', 'Na mão fechada, deixa ver o que está atrás de qualquer superfície pintada. Ele também vê quem o segura.'],
-    ['Sino Manchado', 'Sino de bronze pequeno, coberto de tinta marrom que pinga da borda', 'Quem ouve para o que está fazendo e escuta até o som acabar. Quem toca precisa ouvir também.'],
+    ['Sino Manchado', 'Sino (bell) de igreja feito de bronze, pendurado por uma argola em cima, estreito no topo e largo na borda de baixo, com o badalo aparecendo e tinta marrom pingando', 'Quem ouve para o que está fazendo e escuta até o som acabar. Quem toca precisa ouvir também.'],
   ],
   realidade: [
     ['Chave do Quarto Errado', 'Chave de metal gasta com uma plaquinha de madeira sem número', 'Abre um quarto que não aparece na planta do prédio. Ninguém da recepção lembra de ter feito essa chave.'],
@@ -105,7 +105,7 @@ export function sortearItem(D, { tipo, el, sis }, r, fora = new Set()) {
     return novo({ n: c.n, x: c.x, vis: `${aparencia(c)}, ${uso}`, tipo, el: '', cat: c.cat || '0', e: c.e ?? 1 });
   }
   const todos = doElemento(el, sis), l = todos.filter((o) => !fora.has(norm(o[0]))), proprios = l.filter((o) => (OBJETOS[el] || []).includes(o)), [n, vis, x] = r.um(proprios.length ? proprios : l.length ? l : todos);
-  return novo({ n, x: `${medir(vis, sis)}. ${medir(x, sis)}`, vis: medir(vis, sis), tipo: 'paranormal', el, cat: 'II', e: 1 });
+  return novo({ n, x: `${medir(vis, sis).replace(/ \(bell\)/, '')}. ${medir(x, sis)}`, vis: medir(vis, sis), tipo: 'paranormal', el, cat: 'II', e: 1 });
 }
 // dois de cada tipo pedido. Os normais aparecem cedo; os paranormais, perto do fim
 export function itensDaMissao(D, m, quais, usados = []) {
