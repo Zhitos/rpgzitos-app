@@ -25,7 +25,7 @@ PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/
 TAMANHO = {"npc": (832, 1216), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
     "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, sem texto.",
-    "criatura": "Monstro de RPG de terror, um só, inteiro no quadro, em três quartos, em pose de ataque, com espaço em volta, fundo liso cinza-escuro, sem moldura, sem texto.",
+    "criatura": "Uma única criatura de RPG de terror, com o corpo exatamente como descrito, inteira no quadro, com espaço em volta, fundo liso cinza-escuro, sem moldura, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
     "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
@@ -64,7 +64,7 @@ ESTILO = {
 }
 # quando a pessoa parte de uma imagem pronta que não é de gente
 MESMO = {
-    "criatura": "A mesma criatura {}, com o mesmo corpo, a mesma cabeça, as mesmas cores e os mesmos detalhes, em outra pose.",
+    "criatura": "A mesma criatura {}, com o mesmo número de patas e de cabeças, o mesmo corpo, as mesmas cores e os mesmos detalhes.",
     "item": "O mesmo objeto {}, com a mesma forma, os mesmos materiais e os mesmos detalhes.",
     "fundo": "O mesmo lugar {}, com a mesma arquitetura e os mesmos objetos nos mesmos lugares.",
 }
@@ -303,7 +303,7 @@ class Motor:
         el, marca = q.get("elemento"), ""
         if q["tipo"] in ("fundo", "momento", "mapa"):
             marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
-        elif q["tipo"] == "criatura":
+        elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo
             marca = CORPO.get(el, "")
         texto = q["texto"].strip().rstrip(".") + "."
         # no monstro, a descrição vem antes: no fim, a IA cai sempre no mesmo corpo de homem forte

@@ -90,16 +90,18 @@ export function colocar(M, f, papel) {
   } else { M.ameacas.push(nova); const c = M.cenas.at(-1); if (!c.ameacas.length) c.qtd = 1; c.ameacas.push(nova.id); }
   return nova;
 }
-export const pedidoArte = (a) => `${a.x || a.n}. ${{ Minúsculo: 'Tamanho de um inseto', Pequeno: 'Do tamanho de uma criança', Médio: 'Do tamanho de uma pessoa', Grande: 'Maior que uma pessoa', Enorme: 'Enorme, do tamanho de uma casa', Colossal: 'Colossal' }[a.tam] || ''}. Criatura inteira no quadro`;
+export const pedidoArte = (a) => `${a.ficha?.vis || a.vis || a.x || a.n}. ${{ Minúsculo: 'Tamanho de um inseto', Pequeno: 'Do tamanho de uma criança', Grande: 'Maior que uma pessoa', Enorme: 'Enorme, do tamanho de uma casa', Colossal: 'Colossal' }[a.tam] || 'Criatura'}, com o corpo inteiro no quadro`;
 
 // uma criatura inventada para a missão: entra no lugar da ameaça principal, com ficha da mesma força e um traço das do livro
 const NOMES = { sangue: ['Esfolado', 'Faminto', 'Dilacerador', 'Carniceiro'], morte: ['Definhado', 'Coveiro', 'Apodrecido', 'Velador'], conhecimento: ['Copista', 'Decifrador', 'Calado', 'Leitor'], energia: ['Curto-circuito', 'Incandescente', 'Chiado', 'Lampejo'], medo: ['Ausente', 'Inominado', 'Pálido', 'Quase-visto'], transmissao: ['Repetidor', 'Hospedeiro', 'Sintonizado', 'Impostor'], intencao: ['Rabiscado', 'Credor', 'Desejoso', 'Coroado'], assombracao: ['Penitente', 'Cinzento', 'Insone', 'Retornado'], contemplacao: ['Pintor', 'Derretido', 'Admirador', 'Borrado'], realidade: ['Vizinho', 'Estranho', 'Observador', 'Seguidor'] };
 const DONDE = ['sem Rosto', 'da Meia-noite', 'de Treze Dedos', 'do Teto', 'da Porta Fechada', 'que Espera', 'das Paredes', 'do Último Andar'];
 export function inventar(D, M, nivel, r) {
   const velha = M.ameacas.find((a) => a.papel === 'Ameaça principal'); if (!velha) return null;
-  const el = M.elemento, t = traco(el, r), x = `${sugerirBicho(el, r, M.sis)}${t ? ` Tem ${t}.` : ''}`, tem = new Set([...(D.op?.ameacas || []), ...(D.minhas || [])].map((a) => norm(a.n)));
+  const el = M.elemento, t = traco(el, r), bicho = sugerirBicho(el, r, M.sis), x = `${bicho}${t ? ` Tem ${t}.` : ''}`, tem = new Set([...(D.op?.ameacas || []), ...(D.minhas || [])].map((a) => norm(a.n)));
   let n; do n = `${r.um(NOMES[el] || NOMES.medo)} ${r.um(DONDE)}`; while (tem.has(norm(n)) && r() < 0.98);
-  return colocar(M, criarFicha(D, { n, x, el: el === 'realidade' ? '' : el, vd: velha.nd, forca: Math.min(4, nivel + 1), tipo: 'Criatura' }, M.sis, M.semente), 'Ameaça principal');
+  const f = criarFicha(D, { n, x, el: el === 'realidade' ? '' : el, vd: velha.nd, forca: Math.min(4, nivel + 1), tipo: 'Criatura' }, M.sis, M.semente);
+  f.vis = `${bicho.split('. ')[0]}${t ? `, com ${t}` : ''}`; // para a arte, só o que se vê: o comportamento confunde a IA
+  return colocar(M, f, 'Ameaça principal');
 }
 
 // ------------------------------------------------------------ tela

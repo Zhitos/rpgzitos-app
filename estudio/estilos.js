@@ -46,7 +46,7 @@ export function escolher(tipo, id, sis = sistema()) {
 // o que vai no pedido: { texto, fotos }. Com um treino e sem escolha da pessoa, quem manda no estilo é o treino.
 export function estiloDe(tipo, sis = sistema(), treino = '', el = '') {
   const id = escolhido(tipo, sis) || (treino ? '' : padrao(tipo, sis)), m = meus.find((x) => x.id === id), p = PRONTOS.find((x) => x[0] === id);
-  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: p[2], fotos: id === 'traco' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
+  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: p[2], folha: id === 'traco', fotos: id === 'traco' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
 }
 
 // o campo de escolha de Criar arte; tipo() diz o que está sendo criado

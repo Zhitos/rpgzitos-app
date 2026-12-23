@@ -44,6 +44,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   Criar arte e em Criar ameaça, dão um traço às criaturas inventadas e formam a folha de estilo do elemento (as do próprio elemento vêm primeiro).
   Em Treinar IA > Criaturas, um botão põe todas na lista, já descritas. O treino feito com elas fica no PC: nunca no repositório, na Release ou na prévia.
 - **Criatura da missão:** a missão usa uma ameaça que já existe ou inventa uma (`inventar`, em `ameacas.js`), com a força da que sairia sorteada.
+  Para a arte vai só o que se vê (`vis`): sem um corpo concreto (lagarto, aranha, vulto), a IA desenha sempre um homem musculoso.
   Quem cita uma ameaça pelo nome recebe ela. A inventada fica guardada nas ameaças da pessoa.
 - **Usar de novo:** na Biblioteca, qualquer imagem pode ser baixada, virar base ou estilo de outra arte, ou entrar na missão aberta.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
