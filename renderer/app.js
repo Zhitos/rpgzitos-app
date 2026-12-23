@@ -9343,6 +9343,7 @@ if (isMobile) {
     if (!pop.hidden) pop.hidden = true;
     else if (!$('#lightbox').hidden) $('#lightbox').click();
     else if (dlg) closeDialog(dlg);
+    else if (RPG.ctl?.back?.()) return; // saiu da tela cheia do quadro de investigação
     else if ($('#app').dataset.pane !== 'center') setPane('center');
     else window.desk.minimize();
   });

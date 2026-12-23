@@ -3352,7 +3352,9 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 /* v1.6.14: quadro de investigação — fundo por quadro, notas, selo "novo", fios com seta, busca, minimapa */
 .op-board:focus { outline: none; }
 .op-world.bgd { background: #14100d; }
-.op-bgwrap { position: absolute; left: 0; top: 0; width: 1700px; z-index: 0; pointer-events: none; user-select: none; }
+/* a imagem fica atrás de tudo: no mesmo nível dos grupos e dos fios (no celular), ela os cobria */
+.op-world { isolation: isolate; }
+.op-bgwrap { position: absolute; left: 0; top: 0; width: 1700px; z-index: -1; pointer-events: none; user-select: none; }
 .op-bgwrap .op-bg { display: block; width: 1700px; height: auto; max-width: none; }
 .op-clue-new { position: absolute; top: -9px; left: -8px; z-index: 5; padding: 1px 8px; border: 2px solid #fff3; border-radius: 3px; background: #c01822; color: #fff; font: 400 11px/1.6 var(--f-lbl); letter-spacing: .14em; text-transform: uppercase; transform: rotate(-6deg); box-shadow: 0 2px 0 #0007; pointer-events: none; }
 .op-clue.isnew { animation: op-new-glow 1.8s ease-in-out infinite; }
@@ -3396,3 +3398,25 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 .rt[data-sys="op"] .op-empty-big span { color: var(--tinta2); }
 .rt[data-sys="op"] .op-empty-big .rt-btn.ghost { color: var(--tinta); }
 @media (max-width: 640px) { .rt[data-sys="op"] .op-empty-big { margin: 10px; padding: 24px 16px; } }
+
+/* quadro de investigação: grupo sobre imagem de fundo, painel minimizado e tela cheia */
+.op-world.bgd .op-grp { border-color: #f6dd95; box-shadow: 0 0 0 1px #000a, inset 0 0 0 1px #000a; }
+.op-inv-win { grid-column: 1 / -1; grid-row: 2; justify-self: end; display: flex; flex-wrap: wrap; gap: 6px; }
+.op-inv-h:not(.slim) .op-inv-win .rt-btn:first-child svg { transform: rotate(180deg); }
+.op-inv-h:not(.slim) .op-inv-hint { grid-column: 1; grid-row: 2; align-self: end; }
+.op-inv-h:not(.slim) .op-inv-win { grid-column: 2; }
+.op-invest.slim { gap: 8px; padding: 8px 12px 12px; }
+.op-inv-h.slim { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; }
+.op-inv-h.slim .op-inv-t { flex: 1 1 140px; }
+.op-inv-h.slim .op-inv-title { font-size: 20px; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.op-inv-h.slim .op-inv-btns { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.op-inv-h.slim .op-inv-count { display: none; }
+.op-inv-h.slim .op-peek { max-width: 200px; }
+.rt[data-el] .op-inv-h.slim::before { display: none; }
+.op-inv-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.op-inv-row .op-filter { flex: 0 1 auto; }
+body.inv-cheia :is(#titlebar, #statusBar, #mobileNav), body.inv-cheia .rt-top { display: none; }
+body.inv-cheia #rpgSessionView { position: fixed; inset: 0; z-index: 60; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+@media (max-width: 640px) {
+  .op-inv-h:not(.slim) :is(.op-inv-win, .op-inv-hint) { grid-column: 1; grid-row: auto; justify-self: start; }
+}
