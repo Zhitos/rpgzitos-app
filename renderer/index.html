@@ -285,7 +285,7 @@
           <label id="suCodeLabel" hidden>Link ou código de convite<input id="suCode" placeholder="RPGZITOS-…" autocomplete="off"></label>
           <div id="suDiscordBox" hidden>
             <label>Link do modelo do servidor<input id="suDiscord" placeholder="https://discord.new/…" autocomplete="off"></label>
-            <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link. Vêm o nome, as categorias, os canais e os cargos. Mensagens e membros não vêm.</p>
+            <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link. Vêm o nome, as categorias, os canais, os cargos e quais cargos veem cada canal. Mensagens e membros não vêm.</p>
           </div>
         </div>
 
@@ -341,6 +341,18 @@
     <menu><button type="button" class="ghost" id="dcClose">Fechar</button><button type="button" class="primary" id="dcGo" hidden>Importar</button></menu>
   </dialog>
 
+  <dialog id="dcAccDlg">
+    <form id="dcAccForm">
+      <h2>Trazer permissões do Discord</h2>
+      <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link (se já tem um, clique em sincronizar o modelo antes). Os canais e cargos são achados pelo nome.</p>
+      <p class="muted small">As permissões que esses canais têm aqui são trocadas pelas do Discord. Mensagens e membros não mudam. Acesso dado a uma pessoa, e não a um cargo, não vem.</p>
+      <label>Link do modelo<input id="dcAccLink" autocomplete="off" placeholder="https://discord.new/…"></label>
+      <p class="small" id="dcAccMsg"></p>
+      <p class="error small" id="dcAccError"></p>
+      <menu><button type="button" class="ghost" data-close>Fechar</button><button class="primary" id="dcAccGo">Aplicar</button></menu>
+    </form>
+  </dialog>
+
   <dialog id="newSrvDlg">
     <form id="newSrvForm">
       <h2>Novo servidor</h2>
@@ -353,7 +365,7 @@
       <div data-ns="create"><label>Nome do servidor<input id="nsName" maxlength="32" placeholder="Os Brabos"></label></div>
       <div data-ns="join" hidden><label>Link ou código de convite<input id="nsCode" autocomplete="off" placeholder="RPGZITOS-XXXX-…"></label></div>
       <div data-ns="discord" hidden>
-        <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link. Vêm o nome, as categorias, os canais e os cargos. Mensagens e membros não vêm: mande o convite do rpgzitos para a galera.</p>
+        <p class="muted small">No Discord: Configurações do servidor → Modelo de servidor → gerar o link. Vêm o nome, as categorias, os canais, os cargos e quais cargos veem cada canal. Mensagens e membros não vêm: mande o convite do rpgzitos para a galera.</p>
         <label>Link do modelo<span class="code-box"><input id="nsDiscord" autocomplete="off" placeholder="https://discord.new/…"><button type="button" class="ghost" id="nsDiscordLoad">Ver</button></span></label>
         <p class="small" id="nsPreview" hidden></p>
       </div>
@@ -399,6 +411,8 @@
     <h3 class="srv-sec">Vindo do Discord?</h3>
     <p class="muted small">Traga o histórico de mensagens (com imagens) de um servidor do Discord usando um bot seu.</p>
     <button type="button" class="ghost" id="btnDcImport"><i data-icon="download"></i>Importar mensagens do Discord</button>
+    <p class="muted small">Já importou os canais, mas todo mundo vê tudo? Traga do Discord quais cargos veem cada canal.</p>
+    <button type="button" class="ghost" id="btnDcAccess"><i data-icon="shield-check"></i>Trazer permissões dos canais</button>
     <menu><button class="ghost" data-close>Cancelar</button><button class="primary" id="srvSave">Salvar</button></menu>
   </dialog>
 
