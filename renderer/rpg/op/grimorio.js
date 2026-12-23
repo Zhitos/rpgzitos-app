@@ -440,7 +440,9 @@ export function installGrimorio(T, hooks, V, U) {
         c.id === 'rituais' && O.ritualImgs(it)[0] ? h('img', { class: 'op-thumb', src: O.ritualImgs(it)[0], alt: '', loading: 'lazy' }) : c.id === 'rituais' && it.symf ? V.fileImg(it.symf, it.symu, 'op-thumb', '') : c.id === 'rituais' ? U.elSym(it.el[0], 28) : null,
         h('span', 'op-pi-t', h('b', null, c.title(it)), h('small', null, c.sub(it))))), res.length > 300 ? h('div', 'muted', `Mais ${res.length - 300} itens: use a busca`) : null, !res.length ? h('div', 'muted', 'Nada encontrado.') : null);
       // as listas de poderes, habilidades e trilhas são remontadas a cada chamada: o item escolhido é achado pela chave, não pela identidade
-      const cur = G.selKey ? all.find((it) => keyOf(c, it) === G.selKey) : null;
+      // e só fica aberto enquanto passa nos filtros: trocou de elemento, círculo ou busca e ele saiu da lista, o detalhe fecha
+      const cur = G.selKey ? res.find((it) => keyOf(c, it) === G.selKey) : null;
+      if (!cur) G.selKey = '';
       fill(detail, cur ? c.view(cur) : h('div', 'rt-empty', `${all.length} em ${c.label.toLowerCase()}. Escolha um item para ver os detalhes.`));
     };
     const top = h('div', 'op-gtop',
