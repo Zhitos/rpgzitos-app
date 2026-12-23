@@ -289,7 +289,7 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Elementos de fábrica**: além dos cinco do livro, toda campanha já traz as quatro uniões (Transmissão, Intenção, Assombração
   e Contemplação) para rituais, poderes, ameaças, filtros e gerador de missões. Se a mesa criar um elemento com o mesmo nome, vale o
   da mesa. (`UNIOES` em `renderer/rpg/op/rules.js`)
-- **Tema de elemento**: em **Editar campanha**, o Mestre escolhe um dos nove (Sangue, Morte, Conhecimento, Energia, Medo,
+- **Tema de elemento**: no botão **Tema**, ao lado do nome da campanha na mesa, ou em **Editar campanha**, o Mestre escolhe um dos nove (Sangue, Morte, Conhecimento, Energia, Medo,
   Transmissão, Intenção, Assombração, Contemplação) ou o visual padrão. Mudam o fundo, o papel, a cor, o símbolo e a letra dos
   títulos, na hora, para todos da mesa. O tema vai junto no backup. (`renderer/temas.css`, `renderer/rpg/op/temas.js`;
   fundos e símbolos: `tools/temas_elementos.py`)

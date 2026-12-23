@@ -172,7 +172,8 @@ export function installMaster(T, hooks, V, U) {
     // ---------------------------------------------------------- gerador de missões
     // o elemento guia enredo, clima, pistas, ameaças e rituais (missao.js); começa no tema da campanha, se houver
     const elDaCampanha = temaId(T.cp()?.el);
-    if (S.opMisCp !== S.cp) { S.opMisCp = S.cp; S.opMission = null; S.opMisEl = elDaCampanha; }
+    if (S.opMisCp !== S.cp) { S.opMisCp = S.cp; S.opMission = null; S.opMisTema = null; }
+    if (S.opMisTema !== elDaCampanha) S.opMisEl = S.opMisTema = elDaCampanha; // trocou o tema: o gerador acompanha
     const genBox = h('div', 'op-mission');
     const roll = () => {
       S.opMission = Mi.sortearMissao({ D, el: S.opMisEl, nex: party.map((c) => (O.clsId(c.d) === 'sobrevivente' ? 0 : c.d.nex || 0)), antes: S.opMission });

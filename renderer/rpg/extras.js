@@ -255,6 +255,36 @@ export function installExtras(T) {
       );
     draw();
   };
+  // os cartões de tema (na edição da campanha e no botão "Tema" da mesa)
+  const temaCards = (on, disabled, pick) =>
+    h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (on === id ? ' on' : ''), 'data-el': id || null, disabled, 'aria-pressed': String(on === id), title: TEMAS[id]?.d || 'O visual de sempre: papel, tinta e sangue', onclick: () => pick(id) },
+      h('b', null, TEMAS[id]?.n || 'Padrão'), h('small', null, id ? temaDe(id) : 'Papel e sangue'))));
+  // troca o tema sem sair da mesa: vale na hora para todos, e a janela fica aberta para comparar
+  T.canTema = (cp) => cp?.sys === 'op' && T.isGm(cp) && T.coCan(cp, 'ed') && (!cp.synthetic || api.isGm());
+  T.temaDialog = () => {
+    const id = T.cp()?.id;
+    if (!T.canTema(T.cp())) return;
+    const box = h('div', 'rt-wiz');
+    const m = T.modal('Tema da campanha', box);
+    const draw = () => {
+      const cp = T.campaigns().find((c) => c.id === id);
+      const on = temaId(cp?.el);
+      m.el.dataset.sys = 'op';
+      if (on) m.el.dataset.el = on; else delete m.el.dataset.el;
+      box.replaceChildren(
+        temaCards(on, false, (el) => {
+          const now = T.campaigns().find((c) => c.id === id); // o registro de agora: outra pessoa pode ter mudado algo
+          if (!T.canTema(now)) return m.close();
+          if (temaId(now.el) !== el) api.put(T.cpRec(now, { el }));
+          T.renderTop();
+          draw();
+          [...box.querySelectorAll('.op-tema')].find((b) => (b.dataset.el || '') === el)?.focus();
+        }),
+        note('Muda na hora para todos da campanha: fundo, cores, símbolo e letra dos títulos.'),
+      );
+    };
+    draw();
+  };
   T.campaignDialog = (cp) => {
     if (cp ? !T.isGm(cp) : !T.canCreate()) return;
     const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, el: temaId(cp?.el), all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []), perm: { ...(cp?.perm || {}) } };
@@ -279,8 +309,7 @@ export function installExtras(T) {
           : h('select', { class: 'rt-sel', onchange: (e) => { st.sys = e.target.value; draw(); } }, systemList().map((x) => h('option', { value: x.id, selected: x.id === st.sys }, systemTitle(x))))),
         h('p', 'muted', sys.desc),
         sys.id === 'op' ? h('div', 'rt-f', h('span', null, 'Tema da campanha'),
-          h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (st.el === id ? ' on' : ''), 'data-el': id || null, disabled: !mayEdit, 'aria-pressed': String(st.el === id), title: TEMAS[id]?.d || 'O visual de sempre: papel, tinta e sangue', onclick: () => { st.el = id; draw(); } },
-            h('b', null, TEMAS[id]?.n || 'Padrão'), h('small', null, id ? temaDe(id) : 'Papel e sangue')))),
+          temaCards(st.el, !mayEdit, (id) => { st.el = id; draw(); }),
           note('Muda o fundo, as cores, o símbolo e a letra dos títulos para todos da campanha. Dá para trocar quando quiser.')) : document.createDocumentFragment(),
         field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, disabled: !mayEdit, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
         h('div', 'rt-f', h('span', null, 'Quem joga'),
