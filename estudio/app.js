@@ -11,6 +11,7 @@ import { lerIdeias, juntar, indexar, buscar, TIPOS } from './banco.js';
 import { CLASSES, nomeDeArquivo, vestir, novoItem } from './imagens.js';
 import { zip } from './zip.js';
 import { hash } from './sorte.js';
+import { ligarEstilos, abrirEstilo, meusEstilos, juntarEstilos } from './estilos.js';
 import { abrirToken, tokenDe, zipTokens, tokensDaMissao } from './tokens.js';
 import { faixaProducao, produzir, cancelarProducao } from './producao.js';
 import { apresentar } from './apresentar.js';
@@ -194,11 +195,12 @@ function abrir(m) { pararTudo(); artes = new Map(); M = m; preencher(m.op); most
 // a seguinte entra no lugar das que vinham depois; as artes de quem volta são as mesmas
 const SAGA = {
   D, banco: () => banco, todas: () => guardadas, abrir: (m) => abrir(m), salvar: () => gravar(), levarTudo: (e, l) => levarCampanha(e, l),
-  entrar: (m, seguintes) => { const antigas = guardadas; guardadas = guardadas.filter((x) => !seguintes.includes(x)); seguintes.forEach(cancelarProducao); abrir(vestirNova(m)); salvar(); if (seguintes.length) avisar(seguintes.length > 1 ? 'A nova missão entrou no lugar das seguintes.' : 'A próxima missão foi refeita.', ['Desfazer', () => { guardadas = antigas; gravar(); abrir(antigas.find((x) => x.id === m.antes.id)); }]); },
+  entrar: (m, seguintes) => { const antigas = guardadas; guardadas = guardadas.filter((x) => !seguintes.includes(x)); seguintes.forEach(cancelarProducao); abrir(vestirNova(m)); guardarInventada(m); salvar(); if (seguintes.length) avisar(seguintes.length > 1 ? 'A nova missão entrou no lugar das seguintes.' : 'A próxima missão foi refeita.', ['Desfazer', () => { guardadas = antigas; gravar(); abrir(antigas.find((x) => x.id === m.antes.id)); }]); },
 };
 // imagens do grupo só para quem ainda não tem rosto nem arte
 const vestirNova = (m) => { const q = m.pessoas.map((p) => p.foto); vestir(m, imagens, banco?.ideias); m.pessoas.forEach((p, i) => { if (q[i]) p.foto = q[i]; }); return m; };
-function gerar(op) { const s = novaSemente().toString(36); const m = vestir(criarMissao(D, op, s, banco), imagens, banco?.ideias); m.id = 'm' + s; m.criada = Date.now(); for (const k of m.pistas) if (!k.img) k.doc = escrever(m, k); const l = +$('#fMissoes').value; if (l > 1 && !op.uma) { const todas = campanhaInteira(D, m, l, s, banco); todas.slice(1).forEach((x) => { vestirNova(x); x.criada = Date.now(); }); guardadas = [...todas.slice(1), ...guardadas]; } abrir(m); salvar(); }
+const guardarInventada = (m) => { const f = m.op.criatura === 'nova' && m.ameacas.find((a) => a.papel === 'Ameaça principal')?.ficha; if (f && !(D.minhas || []).some((q) => q.n === f.n && q.sis === f.sis)) guardarMinhas([f, ...(D.minhas || [])].slice(0, 300)); };
+function gerar(op) { const s = novaSemente().toString(36); const m = vestir(criarMissao(D, op, s, banco), imagens, banco?.ideias); m.id = 'm' + s; m.criada = Date.now(); guardarInventada(m); for (const k of m.pistas) if (!k.img) k.doc = escrever(m, k); const l = +$('#fMissoes').value; if (l > 1 && !op.uma) { const todas = campanhaInteira(D, m, l, s, banco); todas.slice(1).forEach((x) => { vestirNova(x); guardarInventada(x); x.criada = Date.now(); }); guardadas = [...todas.slice(1), ...guardadas]; } abrir(m); salvar(); }
 
 // ------------------------------------------------------------ levar embora
 const b64 = async (b) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
@@ -251,8 +253,9 @@ aoTrocarSistema(() => { dica(); if (!M) vazio(); }); dica();
 $('#abas').before(seletorSistema((v) => { if (M && M.sis !== v) avisar(`O que você criar agora sai em ${nomeSistema(v)}. A missão aberta continua em ${nomeSistema(M.sis)}.`); }));
 function mostrarCamp() { $('#camp').replaceChildren(...(camp ? [h('span', { title: camp.nome }, `${camp.nome || 'Campanha'} (${camp.herois.length} personagens, ${camp.diario.length} registros)`), h('button', { type: 'button', class: 'texto', onclick: () => { camp = null; mostrarCamp(); } }, 'Tirar')] : [h('button', { type: 'button', onclick: () => $('#fCamp').click() }, 'Escolher arquivo exportado')])); }
 $('#fCamp').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 90 * 1024 * 1024) return avisar('O arquivo é grande demais.'); const r = lerCampanha(await f.text()); if (r.err) return avisar(r.err); camp = r; trocarSistema(r.sis); mostrarCamp(); };
-function preencher(op) { $('#fTexto').value = op.ideia || ''; trocarSistema(op.sis); $('#fElem').value = op.elemento || ''; sobreEl(); $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; camp = op.campanha || null; mostrarCamp(); }
-$('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: sistema(), elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, campanha: camp }); if ($('#fTudo').checked) produzir(M, CTX, motor); };
+const dizCria = () => ($('#fCriaD').textContent = $('#fCria').value ? 'Ela nasce com ficha da mesma força, no estilo das criaturas do livro, e fica guardada nas suas ameaças. A arte é feita em Criar tudo com IA.' : 'Sorteia entre as do livro e as que você criou.'); $('#fCria').onchange = dizCria; dizCria();
+function preencher(op) { $('#fTexto').value = op.ideia || ''; trocarSistema(op.sis); $('#fElem').value = op.elemento || ''; sobreEl(); $('#fNivel').value = op.nivel || 'medio'; $('#fCenas').value = op.cenas || 4; $('#fCria').value = op.criatura || ''; dizCria(); camp = op.campanha || null; mostrarCamp(); }
+$('#ideia').onsubmit = (e) => { e.preventDefault(); gerar({ ideia: $('#fTexto').value, sis: sistema(), elemento: $('#fElem').value, nivel: $('#fNivel').value, cenas: +$('#fCenas').value, criatura: $('#fCria').value, campanha: camp }); if ($('#fTudo').checked) produzir(M, CTX, motor); };
 // na prévia por link, uma missão pronta mostra o que a IA do PC faz de verdade
 async function abrirExemplo() {
   const { m, arquivos: A } = JSON.parse($('#exemplo').textContent), blob = (k) => { const [t, d] = A[k].split(','); return new Blob([Uint8Array.from(atob(d), (x) => x.charCodeAt(0))], { type: t.slice(5, t.indexOf(';')) }); };
@@ -319,6 +322,30 @@ async function lerImagem(f, c) {
 }
 const AJUDA = { criatura: 'As ameaças criadas por você. PNG sem fundo entra direto nas cenas e nos tokens.', momento: 'Cenas de frente com os personagens dentro. Elas só entram nas missões quando você escolhe.', npc: 'Dê ao arquivo o nome ou o ofício da pessoa, como “Irmã Celeste” ou “padre”.', item: 'Dê ao arquivo o nome do item, como “adaga de osso”.', mapa: 'Imagens vistas de cima, onde os personagens andam. Cada uma preenche 30 x 20 casas, e a sobra é cortada. Dê ao arquivo o nome do lugar, como “hospital corredor”.', fundo: 'Imagens vistas de frente, para mostrar aos jogadores. Dê ao arquivo o nome do lugar, como “hospital corredor” ou “floresta”.' };
 let urlsG = [];
+// PNG e JPG abrem em qualquer programa; o WEBP que o Studio guarda, não
+async function arquivoDe(i) {
+  if (i.b.type !== 'image/webp') return [i.b.type === 'image/png' ? 'png' : 'jpg', i.b];
+  const im = await createImageBitmap(i.b), cv = h('canvas', { width: im.width, height: im.height }); cv.getContext('2d').drawImage(im, 0, 0); im.close();
+  return ['png', await new Promise((ok) => cv.toBlob(ok, 'image/png'))];
+}
+async function baixarImagem(i) { const [t, b] = await arquivoDe(i); await baixar(`${limpo(i.n || 'imagem')}.${t}`, b); }
+const baixarTodas = (c, l) => comEspera(async (diz) => {
+  const L = [], vistos = {};
+  for (const [k, i] of l.entries()) { diz(`${k + 1} de ${l.length}`); const [t, b] = await arquivoDe(i), n = limpo(i.n || 'imagem'); vistos[n] = (vistos[n] || 0) + 1; L.push([`${n}${vistos[n] > 1 ? ` ${vistos[n]}` : ''}.${t}`, new Uint8Array(await b.arrayBuffer())]); }
+  await baixar(`${limpo(CLASSES.find((x) => x[0] === c)[1])}.zip`, zip(L));
+});
+// a mesma imagem serve de novo: como base ou estilo de outra arte, ou em alguém da missão aberta
+function usarEm(i, dlg) {
+  const alvo = !M ? [] : { npc: M.pessoas.map((p) => ['rosto:' + p.id, p.n]), criatura: M.ameacas.filter((a) => a.ficha).map((a) => ['ameaca:' + a.id, a.n]), item: [['item', 'Itens da missão']], mapa: M.cenas.map((x) => ['mapa:' + x.id, `Mapa de ${x.n}`]), fundo: M.cenas.map((x) => ['fundo:' + x.id, `Vista de ${x.n}`]), momento: M.cenas.map((x) => ['momento:' + x.id, x.n]) }[i.c];
+  const faz = async (v) => {
+    dlg.close();
+    if (v === 'base') { irAba('criar'); return feitas.get('criar').imagem(i); }
+    if (v === 'estilo') { irAba('criar'); feitas.get('criar').tipo(i.c === 'momento' ? 'fundo' : i.c); return abrirEstilo(CTX, i.c, null, [i.b]); }
+    if (v === 'item') { const n = novoItem(i, banco?.ideias); M.itens = [...(M.itens || []).filter((x) => x.id !== n.id), n]; } else porNaMissao(M, v, i, false);
+    salvar(); remontar(); irAba('missao'); avisar(`${i.n || 'A imagem'} entrou na missão.`);
+  };
+  return h('select', { 'aria-label': `Usar ${i.n || 'esta imagem'} em`, onchange: (e) => faz(e.target.value) }, h('option', { value: '' }, 'Usar em…'), h('optgroup', { label: 'Criar arte' }, i.c !== 'momento' && h('option', { value: 'base' }, 'Outra arte a partir desta'), h('option', { value: 'estilo' }, 'Um estilo de arte igual ao dela')), alvo.length && h('optgroup', { label: 'Missão aberta' }, alvo.map(([v, n]) => h('option', { value: v }, n))));
+}
 // escolha: { atual, pegar(id) } quando é para trocar uma imagem da missão; sem ela, só organiza
 function verImagens(c, escolha) {
   const dlg = $('#galeria'), l = imagens.filter((i) => i.c === c), arq = h('input', { type: 'file', multiple: true, accept: 'image/*', hidden: true });
@@ -331,15 +358,16 @@ function verImagens(c, escolha) {
     if (ruim) avisar(`Não consegui ler ${ruim} ${ruim === 1 ? 'arquivo' : 'arquivos'}. Use PNG, JPG ou WEBP.`);
   };
   const bt = h('button', { type: 'button', class: 'primary', onclick: () => arq.click() }, 'Adicionar imagens');
-  dlg.replaceChildren(h('header', {}, h('h2', { id: 'gTit' }, escolha ? 'Escolher imagem' : CLASSES.find((x) => x[0] === c)[1]), bt, escolha?.atual && c !== 'item' && h('button', { type: 'button', onclick: () => pegar('') }, 'Voltar ao desenho'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar'), arq),
-    h('div', { class: 'fotos' }, h('p', { class: 'ajuda nada' }, `${AJUDA[c]} É pelo nome que o RPGzitos Studio sabe onde usar cada imagem sozinho.`), l.map((i) => { const u = URL.createObjectURL(i.b); urlsG.push(u); return h('div', {}, h('img', { src: u, alt: i.n || 'Imagem sem nome', loading: 'lazy' }), h('input', { value: i.n, maxlength: 80, placeholder: 'Sem nome', 'aria-label': 'Nome da imagem', onchange: (e) => { i.n = e.target.value.trim(); guardarImagens([i]); } }), escolha ? h('button', { type: 'button', onclick: () => pegar(i.id) }, 'Usar') : h('div', { class: 'linha' }, ['npc', 'item'].includes(c) && h('button', { type: 'button', onclick: () => abrirToken({ imagem: i }, { elemento: M?.elemento || 'conhecimento', sis: M?.sis || 'op' }, CTX, motor, () => guardarImagens([i])) }, 'Token'), h('button', { type: 'button', class: 'texto', onclick: () => { imagens = imagens.filter((x) => x !== i); idb('readwrite', (s) => s.delete(i.id), 'i').catch(() => {}); mostrarImagens(); verImagens(c); avisar('Imagem apagada.', ['Desfazer', () => { imagens.push(i); guardarImagens([i]); mostrarImagens(); if (dlg.open) verImagens(c); }]); } }, 'Apagar'))); })));
+  dlg.replaceChildren(h('header', {}, h('h2', { id: 'gTit' }, escolha ? 'Escolher imagem' : CLASSES.find((x) => x[0] === c)[1]), bt, !escolha && l.length > 1 && h('button', { type: 'button', onclick: baixarTodas(c, l) }, 'Baixar todas'), escolha?.atual && c !== 'item' && h('button', { type: 'button', onclick: () => pegar('') }, 'Voltar ao desenho'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar'), arq),
+    h('div', { class: 'fotos' }, h('p', { class: 'ajuda nada' }, `${AJUDA[c]} É pelo nome que o RPGzitos Studio sabe onde usar cada imagem sozinho.`), l.map((i) => { const u = URL.createObjectURL(i.b); urlsG.push(u); return h('div', {}, h('img', { src: u, alt: i.n || 'Imagem sem nome', loading: 'lazy' }), h('input', { value: i.n, maxlength: 80, placeholder: 'Sem nome', 'aria-label': 'Nome da imagem', onchange: (e) => { i.n = e.target.value.trim(); guardarImagens([i]); } }), escolha ? h('button', { type: 'button', onclick: () => pegar(i.id) }, 'Usar') : h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => baixarImagem(i) }, 'Baixar'), usarEm(i, dlg), ['npc', 'item'].includes(c) && h('button', { type: 'button', onclick: () => abrirToken({ imagem: i }, { elemento: M?.elemento || 'conhecimento', sis: M?.sis || 'op' }, CTX, motor, () => guardarImagens([i])) }, 'Token'), h('button', { type: 'button', class: 'texto', onclick: () => { imagens = imagens.filter((x) => x !== i); idb('readwrite', (s) => s.delete(i.id), 'i').catch(() => {}); mostrarImagens(); verImagens(c); avisar('Imagem apagada.', ['Desfazer', () => { imagens.push(i); guardarImagens([i]); mostrarImagens(); if (dlg.open) verImagens(c); }]); } }, 'Apagar'))); })));
   if (!dlg.open) dlg.showModal();
 }
 
 // ------------------------------------------------------------ cópia de tudo, para levar a outro aparelho
 const salvarCopia = comEspera(async (diz) => {
   diz('Preparando…'); const im = []; for (const i of imagens) im.push({ ...i, b: undefined, rec: undefined, tipo: i.b.type, data: await b64(i.b) });
-  if (await baixar('RPGzitos Studio - copia.json', new Blob([JSON.stringify({ app: 'rpgzitos-estudio', v: 1, missoes: guardadas, ameacas: D.minhas || [], ideias: banco?.ideias || [], imagens: im })], { type: 'application/json' }))) avisar('Cópia salva. No outro aparelho, use Abrir cópia.');
+  const estilos = []; for (const m of meusEstilos()) { const fotos = []; for (const b of m.fotos) fotos.push({ tipo: b.type, data: await b64(b) }); estilos.push({ ...m, fotos }); }
+  if (await baixar('RPGzitos Studio - copia.json', new Blob([JSON.stringify({ app: 'rpgzitos-estudio', v: 1, missoes: guardadas, ameacas: D.minhas || [], ideias: banco?.ideias || [], imagens: im, estilos })], { type: 'application/json' }))) avisar('Cópia salva. No outro aparelho, use Abrir cópia.');
 });
 async function abrirCopia(f) {
   let v; try { v = JSON.parse(await f.text()); } catch { v = null; }
@@ -350,6 +378,8 @@ async function abrirCopia(f) {
   const ms = (Array.isArray(v.missoes) ? v.missoes : []).filter((m) => m?.id && Array.isArray(m.cenas) && Array.isArray(m.pessoas) && !guardadas.some((g) => g.id === m.id)); guardadas.push(...ms.map(atualizarMissao)); gravar(); listar();
   const am = (Array.isArray(v.ameacas) ? v.ameacas : []).filter((a) => typeof a?.n === 'string' && ['op', 'd2t'].includes(a.sis) && Array.isArray(a.atk) && !(D.minhas || []).some((q) => q.n === a.n && q.sis === a.sis)); if (am.length) await guardarMinhas([...(D.minhas || []), ...am]);
   const j = juntar(banco?.ideias || [], (Array.isArray(v.ideias) ? v.ideias : []).filter((i) => typeof i?.x === 'string' && typeof i?.n === 'string')); if (j.novas) await trocarBanco(j.ideias);
+  const deB64 = (q) => new Blob([Uint8Array.from(atob(q.data), (x) => x.charCodeAt(0))], { type: q.tipo });
+  try { await juntarEstilos((Array.isArray(v.estilos) ? v.estilos : []).filter((m) => typeof m?.id === 'string' && typeof m.n === 'string').map((m) => ({ id: m.id, n: m.n.slice(0, 40), x: String(m.x || '').slice(0, 400), fotos: (Array.isArray(m.fotos) ? m.fotos : []).filter((q) => /^image\/(png|jpeg|webp)$/.test(q?.tipo)).slice(0, 2).map(deB64) }))); } catch { /* estilo estragado: fica de fora */ }
   avisar(`Cópia aberta: ${ms.length} missões, ${conta(j.novas)} e ${novas.length} imagens novas.`);
 }
 const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirCopia(f); } });
@@ -358,9 +388,13 @@ const ABAS = [['missao', 'Missão', 'M3 2.5h7l3 3v8H3zM5 8h6M5 10.5h6'], ['criar
 // uma arte da criação automática entra na missão, mesmo que o Mestre tenha aberto outra
 const ONDE = { ameaca: ['criatura', 'ameacas', 'foto'], rosto: ['npc', 'pessoas', 'foto'], fundo: ['fundo', 'cenas', 'foto'], mapa: ['mapa', 'cenas', 'fotoMapa'], momento: ['momento', 'cenas', 'momento'] };
 async function entrou(dona, chave, nome, blob, comPlanta) {
-  const [t, id] = chave.split(':'), [c, lista, campo] = ONDE[t], o = dona[lista].find((x) => x.id === id), i = await CTX.guardar(c, nome, blob); if (!o) return;
-  o[campo] = i.id; if (t === 'rosto') delete o.tk; if (t === 'ameaca') { if (M === dona) arteDaAmeaca(o); else delete o.tk; } if (t === 'mapa') { if (comPlanta) o.plantaDe = i.id; else delete o.amb; } gravar(); if (M !== dona) return;
-  const mudam = t === 'fundo' ? [chave, 'cena:' + id, 'capa'] : t === 'rosto' ? [chave, 'token:' + id] : [chave]; for (const x of mudam) { artes.delete(x); naTela.get(x)?.(); }
+  const i = await CTX.guardar(ONDE[chave.split(':')[0]][0], nome, blob); if (porNaMissao(dona, chave, i, comPlanta)) gravar();
+}
+function porNaMissao(dona, chave, i, comPlanta) {
+  const [t, id] = chave.split(':'), [, lista, campo] = ONDE[t], o = dona[lista].find((x) => x.id === id); if (!o) return false;
+  o[campo] = i.id; if (t === 'rosto') delete o.tk; if (t === 'ameaca') { if (M === dona) arteDaAmeaca(o); else delete o.tk; } if (t === 'mapa') { if (comPlanta) o.plantaDe = i.id; else delete o.amb; }
+  const mudam = M !== dona ? [] : t === 'fundo' ? [chave, 'cena:' + id, 'capa'] : t === 'rosto' ? [chave, 'token:' + id] : [chave]; for (const x of mudam) { artes.delete(x); naTela.get(x)?.(); }
+  return true;
 }
 const CTX = {
   irAba: (a) => irAba(a), arte: (ch) => arte(ch), imagem: (id) => imagem(id), guardarImagens: (l) => guardarImagens(l), entrou, ocupa, comporTrilha, pedidoTrilha,
@@ -374,6 +408,7 @@ const CTX = {
   guardar: async (c, nome, blob) => { const i = await lerImagem(new File([blob], `${nome}.png`, { type: blob.type }), c); i.n = nome; imagens.push(i); await guardarImagens([i]); mostrarImagens(); return i; },
 };
 ligarTemas(CTX);
+ligarEstilos({ ler: () => idb('readonly', (s) => s.get('estilos')), gravar: (l) => idb('readwrite', (s) => s.put(l, 'estilos')) });
 $('#abre').append(cabeca('Criar missão', 'Conte a ideia. O Studio devolve cenas, mapas, personagens, pistas e trilha.', $('#exemplo') && botaoExemplo())); tingir($('#abre'), 'sangue', 'aniquilacao');
 const feitas = new Map(), MONTA = { criar: (e) => abaCriar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };
 function irAba(id) {

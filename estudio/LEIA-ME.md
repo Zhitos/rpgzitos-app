@@ -37,6 +37,15 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   ruído e os últimos passos a refazem com os instrumentos da trilha. A influência escolhe quanto é refeito.
 - **Criar tudo com IA:** `producao.js` lista o que falta na missão e manda as artes num lote só (`gerarLote`): os textos são lidos de
   uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
+- **Estilo da arte:** `estilos.js` guarda a escolha por sistema e por tipo (criatura, personagem, item, local). O estilo vai no pedido como texto
+  e até duas imagens, no fim das referências (`exemplos` diz quantas). Sem escolha, o treino manda; sem treino, as criaturas de Ordem saem com o
+  traço do livro, e o resto com a pintura de `ESTILO` em `motor.py`.
+- **Criaturas do livro:** `bestiario.js` descreve, com palavras próprias, a aparência de cada ameaça que tem arte. Servem de ponto de partida em
+  Criar arte e em Criar ameaça, dão um traço às criaturas inventadas e formam a folha de estilo do elemento (as do próprio elemento vêm primeiro).
+  Em Treinar IA > Criaturas, um botão põe todas na lista, já descritas. O treino feito com elas fica no PC: nunca no repositório, na Release ou na prévia.
+- **Criatura da missão:** a missão usa uma ameaça que já existe ou inventa uma (`inventar`, em `ameacas.js`), com a força da que sairia sorteada.
+  Quem cita uma ameaça pelo nome recebe ela. A inventada fica guardada nas ameaças da pessoa.
+- **Usar de novo:** na Biblioteca, qualquer imagem pode ser baixada, virar base ou estilo de outra arte, ou entrar na missão aberta.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
 - **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
 - **Voz:** Qwen3-TTS, licença Apache 2.0. A descrição da pessoa inventa uma voz, e as falas seguintes repetem esse timbre. Não há campo para
@@ -120,6 +129,8 @@ abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as 
 | `producao.js` | criar tudo com IA: a lista do que falta e o andamento |
 | `tokens.js` | tokens redondos e recortados |
 | `apresentar.js` | painel do Mestre e tela dos jogadores |
+| `bestiario.js` | aparência das criaturas do livro, para a base das artes, o treino e as inventadas |
+| `estilos.js` | estilos de arte prontos e os criados pela pessoa |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
 | `sistema.js` | sistema de RPG escolhido no menu (Ordem ou d2Trinities); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |

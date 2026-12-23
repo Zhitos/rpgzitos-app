@@ -127,11 +127,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         r = pede(acao="gerar", tipo="npc", texto="freira", elemento="sangue", qualidade=qualidade, quantas=2, treino=usar, tamanho=[96, 128])
         assert [Image.open(f).size for f in r["ok"]["imagens"]] == [(96, 128)] * 2, r
     # lote: cada imagem é avisada assim que sai, e a segunda usa o rosto da primeira
-    lote = [{"chave": "a", "tipo": "npc", "texto": "freira", "elemento": "sangue", "tamanho": [96, 128]}, {"chave": "b", "tipo": "momento", "texto": "freira na capela", "treino": id_, "referencias": [{"de": "a"}, fotos[0]["arquivo"]], "tamanho": [128, 96]}]
+    lote = [{"chave": "a", "tipo": "npc", "texto": "freira", "elemento": "sangue", "tamanho": [96, 128]}, {"chave": "b", "tipo": "momento", "texto": "freira na capela", "treino": id_, "referencias": [{"de": "a"}, fotos[0]["arquivo"]], "tamanho": [128, 96]}, {"chave": "c", "tipo": "criatura", "texto": "lobo", "elemento": "sangue", "estilo": "Gravura antiga.", "exemplos": 1, "referencias": [{"de": "a"}, fotos[0]["arquivo"]], "tamanho": [96, 96]}]
     for qualidade in ("rapida", "caprichada"):
         feitas.clear()
         r = pede(acao="gerar", lote=lote, qualidade=qualidade)
-        assert [f["chave"] for f in feitas] == ["a", "b"] and [Image.open(f["arquivo"]).size for f in feitas] == [(96, 128), (128, 96)], (r, feitas)
+        assert [f["chave"] for f in feitas] == ["a", "b", "c"] and [Image.open(f["arquivo"]).size for f in feitas] == [(96, 128), (128, 96), (96, 96)], (r, feitas)
     clara = Image.new("RGB", (300, 400), "black")
     ImageDraw.Draw(clara).rectangle((100, 100, 200, 300), fill="white")
     clara.save(tmp / "clara.png")

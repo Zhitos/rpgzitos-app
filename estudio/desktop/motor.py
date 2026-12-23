@@ -25,7 +25,7 @@ PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/
 TAMANHO = {"npc": (832, 1216), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
     "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, sem texto.",
-    "criatura": "Criatura de RPG de terror, uma só, corpo inteiro visível e centralizado, com espaço em volta, fundo simples e escuro, sem texto.",
+    "criatura": "Monstro de RPG de terror, um só, inteiro no quadro, em três quartos, em pose de ataque, com espaço em volta, fundo liso cinza-escuro, sem moldura, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
     "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
@@ -50,7 +50,7 @@ LUGAR = {
 }
 LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
 CORPO = {
-    "sangue": "Pele avermelhada com carne exposta, garras e dentes afiados.", "morte": "Corpo seco e escuro, ossos à mostra, cinzas e tentáculos de lodo preto.",
+    "sangue": "Carne exposta em vermelho escuro, tendões à mostra, pele rasgada e garras.", "morte": "Seco e escuro, ossos à mostra, cinzas e lodo preto escorrendo.",
     "conhecimento": "Quase humana, membros longos e finos, símbolos gravados na pele e brilho dourado nos olhos.", "energia": "Corpo etéreo de chama roxa e azul, em transformação.",
     "medo": "Forma pálida e impossível, contorno que se desfaz em névoa.", "transmissao": "Quase humana mas errada, magra, com roupas comuns, pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
     "intencao": "Magra e alongada, de roupas escuras rasgadas, contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Corpo espectral azul translúcido, partes do rosto repetidas, envolta em fumaça azul.",
@@ -61,6 +61,12 @@ CORPO = {
 ESTILO = {
     "op": "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática.",
     "d2t": "Pintura digital realista e detalhada, estilo de livro de RPG de fantasia medieval sombria, com roupas, objetos e construções medievais, luz dramática.",
+}
+# quando a pessoa parte de uma imagem pronta que não é de gente
+MESMO = {
+    "criatura": "A mesma criatura {}, com o mesmo corpo, a mesma cabeça, as mesmas cores e os mesmos detalhes, em outra pose.",
+    "item": "O mesmo objeto {}, com a mesma forma, os mesmos materiais e os mesmos detalhes.",
+    "fundo": "O mesmo lugar {}, com a mesma arquitetura e os mesmos objetos nos mesmos lugares.",
 }
 PASSOS = {"rapido": 500, "normal": 1250, "caprichado": 2000}
 LADO = {"rapido": 768, "normal": 768, "caprichado": 1024}
@@ -277,17 +283,32 @@ class Motor:
 
     # ------------------------------------------------------------ gerar
     def frase(self, q, treino):
-        gente, sis = len(q.get("referencias") or []), "d2t" if q.get("sis") == "d2t" else "op"
-        quadro = QUADRO[q["tipo"]].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[q["tipo"]]
-        rosto = {0: "", 1: "A mesma pessoa da imagem de referência, com exatamente o mesmo rosto, cabelo, idade e tom de pele."}.get(gente, "As mesmas pessoas das imagens de referência, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele.")
-        if gente and q["tipo"] == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
-            rosto = "Repinte a planta da imagem de referência com acabamento realista. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
+        # as últimas referências podem ser só exemplos do estilo; as primeiras mostram o que deve se repetir
+        refs, exemplos, sis = q.get("referencias") or [], int(q.get("exemplos") or 0), "d2t" if q.get("sis") == "d2t" else "op"
+        repete, tipo = len(refs) - exemplos, q["tipo"]
+        quadro = QUADRO[tipo].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[tipo]
+        qual = "da primeira imagem" if exemplos else "da imagem de referência"
+        rosto = ""
+        if repete and tipo == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
+            rosto = f"Repinte a planta {qual}{'' if q.get('estilo') else ' com acabamento realista'}. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
+        elif repete and tipo in MESMO:
+            rosto = MESMO[tipo].format(qual)
+        elif repete:
+            rosto = f"A mesma pessoa {qual}, com exatamente o mesmo rosto, cabelo, idade e tom de pele." if repete == 1 else f"As mesmas pessoas das {'duas primeiras imagens' if exemplos else 'imagens de referência'}, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele."
+        if exemplos:
+            rosto += f" {'As últimas imagens servem' if repete and exemplos > 1 else 'A última imagem serve' if repete else 'As imagens de referência servem' if exemplos > 1 else 'A imagem de referência serve'} só como exemplo da técnica: mesmo traço, mesma pintura, mesmas sombras. Não copie o que está desenhado ali, nem a pose. Desenhe o que está descrito a seguir."
+        estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
+        if sis == "d2t" and (estilo != [ESTILO[sis]]):
+            estilo.append("Mundo de fantasia medieval.")
         el, marca = q.get("elemento"), ""
         if q["tipo"] in ("fundo", "momento", "mapa"):
             marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
         elif q["tipo"] == "criatura":
             marca = CORPO.get(el, "")
-        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO[sis], "Mundo de fantasia medieval." if treino and sis == "d2t" else "", rosto, quadro, q["texto"].strip().rstrip(".") + ".", marca, CLIMA.get(q.get("elemento"), "")] if x)
+        texto = q["texto"].strip().rstrip(".") + "."
+        # no monstro, a descrição vem antes: no fim, a IA cai sempre no mesmo corpo de homem forte
+        meio = [texto, quadro] if tipo == "criatura" else [quadro, texto]
+        return " ".join(x for x in [f"{treino['gatilho']}." if treino else "", *estilo, rosto.strip(), *meio, marca, CLIMA.get(q.get("elemento"), "")] if x)
 
     def referencia(self, f):
         from PIL import Image, ImageOps

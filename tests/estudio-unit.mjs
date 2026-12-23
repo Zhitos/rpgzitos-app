@@ -260,5 +260,24 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('d2t'))) && !/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('op'))), 'sistema: a trilha de d2Trinities sai medieval');
 }
 
+{ // criatura inventada para a missão e base do livro
+  const { APARENCIA, amostrasDe } = await import('../estudio/bestiario.js'), arte = D.op.ameacas.filter((a) => a.art); let ruim = '';
+  ok(arte.every((a) => APARENCIA[a.n]?.length > 40 && APARENCIA[a.n].length < 200) && Object.keys(APARENCIA).length === arte.length, 'bestiário: toda ameaça do livro com arte tem a aparência descrita');
+  for (const sis of ['op', 'd2t']) for (const elemento of ['sangue', 'energia', 'intencao', 'realidade']) for (const nivel of ['iniciante', 'epico']) {
+    const op = { ideia: '', sis, elemento, nivel, cenas: 4 }, a = criarMissao(D, op, 'nova1'), b = criarMissao(D, { ...op, criatura: 'nova' }, 'nova1'), v = a.ameacas[0], n = b.ameacas.find((x) => x.papel === 'Ameaça principal');
+    if (!n?.ficha || n.n === v.n || D.op.ameacas.some((x) => x.n === n.n)) ruim ||= `${sis} ${elemento} ${nivel}: não inventou`;
+    if (JSON.stringify({ ...b, ameacas: [] }).includes(v.n)) ruim ||= `${sis} ${elemento} ${nivel}: sobrou o nome ${v.n}`;
+    if (sis === 'op' && Math.abs(n.ficha.vd - v.nd) > 5) ruim ||= `${elemento} ${nivel}: VD ${n.ficha.vd} no lugar de ${v.nd}`;
+  }
+  igual(ruim, '', 'missão: a criatura nova toma o lugar da principal, com a mesma força');
+  ok(!criarMissao(D, { ideia: 'Um kerberos no metrô', sis: 'op', elemento: 'sangue', nivel: 'medio', cenas: 4, criatura: 'nova' }, 'k').ameacas[0].ficha, 'missão: quem cita uma ameaça pelo nome recebe ela');
+  D.img ||= {}; for (const a of arte) D.img[a.art] ||= 'x'; ok(amostrasDe(D, 'morte').filter((a) => a.el === 'morte').length === 9 && amostrasDe(D, 'medo').length === 9, 'estilo: a folha de traço vem das criaturas do elemento');
+}
+{ // o estilo de arte: padrão de cada tipo, escolha da pessoa e quem manda quando há treino
+  const { estiloDe, escolher, padrao, TRACO, PRONTOS } = await import('../estudio/estilos.js');
+  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && !estiloDe('npc', 'op').texto && !padrao('criatura', 'd2t'), 'estilo: criatura de Ordem sai com o traço do livro, e o treino manda quando ninguém escolheu');
+  escolher('fundo', 'gravura', 'op'); ok(['fundo', 'mapa', 'momento'].every((t) => /Gravura/.test(estiloDe(t, 'op', 't1').texto)) && !estiloDe('fundo', 'd2t').texto, 'estilo: o do local vale para mapa e cena, só no sistema em que foi escolhido'); escolher('fundo', '', 'op');
+  ok(PRONTOS.every((p) => p[2].length <= 400), 'estilo: os prontos cabem no pedido');
+}
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

@@ -3,7 +3,7 @@
 import { buscar } from './banco.js';
 import { sorte, hash, norm } from './sorte.js';
 import { docTexto } from './documentos.js';
-import { noAcervo } from './ameacas.js';
+import { noAcervo, inventar } from './ameacas.js';
 import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS } from './lexico.js';
 import { JEITO_MISSAO, JEITO_ANTIGO } from './jeito.js';
 import { ELEMENTOS, PARTES, PUROS, nomeEl, elementoDaIdeia, CLIMA, CLIMA_D2T, ELEM_RX } from './elementos.js';
@@ -307,6 +307,8 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   if (antes) m.antes = { titulo: antes.titulo };
   m.tema = tema.id;
   if (camp) m.campanha = { nome: camp.nome, herois: camp.herois };
+  // quem cita uma ameaça pelo nome, ou deixou uma solta na missão anterior, quer ela mesma
+  if (op.criatura === 'nova' && !li.citada && !volta) inventar(D, m, NIVEIS.indexOf(nivel), r);
   return m;
 }
 

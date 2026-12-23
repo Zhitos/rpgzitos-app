@@ -4,6 +4,7 @@ import { h, avisar } from './tela.js';
 import { recortarImagens } from './tokens.js';
 import { pedidoArte } from './ameacas.js';
 import { treinoServe } from './sistema.js';
+import { estiloDe, carregarFolha } from './estilos.js';
 import { vozesFaltando, gravarFalas } from './vozes.js';
 
 export const PARTES = [
@@ -62,7 +63,7 @@ export const textoUso = (u) => (!u ? '' : !u.placa?.gb ? 'A IA está no processa
 export function faixaProducao(M, ctx, motor) {
   if (rodando?.M.id === M.id) return rodando.e;
   const falta = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, true])), false, ctx.imagem).length, comecou = M.pessoas.some((p) => p.foto) || M.trilha.some((t) => t.arquivo) || M.cenas.some((c) => c.foto || c.momento);
-  return h('section', { class: 'producao' }, h('div', {}, h('h2', {}, falta ? 'Criar tudo com IA' : 'Tudo desta missão já tem arte e música'), h('p', {}, falta ? 'Retratos, cenas, mapas, tokens, músicas e vozes, de uma vez, no estilo que você treinou.' : 'Você ainda pode refazer as partes que quiser.')), h('button', { type: 'button', class: 'primary', onclick: () => abrirProducao(M, ctx, motor) }, !falta ? 'Refazer partes' : comecou ? `Criar o que falta (${falta})` : 'Escolher e criar'));
+  return h('section', { class: 'producao' }, h('div', {}, h('h2', {}, falta ? 'Criar tudo com IA' : 'Tudo desta missão já tem arte e música'), h('p', {}, falta ? 'Retratos, cenas, mapas, tokens, músicas e vozes, de uma vez, no estilo que você escolheu em Criar arte.' : 'Você ainda pode refazer as partes que quiser.')), h('button', { type: 'button', class: 'primary', onclick: () => abrirProducao(M, ctx, motor) }, !falta ? 'Refazer partes' : comecou ? `Criar o que falta (${falta})` : 'Escolher e criar'));
 }
 // a voz baixa mais 18 GB na primeira vez: até lá, só entra se for marcada
 let vozVista = false;
@@ -99,9 +100,10 @@ export async function produzir(M, ctx, motor) {
   try {
     if (motor.demo) for (const x of lista) { if (parar) break; mostra(diz(x), 0.5); await dorme(260); feitos++; }
     else {
-      const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo', criatura: 'npc' }[t] || t) && treinoServe(x, M.sis))?.id || '';
+      const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo' }[t] || t) && treinoServe(x, M.sis))?.id || '';
+      await carregarFolha(ctx, M.elemento);
       const plantas = new Map(); for (const x of artes) if (x.planta) plantas.set(x.planta, await ctx.plantaDe(M, M.cenas.find((c) => c.id === x.planta)));
-      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => ({ sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: treino(x.tipo), referencias: x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b)) })) },
+      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => { const tr = treino(x.tipo), e = estiloDe(x.tipo, M.sis, tr, M.elemento); return { sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: tr, estilo: e.texto, exemplos: e.fotos.length, referencias: [...(x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b))), ...e.fotos] }; }) },
         (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { if (apagada) return; const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); motor.estado().then((s) => { uso = textoUso(s.uso); }, () => {}); await ctx.entrou(M, chave, x.nome, blob, !!x.planta); });
       const cortes = lista.filter((x) => x.parte === 'token');
       if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...M.pessoas, ...M.ameacas].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }
