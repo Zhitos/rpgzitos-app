@@ -22,6 +22,8 @@ TEMPOS = [1.0, 0.95454545, 0.9, 0.83333333, 0.75, 0.64285714, 0.5, 0.3]
 TROCAS = [(".q_proj.", ".to_q."), (".k_proj.", ".to_k."), (".v_proj.", ".to_v."), (".o_proj.", ".to_out.0."), (".q_norm.", ".norm_q."), (".k_norm.", ".norm_k.")]
 LIMITE_TEMA = 30  # segundos
 VAO = 1.0  # espaço livre entre uma volta do tema e outra, em tamanhos do tema
+# por "quanto seguir": de que passo a IA refaz a trilha com o tema já tocando nela (quanto mais tarde, mais fiel a melodia)
+REFAZER = ((0.5, 3), (0.75, 4), (1, 5))
 TRECHO = 60  # segundos de música em cada passo do treino
 
 
@@ -93,6 +95,8 @@ class Musica:
         te = p / "Qwen3-Embedding-0.6B"
         vae = AutoencoderOobleck.from_pretrained(p / "vae", torch_dtype=torch.float32)
         vae.enable_tiling()
+        if self.m.leve():  # em pedaços de 30 s, só ouvir uma música já passa da placa de 8 GB
+            vae.tile_sample_min_length, vae.tile_latent_min_length, vae.tile_latent_overlap = vae.tile_sample_min_length // 3, 192, 32
         self.pipe = AceStepPipeline(
             vae=vae, text_encoder=AutoModel.from_pretrained(te, dtype=dt), tokenizer=AutoTokenizer.from_pretrained(te),
             transformer=self.m.na_placa(AceStepTransformer1DModel.from_pretrained(p / "transformer", torch_dtype=dt)), condition_encoder=AceStepConditionEncoder.from_pretrained(p / "condition_encoder", torch_dtype=dt),
@@ -125,7 +129,9 @@ class Musica:
         pipe, dev, dt = self.pipe, self.m.dev(), self.m.tipo()
         quadros = math.ceil(dur * pipe.latents_per_second)
         base = p.get("base")
-        molde = self.molde(base, quadros, emenda, passo) if base else None
+        molde, tema, voltas = self.molde(base, quadros, emenda, passo) if base else (None, None, [])
+        refaz = next(i for teto, i in REFAZER if float(base.get("forca", 0.5)) <= teto) if voltas else len(TEMPOS)
+        total = len(TEMPOS) * 2 - refaz
         # nos primeiros passos a IA segue o molde; nos outros, fica livre para arranjar
         guiados = max(1, min(len(TEMPOS), round(len(TEMPOS) * float(base.get("forca", 0.5))))) if base else 0
         comum = dict(prompt=self.com_gatilho(p["texto"], treino), lyrics="[Instrumental]", audio_duration=dur, bpm=p.get("bpm"), keyscale=p.get("tom"), guidance_scale=1.0, output_type="latent")
@@ -137,7 +143,7 @@ class Musica:
             def conta(antes, i=i):
                 def f(pipe, k, t, kw):
                     conferir()
-                    passo(f"Compondo {i + 1} de {n}", 0.08 + 0.84 * (i + (antes + k + 1) / len(TEMPOS)) / n)
+                    passo(f"Compondo {i + 1} de {n}", 0.08 + 0.84 * (i + (antes + k + 1) / total) / n)
                     return kw
 
                 return f
@@ -150,8 +156,14 @@ class Musica:
                     z = TEMPOS[guiados] * ruido() + (1 - TEMPOS[guiados]) * z
             if guiados < len(TEMPOS):
                 z = pipe(**comum, timesteps=TEMPOS[guiados:], latents=z, callback_on_step_end=conta(guiados)).audios
-            with torch.no_grad():
-                x = pipe.vae.decode(z.transpose(1, 2).float()).sample[0].cpu().numpy()
+            if voltas:
+                # só o molde não segura a melodia: o tema entra tocando por cima desta primeira versão, e a IA refaz os
+                # últimos passos para vestir tudo com os mesmos instrumentos
+                z = self.ouvir(self.com_tema(self.som(z), tema, voltas, np), quadros)
+                desenho = self.desenho(z, quadros)
+                z = TEMPOS[refaz] * ruido() + (1 - TEMPOS[refaz]) * z
+                z = self.seguindo(desenho, **comum, timesteps=TEMPOS[refaz:], latents=z, callback_on_step_end=conta(len(TEMPOS)))
+            x = self.som(z)
             f = pasta / f"{int(time.time() * 1000)}-{semente}.wav"
             self.gravar(f, self.volta(x, pipe.sample_rate, emenda, np), pipe.sample_rate, np)
             saidas.append(str(f))
@@ -166,8 +178,52 @@ class Musica:
         finally:
             pipe.prepare_src_latents = original
 
+    def som(self, z):
+        import torch
+
+        with torch.no_grad():
+            return self.pipe.vae.decode(z.transpose(1, 2).float()).sample[0].cpu().numpy()
+
+    def ouvir(self, x, quadros=None):
+        import torch
+
+        with torch.no_grad():
+            z = self.pipe.vae.encode(torch.from_numpy(x)[None].to(self.m.dev())).latent_dist.mode().transpose(1, 2).to(self.m.tipo())
+        return self.ajustar(z, quadros) if quadros else z
+
+    def desenho(self, z, quadros=None):
+        """Melodia, ritmo e harmonia de um som, sem o timbre dele."""
+        import torch
+
+        pipe, dt = self.pipe, self.m.tipo()
+        with torch.no_grad():
+            silencio = pipe.condition_encoder.silence_latent.to(self.m.dev(), dt)
+            d = pipe.audio_token_detokenizer(pipe.audio_tokenizer.tokenize(z, silencio)[0].to(dt))[:, : z.shape[1]]
+        return self.ajustar(d, quadros) if quadros else d
+
+    @staticmethod
+    def ajustar(z, quadros):
+        import torch
+
+        falta = quadros - z.shape[1]
+        return torch.cat([z, z[:, -1:].repeat(1, falta, 1)], 1) if falta > 0 else z[:, :quadros]
+
+    def com_tema(self, x, tema, voltas, np):
+        """O tema por cima da trilha, que fica mais baixa enquanto ele toca."""
+        x = x * (0.89 / max(1e-6, float(np.abs(x).max())))
+        borda = int(0.3 * self.pipe.sample_rate)
+        for de in voltas:
+            k = min(tema.shape[1], x.shape[1] - de)
+            if k < borda * 4:
+                continue
+            onda = np.ones(k, dtype=np.float32)
+            onda[:borda] = np.linspace(0, 1, borda)
+            onda[-borda:] = np.linspace(1, 0, borda)
+            x[:, de : de + k] = x[:, de : de + k] * (1 - 0.6 * onda) + 0.6 * tema[:, :k] * onda
+        return x.astype(np.float32)
+
     def molde(self, base, quadros, emenda, passo):
-        """Lê o áudio e guarda só o desenho dele (melodia, ritmo, harmonia), no tamanho da trilha."""
+        """Lê o áudio e devolve o desenho dele no tamanho da trilha. No tema, devolve também o som e onde cada volta começa."""
         import numpy as np
         import torch
 
@@ -179,18 +235,17 @@ class Musica:
         if pico < 0.01 or s.shape[1] < taxa * 3:
             raise Aviso("Esse áudio não serve de base: ele precisa ter som e mais de 3 segundos.")
         s = s[:, : int(taxa * (LIMITE_TEMA if base["modo"] == "tema" else quadros / fps))] * (0.89 / pico)
+        d = self.desenho(self.ouvir(s))
+        if base["modo"] != "tema":
+            return d.repeat(1, math.ceil(quadros / d.shape[1]), 1)[:, :quadros], None, []
         with torch.no_grad():
-            z = pipe.vae.encode(torch.from_numpy(s)[None].to(dev)).latent_dist.mode().transpose(1, 2).to(dt)
-            silencio = pipe.condition_encoder.silence_latent.to(dev, dt)
-            d = pipe.audio_token_detokenizer(pipe.audio_tokenizer.tokenize(z, silencio)[0].to(dt))[:, : z.shape[1]]
-            if base["modo"] != "tema":
-                return d.repeat(1, math.ceil(quadros / d.shape[1]), 1)[:, :quadros]
             m, _ = pipe.prepare_src_latents(device=dev, dtype=dt, latent_length=quadros)
         t = d.shape[1]
-        vao = int(t * base.get("vao", VAO))
+        vao, voltas = int(t * base.get("vao", VAO)), []
         for de in range(int(emenda * fps), quadros - t // 2, t + vao):
             m[:, de : de + t] = d[:, : quadros - de]
-        return m
+            voltas.append(int(de / fps * taxa))
+        return m, s, voltas
 
     @staticmethod
     def com_gatilho(texto, treino):
@@ -248,7 +303,9 @@ class Musica:
         self.carregar(passo)
         pipe, dev, dt = self.pipe, self.m.dev(), self.m.tipo()
         gatilho = "rpgz" + "".join(random.choices("bcdfghjklmnpqrstvwxz", k=4))
-        musicas = []
+        musicas, t0 = [], time.time()
+        pipe.transformer.to("cpu")  # o compositor não ouve nada: espera fora da placa
+        self.m.folga()
         with torch.no_grad():
             for i, x in enumerate(lista):
                 conferir()
@@ -270,6 +327,8 @@ class Musica:
         tr = pipe.transformer
         self.pipe = pipe = None  # só o compositor fica na placa durante o treino
         self.m.folga()
+        self.m.uso(time.time() - t0, 0)
+        tr.to(dev)
         tr.requires_grad_(False)
         tr.enable_gradient_checkpointing()
         tr.add_adapter(LoraConfig(r=16, lora_alpha=16, init_lora_weights="gaussian", target_modules=["to_q", "to_k", "to_v", "to_out.0"]))
@@ -315,4 +374,5 @@ class Musica:
         id_ = self.m.guardar_treino({f"transformer.{n}": t for n, t in get_peft_model_state_dict(tr).items()}, info)
         del tr, otim, pesos
         self.m.folga()
+        self.m.uso(time.time() - t0, 0)
         return {"id": id_, **info}

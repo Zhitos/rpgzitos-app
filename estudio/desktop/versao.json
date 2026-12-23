@@ -1,5 +1,5 @@
 {
-  "versao": "0.6.0",
+  "versao": "0.7.0",
   "ia": {
     "versao": "2",
     "pacotes": ["torch>=2.10", "diffusers==0.43.0", "transformers==5.27.1", "peft==0.22.0", "accelerate==1.16.0", "huggingface_hub==2.8.0", "safetensors==0.8.0", "pillow==13.0.0", "onnxruntime==1.32.0", "numpy"]

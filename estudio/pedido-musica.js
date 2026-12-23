@@ -1,6 +1,7 @@
 // Escreve o pedido para a IA de música a partir do elemento, do clima e dos controles. O mesmo texto descreve as músicas no
 // treino: assim o que ela aprende de um elemento volta quando ele é pedido. Em inglês, a língua que o modelo entende melhor.
 import { PERFIS } from './som.js';
+import { faixaDo } from './estudo-musicas.js';
 
 const SOM = {
   morte: 'slow dragging dark drone, reversed notes, bowed low strings, old ritual drums, detuned old piano, slightly distorted tape texture, decay, dust and rot',
@@ -59,16 +60,18 @@ export const frase = (elemento, clima, perfil, extra = '', contexto = '', moment
   return ['dark cinematic horror role-playing game soundtrack, instrumental, no vocals', LUGAR[contexto], SOM[elemento] || SOM.morte, CENA[clima], CENA_EL[elemento]?.[clima], HORA[momento], ...PALAVRAS.map(([k, pouco, muito]) => (MEDIDO[elemento] && doElemento(k) ? '' : p[k] >= 0.7 ? !(calma && (k === 'ritmo' || k === 'percussao')) && muito : p[k] <= 0.15 && pouco)), extra.trim()].filter(Boolean).join(', ');
 };
 // batidas por minuto e tons que o estudo das músicas de um elemento mostrou; onde não há medida, vale a conta geral
-const MEDIDO = { sangue: { bpm: { confronto: 123, tensao: 104 }, tons: ['E minor', 'D minor', 'E minor', 'A minor', 'D minor', 'C# minor'] } };
+const MEDIDO = { sangue: { bpm: { confronto: 123, tensao: 104, exploracao: 123, calmaria: 117 }, tons: ['E minor', 'D minor', 'E minor', 'A minor', 'D minor', 'C# minor'] } };
 const NOTA = { dó: 'C', 'dó#': 'C#', ré: 'D', 'ré#': 'D#', mi: 'E', fá: 'F', 'fá#': 'F#', sol: 'G', 'sol#': 'G#', lá: 'A', 'lá#': 'A#', si: 'B' };
 // "Ré# menor" (medir.js) vira "D# minor"
 export const tomIngles = (t) => { const [n, m] = String(t || '').toLowerCase().split(' '); return NOTA[n] ? `${NOTA[n]} ${m === 'maior' ? 'major' : 'minor'}` : ''; };
-export function pedidoMusica({ elemento, clima, perfil, extra, contexto, momento, ref, tom, s = 1, duracao = 60 }) {
+export function pedidoMusica({ elemento, clima, perfil, extra, contexto, momento, como, ref, tom, s = 1, duracao = 60 }) {
+  // "parecida com": a descrição da faixa estudada entra no pedido, e o pulso e o tom dela valem se não houver tema
+  const f = faixaDo(elemento, como);
   const p = { ...PERFIS[elemento], ...perfil }, base = { confronto: 134, tensao: 72, exploracao: 80, calmaria: 66 }[clima];
   const med = MEDIDO[elemento], certo = med?.bpm[clima] && med.bpm[clima] * (1 + 0.52 * (p.ritmo - PERFIS[elemento].ritmo) + 0.05 * ((s % 3) - 1));
-  let bpm = ref?.bpm || certo || base * (0.74 + 0.52 * p.ritmo);
+  let bpm = ref?.bpm || f?.bpm || certo || base * (0.74 + 0.52 * p.ritmo);
   if (ref?.bpm && clima === 'confronto' && bpm < 95) bpm *= 2; else if (ref?.bpm && clima !== 'confronto' && bpm > 110) bpm /= 2;
-  return { texto: frase(elemento, clima, perfil, extra, contexto, momento), bpm: Math.round(Math.max(40, Math.min(180, bpm))), tom: tom || (med?.tons || ['D minor', 'A minor', 'C minor', 'E minor', 'F# minor', 'G minor'])[s % 6], duracao };
+  return { texto: frase(elemento, clima, perfil, [f?.pedido, extra?.trim()].filter(Boolean).join(', '), contexto, momento), bpm: Math.round(Math.max(40, Math.min(180, bpm))), tom: tom || f?.tom || (med?.tons || ['D minor', 'A minor', 'C minor', 'E minor', 'F# minor', 'G minor'])[s % 6], duracao };
 }
 // três ideias curtas de tema: melodia à frente, pouco acompanhamento
 export const pedidoTema = (elemento, s) => ({ ...pedidoMusica({ elemento, clima: 'tensao', s, duracao: 15 }), texto: `short memorable leitmotif, one simple clear melody in the foreground, sparse accompaniment, instrumental, no vocals, dark cinematic horror, ${SOM[elemento] || SOM.morte}`, quantas: 3 });

@@ -1,7 +1,7 @@
 # RPGzitos Studio
 
-Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, três
-músicas e os sons de cada lugar. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
+Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, e três
+músicas. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
 rituais, origens, criaturas, símbolos e ilustrações. Não usa internet, chave nem serviço pago.
 No PC, o aplicativo também cria artes com uma IA local e aprende o estilo das suas imagens.
 
@@ -33,6 +33,8 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.
 - **Tema e música de base:** o áudio vira um desenho de melodia e ritmo (peças `audio_tokenizer` do ACE-Step) que a IA segue nos primeiros
   passos e depois solta. O tema entra em alguns pontos da trilha; a música de base, do começo ao fim. O tema viaja dentro do treino exportado.
+  Com tema, a trilha é feita em duas passadas (`REFAZER` em `motor_musica.py`): a melodia é posta por cima da primeira, volta um pouco de
+  ruído e os últimos passos a refazem com os instrumentos da trilha. A influência escolhe quanto é refeito.
 - **Criar tudo com IA:** `producao.js` lista o que falta na missão e manda as artes num lote só (`gerarLote`): os textos são lidos de
   uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
@@ -67,8 +69,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
   colocadas pela aba Mestre; as **Ameaças suas** vão com ficha e arte. Os nomes vão nas notas da missão.
-- **Baixar tudo** junta textos, imagens (JPG), músicas e sons (WAV) num `.zip`. Todos os sons têm menos de 15 s, o limite
-  da soundboard.
+- **Baixar tudo** junta textos, imagens (JPG) e músicas (WAV) num `.zip`.
 - **Campanha como contexto** lê uma campanha exportada do RPGzitos para citar os personagens e as cenas que o grupo já viveu.
 
 ## Banco de ideias
@@ -101,7 +102,7 @@ Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganh
 
 As 41 faixas de Sangue enviadas pelo Guilherme foram medidas e transcritas por programa. O repositório guarda só o resultado em
 palavras e números (`SOM`, `CENA_EL` e `MEDIDO` em `pedido-musica.js`): nenhum áudio, trecho ou melodia gerada a partir delas entra
-aqui, na Release ou na prévia. Combate: perto de 123 batidas por minuto, tom menor, som alto e grave desde o começo e uma pausa curta.
+aqui, na Release ou na prévia. Combate: perto de 123 batidas por minuto, tom menor, som alto e grave (metade das faixas já começa pesada) e uma pausa curta.
 O que se repete entre as faixas: a nota grave da casa que sobe meio tom e volta, e uma melodia que sobe três notas vizinhas, desce
 abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as faixas dele e preencha as mesmas três tabelas.
 
@@ -113,7 +114,8 @@ abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as 
 | `banco.js` | lê as ideias importadas e acha as que combinam |
 | `imagens.js` | escolhe quais imagens do grupo entram na missão |
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
-| `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
+| `estudo-musicas.js` | padrões e descrição das 41 faixas de Sangue, em palavras e números; entram na tela, no pedido à IA e no treino |
+| `som.js`, `som-worker.js` | compõem músicas por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
 | `producao.js` | criar tudo com IA: a lista do que falta e o andamento |
 | `tokens.js` | tokens redondos e recortados |

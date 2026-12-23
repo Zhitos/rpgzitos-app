@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const json = (f) => JSON.parse(fs.readFileSync(ROOT + 'renderer/' + f, 'utf8'));
 const { criarMissao, missaoTexto, lerCampanha } = await import('../estudio/missao.js');
-const { musica, efeito, SONS, wav } = await import('../estudio/som.js');
+const { musica, wav } = await import('../estudio/som.js');
 const { planta, COLS, ROWS } = await import('../estudio/mapa.js');
 const { campanha } = await import('../estudio/exportar.js');
 const { crc } = await import('../estudio/zip.js');
@@ -23,7 +23,7 @@ for (const sis of ['op', 'd2t']) for (const ideia of ideias) for (const cenas of
   const m = criarMissao(D, { ideia, sis, nivel, cenas, elemento: '' }, 's' + s);
   missoes.push(m);
   const t = missaoTexto({ ...m, ideia: '' }), ids = new Set([...m.pessoas, ...m.ameacas].map((x) => x.id));
-  const motivo = /undefined|null|NaN|\[object/.test(t) ? 'valor vazio no texto' : !ideia.includes('{') && /[{}]/.test(t) ? 'marca {…} sobrando' : m.cenas.length !== cenas ? 'número de cenas' : !m.ameacas.length ? 'sem ameaça' : m.cenas.some((c) => !c.sons.length || c.sons.some((x) => !SONS[x]) || [...c.pessoas, ...c.ameacas].some((i) => !ids.has(i))) ? 'cena com som ou presença que não existe' : m.pistas.some((k) => !m.cenas.some((c) => c.id === k.cena)) ? 'pista sem cena' : '';
+  const motivo = /undefined|null|NaN|\[object/.test(t) ? 'valor vazio no texto' : !ideia.includes('{') && /[{}]/.test(t) ? 'marca {…} sobrando' : m.cenas.length !== cenas ? 'número de cenas' : !m.ameacas.length ? 'sem ameaça' : m.cenas.some((c) => !c.sons.length || [...c.pessoas, ...c.ameacas].some((i) => !ids.has(i))) ? 'cena com som ou presença que não existe' : m.pistas.some((k) => !m.cenas.some((c) => c.id === k.cena)) ? 'pista sem cena' : '';
   if (motivo) ruins.push(`${motivo} (${sis}, "${ideia}", ${cenas}, ${nivel}, s${s})`);
 }
 ok(!ruins.length, `${total} missões completas ${ruins.slice(0, 3).join(' | ')}`);
@@ -83,7 +83,6 @@ ok(!partido.length, `240 mapas sem área isolada ${partido.slice(0, 5)}`);
 
 // --- som
 const mau = (a) => a.e.length !== a.d.length || a.e.some((v) => !(Math.abs(v) <= 1)) || !a.e.some((v) => Math.abs(v) > 0.05);
-ok(!Object.keys(SONS).filter((k) => { const a = efeito(k, { s: 3, elemento: 'sangue', tam: 'Grande' }); return mau(a) || a.e.length / a.taxa > 15; }).length, `${Object.keys(SONS).length} efeitos audíveis e com até 15 s`);
 const mus = musica({ humor: 'tensao', elemento: 'medo', s: 5 });
 ok(!mau(mus) && mus.seg > 30, 'música sem estouro e com mais de 30 s');
 const w = wav(mus), v = new DataView(w.buffer, w.byteOffset);
@@ -231,6 +230,10 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(PUROS.join() === Object.keys(ELEM).filter((k) => ELEM[k].base && !PARTES[k]).join() && ELEMENTOS.every(([id, n]) => !ELEM[id] || ELEM[id].n === n), 'elementos: os cinco do livro são os mesmos do RPGzitos');
   ok(ids.length === 9 && Object.entries(PARTES).every(([u, p]) => ids.includes(u) && p.every((e) => PUROS.includes(e))), 'elementos: as quatro uniões vêm de dois elementos do livro');
   ok(ids.every((id) => [SOBRE, RASTRO, FORCA, PODER, BICHO, ELEM_RX, PERFIS].every((t) => t[id])), 'elementos: nenhum ficou sem descrição, som, força ou criatura');
+  // o estudo das músicas: cada descrição é de uma faixa que existe, e ela muda o pedido sem passar por cima do tema
+  const { ESTUDO } = await import('../estudio/estudo-musicas.js'), { FAIXAS } = await import('../estudio/faixas.js'), { pedidoMusica: PM } = await import('../estudio/pedido-musica.js');
+  ok(Object.keys(ESTUDO.sangue.faixas).length === 41 && Object.keys(ESTUDO.sangue.faixas).every((n) => FAIXAS.some((f) => (f.n || f[0]) === n)), 'estudo: 41 descrições de Sangue, todas de faixas da lista');
+  { const g = { elemento: 'sangue', clima: 'confronto', duracao: 60 }, a = PM({ ...g, como: 'Cangaceiro' }), b = PM({ ...g, como: 'Cangaceiro', ref: { bpm: 100 }, tom: 'E minor' }), c = PM({ ...g, elemento: 'morte', como: 'Cangaceiro' }); ok(/accordion/.test(a.texto) && a.bpm === 123 && a.tom === 'A minor' && b.bpm === 100 && b.tom === 'E minor' && !/accordion/.test(c.texto), 'estudo: "parecida com" entra no pedido, e o tema manda no ritmo e no tom'); }
   // a missão carrega o elemento: pistas com teste próprio, regra no confronto e desfecho; "sem elemento" funciona igual e nunca é sorteada
   const { JEITO_MISSAO } = await import('../estudio/jeito.js'), falhas = [], ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\./.test(t);
   for (const sis of ['op', 'd2t']) for (const el of [...ids, 'realidade']) for (let cenas = 3; cenas <= 6; cenas++) {

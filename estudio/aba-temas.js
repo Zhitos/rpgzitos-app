@@ -34,6 +34,9 @@ export const temaParaExportar = async (el) => { const t = T[el], b = t && (await
 // a marca de cada elemento já estudado nas músicas do Ordem, em palavras: o áudio do tema fica só no aparelho da pessoa
 const MARCA = { sangue: 'Nas músicas do Ordem, Sangue se reconhece pelo meio-tom: o peso fica numa nota grave que sobe só um pouquinho e volta. A melodia faz o mesmo: sobe três notas vizinhas, cai logo abaixo da primeira e retorna.' };
 
+let mostrarTema = null;
+// abre a parte Temas já no elemento, para enviar o áudio dele
+export const abrirTema = (el) => mostrarTema?.(el);
 export function secaoTemas({ motor, andamento, escolha }) {
   const corpo = h('div'), A = andamento(), arq = h('input', { type: 'file', accept: 'audio/*', hidden: true });
   let el = 'morte', aberto = null, ideias = [], ocupado = false, parar = false, url = 0;
@@ -75,5 +78,6 @@ export function secaoTemas({ motor, andamento, escolha }) {
     C.pintarBotoes();
   }
   const sec = h('section', { id: 'temas', class: 'tinge' }, h('h2', {}, 'Tema de cada elemento'), h('p', {}, 'O tema é a melodia curta que marca o elemento. Envie o trecho ou crie um: a IA usa esse desenho como base e refaz com outros instrumentos em cada trilha.'), corpo, arq);
+  mostrarTema = (v) => { if (!ocupado && v !== el) { el = v; aberto = null; tirarIdeias(); pintar(); } sec.scrollIntoView(); corpo.querySelector('.linha button')?.focus({ preventScroll: true }); };
   ouvintes.push(pintar); pintar(); return sec;
 }

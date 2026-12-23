@@ -1,6 +1,8 @@
 // Treinar IA, parte das músicas: cada arquivo é ligado a um elemento, e cada elemento vira um treino próprio.
 import { h, avisar } from './tela.js';
 import { ELEMENTOS } from './elementos.js';
+import { faixaDo } from './estudo-musicas.js';
+import { reconhecer } from './faixas.js';
 import { medir } from './medir.js';
 import { lugar as ondeFica } from './aba-musicas.js';
 import { frase, tomIngles, CONTEXTOS } from './pedido-musica.js';
@@ -46,7 +48,7 @@ export function painelMusicas({ motor, doSistema, andamento, escolha, campo, rit
     if (ocupado) return;
     if (!motor.demo) { if (!l.length) return avisar('Adicione as músicas primeiro.'); if (!nome.value.trim()) { nome.focus(); return avisar('Dê um nome ao treino.'); } if (!dono.checked) { dono.focus(); return avisar('Confirme que você pode usar essas músicas.'); } }
     ocupado = true; parar = false; bt.disabled = true; bp.hidden = false;
-    const op = { nome: nome.value.trim(), ritmo, sis: sistema(), musicas: l.map((m) => ({ f: m.f, elemento: m.elemento, nomeElemento: NOMES.get(m.elemento), contexto: m.contexto, texto: frase(m.elemento, m.clima, undefined, m.extra, m.contexto), bpm: m.bpm, tom: tomIngles(m.tom) })) };
+    const op = { nome: nome.value.trim(), ritmo, sis: sistema(), musicas: l.map((m) => ({ f: m.f, elemento: m.elemento, nomeElemento: NOMES.get(m.elemento), contexto: m.contexto, texto: frase(m.elemento, m.clima, undefined, [faixaDo(m.elemento, reconhecer(m.n)?.n)?.pedido, m.extra].filter(Boolean).join(', '), m.contexto), bpm: m.bpm, tom: tomIngles(m.tom) })) };
     try {
       const r = await (motor.demo ? motor.treinar(op, (t, v) => A.passo(`Demonstração: ${t === 'Preparando as imagens' ? 'Ouvindo as músicas' : t === 'Aprendendo o estilo' ? 'Aprendendo o som' : t}`, v), () => parar) : motor.treinarMusica(op, A.passo, () => parar));
       if (r) { await recarregar(); avisar('Treino pronto. Ele já aparece na aba Músicas.'); } else avisar(parar ? 'Treino parado.' : 'É assim que o treino aparece. No PC, o som de cada elemento fica guardado.');
