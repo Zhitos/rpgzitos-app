@@ -46,6 +46,8 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 - **Criatura da missão:** a missão usa uma ameaça que já existe ou inventa uma (`inventar`, em `ameacas.js`), com a força da que sairia sorteada.
   Para a arte vai só o que se vê (`vis`): sem um corpo concreto (lagarto, aranha, vulto), a IA desenha sempre um homem musculoso.
   Quem cita uma ameaça pelo nome recebe ela. A inventada fica guardada nas ameaças da pessoa.
+- **Mapa de cima:** só com o texto, a IA inclina a vista. Em Criar arte, o mapa novo é pintado por cima de uma planta sorteada para o tipo de lugar
+  (`guia`): paredes e portas ficam, móveis e piso seguem a descrição. No QUADRO, não escrever o que não pode sair (margem branca, perspectiva): atrai.
 - **Itens:** `itens.js` cria itens normais, do equipamento do RPGzitos, e paranormais, inventados por elemento, na medida de cada sistema. A missão
   sai com dois de cada tipo pedido (`op.itens`), cada um ligado a uma cena. O item normal vai para a IA sem elemento; o paranormal leva a matéria
   dele (`OBJETO`, em `motor.py`).

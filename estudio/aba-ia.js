@@ -17,7 +17,8 @@ import { sorte } from './sorte.js';
 import { campoEstilo, estiloDe, carregarFolha } from './estilos.js';
 import { sistema, aoTrocarSistema, nomeSistema, treinoServe } from './sistema.js';
 
-const tipoDoLugar = (t) => [['mar', /mar|navio|porto|praia/], ['floresta', /floresta|mata|bosque|trilha/], ['cemiterio', /cemit|t[úu]mulo/], ['nave', /igreja|capela|templo/], ['caverna', /caverna|por[ãa]o|t[úu]nel|mina/], ['corredor', /corredor|escola|hotel/], ['sala', /sala|quarto|biblioteca|casa/]].find(([, rx]) => rx.test(t))?.[0];
+const PALAVRAS = [['mar', /\b(mar|oceano|navios?|barcos?|porto|cais|p[ií]er|praias?|ilhas?)\b/], ['floresta', /\b(florestas?|matas?|bosques?|trilhas?|selva|pântano|clareira)\b/], ['cemiterio', /\b(cemit|t[úu]mul)/], ['nave', /\b(igrejas?|capelas?|templos?|catedral)\b/], ['caverna', /\b(cavernas?|gruta|t[úu]ne(l|is)|minas?)\b/], ['corredor', /\b(corredor|escola|hotel)/], ['sala', /\b(salas?|quartos?|biblioteca|casas?|por[ãa]o)(?![a-zà-ú])/], ['fachada', /\b(ruas?|pra[çc]as?|vilas?|estradas?|fachadas?|becos?|entrada)\b/]];
+const tipoDoLugar = (t) => PALAVRAS.find(([, rx]) => rx.test(t))?.[0];
 const tipoDaPlanta = (t) => ({ fachada: 'rua', corredor: 'interno', sala: 'interno', nave: 'interno' }[t] || t || 'interno');
 // um local tem duas vistas, que são tipos separados na IA, nos treinos e na Biblioteca: 'mapa' (de cima) e 'fundo' (de frente)
 const CRIAR = [['npc', 'Personagem'], ['criatura', 'Criatura'], ['item', 'Item'], ['local', 'Local']], VISTAS = [['duas', 'As duas'], ['mapa', 'De cima'], ['fundo', 'De frente']];
