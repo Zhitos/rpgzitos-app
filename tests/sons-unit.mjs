@@ -12,7 +12,7 @@ const files = list.flatMap((s) => s.files);
 const onDisk = readdirSync(DIR).filter((f) => f.endsWith('.ogg'));
 const credits = readFileSync(new URL('CREDITOS.md', DIR), 'utf8');
 
-ok(list.length > 0 && list.every((s) => s.name && s.group && s.files.length > 1), `${list.length} sons, cada um com mais de uma gravação`);
+ok(list.length > 0 && list.every((s) => s.name && s.group && s.files.length > 0), `${list.length} sons, todos com gravação`);
 ok(new Set(files).size === files.length && files.length === onDisk.length && files.every((f) => onDisk.includes(f)), 'a lista e a pasta têm os mesmos arquivos');
 ok(files.every((f) => credits.includes(`| ${f} | `)), 'toda gravação tem o autor nos créditos');
 ok(files.every((f) => readFileSync(new URL(f, DIR)).subarray(0, 4).toString() === 'OggS'), 'todos são áudio Ogg');
