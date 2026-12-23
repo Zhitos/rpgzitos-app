@@ -235,7 +235,7 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   **imagem da criatura** (relíquias e a Degolificada têm banner próprio; o da Degolificada vale para criaturas de Medo).
   A imagem vira o **token** no mapa; para as que não têm, o Mestre escolhe uma ("Imagem") e, até lá, o token é o desenho
   de sempre. Imagens e banners vêm do pacote em `tools/threats_art.py`. "Nova ameaça" cria ou ajusta,
-  montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário
+  montador de encontro com a conta de equilíbrio por VD, gerador de missões guiado pelo elemento (enredo, clima, pistas, ameaças e rituais dele, ou um caso do mundo real sem elemento), que manda o resultado para o Diário
   e agentes da mesa (+5% de NEX, PP).
   O formulário da criatura da mesa tem **Imagem da criatura** (trocar ou tirar; vira o token no mapa), e trocar o **elemento** troca também o banner e a cor do cartão, mesmo numa cópia de uma ameaça com banner próprio. O elemento novo criado dentro de um ritual ou poder também aceita imagem e banner.
 - **Co-mestres**: ao criar (ou editar) uma campanha e marcar os co-mestres dela, o Mestre escolhe o que só ele faz e
@@ -289,7 +289,7 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Elementos de fábrica**: além dos cinco do livro, toda campanha já traz as quatro uniões (Transmissão, Intenção, Assombração
   e Contemplação) para rituais, poderes, ameaças, filtros e gerador de missões. Se a mesa criar um elemento com o mesmo nome, vale o
   da mesa. (`UNIOES` em `renderer/rpg/op/rules.js`)
-- **Tema de elemento**: em **Editar campanha**, o Mestre escolhe um dos nove (Sangue, Morte, Conhecimento, Energia, Medo,
+- **Tema de elemento**: no botão **Tema**, ao lado do nome da campanha na mesa, ou em **Editar campanha**, o Mestre escolhe um dos nove (Sangue, Morte, Conhecimento, Energia, Medo,
   Transmissão, Intenção, Assombração, Contemplação) ou o visual padrão. Mudam o fundo, o papel, a cor, o símbolo e a letra dos
   títulos, na hora, para todos da mesa. O tema vai junto no backup. (`renderer/temas.css`, `renderer/rpg/op/temas.js`;
   fundos e símbolos: `tools/temas_elementos.py`)

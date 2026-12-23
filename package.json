@@ -17,6 +17,7 @@
     "test:invite": "node tests/invite-unit.mjs",
     "test:op": "node tests/op-unit.mjs",
     "test:temas": "node tests/temas-unit.mjs",
+    "test:missao": "node tests/missao-unit.mjs",
     "test:assets": "node tests/assets-unit.mjs",
     "test:homebrew": "node tests/homebrew-unit.mjs",
     "test:estudio": "node tests/estudio-unit.mjs",

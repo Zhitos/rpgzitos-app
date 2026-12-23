@@ -1823,6 +1823,8 @@ html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !i
 .rt .grow { flex: 1; min-width: 0; }
 .rt-lobbytitle { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
 .rt-cpchip { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border: 0; border-radius: 10px; background: var(--panel-2); max-width: 260px; min-width: 0; }
+.rt-temabtn { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 0; border-radius: 10px; background: var(--panel-2); color: var(--text); white-space: nowrap; }
+.rt-temabtn:hover { background: var(--panel-3); }
 .rt-cpchip:hover { background: var(--panel-3); }
 .rt-cpchip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-cpchip small { color: var(--muted); white-space: nowrap; }
@@ -2166,6 +2168,9 @@ button.op-chip:hover:not(:disabled) { border-color: var(--op-blood-2); }
 .op-creator { display: flex; flex-direction: column; gap: 8px; }
 .op-mis { display: flex; flex-direction: column; gap: 5px; padding: 10px; border-radius: 10px; background: #0003; font-size: 13px; user-select: text; }
 .op-mis b { color: var(--op-gold); }
+.op-mis-t { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.op-mis-t > b { font-size: 17px; }
+.op-mission { margin-top: 8px; }
 
 @media (max-width: 1100px) { .op-dos-grid { grid-template-columns: 1fr; justify-items: center; } .op-dos-grid > * { width: 100%; } .op-split { grid-template-columns: 1fr; } .op-side { position: static; } }
 html.mobile .op-skill { grid-template-columns: 34px minmax(0, 1fr) 100px 52px 30px; }
@@ -2483,8 +2488,8 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
   .rt[data-sys="op"] .rt-me { flex-wrap: wrap; gap: 5px; width: 100%; }
   .rt[data-sys="op"] .rt-cpchip small { display: none; }
   .rt[data-sys="op"] .rt-cpchip b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt[data-sys="op"] .rt-opchip, .rt[data-sys="op"] .rt-top > .rt-me > .rt-btn.ghost:last-child { font-size: 0; gap: 0; padding: 6px 8px; }
-  .rt[data-sys="op"] .rt-opchip > *, .rt[data-sys="op"] .rt-top > .rt-me > .rt-btn.ghost:last-child > * { font-size: 14px; }
+  .rt[data-sys="op"] .rt-opchip, .rt[data-sys="op"] .rt-temabtn, .rt[data-sys="op"] .rt-top > .rt-me > .rt-btn.ghost:last-child { font-size: 0; gap: 0; padding: 6px 8px; }
+  .rt[data-sys="op"] .rt-opchip > *, .rt[data-sys="op"] .rt-temabtn > *, .rt[data-sys="op"] .rt-top > .rt-me > .rt-btn.ghost:last-child > * { font-size: 14px; }
   .rt[data-sys="op"] .rt-mechip { flex: 1 1 160px; min-width: 0; }
   .rt[data-sys="op"] .rt-mechip b { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .op-grim { padding: 6px; gap: 6px; }
