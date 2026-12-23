@@ -590,6 +590,15 @@ export function installInvest(T, hooks, V, U) {
   }
   // a vista atual do quadro (por quadro): onde está e quanto de zoom. "auto" = ainda enquadra sozinho
   const viewOf = (bd) => ((S.invView ||= {})[`${S.cp}|${bd}`] ||= { z: 1, x: 0, y: 0, auto: true });
+  // Enquanto alguém arrasta algo, o quadro não é redesenhado (uma mudança de outra pessoa soltaria o cartão no meio do
+  // caminho e guardaria o lugar errado). O que chegou nesse meio-tempo aparece ao soltar.
+  const holdRender = () => { S.invHold = true; };
+  const freeRender = () => {
+    S.invHold = false;
+    if (!S.invPend) return;
+    S.invPend = false;
+    if (S.tab === 'invest') T.renderTab();
+  };
   function enableGroupDrag(label, fr, els, world, list) {
     label.addEventListener('pointerdown', (ev) => {
       if (ev.button > 0) return;
@@ -602,10 +611,11 @@ export function installInvest(T, hooks, V, U) {
       const minL = Math.min(...starts.map((s) => s[1])), maxR = Math.max(...starts.map((s) => s[1] + els[0].offsetWidth));
       const minT = Math.min(...starts.map((s) => s[2]));
       let on = false;
+      holdRender();
       const move = (m) => {
         let dx = (m.clientX - sx) / z, dy = (m.clientY - sy) / z;
         if (!on && Math.hypot(dx * z, dy * z) < 5) return;
-        on = true;
+        if (!on) { on = true; viewOf(world.dataset.bd).auto = false; world.classList.add('moving'); }
         // o grupo não sai do quadro (nem pela esquerda, nem pela direita, nem por cima)
         dx = clamp(dx, 14 - minL, WORLD_W - 14 - maxR);
         dy = Math.max(dy, 40 - minT);
@@ -617,9 +627,12 @@ export function installInvest(T, hooks, V, U) {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
-        if (!on) return;
-        setTimeout(() => starts.forEach(([c]) => delete c.dataset.moved), 120);
-        savePlaces(world, list, els);
+        world.classList.remove('moving');
+        if (on) {
+          setTimeout(() => starts.forEach(([c]) => delete c.dataset.moved), 120);
+          savePlaces(world, list, els);
+        }
+        freeRender();
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -634,10 +647,18 @@ export function installInvest(T, hooks, V, U) {
     const label = vp.querySelector('.op-zoombar em');
     const apply = () => {
       const r = vp.getBoundingClientRect();
+      // um quadro já trocado por outro (ou fora da tela) mede 0: ajustar por ele puxaria a visão para o canto
+      if (!vp.isConnected || !r.width || !r.height) return;
       // sempre sobra um pedaço do quadro na tela, para não perder o caminho de volta
       view.x = clamp(view.x, 100 - WORLD_W * view.z, Math.max(100 - WORLD_W * view.z, r.width - 100));
       view.y = clamp(view.y, 100 - world.offsetHeight * view.z, Math.max(100 - world.offsetHeight * view.z, r.height - 100));
       world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
+      view.vw = r.width;
+      view.vh = r.height;
+      // a cortiça do fundo anda e cresce junto com os cartões (de longe, os pontos não encolhem, para não virar uma trama)
+      const k = Math.max(view.z, 1), at = `${view.x}px ${view.y}px`;
+      vp.style.backgroundPosition = `${at}, ${at}, 0 0`;
+      vp.style.backgroundSize = `${17 * k}px ${17 * k}px, ${23 * k}px ${23 * k}px, 100% 100%`;
       if (label) label.textContent = Math.round(view.z * 100) + '%';
       onApply?.();
     };
@@ -645,7 +666,7 @@ export function installInvest(T, hooks, V, U) {
       const r = vp.getBoundingClientRect();
       const cs = [...world.querySelectorAll('.op-clue')];
       const bgw = world.querySelector('.op-bgwrap');
-      if (!r.width) return;
+      if (!vp.isConnected || !r.width || !r.height) return;
       if (!cs.length && !bgw?.offsetHeight) { Object.assign(view, { z: 1, x: 0, y: 0 }); return apply(); }
       // inclui as faixas de grupo (o nome fica acima do primeiro cartão) e a imagem de fundo, se houver
       const bx = [...cs, ...world.querySelectorAll('.op-grp'), ...(bgw?.offsetHeight ? [bgw] : [])];
@@ -677,6 +698,7 @@ export function installInvest(T, hooks, V, U) {
       if (!st?.card || st.on) return;
       st.on = true;
       view.auto = false;
+      world.classList.add('moving');
       st.card.classList.add('dragging');
       try { st.card.setPointerCapture(st.id); } catch { /* o ponteiro já saiu */ }
     };
@@ -695,6 +717,7 @@ export function installInvest(T, hooks, V, U) {
       }
       if (on || pan) { vp.dataset.moved = '1'; setTimeout(() => delete vp.dataset.moved, 150); }
       vp.classList.remove('panning');
+      world.classList.remove('moving');
     };
     function move(ev) {
       const p = ptrs.get(ev.pointerId);
@@ -743,12 +766,14 @@ export function installInvest(T, hooks, V, U) {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
+        freeRender();
       }
     }
     vp.addEventListener('pointerdown', (ev) => {
       if (ev.button > 0 || ev.target.closest('button, input, textarea, select, a, .op-zoombar, .op-grp-t, .op-mini')) return;
       ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (ptrs.size === 1) {
+        holdRender();
         window.addEventListener('pointermove', move, { passive: false });
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', up);
@@ -803,6 +828,8 @@ export function installInvest(T, hooks, V, U) {
   // ---------------------------------------------------------- a tela
   hooks.renderInvest = (body) => {
     autoReveal();
+    if (S.invHold && body.querySelector('.op-board')) { S.invPend = true; return; }
+    S.invHold = S.invPend = false;
     const sc = sceneOf();
     const allList = visible();
     const bds = boardsOf();
@@ -820,6 +847,13 @@ export function installInvest(T, hooks, V, U) {
       ? ['Nenhuma pista neste quadro', 'Crie cartões de pista: oculta, trancada (pede um teste) ou já revelada. Os revelados vão para o Diário.']
       : !open.length ? ['O Mestre ainda não abriu nenhum quadro', 'Quando ele abrir, os cartões aparecem aqui.']
       : ['Nenhuma pista à vista neste quadro por enquanto', 'Quando o Mestre mostrar ou trancar uma pista aqui, o cartão aparece. Os outros quadros continuam nas abas acima.'];
+    // a imagem de fundo carrega depois: guardar a altura dela evita que o quadro encolha (e a visão suba) a cada redesenho
+    const bgw = world.querySelector('.op-bgwrap');
+    const bgH = (S.invBgH ||= {});
+    if (bgw && bgH[bg]) bgw.style.minHeight = bgH[bg] + 'px';
+    bgw?.querySelector('img')?.addEventListener('load', (ev) => { bgw.style.minHeight = ''; if (ev.target.offsetHeight) bgH[bg] = ev.target.offsetHeight; });
+    // enquadrar sozinho só na primeira vez que o quadro abre (ou quando a janela muda de tamanho); depois a visão fica onde está
+    const first = !view.ok;
     let miniBtn;
     const mini = h('div', { class: 'op-mini', hidden: S.invMini === false }, h('div', 'op-mini-v'));
     const board = h('div', { class: 'op-board', tabindex: 0 },
@@ -846,7 +880,7 @@ export function installInvest(T, hooks, V, U) {
       ctl.apply();
       return true;
     };
-    const redraw = () => { layout(world, list); strings(world, list); applyFilter(); if (applyFocus()) return drawMini(); if (view.auto) ctl.fit(); else ctl.apply(); drawMini(); };
+    const redraw = () => { layout(world, list); strings(world, list); applyFilter(); if (applyFocus()) return drawMini(); if (first && view.auto) ctl.fit(); else ctl.apply(); drawMini(); };
     const boardRow = (gm() || open.length > 1) && h('div', 'op-boards',
       open.map((b) => h('button', { type: 'button', class: 'op-bd' + (b.id === bd ? ' on' : '') + (gm() && b.hid ? ' hid' : ''), title: gm() && b.hid ? 'Os jogadores não veem este quadro' : '', onclick: () => { S.invBd = b.id; T.renderTab(); } }, gm() && b.hid ? ic('eye-off') : null, b.name, h('em', null, String(count(b))))),
       gm() && btn('rt-chip', 'image', bg ? 'Trocar fundo' : 'Fundo', () => T.pickImage((id) => setBg(bd, id), 6), 'Imagem de fundo deste quadro, no lugar da cortiça (mapa, planta, foto)'),
@@ -889,6 +923,7 @@ export function installInvest(T, hooks, V, U) {
           pushUndo(bd, list.map((e) => { const c = clean(e.cl); return [e.id, c.x, c.y]; }));
           list.forEach((e) => put(e, {}, { x: -1, y: -1 }));
           view.auto = true;
+          view.ok = false;
           T.renderTab();
         }, 'Põe os cartões deste quadro em ordem, em colunas'),
         gm() && tool('screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); const r = board.getBoundingClientRect(); api.send({ t: 'goto', tab: 'invest', bd, v: r.width ? { cx: Math.round((r.width / 2 - view.x) / view.z), cy: Math.round((r.height / 2 - view.y) / view.z), w: Math.round(r.width / view.z), h: Math.round(r.height / view.z) } : undefined }); api.toast('Todos foram levados a este quadro, na mesma região e zoom'); }, 'Abre este quadro na tela dos jogadores, mostrando a mesma região que você está vendo'),
@@ -989,12 +1024,22 @@ export function installInvest(T, hooks, V, U) {
       if (gm() && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(bd); }
     });
 
+    const scroll = body.querySelector('.op-invest')?.scrollTop || 0;
     fill(body, h('div', 'op-invest' + (slim ? ' slim' : ''), head, slim ? h('div', 'op-inv-row', boardRow, filterRow) : [boardRow, filterRow], linking, board));
     const ctl = bindView(board, world, view, list, () => { layout(world, list); strings(world, list); applyFilter(); drawMini(); }, miniRect);
     redraw();
-    new ResizeObserver(() => { if (applyFocus()) return drawMini(); if (view.auto) ctl.fit(); else ctl.apply(); drawMini(); }).observe(board);
+    if (scroll) body.querySelector('.op-invest').scrollTop = scroll;
+    const ro = new ResizeObserver(() => {
+      if (!board.isConnected) return ro.disconnect();
+      const r = board.getBoundingClientRect();
+      const same = Math.abs(r.width - view.vw) < 1 && Math.abs(r.height - view.vh) < 1;
+      if (applyFocus()) return drawMini();
+      if (view.auto && !same) ctl.fit(); else ctl.apply();
+      drawMini();
+    });
+    ro.observe(board);
     world.querySelectorAll('img').forEach((i) => i.addEventListener('load', redraw));
-    setTimeout(redraw, 400);
+    setTimeout(() => { if (board.isConnected) { redraw(); view.ok = true; } }, 400);
   };
   return hooks;
 }

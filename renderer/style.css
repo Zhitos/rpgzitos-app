@@ -3309,9 +3309,9 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 
 /* ======================================================================== 1.6.13: quadro de investigação com pan e zoom (como o mapa da mesa) */
 .op-invest { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-.op-board { display: block; position: relative; flex: 1 1 auto; min-height: 300px; padding: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #1b110c; border: 4px solid #25160f; border-radius: 3px; box-shadow: inset 0 0 70px #000b, 4px 4px 0 #0007; z-index: 0; }
+.op-board { display: block; position: relative; flex: 1 1 auto; min-height: 300px; padding: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; background: radial-gradient(circle at 20% 30%, #6a4a36 0 1.5px, transparent 2.5px) 0 0 / 17px 17px, radial-gradient(circle at 70% 80%, #2b1a11 0 1.5px, transparent 2.5px) 0 0 / 23px 23px, radial-gradient(ellipse at center, #5a3d2b, #3a261a); border: 4px solid #25160f; border-radius: 3px; box-shadow: inset 0 0 70px #000b, 4px 4px 0 #0007; z-index: 0; }
 .op-board.panning { cursor: grabbing; }
-.op-world { position: absolute; left: 0; top: 0; width: 1700px; transform-origin: 0 0; box-shadow: 0 0 0 4px #25160f, 0 0 80px #000d; background: radial-gradient(circle at 20% 30%, #6a4a36 0 1.5px, transparent 2.5px) 0 0 / 17px 17px, radial-gradient(circle at 70% 80%, #2b1a11 0 1.5px, transparent 2.5px) 0 0 / 23px 23px, radial-gradient(ellipse at center, #5a3d2b, #3a261a); }
+.op-world { position: absolute; left: 0; top: 0; width: 1700px; transform-origin: 0 0; }
 /* o cartão tem o mesmo tamanho em qualquer tela: quem muda é o zoom */
 .op-world .op-clue { width: 215px; padding: 20px 13px 11px; }
 .op-world .op-clue-t { font-size: 18px; } .op-world .op-clue-x { font-size: 13px; }
@@ -3351,7 +3351,6 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 
 /* v1.6.14: quadro de investigação — fundo por quadro, notas, selo "novo", fios com seta, busca, minimapa */
 .op-board:focus { outline: none; }
-.op-world.bgd { background: #14100d; }
 /* a imagem fica atrás de tudo: no mesmo nível dos grupos e dos fios (no celular), ela os cobria */
 .op-world { isolation: isolate; }
 .op-bgwrap { position: absolute; left: 0; top: 0; width: 1700px; z-index: -1; pointer-events: none; user-select: none; }
@@ -3413,8 +3412,12 @@ body .rt[data-sys="op"] .op-vc .op-vc-num input[type=number]:focus { border-bott
 .op-inv-h.slim .op-inv-count { display: none; }
 .op-inv-h.slim .op-peek { max-width: 200px; }
 .rt[data-el] .op-inv-h.slim::before { display: none; }
-.op-inv-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.op-inv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
 .op-inv-row .op-filter { flex: 0 1 auto; }
+@media (min-width: 641px) { .op-inv-row .op-filter { flex-wrap: nowrap; } .op-inv-row .op-filter .rt-in { flex: 0 1 260px; } .op-inv-row .op-filter .rt-sel { flex: none; } }
+/* a cortiça é uma só: a moldura fica na imagem de fundo, e o limite do quadro só aparece ao arrastar */
+.op-bgwrap .op-bg { box-shadow: 0 0 0 4px #25160f, 0 6px 40px #000a; }
+.op-world.moving { outline: 2px dashed #f6dd9566; outline-offset: 6px; }
 body.inv-cheia :is(#titlebar, #statusBar, #mobileNav), body.inv-cheia .rt-top { display: none; }
 body.inv-cheia #rpgSessionView { position: fixed; inset: 0; z-index: 60; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 @media (max-width: 640px) {
