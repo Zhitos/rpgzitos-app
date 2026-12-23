@@ -207,10 +207,11 @@ export const FAIXAS = [
 export const faixasDe = (el, clima) => FAIXAS.filter((f) => f.els.includes(el)).sort((a, b) => b.climas.includes(clima) - a.climas.includes(clima));
 
 const chave = (t) => norm(t).replace(/[^a-z0-9]+/g, ' ').trim();
-const NOMES = FAIXAS.map((f) => [chave(f.n), f]).sort((a, b) => b[0].length - a[0].length);
+const semFeat = (t) => t.replace(/\s+(feat|ft|part)\b.*$/i, ''), OUTROS = { goliath: 'Golias' }; // o arquivo de Golias vem com o nome em inglês
+const NOMES = [...FAIXAS.flatMap((f) => [...new Set([chave(f.n), chave(semFeat(f.n))])].map((n) => [n, f])), ...Object.entries(OUTROS).map(([k, n]) => [k, FAIXAS.find((f) => f.n === n)])].sort((a, b) => b[0].length - a[0].length);
 // "03 - JuVi - Spiralis.mp3" é Spiralis: o nome da faixa precisa ser um pedaço inteiro do nome do arquivo, entre traços,
 // ou o nome todo. Assim "Sangue frio.mp3" não vira "Sangue"
 export function reconhecer(arquivo) {
-  const partes = arquivo.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').split(/\s[-–|]\s|_-_/).flatMap((p) => [chave(p), chave(p.replace(/^\s*\d+\s*[.)_-]?\s*/, '')), chave(p.replace(/[([].*?[)\]]/g, ''))]);
+  const partes = arquivo.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').replace(/_+[a-z0-9-]+\.(org|com|net|io|app|cc|to)$/i, '').split(/\s[-–|]\s|_-_/).flatMap((p) => [chave(p), chave(p.replace(/^\s*\d+\s*[.)_-]?\s*/, '')), chave(p.replace(/[([].*?[)\]]/g, ''))]);
   return NOMES.find(([n]) => partes.includes(n))?.[1] || null;
 }

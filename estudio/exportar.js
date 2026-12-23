@@ -2,6 +2,7 @@
 // mapa, tokens dos personagens (escondidos), diário do Mestre, artes para mostrar e pistas.
 import { COLS, ROWS } from './mapa.js';
 import { docTexto } from './documentos.js';
+import { norm } from './sorte.js';
 import { paraHomebrew } from './ameacas.js';
 import { abrir, paraMesa, livre } from './ambiente.js';
 
@@ -31,11 +32,11 @@ export function campanha(m, img = {}, brutos = {}, ocupa = () => null) {
   });
   const nome = (id) => m.pessoas.find((p) => p.id === id)?.n || m.ameacas.find((a) => a.id === id)?.n || '';
   const diary = [
-    { id: 'd0', t: 'sessao', n: 1, title: corta(`${m.titulo} (só o Mestre)`, 80), rev: false, text: corta([m.resumo, `Gancho: ${m.gancho}`, `Prazo: ${m.prazo}`, `Verdade: ${m.verdade}`, `Reviravolta: ${m.virada}`, '', ...m.cenas.map((c, i) => `CENA ${i + 1}: ${c.n}\n${c.mestre}${(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${corta(b.x, 300)}`).join('')}\nTestes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}\nPresentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}\n`), ...m.pessoas.map((p) => `${p.n} (${p.rotulo.toLowerCase()}, ${p.oficio}): ${p.jeito}. Segredo: ${p.segredo}${p.nota ? ` Das suas ideias: ${corta(p.nota, 300)}` : ''}`), '', ...m.pistas.filter((k) => k.doc).map((k) => `Pista ${k.n}: ${k.x}`), '', m.sis === 'op' ? `Ameaças para colocar pela aba Mestre: ${m.ameacas.map((a) => a.n + (a.ficha ? ' (sua, a ficha já veio junto)' : '')).join(', ')}.` : ''].join('\n'), 6000) },
+    { id: 'd0', t: 'sessao', n: 1, title: corta(`${m.titulo} (só o Mestre)`, 80), rev: false, text: corta([m.resumo, `Gancho: ${m.gancho}`, `Prazo: ${m.prazo}`, `Verdade: ${m.verdade}`, `Reviravolta: ${m.virada}`, ...(m.regra ? [`No confronto: ${m.regra}`, `Se vencerem: ${m.fim}`, `Se falharem: ${m.ruim}`] : []), '', ...m.cenas.map((c, i) => `CENA ${i + 1}: ${c.n}\n${c.mestre}${(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${corta(b.x, 300)}`).join('')}\nTestes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}\nPresentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}\n`), ...m.pessoas.map((p) => `${p.n} (${p.rotulo.toLowerCase()}, ${p.oficio}): ${p.jeito}. Segredo: ${p.segredo}${p.nota ? ` Das suas ideias: ${corta(p.nota, 300)}` : ''}`), '', ...m.pistas.filter((k) => k.doc).map((k) => `Pista ${k.n}: ${k.x}`), '', m.sis === 'op' ? `Ameaças para colocar pela aba Mestre: ${m.ameacas.map((a) => a.n + (a.ficha ? ' (sua, a ficha já veio junto)' : '')).join(', ')}.` : ''].join('\n'), 6000) },
     ...m.cenas.map((c, i) => ({ id: 'h' + c.id, t: 'handout', title: corta(`Cena ${i + 1}: ${c.n}`, 80), text: c.leitura, img: tem('cena:' + c.id), rev: false })),
     ...(m.itens || []).map((i) => ({ id: i.id, t: 'handout', title: corta('Item: ' + i.n, 80), text: i.x, img: tem('item:' + i.id), rev: false })),
     ...m.pistas.map((k) => (m.sis === 'op'
-      ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: lido(k, tem('pista:' + k.id)), img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt } }
+      ? { id: k.id, t: 'pista', title: corta(k.n, 80), text: lido(k, tem('pista:' + k.id)), img: tem('pista:' + k.id), rev: false, cl: { st: 'hid', sk: 'investigacao', df: m.cenas[0].testes[0].dt, ...(k.mais ? { layer: { text: k.mais.x, sk: norm(k.mais.n), df: k.mais.dt } } : {}) } }
       : { id: k.id, t: 'handout', title: corta('Pista: ' + k.n, 80), text: lido(k, tem('pista:' + k.id)), img: tem('pista:' + k.id), rev: false })),
   ];
   return {

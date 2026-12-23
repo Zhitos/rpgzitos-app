@@ -3,7 +3,7 @@
 import { h, avisar, limpo, baixar } from './tela.js';
 import { pintarRetrato, pintarCena, pintarFoto, pintarAmeaca } from './arte.js';
 import { pintarMapa } from './mapa.js';
-import { ELEMENTOS, PARTES, SOBRE, uniao } from './elementos.js';
+import { ELEMENTOS, SEM_ELEMENTO, PARTES, SOBRE, uniao } from './elementos.js';
 import { temaParaExportar, temaDe, guardarTema } from './aba-temas.js';
 import { painelMusicas } from './aba-treino-musica.js';
 import { CONTEXTOS } from './pedido-musica.js';
@@ -107,7 +107,7 @@ export function abaCriar(raiz, ctx) {
   }
   const sobreEl = () => `${uniao(el) && uniao(el) + '. '}${SOBRE[el]}`, sobre = h('p', { class: 'dica', id: 'cSobre', role: 'status' }, sobreEl());
   raiz.append(cabeca('Criar arte', 'Diga o que você quer ver. A IA desenha no seu computador, no estilo que você treinou.'), h('div', { class: 'pagina' }, portao(h('div', { class: 'duas' },
-    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', ELEMENTOS, el, (v) => { el = v; sobre.textContent = sobreEl(); tingir(raiz, el); if (!obras.length) pintar(); }), sobre, campo('cEstilo', 'Estilo treinado', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
+    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', [...ELEMENTOS, SEM_ELEMENTO], el, (v) => { el = v; sobre.textContent = sobreEl(); tingir(raiz, el); if (!obras.length) pintar(); }), sobre, campo('cEstilo', 'Estilo treinado', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
   tingir(raiz, el);
   vistas.append(escolha('cVista', 'Vista do local', VISTAS, vista, (v) => { vista = v; estilos(); }), h('p', { class: 'dica' }, 'De cima é o mapa onde os personagens andam. De frente é a cena para mostrar aos jogadores.'));
   ouvintes.push(estilos); aoTrocarSistema(troca); troca(); pintar(); recarregar();

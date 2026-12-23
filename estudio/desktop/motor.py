@@ -37,6 +37,7 @@ CLIMA = {
     "medo": "Quase sem luz, névoa branca, vazio e silêncio.",
     "transmissao": "Luz verde fria e amarelo pálido, chiado e interferência.", "intencao": "Luz vermelha e laranja, sombras duras, traços vermelhos rabiscados no ar.",
     "assombracao": "Luz azul ciano sobre preto, fumaça azul fantasmagórica, cinza no ar.", "contemplacao": "Tons marrons e pretos, luz fraca e quente, tinta marrom escorrendo.",
+    "realidade": "Luz natural ou de lâmpada comum, cores sóbrias, clima de filme policial, algo fora do lugar.",
 }
 # do que o elemento é feito: entra nos lugares e nas criaturas, não nos retratos nem nos itens
 LUGAR = {
@@ -45,6 +46,7 @@ LUGAR = {
     "medo": "Névoa rente ao chão e o ar distorcido como vidro torto.", "transmissao": "Cabos grossos pelas paredes, telas com chiado verde e ácido verde brilhante no chão.",
     "intencao": "Rasgos vermelhos no ar como rabiscos e pequenos glifos vermelhos nas paredes.", "assombracao": "Cinza de vulcão no chão, fumaça azul rasteira e raios azuis ao longe.",
     "contemplacao": "Tinta marrom viscosa escorrendo das paredes, que parecem derreter.",
+    "realidade": "Lugar comum e vivido, com objetos do dia a dia e sinais discretos de abandono.",
 }
 LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
 CORPO = {
@@ -53,6 +55,7 @@ CORPO = {
     "medo": "Forma pálida e impossível, contorno que se desfaz em névoa.", "transmissao": "Quase humana mas errada, magra, com roupas comuns, pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
     "intencao": "Magra e alongada, de roupas escuras rasgadas, contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Corpo espectral azul translúcido, partes do rosto repetidas, envolta em fumaça azul.",
     "contemplacao": "Magra e torta, de roupas encharcadas, derretendo em tinta marrom quase preta, veias saltadas, sem rosto.",
+    "realidade": "Quase igual a algo comum, com um único detalhe errado e perturbador.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
 ESTILO = {

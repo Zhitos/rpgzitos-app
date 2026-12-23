@@ -31,6 +31,9 @@ export async function guardarTema(el, blob, n) {
 // o treino exportado leva junto o tema do elemento
 export const temaParaExportar = async (el) => { const t = T[el], b = t && (await lerGuardado(t.arquivo)); return b ? { nome: t.n, dados: new Uint8Array(await b.arrayBuffer()) } : null; };
 
+// a marca de cada elemento já estudado nas músicas do Ordem, em palavras: o áudio do tema fica só no aparelho da pessoa
+const MARCA = { sangue: 'Nas músicas do Ordem, Sangue se reconhece pelo meio-tom: o peso fica numa nota grave que sobe só um pouquinho e volta. A melodia faz o mesmo: sobe três notas vizinhas, cai logo abaixo da primeira e retorna.' };
+
 export function secaoTemas({ motor, andamento, escolha }) {
   const corpo = h('div'), A = andamento(), arq = h('input', { type: 'file', accept: 'audio/*', hidden: true });
   let el = 'morte', aberto = null, ideias = [], ocupado = false, parar = false, url = 0;
@@ -65,6 +68,7 @@ export function secaoTemas({ motor, andamento, escolha }) {
       escolha('zEl', 'Elemento', [...NOMES].map(([k, n]) => [k, n, T[k] && 'com tema']), el, (v) => { if (ocupado) return pintar(); el = v; aberto = null; tirarIdeias(); pintar(); corpo.querySelector(`[value=${v}]`).focus(); }),
       t ? h('div', { class: 'faixa' }, toca('z:' + t.arquivo, `Tema de ${nome}`, () => ({ arquivo: t.arquivo })), h('div', {}, h('b', {}, `Tema de ${nome}`), h('p', {}, `${t.n}. ${t.bpm} batidas por minuto, ${t.tom}.`)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: async () => baixar(`Tema de ${limpo(nome)}.wav`, await lerGuardado(t.arquivo)) }, 'Baixar'), h('button', { type: 'button', class: 'texto', onclick: () => { delete T[el]; mudou(); pintar(); setTimeout(() => { if (!Object.values(T).includes(t)) C.apagarMusica(t.arquivo); }, 10000); const de = el; avisar('Tema tirado.', ['Desfazer', () => { T[de] = t; mudou(); pintar(); }]); } }, 'Tirar')))
         : h('p', {}, `${nome} ainda não tem tema. Sem ele, as trilhas seguem só o som do elemento.`),
+      MARCA[el] ? h('p', { class: 'dica' }, MARCA[el]) : '',
       aberto ? trecho() : h('div', { class: 'linha' }, h('button', { type: 'button', disabled: ocupado, onclick: () => arq.click() }, t ? 'Enviar outro trecho' : 'Enviar um trecho'), !motor.demo && h('button', { type: 'button', disabled: ocupado, onclick: criar }, 'Criar três opções com a IA'), ocupado && h('button', { type: 'button', onclick: () => (parar = true) }, 'Parar')),
       motor.demo ? h('p', { class: 'dica', style: 'margin-top:8px' }, 'No PC, o Studio também cria opções de tema para você escolher.') : '', A.e,
       ...ideias.map((x, i) => h('div', { class: 'faixa' }, toca('z:' + x.arquivo, `Opção ${i + 1}`, () => ({ arquivo: x.arquivo })), h('div', {}, h('b', {}, `Opção ${i + 1}`)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: () => usar(x.b, 'Criado no Studio') }, 'Usar esta')))));

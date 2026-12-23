@@ -106,6 +106,11 @@ ok(CONTEXTOS.every(([c]) => frase('morte', 'tensao', undefined, '', c).includes(
   igual(['01 - JuVi - Spiralis.mp3', 'Músicas/Alheios.wav', 'Sangue frio.mp3', 'minha trilha.ogg'].map((n) => reconhecer(n)?.els[0] || ''), ['morte', 'transmissao', '', ''], 'faixas do Ordem: o nome do arquivo diz o elemento, sem confundir');
   ok(frase('sangue', 'confronto').includes('heavy metal') && frase('medo', 'calmaria', undefined, '', '', 'abertura').includes('opening title') && new Set(ids.map((e) => frase(e, 'tensao'))).size === 9, 'IA de música: cada elemento e cada momento pede um som próprio');
 }
+{
+  const de = (clima, perfil) => pedidoMusica({ elemento: 'sangue', clima, perfil, s: 1 });
+  igual([de('confronto').bpm, de('confronto').tom], [123, 'D minor'], 'IA de música: Sangue usa o ritmo e o tom medidos nas músicas do Ordem');
+  ok(/half-step/.test(de('confronto').texto) && !/heavy percussion|fast driving/.test(de('exploracao').texto) && /heavy percussion/.test(de('exploracao', { percussao: 0.9 }).texto), 'IA de música: Sangue só fica cheio e rápido fora do combate quando a pessoa pede');
+}
 { const p = pedidoMusica({ elemento: 'medo', clima: 'tensao', ref: { bpm: 90 }, tom: 'E minor' }), t = pedidoTema('sangue', 1); igual([p.bpm, p.tom, t.quantas, t.duracao], [90, 'E minor', 3, 15], 'IA de música: a trilha usa o ritmo e o tom da base'); }
 {
   const { conferirTreino, copiarTreino } = await import('../estudio/desktop/treinos.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
@@ -226,6 +231,14 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(PUROS.join() === Object.keys(ELEM).filter((k) => ELEM[k].base && !PARTES[k]).join() && ELEMENTOS.every(([id, n]) => !ELEM[id] || ELEM[id].n === n), 'elementos: os cinco do livro são os mesmos do RPGzitos');
   ok(ids.length === 9 && Object.entries(PARTES).every(([u, p]) => ids.includes(u) && p.every((e) => PUROS.includes(e))), 'elementos: as quatro uniões vêm de dois elementos do livro');
   ok(ids.every((id) => [SOBRE, RASTRO, FORCA, PODER, BICHO, ELEM_RX, PERFIS].every((t) => t[id])), 'elementos: nenhum ficou sem descrição, som, força ou criatura');
+  // a missão carrega o elemento: pistas com teste próprio, regra no confronto e desfecho; "sem elemento" funciona igual e nunca é sorteada
+  const { JEITO_MISSAO } = await import('../estudio/jeito.js'), falhas = [];
+  for (const sis of ['op', 'd2t']) for (const el of [...ids, 'realidade']) for (let cenas = 3; cenas <= 6; cenas++) {
+    const m = criarMissao(D, { ideia: '', sis, elemento: el, cenas }, `jeito${el}${cenas}`), t = missaoTexto(m), c = m.cenas.at(-1);
+    if (ruim(t) || m.elemento !== el || m.pistas.filter((k) => k.mais).length !== 2 || !m.regra || !m.fim || !m.ruim || !c.mestre.includes(m.regra) || !campanha(m, {}, {})) falhas.push(`${sis} ${el} ${cenas}`);
+    if (sis === 'd2t' && /telefone|câmera|celular|televis|elétric|internet|computador|polícia/i.test(t)) falhas.push(`${sis} ${el} ${cenas}: ${t.match(/.{30}(telefone|câmera|celular|televis|elétric|internet|computador|polícia).{20}/i)?.[0]}`);
+  }
+  ok(!falhas.length && JEITO_MISSAO.realidade && missoes.every((q) => q.elemento !== 'realidade'), `elementos: cada um muda a missão inteira ${falhas.slice(0, 4).join(' | ')}`);
   igual(['A Transmissão tomou o rádio da cidade', 'Um pintor viciado na tinta', 'O vulcão acordou e a vila sonha', 'Cada estigma cobra um desejo', 'Um rádio toca sozinho'].map((t) => elementoDaIdeia(norm(t), 'op')), ['transmissao', 'contemplacao', 'assombracao', 'intencao', 'energia'], 'elementos: a ideia chama as uniões');
   for (const id of Object.keys(PARTES)) for (const sis of ['op', 'd2t']) { const m = criarMissao(D, { ideia: 'Um casarão vazio', sis, elemento: id, nivel: 'medio' }, 'u' + id); ok(m.elemento === id && m.elNome === ELEMENTOS.find((e) => e[0] === id)[1] && m.pistas.length > 2 && !/undefined|null/.test(JSON.stringify([m.cenas, m.pistas, m.resumo])), `elementos: missão de ${id} em ${sis}`); }
   for (const id of ids) { const x = sugerirBicho(id, sorte('b' + id)), f = criarFicha(D, { n: 'Teste', x, el: id, vd: 80 }, 'op'); ok(x.length > 40 && f.hab.length >= 2 && f.hab.some((q) => q.n === PODER[id][1]) && f.hab.every((q) => !/[{}]/.test(q.x)), `elementos: criatura de ${id} tem a habilidade dele`); }

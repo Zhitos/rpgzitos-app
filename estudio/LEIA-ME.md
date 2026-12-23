@@ -53,7 +53,8 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 | `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. Em Criar tudo, a pessoa escolhe: **Paredes prontas** (a IA repinta por cima da planta) ou **Desenho livre** (paredes marcadas à mão) |
 | `vivo.js` | Chuva, névoa, luz falhando e outros efeitos da apresentação |
 | `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores. Trechos entre `[sigilo]` ou `[estrangeiro]` saem com os alfabetos de `renderer/rpg-op/alfabetos` |
-| `elementos.js` | O que faz cada elemento ser ele mesmo: descrição, clima, rastro, criatura, habilidade e as palavras que o chamam. As quatro uniões também ficam aqui |
+| `elementos.js` | O que faz cada elemento ser ele mesmo: descrição, clima, rastro, criatura, habilidade e as palavras que o chamam. As quatro uniões também ficam aqui. `realidade` ("Sem elemento") tem as mesmas tabelas, mas fica fora de `ELEMENTOS` e só entra quando é escolhida |
+| `jeito.js` | Como cada elemento muda a missão: causa, relato da testemunha, pistas com teste próprio, regra no confronto e desfecho. A chave `realidade` é a missão sem elemento |
 | `ameacas.js` | Ficha, habilidades e pedido de arte a partir da descrição de uma criatura |
 | `campanha.js` | Missões ligadas: lê o resumo da sessão, traz de volta quem sobrou e junta tudo num arquivo |
 | `vozes.js` | Voz e falas de cada pessoa, e a narração das cenas |
@@ -95,6 +96,14 @@ Missões, ideias e imagens ficam no navegador. **Salvar cópia** junta tudo num 
 
 O comando também cria `estudio/dist/link.html`, a versão para publicar num link do Claude (a política de segurança é a do site).
 Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganha uma missão feita pela IA. Essa pasta fica fora do repositório.
+
+## O estudo de Sangue
+
+As 41 faixas de Sangue enviadas pelo Guilherme foram medidas e transcritas por programa. O repositório guarda só o resultado em
+palavras e números (`SOM`, `CENA_EL` e `MEDIDO` em `pedido-musica.js`): nenhum áudio, trecho ou melodia gerada a partir delas entra
+aqui, na Release ou na prévia. Combate: perto de 123 batidas por minuto, tom menor, som alto e grave desde o começo e uma pausa curta.
+O que se repete entre as faixas: a nota grave da casa que sobe meio tom e volta, e uma melodia que sobe três notas vizinhas, desce
+abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as faixas dele e preencha as mesmas três tabelas.
 
 ## Arquivos
 

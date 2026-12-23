@@ -7,7 +7,10 @@ export const ELEMENTOS = [
 ];
 export const PARTES = { transmissao: ['conhecimento', 'energia'], intencao: ['sangue', 'conhecimento'], assombracao: ['morte', 'energia'], contemplacao: ['sangue', 'morte'] };
 export const PUROS = ELEMENTOS.map((e) => e[0]).filter((e) => !PARTES[e]);
-export const nomeEl = (el) => ELEMENTOS.find((e) => e[0] === el)?.[1] || '';
+// missão que parte do cotidiano (crime, seita, boato de bairro) e só depois mostra o paranormal. Não é um elemento: fica fora
+// de ELEMENTOS e nunca é sorteada, só escolhida
+export const REALIDADE = ['realidade', 'Realidade', '#c9b79a'], SEM_ELEMENTO = ['realidade', 'Sem elemento'];
+export const nomeEl = (el) => [...ELEMENTOS, REALIDADE].find((e) => e[0] === el)?.[1] || '';
 // "Conhecimento + Energia" para as uniões, vazio para os do livro
 export const uniao = (el) => (PARTES[el] || []).map(nomeEl).join(' + ');
 
@@ -21,6 +24,7 @@ export const SOBRE = {
   intencao: 'Desejos que ganharam forma e cobram ser cumpridos. Aparece como rabiscos vermelhos que rasgam o ar e pequenos glifos nas paredes.',
   assombracao: 'Momentos fora de ordem, vividos em sonho. Aparece como cinza de vulcão, fumaça azul e tempestades que não deveriam existir.',
   contemplacao: 'O instante de emoção que vicia e nunca volta igual. Aparece como tinta marrom que escorre, corrói e faz ver o que não está ali.',
+  realidade: 'Um caso do mundo real: crime, seita, golpe, desaparecimento ou boato de bairro. O paranormal existe, mas demora a aparecer.',
 };
 
 // como cada elemento contamina a descrição de uma cena
@@ -34,6 +38,7 @@ export const CLIMA = {
   intencao: ['Riscos vermelhos cortam o ar por um instante, como rascunho em papel.', 'Pequenos glifos se espalham pelo reboco e são mais do que na última olhada.', 'Um sino bate uma vez, longe, e cada um lembra do que mais quer.', 'Os objetos têm o contorno repetido, como se alguém os tivesse desenhado duas vezes.'],
   assombracao: ['Uma fumaça azul corre rente ao chão contra o vento.', 'Trovões chegam antes dos relâmpagos.', 'Alguém repete, palavra por palavra, uma frase que o grupo só vai dizer depois.', 'Cinza fina cai do teto e é fria ao toque.'],
   contemplacao: ['Tinta marrom escorre da parede sem deixar o quadro de onde saiu.', 'Um sino toca abafado, sempre no meio de uma frase.', 'As paredes parecem derreter no canto do olho.', 'Alguém chora diante de uma tela em branco e não quer sair de perto dela.'],
+  realidade: ['Uma televisão ligada em outro cômodo fala para ninguém.', 'O vizinho fecha a cortina no instante em que o grupo olha.', 'Há uma conta atrasada embaixo da porta, com o nome de alguém que já morreu.', 'Tudo parece normal. É a terceira pessoa que diz exatamente essa frase.', 'O cachorro da rua para de latir e fica olhando para o mesmo ponto que vocês.'],
 };
 // o mesmo, para mesas sem aparelhos nem luz elétrica
 export const CLIMA_D2T = {
@@ -46,12 +51,14 @@ export const CLIMA_D2T = {
   intencao: ['Riscos vermelhos cortam o ar por um instante, como carvão em pergaminho.', 'Pequenos glifos se espalham pela pedra e são mais do que na última olhada.', 'Um sino bate uma vez, longe, e cada um lembra do que mais quer.'],
   assombracao: ['Uma fumaça azul corre rente ao chão contra o vento.', 'Trovões chegam antes dos relâmpagos.', 'Cinza fina cai do teto e é fria ao toque.'],
   contemplacao: ['Tinta marrom escorre do afresco sem apagar o desenho.', 'Um sino toca abafado, sempre no meio de uma frase.', 'Alguém chora diante de uma parede vazia e não quer sair de perto dela.'],
+  realidade: ['Uma janela se fecha no instante em que o grupo olha.', 'Todos contam a mesma história, com as mesmas palavras.', 'O cão da casa para de latir e fica olhando para um canto vazio.'],
 };
 // o que uma testemunha escreveria sem saber o nome da coisa (documentos)
 export const RASTRO = {
   sangue: ['um cheiro de ferro que não sai da roupa', 'o calor nas paredes'], morte: ['a poeira que volta toda manhã', 'o relógio que anda para trás'], conhecimento: ['a frase que todos sabem e ninguém ensinou', 'as páginas que mudam de lugar'],
   energia: ['a luz que pisca no ritmo de uma respiração', 'o rádio desligado que responde'], medo: ['o silêncio que chega antes', 'a porta que não existia ontem'],
   transmissao: ['o chiado que fala com a voz de todos', 'a luz verde atrás da parede'], intencao: ['os riscos vermelhos que ninguém fez', 'o desejo que não é meu'], assombracao: ['a fumaça azul nos sonhos', 'o dia que já aconteceu'], contemplacao: ['a mancha marrom que escorre do quadro', 'o sino que só eu escuto'],
+  realidade: ['o carro parado na esquina toda noite', 'a conta que alguém paga em nome de um morto'],
 };
 // a palavra na ideia que chama cada elemento
 export const ELEM_RX = {
@@ -74,7 +81,7 @@ export function elementoDaIdeia(t, sis) {
 // [dano, fraqueza]. Nas uniões, a fraqueza é o elemento que oprime uma das partes e não faz parte dela
 export const FORCA = {
   sangue: ['Sangue', 'Morte'], morte: ['Morte', 'Energia'], conhecimento: ['Conhecimento', 'Sangue'], energia: ['Energia', 'Conhecimento'], medo: ['Medo', ''],
-  transmissao: ['Transmissão', 'Sangue'], intencao: ['Intenção', 'Morte'], assombracao: ['Assombração', 'Conhecimento'], contemplacao: ['Contemplação', 'Energia'],
+  transmissao: ['Transmissão', 'Sangue'], intencao: ['Intenção', 'Morte'], assombracao: ['Assombração', 'Conhecimento'], contemplacao: ['Contemplação', 'Energia'], realidade: ['', ''],
 };
 // a habilidade que só faz sentido naquele elemento: [ação, nome, o que faz]
 export const PODER = {
@@ -99,6 +106,7 @@ export const BICHO = {
   intencao: [['Figura humana feita de rabiscos vermelhos, como um desenho inacabado', 'Corpo magro com uma coroa de espinhos de metal dourado nascendo do crânio', 'Figura elegante de terno com costelas à mostra e glifos brilhando na pele'], ['surge por um rasgo vermelho no ar', 'caminha sem pressa até quem mais deseja algo', 'imita o gesto da vítima antes de ela fazer'], ['oferece um desejo e cobra em dobro', 'não consegue atacar quem abriu mão do que queria', 'marca a pele de cada um com um símbolo diferente']],
   assombracao: [['Morador de roupa antiga, azul e translúcido, com partes do rosto repetidas', 'Procissão de vultos azulados envoltos em fumaça', 'Corpo coberto de cinza fria, com raios correndo sob a pele'], ['caminha em círculos ao redor do fogo', 'repete o mesmo trajeto toda noite', 'aparece primeiro nos sonhos e depois no quarto'], ['gela e transforma quem toca em outra igual', 'faz a ferida só doer quando a vítima dorme', 'não sabe que já morreu']],
   contemplacao: [['Figura sem rosto, com um vazio de onde escorre tinta marrom, garras e tentáculos', 'Pintor de veias saltadas e uma pupila enorme que treme', 'Corpo que derrete e se refaz como tinta a óleo'], ['fica calmo por minutos, até entrar em frenesi', 'escorre por baixo das portas', 'anda atrás do som de um sino'], ['prende o olhar de quem encara', 'corrói o que a tinta alcança', 'ataca para tentar sentir alguma coisa de novo']],
+  realidade: [['Pessoa comum, bem vestida, com um detalhe errado que demora a ser notado', 'Vulto que só aparece em reflexos e no canto do olho', 'Animal de rua grande demais, com olhar de gente'], ['anda sem pressa e cumprimenta quem passa', 'some quando há mais de uma testemunha', 'segue de longe, sempre à mesma distância'], ['usa o crime de alguém como esconderijo', 'só ataca quem está a ponto de contar a verdade', 'imita a lenda que contam sobre ela']],
 };
 export function sugerirBicho(el, r, sis = 'op') {
   const [a, b, c] = BICHO[el] || BICHO.medo, x = `${r.um(a)}. ${maius(r.um(b))} e ${r.um(c)}.`;

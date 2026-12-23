@@ -3,7 +3,7 @@ import { h, avisar, limpo, baixar } from './tela.js';
 import { PERFIS, CONTROLES, SONS, somNome, somRepete, wav } from './som.js';
 import { medir, resumir, lugarDaPasta } from './medir.js';
 import { elementoAtual } from './lexico.js';
-import { ELEMENTOS } from './elementos.js';
+import { ELEMENTOS, SEM_ELEMENTO, REALIDADE } from './elementos.js';
 import { faixasDe, reconhecer } from './faixas.js';
 import { secaoTemas, temaDe, aoMudarTemas, baseDoTema, baseDe, abrirSom, DONO, AVISO_DONO } from './aba-temas.js';
 import { pedidoMusica, CONTEXTOS, MOMENTOS } from './pedido-musica.js';
@@ -45,7 +45,7 @@ export async function comporIA({ elemento, clima, extra = '', contexto = '', mom
 export function lugar(caminho, ids) { const p = lugarDaPasta(caminho, ids), f = reconhecer(caminho); return { elemento: p.elemento || f?.els[0] || '', clima: p.clima || f?.climas[0] || '' }; }
 export function abaMusicas(raiz, ctx) {
   let fino = false, el = 'morte', clima = 'tensao', extra = '', momento = '', contexto = contextoDo(sistema()), seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
-  const nomes = new Map(ELEMENTOS);
+  const nomes = new Map([...ELEMENTOS, REALIDADE]);
   const criador = h('div'), lista = h('div'), refs = h('div');
   const botao = (ch, nome, op) => ctx.botaoSom(ch, 'musica', nome, () => ['musica', op()], true, true);
   const salvarWav = (nome, op) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await baixar(`${limpo(nome)}.wav`, new Blob([wav(await ctx.compor('musica', op()))], { type: 'audio/wav' })); } catch { avisar('Não deu para compor essa música. Tente de novo.'); } b.disabled = false; };
@@ -82,7 +82,7 @@ export function abaMusicas(raiz, ctx) {
     criador.replaceChildren(
       escolha('mModo', 'Como criar', COMO, E.modo, (v) => { E.modo = v; gravar(); pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       h('p', { class: 'dica' }, ia ? (motor.demo ? 'A IA compõe com som de instrumentos, mas só no PC. Aqui você ouve a versão simples.' : 'Compõe no seu computador, com som de instrumentos. Usa o som que você treinou para o elemento.') : 'Feita por síntese, na hora e em qualquer aparelho.'),
-      escolha('mEl', 'Elemento', ELEMENTOS, el, (v) => { el = v; estilo = undefined; pintarCriador(); if (!E.feitas.length) pintarLista(); criador.querySelector(`[value=${v}]`).focus(); }),
+      escolha('mEl', 'Elemento', [...ELEMENTOS, SEM_ELEMENTO], el, (v) => { el = v; estilo = undefined; pintarCriador(); if (!E.feitas.length) pintarLista(); criador.querySelector(`[value=${v}]`).focus(); }),
       escolha('mCl', 'Clima', CLIMAS, clima, (v) => { clima = v; pintarCriador(); criador.querySelector(`[value=${v}]`).focus(); }),
       h('p', { class: 'intro' }, JEITO[el], ref && ` Seguindo ${ref.n} ${ref.n === 1 ? 'música sua' : 'músicas suas'}: por volta de ${ref.bpm} batidas por minuto.`),
       ouvir(),

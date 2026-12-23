@@ -1,0 +1,77 @@
+// Como cada elemento conduz uma missão: por que ele entrou na história, o que a testemunha viu, as pistas que só ele deixa,
+// a regra que muda o confronto e como tudo termina. Mesmas marcas de lexico.js: {L}, {eL}, {V}, {vit}, {tes}, {sus}, {cul}.
+// Cada pista é [nome, o que é, perícia no Ordem, perícia no d2Trinities, o que o teste revela].
+export const JEITO_MISSAO = {
+  sangue: {
+    causa: ['{cul} alimentou a raiva de quem vive por perto, porque só no meio da fúria dos outros deixa de sentir a própria dor.', '{cul} perdeu alguém e descobriu que a dor, levada ao extremo, traz {V} para perto.'],
+    viu: ['{tes} lembra do cheiro de ferro e de gente que nunca brigou rolando no chão, mordendo.', '{tes} diz que {vit} estava com fome o tempo todo, comia sem parar e emagrecia.'],
+    pistas: [['Marcas de unha', 'Arranhões na madeira, de dentro para fora, com pedaços de unha humana presos neles.', 'Medicina', 'Cura', 'quem arranhou estava vivo, ferido e com raiva, não com medo'], ['Comida enterrada', 'Carne crua escondida em vários cantos, toda com a mesma mordida.', 'Sobrevivência', 'Sobrevivência', 'a boca que mordeu cresce de um pedaço para o outro'], ['Metal que sangra', 'Uma grade enferrujada de onde pinga um líquido vermelho e quente.', 'Ocultismo', 'Conhecimento Arcano', 'o metal pulsa mais rápido quando alguém por perto se irrita']],
+    regra: '{V} fareja feridos e raiva: vai primeiro em quem está machucado ou atacou por último. Quem gasta uma ação para se acalmar, ou calar um colega, deixa de ser o alvo.',
+    fim: ['Com {V} destruída, a raiva some de uma vez e quem brigou precisa encarar o que fez.', 'Se {V} escapar, a fúria se espalha: na manhã seguinte há uma briga em cada casa perto {dL}.'],
+  },
+  morte: {
+    causa: ['{cul} não aceitou uma perda e tentou segurar o tempo {eL}. O tempo parou de passar e começou a apodrecer.', '{cul} ganha anos de vida enquanto {L} envelhece em troca.'],
+    viu: ['{tes} jura que conversou com {vit} por dez minutos, e o relógio andou uma noite inteira.', '{tes} viu {vit} sentar no chão, sem tristeza nenhuma, e simplesmente deixar de se mexer.'],
+    pistas: [['Roupa de outra época', 'A roupa de {vit}, comprada este mês, desfaz-se ao toque como se tivesse cem anos.', 'Investigação', 'Obter Informações', 'só envelheceu a parte que encostou na parede'], ['Lodo em espiral', 'Um lodo preto que seca em espiral e volta a ficar úmido quando ninguém olha.', 'Ocultismo', 'Conhecimento Arcano', 'o centro da espiral aponta para onde está a origem de tudo'], ['Silêncio guardado', 'Sinos e campainhas enrolados em pano, um por um.', 'Intuição', 'Intuição', 'alguém descobriu que {V} não suporta barulho e quis protegê-la']],
+    regra: 'Barulho alto fere {V}: um sino, um grito ou um tiro a faz perder a próxima ação de movimento. Em troca, quem fica parado perto dela por uma rodada perde a vontade de lutar e precisa de um teste de Vontade para agir.',
+    fim: ['Quando {V} cai, o tempo cobra tudo de uma vez: {L} envelhece décadas em segundos e o grupo tem pouco tempo para sair.', 'Se o grupo falhar, ninguém {eL} morre. Todos ficam ali, sentados, esperando.'],
+  },
+  conhecimento: {
+    causa: ['{cul} leu algo que não era para ser lido, e agora precisa que outra pessoa saiba também, para dividir o peso.', '{cul} troca lembranças dos outros por respostas. Cada resposta traz {V} um passo mais perto.'],
+    viu: ['{tes} descreve tudo com detalhes perfeitos, mas não consegue lembrar do rosto de {vit}.', '{tes} ouviu {vit} recitar, dormindo, um segredo que {tes} nunca contou a ninguém.'],
+    pistas: [['Nome raspado', 'O nome de {vit} foi raspado de todos os papéis, e ninguém repara até alguém apontar.', 'Investigação', 'Obter Informações', 'falta outro nome além desse, o da primeira vítima'], ['Página que responde', 'Uma página em branco que mostra uma frase quando alguém pergunta em voz alta.', 'Ocultismo', 'Conhecimento Arcano', 'cada resposta apaga uma lembrança de quem perguntou'], ['Máscara dourada', 'Uma máscara leve, morna por dentro, escondida entre coisas de {cul}.', 'Percepção', 'Percepção', 'há marcas de lágrimas no lado de dentro']],
+    regra: '{V} sabe tudo o que foi dito em voz alta {eL}. Planos combinados por gestos ou por escrito a pegam de surpresa e dão vantagem na primeira ação. Contar a ela um segredo verdadeiro a faz hesitar por uma rodada.',
+    fim: ['{V} vai embora levando o que aprendeu. Cada um do grupo escolhe uma lembrança pequena que perdeu.', 'Se {cul} terminar a leitura, todos {eL} passam a saber a mesma coisa, e ninguém mais lembra do próprio nome.'],
+  },
+  energia: {
+    causa: ['{cul} fez uma aposta com o acaso e ganhou vezes demais. {V} veio cobrar a diferença.', '{cul} tentou controlar uma força que muda de regra sempre que alguém a entende.'],
+    viu: ['{tes} conta a mesma noite três vezes, e as três são diferentes e verdadeiras.', '{tes} viu {vit} acender como uma lâmpada, rir e desaparecer no meio da risada.'],
+    pistas: [['Queimadura impossível', 'Um desenho de queimado no chão que não estragou o tapete por cima dele.', 'Ciências', 'Conhecimento Arcano', 'o fogo veio de baixo e continua aceso em algum lugar'], ['Aposta anotada', 'Uma lista de apostas absurdas, todas ganhas por {cul}, com a data de hoje na última linha.', 'Investigação', 'Obter Informações', 'a última aposta é sobre alguém do grupo'], ['Objeto trocado', 'Um pertence de alguém do grupo aparece {eL}, gasto por anos de uso.', 'Ocultismo', 'Conhecimento Arcano', 'as coisas trocam de lugar sempre que alguém passa de uma porta para outra']],
+    regra: 'No começo de cada rodada, role 1d4: 1, {V} troca de lugar com alguém; 2, um objeto do grupo falha; 3, a luz some; 4, a sorte vira e o próximo teste do grupo tem vantagem. Um plano com passos certos e repetidos a irrita e a atrai.',
+    fim: ['{V} se desfaz numa gargalhada. Um detalhe do mundo fica trocado para sempre, e só o grupo percebe.', 'Se {V} vencer, {L} passa a mudar de lugar. Nunca mais fica onde estava.'],
+  },
+  medo: {
+    causa: ['{cul} esconde o que aconteceu {eL}. {V} nasceu do que ninguém teve coragem de dizer.', 'Ninguém chamou {V}. {cul} só foi {cul.o} primeir{cul.o} a perceber que ela sempre esteve ali.'],
+    viu: ['{tes} não descreve o que viu. Descreve onde estava olhando para não ver.', '{tes} insiste que não aconteceu nada, e treme quando alguém apaga a luz.'],
+    pistas: [['Porta a mais', 'Uma porta que não aparece em nenhuma planta, e que {vit} marcou com giz.', 'Percepção', 'Percepção', 'o giz também está do outro lado, na mesma altura'], ['Frase pela metade', 'A última anotação de {vit}: “ela só pode me ver quando eu”. O resto foi arrancado.', 'Investigação', 'Obter Informações', 'a marca do lápis na folha de baixo mostra a palavra “finjo”'], ['Cadeira virada', 'Todas as cadeiras {eL} estão viradas para o mesmo canto vazio.', 'Intuição', 'Intuição', 'quem senta ali sente que está sendo ouvido']],
+    regra: '{V} não pode ser vencida só com dano. Ela volta inteira até que alguém diga em voz alta o que {cul} esconde. Cada pista encontrada dá ao grupo uma pergunta que ela é obrigada a responder.',
+    fim: ['Dita a verdade, {V} não morre. Ela para de olhar para o grupo, e isso basta.', 'Se a verdade ficar escondida, {V} vai embora com quem mais tem medo de contar.'],
+  },
+  transmissao: {
+    causa: ['{cul} queria nunca mais ficar sozinh{cul.o}. Aceitou o sinal, e agora fala com a voz de todos.', 'O sinal chegou {eL} por acaso. {cul} respondeu, e {V} entendeu isso como um convite.'],
+    viu: ['{tes} e outra pessoa contam a história juntas, uma terminando a frase da outra, sem notar.', '{tes} diz que {vit} voltou para casa normal. Só que sorriu um segundo atrasad{vit.o}.'],
+    pistas: [['Pausas em código', 'As pausas na fala de {tes} formam sempre o mesmo ritmo.', 'Intuição', 'Intuição', 'o ritmo repete um lugar e uma hora: hoje, no fim da missão'], ['Raiz que brilha', 'Um fio grosso e verde sai da parede e entra no travesseiro de {vit}.', 'Ciências', 'Conhecimento Arcano', 'ele leva e traz: quem dormiu ali também ensinou alguma coisa'], ['Dois iguais', 'Duas pessoas sem parentesco com a mesma cicatriz, a de {vit}.', 'Medicina', 'Cura', 'as duas são cópias, e a original ainda está viva']],
+    regra: '{V} sente tudo o que um copiado sente, e o contrário também. Ferir um avisa os outros; confundir um confunde todos. Um deles, no meio do grupo ou dos aliados, já foi copiado: dê uma pista disso antes do confronto.',
+    fim: ['O sinal se cala. Quem estava ligado acorda sozinho dentro da própria cabeça, e alguns choram de saudade.', 'Se o sinal crescer, na manhã seguinte uma rua inteira perto {dL} respira no mesmo ritmo.'],
+  },
+  intencao: {
+    causa: ['{cul} pediu uma coisa só, com toda a força. {V} atendeu e cobra um desejo de cada pessoa por perto.', '{vit} e {cul} desejaram o oposto na mesma noite. {V} é o que nasceu do choque.'],
+    viu: ['{tes} viu {vit} conseguir tudo o que queria em três dias e ficar cada vez mais assustad{vit.o}.', '{tes} mostra um risco vermelho no pulso e diz que ele cresce quando pensa em {sus}.'],
+    pistas: [['Lista de desejos', 'Pedidos escritos por várias mãos. Os realizados estão riscados de vermelho.', 'Investigação', 'Obter Informações', 'cada pedido realizado custou o de outra pessoa da lista'], ['Desenho inacabado', 'Um retrato de rabiscos vermelhos, do rosto de alguém do grupo, sem os olhos.', 'Ocultismo', 'Conhecimento Arcano', 'ele se completa quando a pessoa admite o que mais quer'], ['Presente devolvido', 'Algo que {cul} sempre quis, jogado fora ainda na embalagem.', 'Intuição', 'Intuição', '{cul} já se arrependeu e pode ser um aliado']],
+    regra: 'Pergunte a cada jogador o que o personagem mais quer agora. {V} oferece exatamente isso no confronto. Quem aceita ganha o desejo e passa a proteger {V} por uma rodada; quem recusa em voz alta não pode ser ferido por ela até o próximo turno.',
+    fim: ['Para acabar com {V}, alguém precisa abrir mão de um desejo de verdade. O grupo decide quem e qual.', 'Se {V} vencer, todos {eL} conseguem o que pediram, e ninguém consegue parar de pedir.'],
+  },
+  assombracao: {
+    causa: ['{cul} sonhou com o fim {dL} e tentou impedir. Foi isso que trouxe {V}, e que faz a noite recomeçar.', 'Uma tragédia antiga {eL} nunca terminou de acontecer. {cul} acorda dentro dela toda noite.'],
+    viu: ['{tes} pede desculpas ao grupo por algo que o grupo ainda não fez.', '{tes} sonhou com {vit} sob uma camada de cinza azul três noites antes, e avisou. Ninguém ouviu.'],
+    pistas: [['Ferimento adiado', '{vit} tem uma ferida que só sangra quando dorme.', 'Medicina', 'Cura', 'o golpe ainda vai acontecer, e dá para evitar'], ['Bilhete do grupo', 'Um aviso com a letra de alguém do grupo, coberto de cinza antiga.', 'Investigação', 'Obter Informações', 'foi escrito no confronto final, e diz o que não fazer'], ['Pegadas ao contrário', 'Pegadas na cinza que entram, mas nunca saem, e são do tamanho das do grupo.', 'Sobrevivência', 'Sobrevivência', 'a noite já se repetiu mais de uma vez']],
+    regra: 'O tempo está fora de ordem: uma vez por rodada, {V} pode guardar o dano que causou e cobrá-lo no próximo descanso. Em troca, o grupo pode refazer uma ação já feita, uma única vez na cena, se alguém disser como lembra dela.',
+    fim: ['A noite enfim termina. Quem estava preso nela agradece e some com a fumaça.', 'Se o grupo falhar, acorda na primeira cena, com as feridas e sem as provas.'],
+  },
+  contemplacao: {
+    causa: ['{cul} viveu um instante perfeito {eL} e faz qualquer coisa para sentir aquilo de novo. {V} promete a próxima vez.', '{vit} criou algo tão bonito que ninguém consegue parar de olhar. {cul} não deixa que acabem com isso.'],
+    viu: ['{tes} fala de {vit} chorando, mas não encontra a palavra: “feliz” não é, “triste” também não.', '{tes} esteve lá uma vez só. Pede, com vergonha, para voltar com o grupo.'],
+    pistas: [['Mancha que escorre', 'Uma mancha marrom que escorre para cima e deixa a parede corroída.', 'Ocultismo', 'Conhecimento Arcano', 'quem encara a mancha por muito tempo vê o melhor dia da própria vida'], ['Dias iguais', 'O diário de {vit} repete a mesma frase por semanas: “quase como da primeira vez”.', 'Intuição', 'Intuição', 'cada visita durou mais e valeu menos'], ['Sino abafado', 'Um sino pequeno, coberto de tinta seca, entre as coisas de {cul}.', 'Percepção', 'Percepção', 'ele toca sozinho quando alguém está prestes a ceder']],
+    regra: '{V} alterna: uma rodada calma, em que olhar para ela pede um teste de Vontade para não ficar parado, e uma de frenesi, em que ataca duas vezes. Cobrir os olhos evita o fascínio, mas dá desvantagem para acertar.',
+    fim: ['{V} se desfaz em tinta. Quem esteve viciado sente falta, e vai precisar de alguém por perto.', 'Se {V} escapar, na semana seguinte há uma fila diante {dL}, em silêncio, esperando abrir.'],
+  },
+  realidade: {
+    causa: ['{cul} usou uma história de assombração para esconder um crime comum. O problema é que a história respondeu.', '{cul} lucra com {L} e pagou para ninguém fazer perguntas. Não sabe que {V} é real e já conhece o seu nome.', 'Uma sequência de pequenas injustiças {eL}, todas arquivadas, deu a {V} um lugar para ficar.'],
+    viu: ['{tes} dá um depoimento normal, com horário e placa de carro. Só um detalhe não cabe: {vit} não tinha sombra.', '{tes} já contou isso à polícia. A parte estranha foi tirada do papel, e {tes} guardou uma cópia.'],
+    pistas: [['Conta que não fecha', 'Pagamentos pequenos, todo mês, a alguém que morreu há anos.', 'Investigação', 'Obter Informações', '{cul} paga por silêncio, e o morto assina os recibos'], ['Boato de bairro', 'Três moradores contam a mesma lenda. Os nomes mudam, o endereço não.', 'Diplomacia', 'Diplomacia', 'a lenda começou depois do primeiro crime, não antes'], ['Câmera parada', 'O registro da noite mostra tudo normal, menos quarenta segundos em que ninguém pisca.', 'Tecnologia', 'Percepção', 'alguém fora do quadro mandou todos ficarem parados'], ['Laudo refeito', 'Dois laudos sobre {vit}, com a mesma data. Um diz acidente. O outro está em branco e assinado.', 'Medicina', 'Cura', 'quem assinou os dois nunca trabalhou ali']],
+    regra: 'Trate {V} como a última explicação, não a primeira: até a revelação, tudo pode ter causa humana. No confronto, a prova certa vale tanto quanto uma arma. Mostrar a {cul} o que o grupo descobriu tira de {V} a proteção que ela tinha.',
+    fim: ['{cul} responde pelo que fez, diante de todos. Sobre {V}, o relatório oficial não diz nada, e o grupo decide se conta.', 'Se o caso for arquivado de novo, a vida segue igual {eL}. Até o próximo nome da lista.'],
+  },
+};
+// no d2Trinities não há câmera, polícia nem laudo
+export const JEITO_ANTIGO = [[/com horário e placa de carro/, 'com a hora e a cor do cavalo'], [/já contou isso à polícia/, 'já contou isso à guarda'], [/Câmera parada/, 'Ronda parada'], [/O registro da noite mostra tudo normal, menos quarenta segundos em que ninguém pisca/, 'O guarda da noite jura que nada aconteceu, mas a vela dele queimou só pela metade'], [/alguém fora do quadro mandou todos ficarem parados/, 'alguém mandou todos ficarem parados, e eles não lembram'], [/Laudo refeito/, 'Registro refeito'], [/Dois laudos/, 'Dois registros'], [/como uma lâmpada/, 'como uma tocha'], [/ou um tiro/, 'ou uma explosão'], [/Sinos e campainhas/, 'Sinos e chocalhos'], [/ainda na embalagem/, 'ainda embrulhado'], [/uma rua inteira/, 'uma vila inteira']];
