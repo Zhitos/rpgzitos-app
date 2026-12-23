@@ -679,7 +679,7 @@ async function webGet(url) {
 // API do Discord com o token de um bot (para importar o histórico). O token fica só na memória do app enquanto
 // importa; só estes pedidos de leitura passam. RPGZITOS_DC_API troca o endereço para testar (só fora do app instalado).
 const DC_API = (!app.isPackaged && process.env.RPGZITOS_DC_API) || 'https://discord.com/api/v10';
-const DC_PATH = /^\/(users\/@me|users\/@me\/guilds|guilds\/\d{1,25}\/channels|channels\/\d{1,25}\/messages\?limit=100(&before=\d{1,25})?)$/;
+const DC_PATH = /^\/(users\/@me|users\/@me\/guilds|guilds\/\d{1,25}\/(channels|roles)|channels\/\d{1,25}\/messages\?limit=100(&before=\d{1,25})?)$/;
 const DC_UA = 'DiscordBot (https://github.com/Zhitos/rpgzitos-app, 2.8)';
 ipcMain.handle('discord-api', async (e, token, p) => {
   token = String(token || '').trim();

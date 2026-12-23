@@ -9630,11 +9630,12 @@ async function dcLoadChannels() {
   const gid = $('#dcGuild').value;
   DC.guild = { id: gid, name: $('#dcGuild').selectedOptions[0]?.textContent || 'Discord' };
   const all = await dcApi(`/guilds/${gid}/channels`);
+  DC.roles = await dcApi(`/guilds/${gid}/roles`);
   const cats = new Map(all.filter((c) => c.type === 4).map((c) => [c.id, c]));
   DC.chans = all
     .filter((c) => c.type === 0 || c.type === 5)
     .sort((a, b) => (cats.get(a.parent_id)?.position ?? -1) - (cats.get(b.parent_id)?.position ?? -1) || a.position - b.position)
-    .map((c) => ({ id: c.id, name: c.name, cat: cats.get(c.parent_id)?.name || null }));
+    .map((c) => ({ id: c.id, name: c.name, cat: cats.get(c.parent_id)?.name || null, raw: c, rawCat: cats.get(c.parent_id) || null }));
   DC.names = new Map(all.map((c) => [c.id, c.name]));
   const box = $('#dcChans');
   box.replaceChildren(
@@ -9693,21 +9694,28 @@ async function importRecs(list) {
   if (ok.length) sendRecs(ok);
   return ok.length;
 }
-// canal do rpgzitos para um canal do Discord: o de mesmo nome, ou um novo (na categoria de mesmo nome)
+// canal do rpgzitos para um canal do Discord: o de mesmo nome, ou um novo (na categoria de mesmo nome), com quem pode
+// ver igual ao de lá (cargos de mesmo nome; sem o cargo aqui, o canal privado fica só para o dono)
 function dcTargetChannel(c) {
   const name = fixName('text', c.name);
   const same = channels('text').find((x) => x.name === name);
   if (same) return same.id;
+  const mine = roleList();
+  const ctx = { everyone: DC.guild.id, roles: DC.roles, ids: new Map() };
+  for (const r of DC.roles) {
+    const role = mine.find((x) => x.name === String(r.name).slice(0, 32));
+    if (role && r.id !== DC.guild.id) ctx.ids.set(r.id, role.id);
+  }
   let cat = null;
   if (c.cat) {
     cat = all('cat').find((x) => x.name.toLowerCase() === c.cat.toLowerCase())?.id;
     if (!cat) {
       cat = 'cat:' + randId();
-      put({ k: 'cat', id: cat, name: c.cat.slice(0, 40), order: Math.max(0, ...all('cat').map((x) => x.order ?? 0)) + 1 });
+      put({ k: 'cat', id: cat, name: c.cat.slice(0, 40), order: Math.max(0, ...all('cat').map((x) => x.order ?? 0)) + 1, ...owField(discordOw(c.rawCat, ctx)) });
     }
   }
   const id = 'c:' + randId();
-  put({ k: 'ch', id, name, type: 'text', order: Math.max(0, ...all('ch').map((x) => x.order)) + 1, cat });
+  put({ k: 'ch', id, name, type: 'text', order: Math.max(0, ...all('ch').map((x) => x.order)) + 1, cat, ...owField(owOverCat(discordOw(c.raw, ctx), recs.get(cat)?.ow)) });
   return id;
 }
 $('#dcGo').onclick = async () => {
@@ -9994,13 +10002,17 @@ $$('input[name=nsMode]').forEach((r) => (r.onchange = syncNewServer));
 const discordCode = (s) => String(s || '').trim().match(/(?:discord\.new\/|discord(?:app)?\.com\/template\/|^)([A-Za-z0-9-]{2,40})\/?$/)?.[1] || null;
 const DC_TEXT = new Set([0, 5, 15]);
 const DC_VOICE = new Set([2, 13]);
-async function loadDiscordTemplate() {
-  const code = discordCode($('#nsDiscord').value);
+async function readDiscordTemplate(link) {
+  const code = discordCode(link);
   if (!code) throw new Error('Cole o link do modelo (discord.new/…)');
   if (!window.desk?.discordTemplate) throw new Error('A importação só funciona no app');
   const tpl = await window.desk.discordTemplate(code);
   const g = tpl?.serialized_source_guild;
   if (!g) throw new Error('Não achei esse modelo. Confira o link.');
+  return g;
+}
+async function loadDiscordTemplate() {
+  const g = await readDiscordTemplate($('#nsDiscord').value);
   dcTemplate = g;
   const ch = g.channels || [];
   const n = (set) => ch.filter((c) => set.has(c.type)).length;
@@ -10029,44 +10041,90 @@ $('#newSrvForm').onsubmit = async (e) => {
     $('#nsError').textContent = ipcError(err);
   }
 };
-// permissões do Discord (bits) nas do rpgzitos; administrador = todas
-function discordPerms(str) {
+// permissões do Discord (bits) nas do rpgzitos
+function discordBits(str, map) {
   let b = 0n;
   try {
     b = BigInt(str || 0);
   } catch {}
-  const has = (n) => ((b >> BigInt(n)) & 1n) === 1n;
-  if (has(3)) return ALL_PERMS;
-  const map = [
-    [4, P.ManageChannel],
-    [5, P.ManageServer],
-    [28, P.ManageRole | P.ManagePermissions],
-    [30, P.ManageCustomisation],
-    [1, P.KickMembers],
-    [2, P.BanMembers],
-    [13, P.ManageMessages],
-    [11, P.SendMessage],
-    [6, P.React],
-    [20, P.Connect],
-    [21, P.Speak],
-    [9, P.Video | P.Stream],
-    [22, P.MuteMembers],
-    [24, P.MoveMembers],
-  ];
   let p = 0;
-  for (const [bit, perm] of map) if (has(bit)) p |= perm;
+  for (const [bit, perm] of map) if ((b >> BigInt(bit)) & 1n) p |= perm;
   return p;
 }
+// as que um canal também pode liberar ou bloquear
+const DC_CH_PERMS = [
+  [13, P.ManageMessages],
+  [11, P.SendMessage],
+  [6, P.React],
+  [20, P.Connect],
+  [21, P.Speak],
+  [9, P.Video | P.Stream],
+  [24, P.MoveMembers],
+];
+// "Gerenciar cargos" não vira "Gerenciar permissões de todos": aqui essa vê todos os canais privados, e no Discord não
+const DC_PERMS = [
+  ...DC_CH_PERMS,
+  [3, ALL_PERMS], // administrador
+  [4, P.ManageChannel],
+  [5, P.ManageServer],
+  [28, P.ManageRole],
+  [30, P.ManageCustomisation],
+  [1, P.KickMembers],
+  [2, P.BanMembers],
+  [22, P.MuteMembers],
+];
+const DC_OW_PERMS = [[10, VIEW], ...DC_CH_PERMS];
+const DC_VIEW = [[10, 1], [3, 1]]; // "Ver canais" no servidor inteiro (ou administrador)
+const discordPerms = (str) => discordBits(str, DC_PERMS);
+// Quem vê e quem pode o quê num canal (ou categoria) do Discord, no formato "ow" daqui. ctx: { everyone: id do
+// @everyone lá, roles: cargos de lá, ids: Map(id de lá -> id do cargo aqui) }. Permissão dada a uma pessoa (e não a
+// um cargo) não vem, porque os membros não são importados: o canal continua fechado para ela.
+function discordOw(c, ctx) {
+  const out = {};
+  const at = (k) => (out[k] ||= { a: 0, d: 0 });
+  for (const o of c.permission_overwrites || []) {
+    if (o.type === 1 || o.type === 'member') continue;
+    const key = String(o.id) === ctx.everyone ? '@all' : ctx.ids.get(String(o.id));
+    if (!key) continue;
+    const a = discordBits(o.allow, DC_OW_PERMS);
+    const d = discordBits(o.deny, DC_OW_PERMS) & ~a;
+    if (a || d) Object.assign(at(key), { a, d });
+  }
+  // servidor em que o @everyone não vê canais (só depois de ganhar um cargo): aqui isso só existe canal por canal
+  const everyone = ctx.roles.find((r) => String(r.id) === ctx.everyone);
+  if (everyone && !discordBits(everyone.permissions, DC_VIEW) && !(((out['@all']?.a | 0) | (out['@all']?.d | 0)) & VIEW)) {
+    at('@all').d |= VIEW;
+    for (const r of ctx.roles) {
+      const key = ctx.ids.get(String(r.id));
+      if (key && discordBits(r.permissions, DC_VIEW) && !((out[key]?.d | 0) & VIEW)) at(key).a |= VIEW;
+    }
+  }
+  return out;
+}
+// No Discord o canal guarda a lista completa dele; aqui ele herda a da categoria, alvo por alvo. Fica no canal só o que
+// é diferente da categoria, inclusive o que ela define e o canal não (vai zerado, para não herdar).
+function owOverCat(own, cat) {
+  const out = {};
+  for (const k of new Set([...Object.keys(cat || {}), ...Object.keys(own)])) {
+    const o = own[k] || { a: 0, d: 0 };
+    if (o.a !== (cat?.[k]?.a | 0) || o.d !== (cat?.[k]?.d | 0)) out[k] = o;
+  }
+  return out;
+}
+const owField = (ow) => (Object.keys(ow).length ? { ow } : {});
 // monta o servidor a partir do modelo: descrição, permissões de todos, cargos, categorias e canais
 function applyDiscordTemplate(g) {
   const roles = (g.roles || []).slice(0, 60);
   const everyone = roles.find((r) => r.id === 0);
+  const ctx = { everyone: '0', roles, ids: new Map() };
   put({ ...grpRec(), desc: String(g.description || '').slice(0, 200), ...(everyone ? { perms: discordPerms(everyone.permissions) } : {}) });
   roles
     .filter((r) => r.id !== 0)
     .forEach((r, i) => {
       const color = r.color ? '#' + Number(r.color).toString(16).padStart(6, '0') : '#99aab5';
-      put({ k: 'role', id: 'role:' + randId(6), name: String(r.name || 'Cargo').slice(0, 32), color, perms: discordPerms(r.permissions), order: i + 1, hoist: !!r.hoist });
+      const id = 'role:' + randId(6);
+      ctx.ids.set(String(r.id), id);
+      put({ k: 'role', id, name: String(r.name || 'Cargo').slice(0, 32), color, perms: discordPerms(r.permissions), order: i + 1, hoist: !!r.hoist });
     });
   const chans = [...(g.channels || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).slice(0, 120);
   const cats = new Map();
@@ -10075,7 +10133,7 @@ function applyDiscordTemplate(g) {
     .forEach((c, i) => {
       const id = 'cat:' + randId();
       cats.set(c.id, id);
-      put({ k: 'cat', id, name: String(c.name || 'Categoria').slice(0, 40), order: i + 1 });
+      put({ k: 'cat', id, name: String(c.name || 'Categoria').slice(0, 40), order: i + 1, ...owField(discordOw(c, ctx)) });
     });
   // no Discord a posição conta separada para texto e voz: ordena por categoria, texto antes de voz, posição
   const catPos = new Map(chans.filter((c) => c.type === 4).map((c, i) => [c.id, i]));
@@ -10087,18 +10145,108 @@ function applyDiscordTemplate(g) {
   let order = 1;
   let text = 0;
   let voice = 0;
+  let priv = 0;
   for (const c of chans) {
     const type = DC_TEXT.has(c.type) ? 'text' : DC_VOICE.has(c.type) ? 'voice' : null;
     if (!type) continue;
     type === 'text' ? text++ : voice++;
-    put({ k: 'ch', id: 'c:' + randId(), name: fixName(type, String(c.name || 'canal')), type, order: order++, cat: cats.get(c.parent_id) || null });
+    const cat = cats.get(c.parent_id) || null;
+    const id = 'c:' + randId();
+    put({ k: 'ch', id, name: fixName(type, String(c.name || 'canal')), type, order: order++, cat, ...owField(owOverCat(discordOw(c, ctx), recs.get(cat)?.ow)) });
+    if (isPrivate(recs.get(id))) priv++;
   }
   // os canais de exemplo saem quando o modelo trouxe os dele
   if (text) put({ ...recs.get('c:geral'), del: true });
   if (voice) put({ ...recs.get('c:sala'), del: true });
   if (text) store.del('view:' + R.hash);
-  toast(`Servidor "${g.name}" importado do Discord: ${text} canais de texto, ${voice} de voz e ${Math.max(0, roles.length - 1)} cargos`);
+  toast(`Servidor "${g.name}" importado do Discord: ${text} canais de texto, ${voice} de voz e ${Math.max(0, roles.length - 1)} cargos` + (priv ? `. ${priv} canais são só para alguns cargos` : ''));
 }
+// Servidor que já existe aqui (importado antes de as permissões virem): acha cargos e canais pelo nome e troca só as
+// permissões dos canais. Mensagens, membros e canais que não estão no modelo ficam como estão.
+function applyDiscordAccess(g) {
+  const roles = g.roles || [];
+  const ctx = { everyone: '0', roles, ids: new Map() };
+  const free = roleList();
+  const missing = [];
+  for (const r of roles) {
+    if (r.id === 0) continue;
+    const name = String(r.name || 'Cargo').slice(0, 32);
+    const i = free.findIndex((x) => x.name === name);
+    if (i < 0) {
+      missing.push(name);
+      continue;
+    }
+    const [mine] = free.splice(i, 1);
+    ctx.ids.set(String(r.id), mine.id);
+    // a importação antiga dava "Gerenciar permissões de todos" a quem só gerencia cargos, e isso abre todo canal privado
+    if (mine.perms & P.ManagePermissions && !(discordPerms(r.permissions) & P.ManagePermissions)) put({ ...mine, perms: mine.perms & ~P.ManagePermissions });
+  }
+  const everyone = roles.find((r) => r.id === 0);
+  if (everyone && everyonePerms() & P.ManagePermissions && !(discordPerms(everyone.permissions) & P.ManagePermissions)) put({ ...grpRec(), perms: everyonePerms() & ~P.ManagePermissions });
+  const save = (rec, ow) => {
+    const { ow: _ow, roles: _roles, ...rest } = rec;
+    put({ ...rest, ...owField(ow) });
+  };
+  const chans = g.channels || [];
+  const catName = (c) => String(c?.name || 'Categoria').slice(0, 40);
+  const cats = new Map(); // categoria de lá -> a daqui
+  const freeCats = all('cat');
+  for (const c of chans.filter((x) => x.type === 4)) {
+    const i = freeCats.findIndex((x) => x.name === catName(c));
+    if (i < 0) continue;
+    const [mine] = freeCats.splice(i, 1);
+    cats.set(c.id, mine.id);
+    save(mine, discordOw(c, ctx));
+  }
+  const freeChs = all('ch');
+  const todo = chans
+    .map((c) => ({ c, type: DC_TEXT.has(c.type) ? 'text' : DC_VOICE.has(c.type) ? 'voice' : null }))
+    .filter((x) => x.type)
+    .map((x) => ({ ...x, name: fixName(x.type, String(x.c.name || 'canal')) }));
+  let done = 0;
+  let priv = 0;
+  // primeiro os que estão na mesma categoria; depois os que mudaram de lugar aqui
+  for (const sameCat of [true, false])
+    for (const x of todo) {
+      if (x.ok) continue;
+      const i = freeChs.findIndex((y) => y.type === x.type && y.name === x.name && (!sameCat || (y.cat || null) === (cats.get(x.c.parent_id) || null)));
+      if (i < 0) continue;
+      const [mine] = freeChs.splice(i, 1);
+      x.ok = true;
+      const cat = mine.cat ? recs.get(mine.cat) : null;
+      save(mine, owOverCat(discordOw(x.c, ctx), cat && !cat.del ? cat.ow : null));
+      done++;
+      if (isPrivate(recs.get(mine.id))) priv++;
+    }
+  return { done, priv, lost: todo.filter((x) => !x.ok).map((x) => x.name), missing };
+}
+$('#btnDcAccess').onclick = () => {
+  if (me.id !== groupOwner()) return toast('Só o dono do servidor pode trazer as permissões');
+  closeDialog($('#serverDlg'));
+  $('#dcAccLink').value = '';
+  $('#dcAccMsg').textContent = '';
+  $('#dcAccError').textContent = '';
+  openDialog($('#dcAccDlg'));
+};
+$('#dcAccForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#dcAccMsg').textContent = '';
+  $('#dcAccError').textContent = '';
+  $('#dcAccGo').disabled = true;
+  try {
+    const r = applyDiscordAccess(await readDiscordTemplate($('#dcAccLink').value));
+    if (!r.done) throw new Error('Nenhum canal daqui tem o mesmo nome dos canais desse modelo.');
+    const names = (l) => l.slice(0, 8).join(', ') + (l.length > 8 ? '…' : '');
+    $('#dcAccMsg').textContent =
+      `Pronto! ${r.done} canais atualizados, ${r.priv} deles só para alguns cargos.` +
+      (r.lost.length ? ` Não achei aqui os canais: ${names(r.lost)}.` : '') +
+      (r.missing.length ? ` Não achei aqui os cargos: ${names(r.missing)}.` : '');
+  } catch (err) {
+    $('#dcAccError').textContent = ipcError(err);
+  } finally {
+    $('#dcAccGo').disabled = false;
+  }
+};
 
 (async () => {
   await initIdentity();
