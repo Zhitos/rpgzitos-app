@@ -235,7 +235,7 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
   **imagem da criatura** (relíquias e a Degolificada têm banner próprio; o da Degolificada vale para criaturas de Medo).
   A imagem vira o **token** no mapa; para as que não têm, o Mestre escolhe uma ("Imagem") e, até lá, o token é o desenho
   de sempre. Imagens e banners vêm do pacote em `tools/threats_art.py`. "Nova ameaça" cria ou ajusta,
-  montador de encontro com a conta de equilíbrio por VD, gerador de missões que manda o resultado para o Diário
+  montador de encontro com a conta de equilíbrio por VD, gerador de missões guiado pelo elemento (enredo, clima, pistas, ameaças e rituais dele, ou um caso do mundo real sem elemento), que manda o resultado para o Diário
   e agentes da mesa (+5% de NEX, PP).
   O formulário da criatura da mesa tem **Imagem da criatura** (trocar ou tirar; vira o token no mapa), e trocar o **elemento** troca também o banner e a cor do cartão, mesmo numa cópia de uma ameaça com banner próprio. O elemento novo criado dentro de um ritual ou poder também aceita imagem e banner.
 - **Co-mestres**: ao criar (ou editar) uma campanha e marcar os co-mestres dela, o Mestre escolhe o que só ele faz e

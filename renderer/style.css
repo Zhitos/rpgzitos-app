@@ -2166,6 +2166,9 @@ button.op-chip:hover:not(:disabled) { border-color: var(--op-blood-2); }
 .op-creator { display: flex; flex-direction: column; gap: 8px; }
 .op-mis { display: flex; flex-direction: column; gap: 5px; padding: 10px; border-radius: 10px; background: #0003; font-size: 13px; user-select: text; }
 .op-mis b { color: var(--op-gold); }
+.op-mis-t { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.op-mis-t > b { font-size: 17px; }
+.op-mission { margin-top: 8px; }
 
 @media (max-width: 1100px) { .op-dos-grid { grid-template-columns: 1fr; justify-items: center; } .op-dos-grid > * { width: 100%; } .op-split { grid-template-columns: 1fr; } .op-side { position: static; } }
 html.mobile .op-skill { grid-template-columns: 34px minmax(0, 1fr) 100px 52px 30px; }

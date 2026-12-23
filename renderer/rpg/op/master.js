@@ -1,6 +1,8 @@
 // Aba Mestre de Ordem Paranormal: ameaças (bestiário do livro e do suplemento), criador de ameaças pelo VD,
 // equilíbrio do encontro, agentes do grupo, gerador de missões e pedido de testes. Sanidade e interlúdio ficam no menu da mesa.
 import * as O from './rules.js';
+import * as Mi from './missao.js';
+import { temaId } from './temas.js';
 
 export function installMaster(T, hooks, V, U) {
   const { h, api, S, ic, btn, me, fill } = T;
@@ -168,27 +170,36 @@ export function installMaster(T, hooks, V, U) {
     })) : h('div', 'rt-empty', 'Ninguém criou agente ainda.'));
 
     // ---------------------------------------------------------- gerador de missões
-    const G = D.gerador;
+    // o elemento guia enredo, clima, pistas, ameaças e rituais (missao.js); começa no tema da campanha, se houver
+    const elDaCampanha = temaId(T.cp()?.el);
+    if (S.opMisCp !== S.cp) { S.opMisCp = S.cp; S.opMission = null; S.opMisEl = elDaCampanha; }
     const genBox = h('div', 'op-mission');
     const roll = () => {
-      S.opMission = { lugar: pick(G.lugar), tema: pick(G.tema), el: pick(Object.keys(O.ELEM)), gancho: pick(G.gancho), vira: pick(G.reviravolta), cenas: [pick(G.cenas.slice(0, 3)), pick(G.cenas.slice(3, 5)), G.cenas[5], G.cenas[6]], vd: O.clamp(Math.round((nexSum || 20) * (0.8 + Math.random() * 0.6)), 5, 400) };
+      S.opMission = Mi.sortearMissao({ D, el: S.opMisEl, nex: party.map((c) => (O.clsId(c.d) === 'sobrevivente' ? 0 : c.d.nex || 0)), antes: S.opMission });
       drawGen();
     };
+    const daMesa = (a) => (a.id && D.ameacas.find((m) => m.id === a.id)) || D.ameacas.find((m) => m.n === a.n);
     const drawGen = () => {
       const x = S.opMission;
-      fill(genBox, x ? h('div', 'op-mis',
-        h('div', null, h('b', null, 'Lugar: '), x.lugar), h('div', null, h('b', null, 'Tema: '), x.tema), h('div', null, h('b', null, 'Elemento: '), O.ELEM[x.el]?.n || x.el),
-        h('div', null, h('b', null, 'Gancho: '), x.gancho), h('div', null, h('b', null, 'Reviravolta: '), x.vira),
-        h('div', null, h('b', null, 'Cenas: '), x.cenas.join(' → ')),
-        h('div', null, h('b', null, 'VD sugerido para o conflito final: '), `${x.vd} (soma das ameaças)`),
-        h('div', 'rt-row', btn('rt-chip', 'pencil', 'Mandar para o Diário', () => {
-          const text = `Lugar: ${x.lugar}\nTema: ${x.tema}\nElemento: ${O.ELEM[x.el]?.n}\nGancho: ${x.gancho}\nReviravolta: ${x.vira}\nCenas: ${x.cenas.join(' → ')}\nVD sugerido: ${x.vd}`;
-          api.put({ k: 'rpgd', id: 'rpgd:' + O.rid(10), cp: S.cp, t: 'sessao', n: T.recs('rpgd').filter((e) => e.t === 'sessao').length + 1, title: `Missão: ${x.tema}`.slice(0, 80), text, rev: false, to: [], ts: Date.now() });
-          api.toast('Missão salva no Diário como rascunho');
-        }))) : h('p', 'muted', 'Sorteie um esqueleto de missão: lugar, tema, elemento, gancho, reviravolta e cenas. É só um ponto de partida.'));
+      if (!x) return fill(genBox, h('p', 'muted', 'Escolha um elemento e sorteie. O enredo, o clima, as pistas, as ameaças e os rituais seguem esse elemento. "Sem elemento" cria casos do mundo real com uma ligação paranormal.'));
+      const ver = (n, open) => h('button', { type: 'button', class: 'rt-chip', title: 'Ver a ficha', onclick: open }, n);
+      const ams = x.ameacas.map((a) => [a, daMesa(a)]).filter(([, m]) => m);
+      const rts = x.rituais.map((r) => D.rituais.find((y) => y.n === r.n)).filter(Boolean);
+      fill(genBox, h('div', 'op-mis',
+        h('div', 'op-mis-t', h('b', null, x.titulo), O.ELEM[x.el] ? V.elems(x.el) : h('span', 'rt-tag', 'Mundo real')),
+        Mi.partesDaMissao(x).slice(1).map(([a, b]) => h('div', null, h('b', null, a + ': '), b)),
+        ams.length || rts.length ? h('div', 'rt-row', ams.map(([a, m]) => ver(m.n, () => T.modal(m.n, V.ameaca(m), { wide: true }))), rts.map((r) => ver(r.n, () => T.modal(r.n, V.ritual(r), { wide: true })))) : null,
+        h('div', 'rt-row',
+          btn('rt-btn ghost', 'pencil', 'Mandar para o Diário', () => {
+            api.put({ k: 'rpgd', id: 'rpgd:' + O.rid(10), cp: S.cp, t: 'sessao', n: T.recs('rpgd').filter((e) => e.t === 'sessao').length + 1, title: `Missão: ${x.titulo}`.slice(0, 80), text: Mi.textoDaMissao(x).slice(0, 6000), rev: false, to: [], ts: Date.now() });
+            api.toast('Missão salva no Diário como rascunho');
+          }),
+          ams.length ? btn('rt-btn ghost', 'plus', 'Montar o encontro', () => { M.enc = ams.map(([a, m]) => ({ m, q: a.q })); drawEnc(); encBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); api.toast('Ameaças da missão no encontro'); }, 'Troca o encontro em montagem pelas ameaças desta missão') : null)));
     };
     drawGen();
-    const gen = h('section', 'rt-sec', h('h3', null, ic('scroll'), 'Gerador de missões'), genBox, h('div', 'rt-row', btn('rt-btn primary', 'dices', 'Sortear missão', roll)));
+    const elSel = h('select', { class: 'rt-sel', 'aria-label': 'Elemento da missão', onchange: (e) => { S.opMisEl = e.target.value; } },
+      [['', 'Sortear o elemento'], ...Object.entries(O.ELEM).map(([k, v]) => [k, v.n]), [Mi.REALIDADE, Mi.SEM_ELEMENTO]].map(([k, n]) => h('option', { value: k, selected: (S.opMisEl || '') === k }, n)));
+    const gen = h('section', 'rt-sec', h('h3', null, ic('scroll'), 'Gerador de missões'), h('div', 'rt-row', elSel, btn('rt-btn primary', 'dices', 'Sortear missão', roll)), genBox);
 
     const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
     fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', partyBox)));
