@@ -273,9 +273,25 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(!criarMissao(D, { ideia: 'Um kerberos no metrô', sis: 'op', elemento: 'sangue', nivel: 'medio', cenas: 4, criatura: 'nova' }, 'k').ameacas[0].ficha, 'missão: quem cita uma ameaça pelo nome recebe ela');
   D.img ||= {}; for (const a of arte) D.img[a.art] ||= 'x'; ok(amostrasDe(D, 'morte').filter((a) => a.el === 'morte').length === 9 && amostrasDe(D, 'medo').length === 9, 'estilo: a folha de traço vem das criaturas do elemento');
 }
+{ // itens da missão
+  const { campanhaInteira } = await import('../estudio/campanha.js'), { planejar } = await import('../estudio/producao.js');
+  const { itensDaMissao, sortearItem, itensHomebrew, rotuloItem, comuns } = await import('../estudio/itens.js'), { ELEMENTOS } = await import('../estudio/elementos.js'), { sorte } = await import('../estudio/sorte.js'), { cleanHb } = await import('../renderer/rpg/op/homebrew.js').catch(() => ({})); let ruim = '';
+  for (const sis of ['op', 'd2t']) for (const elemento of [...ELEMENTOS.map((e) => e[0]), 'realidade']) for (const [itens, n, p] of [['ambos', 2, 2], ['normais', 2, 0], ['paranormais', 0, 2], ['', 0, 0]]) {
+    const m = criarMissao(D, { ideia: '', sis, elemento, nivel: 'medio', cenas: 3, itens }, 'it' + elemento), l = m.itens, q = (t) => l.filter((i) => i.tipo === t).length;
+    if (q('normal') !== n || q('paranormal') !== p || new Set(l.map((i) => i.id)).size !== l.length || new Set(l.map((i) => i.n)).size !== l.length) ruim ||= `${sis} ${elemento} ${itens}: ${JSON.stringify(l.map((i) => i.n))}`;
+    if (l.some((i) => /[{}]|undefined/.test(i.x + i.vis) || !m.cenas.some((c) => c.id === i.cena) || (i.tipo === 'normal') !== !i.el || (sis === 'd2t' && /Sanidade|PE\b|cassete|telefone|pilha/i.test(i.x)))) ruim ||= `${sis} ${elemento}: ${JSON.stringify(l)}`;
+  }
+  igual(ruim, '', 'itens: dois de cada tipo pedido, com cena, na medida do sistema');
+  const m = criarMissao(D, { ideia: '', sis: 'op', elemento: 'medo', nivel: 'medio', cenas: 4, itens: 'ambos' }, 'x'), hb = itensHomebrew(m.itens);
+  ok(rotuloItem(m.itens[2], m).startsWith('Item paranormal de Medo. Em: ') && missaoTexto(m).includes(m.itens[2].n) && hb.itens.every((i) => /^[a-z0-9-]+$/.test(i.id) && (!cleanHb || cleanHb('itens', i)?.x)), 'itens: aparecem no texto da missão e no arquivo da aba Homebrew');
+  vestir(m, [{ id: 'f1', c: 'item', n: m.itens[2].n }, { id: 'f2', c: 'item', n: 'coisa sem relação' }]); ok(m.itens.length === 4 && m.itens[2].foto === 'f1', 'itens: a imagem com o mesmo nome entra no item, e nenhum item some');
+  const c2 = campanhaInteira(D, m, 3, 'x', null); ok(c2.every((q) => q.itens.length === 4) && new Set(c2.flatMap((q) => q.itens.filter((i) => i.tipo === 'paranormal').slice(0, 2).map((i) => i.n))).size >= 4, 'itens: a campanha leva a opção para as próximas e evita repetir');
+  ok(comuns(D, 'op').length > 40 && comuns(D, 'd2t').length > 40 && sortearItem(D, { tipo: 'normal', sis: 'op' }, sorte('a')).el === '', 'itens: os normais vêm do equipamento do RPGzitos');
+  const l = planejar(m, { item: true }, false, (id) => id === 'f1'); ok(l.length === 3 && l.every((x) => x.tipo === 'item' && x.texto.length > 8) && l.filter((x) => x.elemento === 'medo').length === 1, 'itens: Criar tudo desenha os que não têm arte; o normal vai sem elemento');
+}
 { // o estilo de arte: padrão de cada tipo, escolha da pessoa e quem manda quando há treino
-  const { estiloDe, escolher, padrao, TRACO, PRONTOS } = await import('../estudio/estilos.js');
-  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && !estiloDe('npc', 'op').texto && !padrao('criatura', 'd2t'), 'estilo: criatura de Ordem sai com o traço do livro, e o treino manda quando ninguém escolheu');
+  const { estiloDe, escolher, padrao, TRACO, TRACO_GERAL, PRONTOS } = await import('../estudio/estilos.js');
+  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && ['npc', 'fundo', 'mapa', 'momento', 'item'].every((t) => estiloDe(t, 'op').texto === TRACO_GERAL && !estiloDe(t, 'op').fotos.length) && TRACO_GERAL !== TRACO && !padrao('criatura', 'd2t') && !padrao('npc', 'd2t'), 'estilo: tudo em Ordem sai com o traço do livro, e o treino manda quando ninguém escolheu');
   escolher('fundo', 'gravura', 'op'); ok(['fundo', 'mapa', 'momento'].every((t) => /Gravura/.test(estiloDe(t, 'op', 't1').texto)) && !estiloDe('fundo', 'd2t').texto, 'estilo: o do local vale para mapa e cena, só no sistema em que foi escolhido'); escolher('fundo', '', 'op');
   ok(PRONTOS.every((p) => p[2].length <= 400), 'estilo: os prontos cabem no pedido');
 }

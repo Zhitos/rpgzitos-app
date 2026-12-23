@@ -3,12 +3,13 @@
 import { h, avisar } from './tela.js';
 import { recortarImagens } from './tokens.js';
 import { pedidoArte } from './ameacas.js';
+import { pedidoItem } from './itens.js';
 import { treinoServe } from './sistema.js';
 import { estiloDe, carregarFolha } from './estilos.js';
 import { vozesFaltando, gravarFalas } from './vozes.js';
 
 export const PARTES = [
-  ['npc', 'Retratos dos personagens'], ['criatura', 'Arte das ameaças criadas por você'], ['fundo', 'Cenas vistas de frente'], ['mapa', 'Mapas vistos de cima'], ['momento', 'Personagens dentro das cenas, com o mesmo rosto'], ['token', 'Recorte de personagens e criaturas para os tokens'], ['musica', 'Músicas da trilha'], ['voz', 'Narração das cenas e falas dos personagens'],
+  ['npc', 'Retratos dos personagens'], ['criatura', 'Arte das ameaças criadas por você'], ['item', 'Arte dos itens'], ['fundo', 'Cenas vistas de frente'], ['mapa', 'Mapas vistos de cima'], ['momento', 'Personagens dentro das cenas, com o mesmo rosto'], ['token', 'Recorte de personagens e criaturas para os tokens'], ['musica', 'Músicas da trilha'], ['voz', 'Narração das cenas e falas dos personagens'],
 ];
 const frase = (t) => String(t || '').trim().replace(/[.\s]+$/, '');
 // o nome fica de fora: a IA costuma escrever nomes na roupa
@@ -27,6 +28,7 @@ export function planejar(M, quer, refazer, tem, mapaLivre = false) {
   const l = [], falta = (id) => refazer || !id || !tem(id), novas = new Set();
   if (quer.npc) for (const p of M.pessoas) if (falta(p.foto)) { novas.add(p.id); l.push({ parte: 'npc', tipo: 'npc', chave: 'rosto:' + p.id, nome: p.n, texto: retrato(p) }); }
   if (quer.criatura) for (const a of M.ameacas) if (a.ficha && falta(a.foto)) { novas.add(a.id); l.push({ parte: 'criatura', tipo: 'criatura', chave: 'ameaca:' + a.id, nome: a.n, texto: pedidoArte(a) }); }
+  if (quer.item) for (const i of M.itens || []) if (falta(i.foto)) l.push({ parte: 'item', tipo: 'item', chave: 'item:' + i.id, nome: i.n, texto: pedidoItem(i), elemento: i.tipo === 'paranormal' ? i.el : '' });
   if (quer.fundo) for (const c of M.cenas) if (falta(c.foto)) l.push({ parte: 'fundo', tipo: 'fundo', chave: 'fundo:' + c.id, nome: c.n, texto: lugar(M, c) });
   if (quer.mapa) for (const c of M.cenas) if (falta(c.fotoMapa)) l.push({ parte: 'mapa', tipo: 'mapa', chave: 'mapa:' + c.id, nome: c.n, texto: lugar(M, c), ...(mapaLivre ? {} : { planta: c.id }) });
   if (quer.momento) for (const c of M.cenas) if (falta(c.momento)) {
@@ -63,7 +65,7 @@ export const textoUso = (u) => (!u ? '' : !u.placa?.gb ? 'A IA está no processa
 export function faixaProducao(M, ctx, motor) {
   if (rodando?.M.id === M.id) return rodando.e;
   const falta = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, true])), false, ctx.imagem).length, comecou = M.pessoas.some((p) => p.foto) || M.trilha.some((t) => t.arquivo) || M.cenas.some((c) => c.foto || c.momento);
-  return h('section', { class: 'producao' }, h('div', {}, h('h2', {}, falta ? 'Criar tudo com IA' : 'Tudo desta missão já tem arte e música'), h('p', {}, falta ? 'Retratos, cenas, mapas, tokens, músicas e vozes, de uma vez, no estilo que você escolheu em Criar arte.' : 'Você ainda pode refazer as partes que quiser.')), h('button', { type: 'button', class: 'primary', onclick: () => abrirProducao(M, ctx, motor) }, !falta ? 'Refazer partes' : comecou ? `Criar o que falta (${falta})` : 'Escolher e criar'));
+  return h('section', { class: 'producao' }, h('div', {}, h('h2', {}, falta ? 'Criar tudo com IA' : 'Tudo desta missão já tem arte e música'), h('p', {}, falta ? 'Retratos, itens, cenas, mapas, tokens, músicas e vozes, de uma vez, no estilo que você escolheu em Criar arte.' : 'Você ainda pode refazer as partes que quiser.')), h('button', { type: 'button', class: 'primary', onclick: () => abrirProducao(M, ctx, motor) }, !falta ? 'Refazer partes' : comecou ? `Criar o que falta (${falta})` : 'Escolher e criar'));
 }
 // a voz baixa mais 18 GB na primeira vez: até lá, só entra se for marcada
 let vozVista = false;
@@ -74,13 +76,13 @@ export function abrirProducao(M, ctx, motor) {
   const dlg = document.getElementById('producao'), bt = h('button', { type: 'button', class: 'primary', onclick: () => { dlg.close(); produzir(M, ctx, motor); } }), lista = h('div', { class: 'partes' });
   const pintar = () => {
     const cheio = planejar(M, Object.fromEntries(PARTES.map(([p]) => [p, ['npc', 'criatura'].includes(p) ? quer[p] : true])), refazer, ctx.imagem), n = (p) => cheio.filter((x) => x.parte === p).length, total = planejar(M, quer, refazer, ctx.imagem).length;
-    lista.replaceChildren(...PARTES.map(([p, nome]) => h('label', { class: 'marcar' }, h('input', { type: 'checkbox', 'data-parte': p, checked: quer[p], onchange: (e) => { quer[p] = e.target.checked; pintar(); dlg.querySelector(`[data-parte=${p}]`).focus(); } }), h('span', {}, nome), h('small', {}, n(p) ? `${n(p)}` : p === 'criatura' && !M.ameacas.some((a) => a.ficha) ? 'nenhuma' : 'pronto'))));
-    bt.textContent = total ? `Criar ${total} ${total === 1 ? 'item' : 'itens'}` : 'Nada para criar'; bt.disabled = !total; modos.hidden = !quer.mapa || !n('mapa'); nota.textContent = MODOS.find(([m]) => m === modoMapa)[2];
+    lista.replaceChildren(...PARTES.map(([p, nome]) => h('label', { class: 'marcar' }, h('input', { type: 'checkbox', 'data-parte': p, checked: quer[p], onchange: (e) => { quer[p] = e.target.checked; pintar(); dlg.querySelector(`[data-parte=${p}]`).focus(); } }), h('span', {}, nome), h('small', {}, n(p) ? `${n(p)}` : p === 'criatura' && !M.ameacas.some((a) => a.ficha) ? 'nenhuma' : p === 'item' && !M.itens?.length ? 'nenhum' : 'pronto'))));
+    bt.textContent = total ? `Criar tudo isto (${total})` : 'Nada para criar'; bt.disabled = !total; modos.hidden = !quer.mapa || !n('mapa'); nota.textContent = MODOS.find(([m]) => m === modoMapa)[2];
   };
   const notaVoz = h('p', { class: 'dica', hidden: true }, 'A narração e as falas baixam mais 18 GB na primeira vez.');
   const nota = h('p', { class: 'dica' }), modos = h('div', { class: 'campo' }, h('fieldset', { class: 'escolha' }, h('legend', {}, 'Como fazer os mapas'), MODOS.map(([m, nome]) => h('label', {}, h('input', { type: 'radio', name: 'modoMapa', value: m, checked: m === modoMapa, onchange: () => { modoMapa = m; pintar(); } }), h('span', {}, nome)))), nota);
   const q = h('select', { id: 'pQual', onchange: (e) => (qualidade = e.target.value) }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada, demora umas 14 vezes mais')); q.value = qualidade;
-  dlg.replaceChildren(h('header', {}, h('h2', { id: 'pTit' }, 'Criar tudo com IA'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'corpo' }, h('p', {}, 'As ameaças do livro continuam com a arte do RPG. Cada item entra na missão assim que fica pronto, e você pode cancelar e continuar depois.'), lista, notaVoz, h('label', { class: 'marcar' }, h('input', { type: 'checkbox', checked: refazer, onchange: (e) => { refazer = e.target.checked; pintar(); } }), h('span', {}, 'Refazer também o que já está pronto')), modos, h('div', { class: 'campo' }, h('label', { for: 'pQual' }, 'Qualidade das artes'), q), motor.demo && h('p', { class: 'dica' }, 'Nesta prévia, você vê só o andamento: as artes e as músicas da missão não mudam.'), h('div', { class: 'linha' }, bt)));
+  dlg.replaceChildren(h('header', {}, h('h2', { id: 'pTit' }, 'Criar tudo com IA'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'corpo' }, h('p', {}, 'As ameaças do livro continuam com a arte do RPG. Cada parte entra na missão assim que fica pronta, e você pode cancelar e continuar depois.'), lista, notaVoz, h('label', { class: 'marcar' }, h('input', { type: 'checkbox', checked: refazer, onchange: (e) => { refazer = e.target.checked; pintar(); } }), h('span', {}, 'Refazer também o que já está pronto')), modos, h('div', { class: 'campo' }, h('label', { for: 'pQual' }, 'Qualidade das artes'), q), motor.demo && h('p', { class: 'dica' }, 'Nesta prévia, você vê só o andamento: as artes e as músicas da missão não mudam.'), h('div', { class: 'linha' }, bt)));
   pintar(); if (!dlg.open) dlg.showModal();
   if (!motor.demo) motor.estado().then((s) => { const x = quer.voz; conferirVoz(s); notaVoz.hidden = s.voz !== false; if (x !== quer.voz) pintar(); }, () => {});
 }
@@ -103,7 +105,7 @@ export async function produzir(M, ctx, motor) {
       const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo' }[t] || t) && treinoServe(x, M.sis))?.id || '';
       await carregarFolha(ctx, M.elemento);
       const plantas = new Map(); for (const x of artes) if (x.planta) plantas.set(x.planta, await ctx.plantaDe(M, M.cenas.find((c) => c.id === x.planta)));
-      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => { const tr = treino(x.tipo), e = estiloDe(x.tipo, M.sis, tr, M.elemento); return { sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: M.elemento, treino: tr, estilo: e.texto, exemplos: e.fotos.length, referencias: [...(x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b))), ...e.fotos] }; }) },
+      if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => { const tr = treino(x.tipo), e = estiloDe(x.tipo, M.sis, tr, M.elemento); return { sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: x.elemento ?? M.elemento, treino: tr, estilo: e.texto, exemplos: e.fotos.length, referencias: [...(x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => (r.de ? r : ctx.imagem(r.foto).b))), ...e.fotos] }; }) },
         (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { if (apagada) return; const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); motor.estado().then((s) => { uso = textoUso(s.uso); }, () => {}); await ctx.entrou(M, chave, x.nome, blob, !!x.planta); });
       const cortes = lista.filter((x) => x.parte === 'token');
       if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...M.pessoas, ...M.ameacas].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && !i.alfa); mostra(diz(cortes[0])); if (l.length) await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou); if (!parar) feitos += cortes.length; }

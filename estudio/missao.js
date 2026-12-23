@@ -4,6 +4,7 @@ import { buscar } from './banco.js';
 import { sorte, hash, norm } from './sorte.js';
 import { docTexto } from './documentos.js';
 import { noAcervo, inventar } from './ameacas.js';
+import { itensDaMissao, rotuloItem } from './itens.js';
 import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS } from './lexico.js';
 import { JEITO_MISSAO, JEITO_ANTIGO } from './jeito.js';
 import { ELEMENTOS, PARTES, PUROS, nomeEl, elementoDaIdeia, CLIMA, CLIMA_D2T, ELEM_RX } from './elementos.js';
@@ -309,6 +310,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   if (camp) m.campanha = { nome: camp.nome, herois: camp.herois };
   // quem cita uma ameaça pelo nome, ou deixou uma solta na missão anterior, quer ela mesma
   if (op.criatura === 'nova' && !li.citada && !volta) inventar(D, m, NIVEIS.indexOf(nivel), r);
+  m.itens = itensDaMissao(D, m, op.itens, antes?.itens);
   return m;
 }
 
@@ -320,7 +322,7 @@ export function missaoTexto(m) {
     ...m.cenas.flatMap((c, i) => ['', `### ${i + 1}. ${c.n} (${c.atoNome.toLowerCase()}, ${c.hora})`, '', `> ${c.leitura}`, '', c.mestre, ...(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${b.x}`), '', `Testes: ${c.testes.map((t) => `${t.n} DT ${t.dt}`).join(', ')}`, `Presentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}`]),
     '', '## Personagens', ...m.pessoas.flatMap((p) => ['', `### ${p.n}`, `${p.rotulo}, ${p.oficio} (${p.origem}). Aparência: ${p.aparencia}. ${maius(p.jeito)}.`, `Segredo: ${p.segredo}`, ...(p.nota ? [`Das suas ideias: ${p.nota}`] : [])]),
     '', '## Ameaças', ...m.ameacas.flatMap((a) => ['', `### ${a.n}`, `${a.papel}. ${a.nd ? `VD ${a.nd}, ` : ''}PV ${a.pv}, Defesa ${a.def}. Ataques: ${a.atk.join('; ') || 'nenhum'}. Habilidades: ${a.hab.join(', ') || 'nenhuma'}.`, ...(a.ficha?.sis === 'op' ? a.ficha.hab.map((q) => `- **${q.n}**${q.t ? ` (${q.t})` : ''}: ${q.x}`) : [])]),
-    ...(m.itens?.length ? ['', '## Itens', ...m.itens.map((i) => `- **${i.n}**: ${i.x}`)] : []),
+    ...(m.itens?.length ? ['', '## Itens', ...m.itens.map((i) => `- **${i.n}**${rotuloItem(i, m) ? ` (${rotuloItem(i, m)})` : ''}: ${i.x}`)] : []),
     '', '## Pistas', ...m.pistas.map((p) => `- **${p.n}** (${m.cenas.find((c) => c.id === p.cena)?.n}): ${p.x}${p.mais ? ` ${p.mais.n} DT ${p.mais.dt}: ${p.mais.x}` : ''}${p.doc ? `\n\n${docTexto(p.doc).split('\n').map((l) => '  > ' + l).join('\n')}\n` : ''}`), '',
   ].join('\n');
 }

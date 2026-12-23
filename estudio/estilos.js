@@ -6,6 +6,8 @@ import { amostrasDe } from './bestiario.js';
 
 const CH = 'rpgzitos-studio-estilos';
 export const TRACO = 'Ilustração em quadrinhos de terror, desenhada à mão com nanquim: contorno preto grosso, muitos riscos e hachuras, sombras pretas chapadas, cores escuras e sujas pintadas em camadas, textura de pele e osso desenhada a pincel.';
+// fora das criaturas, o mesmo traço sem falar de pele e osso, que a IA desenharia nas paredes e nos rostos
+export const TRACO_GERAL = TRACO.replace('textura de pele e osso desenhada a pincel', 'texturas desenhadas a pincel');
 export const PRONTOS = [
   ['traco', 'Traço de quadrinhos, como no livro', TRACO],
   ['pintura', 'Pintura realista', 'Pintura digital realista e detalhada, luz dramática.'],
@@ -13,7 +15,7 @@ export const PRONTOS = [
   ['aquarela', 'Aquarela escura', 'Aquarela escura sobre papel, manchas de tinta, pinceladas soltas, bordas que escorrem e poucas cores.'],
   ['filme', 'Foto de filme de terror', 'Fotografia de filme de terror, câmera analógica, granulação, luz real e textura real.'],
 ];
-// o traço do livro vai com uma folha de detalhes das ameaças dele. Recortes de várias criaturas ensinam o traço; uma criatura
+// nas criaturas, o traço do livro vai com uma folha de detalhes das ameaças dele. Recortes de várias criaturas ensinam o traço; uma criatura
 // inteira faria a IA copiar o corpo e a pose dela
 const folhas = new Map();
 export async function carregarFolha({ D, figura }, el) {
@@ -35,8 +37,8 @@ export async function juntarEstilos(l) { const n = l.filter((x) => !meus.some((m
 
 // um local tem um estilo só, visto de cima, de frente ou com gente dentro
 const chave = (tipo) => (['momento', 'mapa'].includes(tipo) ? 'fundo' : tipo);
-// as criaturas de Ordem já saem com o traço do livro; o resto, com a pintura que o motor usa quando nada é pedido
-export const padrao = (tipo, sis = sistema()) => (tipo === 'criatura' && sis !== 'd2t' ? 'traco' : '');
+// em Ordem, tudo sai com o traço do livro; no d2Trinities, com a pintura que o motor usa quando nada é pedido
+export const padrao = (tipo, sis = sistema()) => (sis !== 'd2t' ? 'traco' : '');
 const existe = (id) => PRONTOS.some((p) => p[0] === id) || meus.some((m) => m.id === id);
 export const escolhido = (tipo, sis = sistema()) => { const v = escolhas[sis]?.[chave(tipo)]; return v && existe(v) ? v : ''; };
 export function escolher(tipo, id, sis = sistema()) {
@@ -46,7 +48,7 @@ export function escolher(tipo, id, sis = sistema()) {
 // o que vai no pedido: { texto, fotos }. Com um treino e sem escolha da pessoa, quem manda no estilo é o treino.
 export function estiloDe(tipo, sis = sistema(), treino = '', el = '') {
   const id = escolhido(tipo, sis) || (treino ? '' : padrao(tipo, sis)), m = meus.find((x) => x.id === id), p = PRONTOS.find((x) => x[0] === id);
-  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: p[2], folha: id === 'traco', fotos: id === 'traco' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
+  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: id === 'traco' && tipo !== 'criatura' ? TRACO_GERAL : p[2], folha: id === 'traco', fotos: id === 'traco' && tipo === 'criatura' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
 }
 
 // o campo de escolha de Criar arte; tipo() diz o que está sendo criado

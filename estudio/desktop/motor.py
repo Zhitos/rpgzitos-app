@@ -24,12 +24,12 @@ RECORTE = "onnx-community/BiRefNet_lite-ONNX"  # separa a figura do fundo; licen
 PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/*", "model_index.json"]
 TAMANHO = {"npc": (832, 1216), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
-    "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, sem texto.",
+    "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
     "criatura": "Uma única criatura de RPG de terror, com o corpo exatamente como descrito, inteira no quadro, com espaço em volta, fundo liso cinza-escuro, sem moldura, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
-    "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
-    "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
-    "mapa": "Mapa de batalha para mesa de RPG, projeção ortográfica exatamente de cima, a 90 graus, como uma planta baixa pintada, sem perspectiva. As paredes aparecem só como faixas grossas e escuras vistas pelo topo, nunca de frente; móveis e objetos também são vistos pelo topo, planos no chão. Chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
+    "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
+    "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
+    "mapa": "Mapa de batalha para mesa de RPG, projeção ortográfica exatamente de cima, a 90 graus, como uma planta baixa pintada, sem perspectiva. As paredes aparecem só como faixas grossas e escuras vistas pelo topo, nunca de frente; móveis e objetos também são vistos pelo topo, planos no chão. O desenho do lugar ocupa a imagem inteira, de borda a borda, sem margem branca. Chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
 }
 CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",
@@ -39,7 +39,7 @@ CLIMA = {
     "assombracao": "Luz azul ciano sobre preto, fumaça azul fantasmagórica, cinza no ar.", "contemplacao": "Tons marrons e pretos, luz fraca e quente, tinta marrom escorrendo.",
     "realidade": "Luz natural ou de lâmpada comum, cores sóbrias, clima de filme policial, algo fora do lugar.",
 }
-# do que o elemento é feito: entra nos lugares e nas criaturas, não nos retratos nem nos itens
+# do que o elemento é feito: entra nos lugares, nas criaturas e nos itens paranormais, não nos retratos
 LUGAR = {
     "sangue": "Metal enferrujado e poças de um líquido vermelho e grosso.", "morte": "Lodo preto nas frestas, madeira apodrecida e marcas em espiral.",
     "conhecimento": "Inscrições de símbolos desconhecidos nas paredes, papéis e ouro velho.", "energia": "Uma chama líquida roxa e azul e faíscas no ar.",
@@ -49,6 +49,14 @@ LUGAR = {
     "realidade": "Lugar comum e vivido, com objetos do dia a dia e sinais discretos de abandono.",
 }
 LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
+# item paranormal: o que o elemento deixa em um objeto. O item normal vem sem elemento
+OBJETO = {
+    "sangue": "Ferrugem, manchas de um líquido vermelho e grosso e veias finas na superfície.", "morte": "Rachado e envelhecido, com cinzas, lodo preto escorrendo e marcas em espiral.",
+    "conhecimento": "Símbolos desconhecidos gravados, detalhes de ouro velho e um leve brilho dourado.", "energia": "Partes derretidas, chama líquida roxa e azul e faíscas em volta.",
+    "medo": "Pálido, com névoa branca em volta e um pedaço transparente que entorta o que está atrás.", "transmissao": "Veias verdes brilhantes e gotas de ácido verde.",
+    "intencao": "Rabiscos vermelhos no ar em volta, pequenos símbolos vermelhos e pontas de metal dourado.", "assombracao": "Fumaça azul em volta, cinza fina e um brilho azul ciano.",
+    "contemplacao": "Tinta marrom quase preta escorrendo e corroendo as bordas.", "realidade": "Um objeto comum com um único detalhe errado.",
+}
 # só matéria e cor: a forma vem da descrição (com "quase humana" aqui, toda criatura virava gente)
 CORPO = {
     "sangue": "Carne exposta em vermelho escuro, tendões à mostra, pele rasgada e garras.", "morte": "Seco e escuro, ossos à mostra, cinzas e lodo preto escorrendo.",
@@ -304,6 +312,8 @@ class Motor:
         el, marca = q.get("elemento"), ""
         if q["tipo"] in ("fundo", "momento", "mapa"):
             marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
+        elif tipo == "item":
+            marca = OBJETO.get(el, "")
         elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo
             marca = CORPO.get(el, "")
         texto = q["texto"].strip().rstrip(".") + "."
