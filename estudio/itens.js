@@ -86,12 +86,23 @@ export function comuns(D, sis) {
 }
 export const pedidoItem = (i) => String(i.vis || `${i.n}. ${i.x}`).trim().replace(/[.\s]+$/, '');
 const novo = (o) => ({ id: 'i' + hash(`${o.n}${o.x}${o.el}`).toString(36), ...o });
+// nomes que o modelo de imagem confunde (a machadinha saía como faca, a besta como bicho): vai junto o que o objeto é
+const VISTO = [
+  [/^Besta|^Balestra/, 'arma que atira flechas, com arco preso numa coronha de madeira'], [/^Machadinha/, 'machado pequeno de cabo curto de madeira, com lâmina larga de um lado só'],
+  [/^Acha/, 'machado grande de cabo longo, com lâmina larga'], [/^Maça/, 'arma medieval de cabo de metal com uma cabeça pesada de ferro na ponta'], [/^Mangual|^Flagelo/, 'bola de ferro com pontas presa por corrente a um cabo de madeira'],
+  [/^Gadanho|^Foice/, 'foice de cabo longo e lâmina curva'], [/^Montante|^Claymore/, 'espada muito longa, de duas mãos'], [/^Marreta/, 'martelo grande de cabo longo, com cabeça de ferro'], [/^Machete|^Cutelo/, 'lâmina larga de cortar mato'],
+  [/^Florete|^Rapiera/, 'espada fina e comprida, com proteção de metal na mão'], [/^Soqueira/, 'peça de metal com quatro furos para os dedos'], [/^Arpéu|^Garat[eé]ia/, 'gancho de metal com três pontas preso a uma corda'],
+  [/^Bandoleira/, 'cinto de couro atravessado no peito, com munição e bolsos'], [/^Pé de cabra/, 'barra de ferro curva para arrombar'], [/^Bloqueador de sinal/, 'caixa eletrônica preta com várias antenas curtas'], [/^Mina antipessoal/, 'disco de metal verde-oliva com um botão no meio'],
+  [/^Lança-chamas/, 'tanque de metal com mangueira e um cano que solta fogo'], [/^Taser/, 'pistola elétrica amarela e preta'], [/^Traje hazmat/, 'roupa amarela de proteção química, com capuz e visor'], [/^Cicatrizante/, 'frasco de spray de primeiros socorros'],
+  [/^Kit de perícia/, 'maleta aberta com ferramentas'], [/^Utensílio/, 'canivete com várias ferramentas'], [/^Vestimenta/, 'casaco pendurado num cabide'], [/^Pistola sinalizadora/, 'pistola laranja de cano largo'],
+];
+const aparencia = (c) => `${c.n}, ${VISTO.find(([q]) => q.test(c.n))?.[1] || (c.arma ? 'arma comum' : 'objeto comum')}`;
 // um item sorteado. fora: nomes que já saíram
 export function sortearItem(D, { tipo, el, sis }, r, fora = new Set()) {
   if (tipo === 'normal') {
     const l = comuns(D, sis).filter((i) => !fora.has(norm(i.n))), c = r.um(l.length ? l : comuns(D, sis)) || { n: 'Lanterna', x: 'Ilumina o caminho.' };
     const uso = r.um(['gasto pelo uso', 'com marcas de queda', 'velho e bem cuidado', 'sujo de terra', 'remendado com fita ou couro']);
-    return novo({ n: c.n, x: c.x, vis: `${/^Besta/.test(c.n) ? `${c.n}, arma que atira flechas, com arco preso numa coronha de madeira` : `${c.n}, ${c.arma ? 'arma' : 'objeto'} comum`}, ${uso}`, tipo, el: '', cat: c.cat || '0', e: c.e ?? 1 });
+    return novo({ n: c.n, x: c.x, vis: `${aparencia(c)}, ${uso}`, tipo, el: '', cat: c.cat || '0', e: c.e ?? 1 });
   }
   const todos = doElemento(el, sis), l = todos.filter((o) => !fora.has(norm(o[0]))), proprios = l.filter((o) => (OBJETOS[el] || []).includes(o)), [n, vis, x] = r.um(proprios.length ? proprios : l.length ? l : todos);
   return novo({ n, x: `${medir(vis, sis)}. ${medir(x, sis)}`, vis: medir(vis, sis), tipo: 'paranormal', el, cat: 'II', e: 1 });

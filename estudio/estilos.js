@@ -8,6 +8,8 @@ const CH = 'rpgzitos-studio-estilos';
 export const TRACO = 'Ilustração em quadrinhos de terror, desenhada à mão com nanquim: contorno preto grosso, muitos riscos e hachuras, sombras pretas chapadas, cores escuras e sujas pintadas em camadas, textura de pele e osso desenhada a pincel.';
 // fora das criaturas, o mesmo traço sem falar de pele e osso, que a IA desenharia nas paredes e nos rostos
 export const TRACO_GERAL = TRACO.replace('textura de pele e osso desenhada a pincel', 'texturas desenhadas a pincel');
+// o traço de quadrinhos puxa para cenas em perspectiva; no mapa ele vai nas linhas e nas tintas
+export const TRACO_MAPA = 'Mapa ilustrado com contornos pretos de nanquim, hachuras e manchas de tinta, cores escuras e sujas.';
 export const PRONTOS = [
   ['traco', 'Traço de quadrinhos, como no livro', TRACO],
   ['pintura', 'Pintura realista', 'Pintura digital realista e detalhada, luz dramática.'],
@@ -48,7 +50,7 @@ export function escolher(tipo, id, sis = sistema()) {
 // o que vai no pedido: { texto, fotos }. Com um treino e sem escolha da pessoa, quem manda no estilo é o treino.
 export function estiloDe(tipo, sis = sistema(), treino = '', el = '') {
   const id = escolhido(tipo, sis) || (treino ? '' : padrao(tipo, sis)), m = meus.find((x) => x.id === id), p = PRONTOS.find((x) => x[0] === id);
-  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: id === 'traco' && tipo !== 'criatura' ? TRACO_GERAL : p[2], folha: id === 'traco', fotos: id === 'traco' && tipo === 'criatura' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
+  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: id !== 'traco' || tipo === 'criatura' ? p[2] : tipo === 'mapa' ? TRACO_MAPA : TRACO_GERAL, folha: id === 'traco', fotos: id === 'traco' && tipo === 'criatura' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
 }
 
 // o campo de escolha de Criar arte; tipo() diz o que está sendo criado

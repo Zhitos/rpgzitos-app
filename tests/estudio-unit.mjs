@@ -290,8 +290,8 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   const l = planejar(m, { item: true }, false, (id) => id === 'f1'); ok(l.length === 3 && l.every((x) => x.tipo === 'item' && x.texto.length > 8) && l.filter((x) => x.elemento === 'medo').length === 1, 'itens: Criar tudo desenha os que não têm arte; o normal vai sem elemento');
 }
 { // o estilo de arte: padrão de cada tipo, escolha da pessoa e quem manda quando há treino
-  const { estiloDe, escolher, padrao, TRACO, TRACO_GERAL, PRONTOS } = await import('../estudio/estilos.js');
-  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && ['npc', 'fundo', 'mapa', 'momento', 'item'].every((t) => estiloDe(t, 'op').texto === TRACO_GERAL && !estiloDe(t, 'op').fotos.length) && TRACO_GERAL !== TRACO && !padrao('criatura', 'd2t') && !padrao('npc', 'd2t'), 'estilo: tudo em Ordem sai com o traço do livro, e o treino manda quando ninguém escolheu');
+  const { estiloDe, escolher, padrao, TRACO, TRACO_GERAL, TRACO_MAPA, PRONTOS } = await import('../estudio/estilos.js');
+  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && ['npc', 'fundo', 'mapa', 'momento', 'item'].every((t) => estiloDe(t, 'op').texto === (t === 'mapa' ? TRACO_MAPA : TRACO_GERAL) && !estiloDe(t, 'op').fotos.length) && TRACO_GERAL !== TRACO && !padrao('criatura', 'd2t') && !padrao('npc', 'd2t'), 'estilo: tudo em Ordem sai com o traço do livro, e o treino manda quando ninguém escolheu');
   escolher('fundo', 'gravura', 'op'); ok(['fundo', 'mapa', 'momento'].every((t) => /Gravura/.test(estiloDe(t, 'op', 't1').texto)) && !estiloDe('fundo', 'd2t').texto, 'estilo: o do local vale para mapa e cena, só no sistema em que foi escolhido'); escolher('fundo', '', 'op');
   ok(PRONTOS.every((p) => p[2].length <= 400), 'estilo: os prontos cabem no pedido');
 }

@@ -29,7 +29,8 @@ QUADRO = {
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
     "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
-    "mapa": "Mapa de batalha para mesa de RPG, projeção ortográfica exatamente de cima, a 90 graus, como uma planta baixa pintada, sem perspectiva. As paredes aparecem só como faixas grossas e escuras vistas pelo topo, nunca de frente; móveis e objetos também são vistos pelo topo, planos no chão. O desenho do lugar ocupa a imagem inteira, de borda a borda, sem margem branca. Chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
+    # nomear o que não pode sair (margem branca, perspectiva) atrai justamente isso
+    "mapa": "Mapa de RPG de mesa visto de cima, como uma planta baixa pintada: só o piso e o topo das coisas. Móveis, objetos e entulho aparecem como formas planas vistas pelo topo. Paredes em faixas pretas grossas e retas. O piso preenche a imagem de borda a borda. Sem pessoas, sem grade, sem texto.",
 }
 CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",
@@ -299,7 +300,7 @@ class Motor:
         qual = "da primeira imagem" if exemplos else "da imagem de referência"
         rosto = ""
         if repete and tipo == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
-            rosto = f"Repinte a planta {qual}{'' if q.get('estilo') else ' com acabamento realista'}. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
+            rosto = f"Repinte a planta {qual}{'' if q.get('estilo') else ' com acabamento realista'}. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas{' e caminhos. Troque os móveis e o piso pelos da descrição, sempre vistos pelo topo' if q.get('guia') else ', caminhos e móveis'}."
         elif repete and tipo in MESMO:
             rosto = MESMO[tipo].format(qual)
         elif repete:

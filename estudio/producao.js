@@ -47,7 +47,7 @@ const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let rodando = null; // { M, e, cancelar }: a faixa de andamento sobrevive a qualquer redesenho da tela
 let quer = Object.fromEntries(PARTES.map(([p]) => [p, true])), refazer = false, qualidade = 'rapida', modoMapa = 'paredes';
 // livre: a IA desenha o mapa como quiser, e o Mestre marca as paredes. paredes: ela pinta por cima da planta, e as paredes já vão certas
-const MODOS = [['paredes', 'Paredes prontas', 'A IA pinta por cima da planta. Na mesa, paredes, portas e luz já funcionam.'], ['livre', 'Desenho livre', 'A IA desenha o lugar do jeito dela. Depois, marque as paredes em Paredes e luz.']];
+const MODOS = [['paredes', 'Paredes prontas', 'A IA pinta por cima da planta. Na mesa, paredes, portas e luz já funcionam.'], ['livre', 'Desenho livre', 'A IA desenha o lugar do jeito dela, e a vista pode sair um pouco inclinada. Depois, marque as paredes em Paredes e luz.']];
 
 // o mesmo andamento em miniatura, para cancelar de qualquer tela
 let mini = null;

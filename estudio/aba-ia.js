@@ -17,6 +17,8 @@ import { sorte } from './sorte.js';
 import { campoEstilo, estiloDe, carregarFolha } from './estilos.js';
 import { sistema, aoTrocarSistema, nomeSistema, treinoServe } from './sistema.js';
 
+const tipoDoLugar = (t) => [['mar', /mar|navio|porto|praia/], ['floresta', /floresta|mata|bosque|trilha/], ['cemiterio', /cemit|t[úu]mulo/], ['nave', /igreja|capela|templo/], ['caverna', /caverna|por[ãa]o|t[úu]nel|mina/], ['corredor', /corredor|escola|hotel/], ['sala', /sala|quarto|biblioteca|casa/]].find(([, rx]) => rx.test(t))?.[0];
+const tipoDaPlanta = (t) => ({ fachada: 'rua', corredor: 'interno', sala: 'interno', nave: 'interno' }[t] || t || 'interno');
 // um local tem duas vistas, que são tipos separados na IA, nos treinos e na Biblioteca: 'mapa' (de cima) e 'fundo' (de frente)
 const CRIAR = [['npc', 'Personagem'], ['criatura', 'Criatura'], ['item', 'Item'], ['local', 'Local']], VISTAS = [['duas', 'As duas'], ['mapa', 'De cima'], ['fundo', 'De frente']];
 const PLURAL = { npc: 'Personagens', criatura: 'Criaturas', item: 'Itens', mapa: 'Mapas de cima', fundo: 'Cenas de frente' }, LARGOS = ['mapa', 'fundo'];
@@ -30,14 +32,14 @@ const demo = {
   treinos: async () => [{ id: 'exemplo', nome: 'Exemplo: retratos sombrios', tipo: 'npc', imagens: 32, quando: 'exemplo da prévia' }],
   async gerar(op, ctx, passo) {
     const out = [], tipos = ['fachada', 'corredor', 'sala', 'floresta', 'cemiterio', 'caverna', 'nave', 'mar'];
-    const t = op.texto.toLowerCase(), tipo = [['mar', /mar|navio|porto|praia/], ['floresta', /floresta|mata|bosque|trilha/], ['cemiterio', /cemit|t[úu]mulo/], ['nave', /igreja|capela|templo/], ['caverna', /caverna|por[ãa]o|t[úu]nel|mina/], ['corredor', /corredor|escola|hotel/], ['sala', /sala|quarto|biblioteca|casa/]].find(([, rx]) => rx.test(t))?.[0];
+    const t = op.texto.toLowerCase(), tipo = tipoDoLugar(t);
     for (let i = 0; i < op.quantas; i++) {
       passo(`Desenhando ${i + 1} de ${op.quantas}`, (i + 0.5) / op.quantas); await espera(350);
       const s = ctx.novaSemente(), b = { elemento: op.elemento, sis: op.sis };
       let c;
       if (op.tipo === 'npc') c = await pintarRetrato({ arte: s, g: /\b(ela|mulher|freira|menina|velha|bruxa|irm[ãa]|enfermeira|m[ãa]e)\b/.test(t) ? 'f' : 'm', oficio: op.texto }, b, ctx.figura);
       else if (op.tipo === 'criatura') c = await pintarAmeaca({ n: op.texto + s }, b, ctx.figura);
-      else if (op.tipo === 'mapa') c = pintarMapa({ ...b, tipo: { fachada: 'rua', corredor: 'interno', sala: 'interno', nave: 'interno' }[tipo] || tipo || 'interno', s, lugar: '' });
+      else if (op.tipo === 'mapa') c = pintarMapa({ ...b, tipo: tipoDaPlanta(tipo), s, lugar: '' });
       else if (op.tipo === 'fundo') c = await pintarCena({ ...b, tipo: tipo || tipos[s % tipos.length], s, hora: 'noite', lugar: 'mansao', local: op.texto, vultos: 0 }, ctx.figura);
       else { const r = ctx.D.op.rituais.filter((x) => x.img?.[0] && (PARTES[op.elemento] || [op.elemento]).some((e) => x.el?.includes(e))), q = r[s % (r.length || 1)]; c = await pintarFoto({ im: await ctx.figura(q ? 'rpg-op/rituais/' + q.img[0] : 'rpg-op/tex/paper.jpg'), alfa: true }, b, ctx.figura, true); }
       out.push(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)));
@@ -124,7 +126,9 @@ export function abaCriar(raiz, ctx) {
       for (const [i, t] of a.entries()) {
         if (parar) break;
         const passo = (x, v) => A.passo(a.length < 2 ? x : `${t === 'mapa' ? 'De cima' : 'De frente'}: ${x[0].toLowerCase()}${x.slice(1)}`, (i + v) / a.length);
-        for (const b of await motor.gerar({ ...op, tipo: t, treino: tr[i], ...comEstilo(t, tr[i], rosto?.c === t ? [rosto.b] : []) }, ctx, passo, () => parar)) obras.unshift({ tipo: t, texto: texto.value.trim(), blob: b, url: URL.createObjectURL(b) });
+        // só com o texto a IA inclina a vista: o mapa novo é pintado por cima de uma planta sorteada para aquele tipo de lugar
+        const guia = t === 'mapa' && rosto?.c !== t && !motor.demo, base = rosto?.c === t ? [rosto.b] : guia ? [await new Promise((ok) => pintarMapa({ elemento: el, sis: sistema(), tipo: tipoDaPlanta(tipoDoLugar(op.texto.toLowerCase())), s: ctx.novaSemente(), lugar: '' }).toBlob(ok, 'image/png'))] : [];
+        for (const b of await motor.gerar({ ...op, tipo: t, guia, treino: tr[i], ...comEstilo(t, tr[i], base) }, ctx, passo, () => parar)) obras.unshift({ tipo: t, texto: texto.value.trim(), blob: b, url: URL.createObjectURL(b) });
         pintar(); usoP.ver().catch(() => {});
       }
     } catch (e) { avisar(e?.message || 'Não deu para criar a arte. Tente de novo.'); }
