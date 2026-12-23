@@ -742,6 +742,7 @@ function mount(root, api) {
   };
   function renderTab() {
     S.dirty = false;
+    if (S.lobby || !S.cp || S.tab !== 'invest') T.invFull?.(false); // a tela cheia é só do quadro de investigação
     if (S.lobby || !S.cp) delete root.dataset.sys; // a lista de mesas usa o fundo do próprio app, nunca o de um sistema
     syncTema();
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
@@ -2146,7 +2147,10 @@ function mount(root, api) {
         S.invFocus = v && ok(v.cx, -500, 4000) && ok(v.cy, -500, 9000) && ok(v.w, 60, 30000) && ok(v.h, 60, 30000) ? { bd: S.invBd || 'main', cx: v.cx, cy: v.cy, w: v.w, h: v.h } : null;
         T.go('invest'); }
     },
+    // botão voltar do Android: true se havia algo para fechar
+    back: () => !!T.invFull?.(false),
     destroy() {
+      T.invFull?.(false);
       clearTimeout(memTimer);
       clearInterval(presTimer);
       // o Mestre saiu da mesa: a campanha em que estava volta a ficar fechada

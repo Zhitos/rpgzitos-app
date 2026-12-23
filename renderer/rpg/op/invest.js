@@ -768,6 +768,38 @@ export function installInvest(T, hooks, V, U) {
     return { apply, fit, zoomAt };
   }
 
+  // ---------------------------------------------------------- mais espaço para o quadro
+  // Minimizar: o painel de cima vira uma faixa fina (a escolha fica guardada neste aparelho).
+  // Tela cheia: o quadro cobre o app inteiro (body.inv-cheia no CSS) e, no PC, a janela também vai para tela cheia.
+  const MIN_KEY = 'rpgz.invmin';
+  const isMin = () => { try { return localStorage.getItem(MIN_KEY) === '1'; } catch { return !!S.invMin; } };
+  const setMin = (on) => {
+    S.invMin = on;
+    try { localStorage.setItem(MIN_KEY, on ? '1' : '0'); } catch { /* sem armazenamento */ }
+    T.renderTab();
+  };
+  const isFull = () => document.body.classList.contains('inv-cheia');
+  const onFsChange = () => { if (!document.fullscreenElement) T.invFull(false); };
+  // sem a tela cheia do sistema (celular, ou se ela for recusada) o Esc não sai sozinho; com uma janela aberta ele não faz nada aqui
+  const onFsKey = (ev) => { if (ev.key === 'Escape' && !document.fullscreenElement && !document.querySelector('dialog[open]') && !T.root.querySelector('.rt-ov')) T.invFull(false); };
+  // devolve true se mudou (table.js chama com false ao sair da aba ou da mesa)
+  T.invFull = (on) => {
+    if (on === isFull()) return false;
+    document.body.classList.toggle('inv-cheia', on);
+    if (on) {
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('keydown', onFsKey);
+      // no Android o WebView desfaz a tela cheia na hora: lá basta cobrir o app
+      if (!document.documentElement.classList.contains('mobile')) document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('keydown', onFsKey);
+      if (document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {});
+    }
+    if (S.tab === 'invest') T.renderTab();
+    return true;
+  };
+
   // ---------------------------------------------------------- a tela
   hooks.renderInvest = (body) => {
     autoReveal();
@@ -835,30 +867,37 @@ export function installInvest(T, hooks, V, U) {
         S.invBd = 'main';
         saveBoards((sceneOf().boards || []).filter((b) => b.id !== bd));
       }, 'Apagar este quadro (precisa estar vazio)'));
-    const head = h('div', 'op-inv-h',
+    const full = isFull(), slim = full || isMin();
+    // na faixa fina, os botões menos usados ficam só com o ícone (o nome aparece ao passar o mouse)
+    const tool = (icn, label, fn, tip, short = null) => btn('rt-btn ghost', icn, slim ? short : label, fn, slim ? `${label}: ${tip}` : tip);
+    const winBtns = h('div', 'op-inv-win',
+      !full && btn('rt-btn ghost', 'chevron-down', slim ? 'Mostrar painel' : 'Minimizar', () => setMin(!slim), slim ? 'Mostra de novo o nome, a abertura e todos os botões' : 'Encolhe este painel para sobrar mais espaço para o quadro'),
+      btn('rt-btn ghost', full ? 'minimize-2' : 'maximize-2', full ? 'Sair da tela cheia' : 'Tela cheia', () => T.invFull(!full), full ? 'Volta para a mesa (Esc)' : 'O quadro ocupa a tela inteira'));
+    const head = h('div', 'op-inv-h' + (slim ? ' slim' : ''),
       h('div', 'op-inv-t',
-        gm()
+        slim ? h('b', 'op-inv-title ro', sc.title || 'Investigação') : gm()
           ? [h('input', { class: 'op-inv-title', value: sc.title || '', maxLength: 60, placeholder: 'Nome da cena de investigação', onchange: (ev) => T.putState({ inv: { ...sceneOf(), title: ev.target.value.slice(0, 60) } }) }),
             h('textarea', { class: 'op-inv-intro', rows: 2, maxLength: 400, placeholder: 'Abertura para os jogadores: onde estão, o que veem, o que procuram…', onchange: (ev) => T.putState({ inv: { ...sceneOf(), intro: ev.target.value.slice(0, 400) } }) }, sc.intro || '')]
           : [h('b', 'op-inv-title ro', sc.title || 'Investigação'), sc.intro ? h('p', 'op-inv-intro ro', T.rico(sc.intro)) : null]),
       h('div', 'op-inv-btns',
         gm() && btn('rt-btn primary', 'plus', 'Nova pista', () => edit(null)),
-        gm() && btn('rt-btn ghost', 'sticky-note', 'Nova nota', () => noteEdit(null), 'Post-it solto no quadro (texto curto e cor), para os jogadores ou só para você'),
-        gm() && (() => { const n = undoCount(bd); const b = btn('rt-btn ghost', 'corner-up-left', n ? `Desfazer (${n})` : 'Desfazer', () => undo(bd), 'Desfaz o último movimento de cartões neste quadro (Ctrl+Z)'); b.disabled = !n; return b; })(),
-        !gm() && allList.some(isNew) && btn('rt-btn ghost', 'check', 'Marcar tudo como visto', () => { allList.forEach(markSeen); T.renderTab(); }, 'Tira o selo "Novo" de todos os cartões'),
-        gm() && btn('rt-btn ghost', 'refresh', 'Arrumar quadro', async () => {
+        gm() && tool('sticky-note', 'Nova nota', () => noteEdit(null), 'Post-it solto no quadro (texto curto e cor), para os jogadores ou só para você'),
+        gm() && (() => { const n = undoCount(bd); const b = tool('corner-up-left', n ? `Desfazer (${n})` : 'Desfazer', () => undo(bd), 'Desfaz o último movimento de cartões neste quadro (Ctrl+Z)', n ? String(n) : null); b.disabled = !n; return b; })(),
+        !gm() && allList.some(isNew) && tool('check', 'Marcar tudo como visto', () => { allList.forEach(markSeen); T.renderTab(); }, 'Tira o selo "Novo" de todos os cartões'),
+        gm() && tool('refresh', 'Arrumar quadro', async () => {
           if (!list.length || !(await window.askConfirm('Arrumar todos os cartões deste quadro em colunas? Os lugares que você escolheu serão refeitos.', { ok: 'Arrumar' }))) return;
           pushUndo(bd, list.map((e) => { const c = clean(e.cl); return [e.id, c.x, c.y]; }));
           list.forEach((e) => put(e, {}, { x: -1, y: -1 }));
           view.auto = true;
           T.renderTab();
         }, 'Põe os cartões deste quadro em ordem, em colunas'),
-        gm() && btn('rt-btn ghost', 'screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); const r = board.getBoundingClientRect(); api.send({ t: 'goto', tab: 'invest', bd, v: r.width ? { cx: Math.round((r.width / 2 - view.x) / view.z), cy: Math.round((r.height / 2 - view.y) / view.z), w: Math.round(r.width / view.z), h: Math.round(r.height / view.z) } : undefined }); api.toast('Todos foram levados a este quadro, na mesma região e zoom'); }, 'Abre este quadro na tela dos jogadores, mostrando a mesma região que você está vendo'),
+        gm() && tool('screen-share', 'Chamar todos ao quadro', () => { if (bdHidden(bd)) return api.toast('Este quadro está escondido dos jogadores. Mostre o quadro antes'); const r = board.getBoundingClientRect(); api.send({ t: 'goto', tab: 'invest', bd, v: r.width ? { cx: Math.round((r.width / 2 - view.x) / view.z), cy: Math.round((r.height / 2 - view.y) / view.z), w: Math.round(r.width / view.z), h: Math.round(r.height / view.z) } : undefined }); api.toast('Todos foram levados a este quadro, na mesma região e zoom'); }, 'Abre este quadro na tela dos jogadores, mostrando a mesma região que você está vendo'),
         gm() && pnRecs().length ? h('select', { class: 'rt-sel op-peek', title: 'Ver as anotações e os fios que os jogadores fizeram', onchange: (ev) => { S.invPeek = ev.target.value; T.renderTab(); } },
           h('option', { value: '' }, 'Anotações dos jogadores: não mostrar'), h('option', { value: '*', selected: S.invPeek === '*' }, 'Anotações de todos'),
           pnRecs().map((r) => h('option', { value: r.uid, selected: S.invPeek === r.uid }, `Anotações de ${T.userName(r.uid)}`))) : null,
         h('span', 'op-inv-count', `${allList.filter((x) => st(x) === 'rev').length} revelada(s)${allList.some((x) => st(x) === 'lock') ? ` · ${allList.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)),
-      list.length ? h('small', 'op-inv-hint', gm()
+      winBtns,
+      list.length && !slim ? h('small', 'op-inv-hint', gm()
         ? 'Arraste o fundo para mover e use a roda (ou a pinça) para dar zoom. Arraste os cartões para organizar (no celular, segure e arraste) e o nome de um grupo para mover o grupo. Todos veem os cartões onde você deixar.'
         : 'Arraste o fundo para mover o quadro e use a roda do mouse (ou a pinça) para dar zoom.') : null);
     if (S.invLink && !list.some((e) => e.id === S.invLink)) S.invLink = '';
@@ -950,7 +989,7 @@ export function installInvest(T, hooks, V, U) {
       if (gm() && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(bd); }
     });
 
-    fill(body, h('div', 'op-invest', head, boardRow, filterRow, linking, board));
+    fill(body, h('div', 'op-invest' + (slim ? ' slim' : ''), head, slim ? h('div', 'op-inv-row', boardRow, filterRow) : [boardRow, filterRow], linking, board));
     const ctl = bindView(board, world, view, list, () => { layout(world, list); strings(world, list); applyFilter(); drawMini(); }, miniRect);
     redraw();
     new ResizeObserver(() => { if (applyFocus()) return drawMini(); if (view.auto) ctl.fit(); else ctl.apply(); drawMini(); }).observe(board);
