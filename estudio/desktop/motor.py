@@ -49,12 +49,13 @@ LUGAR = {
     "realidade": "Lugar comum e vivido, com objetos do dia a dia e sinais discretos de abandono.",
 }
 LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
+# só matéria e cor: a forma vem da descrição (com "quase humana" aqui, toda criatura virava gente)
 CORPO = {
     "sangue": "Carne exposta em vermelho escuro, tendões à mostra, pele rasgada e garras.", "morte": "Seco e escuro, ossos à mostra, cinzas e lodo preto escorrendo.",
-    "conhecimento": "Quase humana, membros longos e finos, símbolos gravados na pele e brilho dourado nos olhos.", "energia": "Corpo etéreo de chama roxa e azul, em transformação.",
-    "medo": "Forma pálida e impossível, contorno que se desfaz em névoa.", "transmissao": "Quase humana mas errada, magra, com roupas comuns, pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
-    "intencao": "Magra e alongada, de roupas escuras rasgadas, contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Corpo espectral azul translúcido, partes do rosto repetidas, envolta em fumaça azul.",
-    "contemplacao": "Magra e torta, de roupas encharcadas, derretendo em tinta marrom quase preta, veias saltadas, sem rosto.",
+    "conhecimento": "Símbolos gravados no corpo, ouro velho e brilho dourado nos olhos.", "energia": "Chama líquida roxa e azul e faíscas.",
+    "medo": "Pálida, com o contorno que se desfaz em névoa.", "transmissao": "Pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
+    "intencao": "Contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Azul e translúcida, envolta em fumaça azul e cinzas.",
+    "contemplacao": "Derretendo em tinta marrom quase preta, com veias saltadas.",
     "realidade": "Quase igual a algo comum, com um único detalhe errado e perturbador.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
