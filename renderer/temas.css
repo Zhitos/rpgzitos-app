@@ -56,7 +56,7 @@
 .rt[data-sys="op"][data-el] .op-stamp { box-shadow: inset 0 0 0 4px var(--papel), inset 0 0 0 5px color-mix(in srgb, var(--el) 50%, transparent); }
 .rt[data-el] .op-clue.lock { background-color: color-mix(in srgb, var(--esc) 40%, #221d1a); background-image: var(--fundo-img); }
 .rt[data-el] .op-bd.on, .rt[data-el] .rt-quick .rt-chip.on { background: var(--el); border-color: var(--luz); color: #fff; }
-.rt[data-el] :is(.op-board, .op-world:not(.bgd)) { border-color: color-mix(in srgb, var(--esc) 45%, #120c09); background: radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--el) 40%, #6a5a50) 0 1.5px, transparent 2.5px) 0 0 / 17px 17px, radial-gradient(circle at 70% 80%, #0006 0 1.5px, transparent 2.5px) 0 0 / 23px 23px, radial-gradient(ellipse at center, color-mix(in srgb, var(--esc) 42%, #54433a), color-mix(in srgb, var(--esc) 38%, #231a16)); }
+.rt[data-el] .op-board { border-color: color-mix(in srgb, var(--esc) 45%, #120c09); background: radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--el) 40%, #6a5a50) 0 1.5px, transparent 2.5px) 0 0 / 17px 17px, radial-gradient(circle at 70% 80%, #0006 0 1.5px, transparent 2.5px) 0 0 / 23px 23px, radial-gradient(ellipse at center, color-mix(in srgb, var(--esc) 42%, #54433a), color-mix(in srgb, var(--esc) 38%, #231a16)); }
 
 /* o que é aviso continua vermelho em qualquer tema: a cor do elemento não pode parecer acerto nem esconder a falha */
 .rt[data-el] :is(.op-stat, .op-points, .op-lim).bad b, .rt[data-el] .op-lim.bad, .rt[data-el] .op-cond, .rt[data-el] .op-adv-b.dis:not(.on) :is(i, small) { color: #b5121b; }
