@@ -232,13 +232,13 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(ids.length === 9 && Object.entries(PARTES).every(([u, p]) => ids.includes(u) && p.every((e) => PUROS.includes(e))), 'elementos: as quatro uniões vêm de dois elementos do livro');
   ok(ids.every((id) => [SOBRE, RASTRO, FORCA, PODER, BICHO, ELEM_RX, PERFIS].every((t) => t[id])), 'elementos: nenhum ficou sem descrição, som, força ou criatura');
   // a missão carrega o elemento: pistas com teste próprio, regra no confronto e desfecho; "sem elemento" funciona igual e nunca é sorteada
-  const { JEITO_MISSAO } = await import('../estudio/jeito.js'), falhas = [];
+  const { JEITO_MISSAO } = await import('../estudio/jeito.js'), falhas = [], ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\./.test(t);
   for (const sis of ['op', 'd2t']) for (const el of [...ids, 'realidade']) for (let cenas = 3; cenas <= 6; cenas++) {
-    const m = criarMissao(D, { ideia: '', sis, elemento: el, cenas }, `jeito${el}${cenas}`), t = missaoTexto(m), c = m.cenas.at(-1);
+    const m = criarMissao(D, { ideia: '', sis, elemento: el, cenas }, `jeito${el}${cenas}`), t = missaoTexto(m), c = m.cenas.at(-1), fora = /.{30}(telefone|câmera|celular|televis|elétric|internet|computador|polícia).{20}/i.exec(t.split('\n').filter((l) => !l.includes('Ataques: ')).join('\n')); // elétrico é tipo de dano no d2Trinities
     if (ruim(t) || m.elemento !== el || m.pistas.filter((k) => k.mais).length !== 2 || !m.regra || !m.fim || !m.ruim || !c.mestre.includes(m.regra) || !campanha(m, {}, {})) falhas.push(`${sis} ${el} ${cenas}`);
-    if (sis === 'd2t' && /telefone|câmera|celular|televis|elétric|internet|computador|polícia/i.test(t)) falhas.push(`${sis} ${el} ${cenas}: ${t.match(/.{30}(telefone|câmera|celular|televis|elétric|internet|computador|polícia).{20}/i)?.[0]}`);
+    if (sis === 'd2t' && fora) falhas.push(`${sis} ${el} ${cenas}: ${fora[0]}`);
   }
-  ok(!falhas.length && JEITO_MISSAO.realidade && missoes.every((q) => q.elemento !== 'realidade'), `elementos: cada um muda a missão inteira ${falhas.slice(0, 4).join(' | ')}`);
+  ok(!falhas.length && JEITO_MISSAO.realidade && missoes.every((q) => q.elemento !== 'realidade'), `elementos: cada um muda a missão inteira ${falhas.slice(0, 12).join(' | ')}`);
   igual(['A Transmissão tomou o rádio da cidade', 'Um pintor viciado na tinta', 'O vulcão acordou e a vila sonha', 'Cada estigma cobra um desejo', 'Um rádio toca sozinho'].map((t) => elementoDaIdeia(norm(t), 'op')), ['transmissao', 'contemplacao', 'assombracao', 'intencao', 'energia'], 'elementos: a ideia chama as uniões');
   for (const id of Object.keys(PARTES)) for (const sis of ['op', 'd2t']) { const m = criarMissao(D, { ideia: 'Um casarão vazio', sis, elemento: id, nivel: 'medio' }, 'u' + id); ok(m.elemento === id && m.elNome === ELEMENTOS.find((e) => e[0] === id)[1] && m.pistas.length > 2 && !/undefined|null/.test(JSON.stringify([m.cenas, m.pistas, m.resumo])), `elementos: missão de ${id} em ${sis}`); }
   for (const id of ids) { const x = sugerirBicho(id, sorte('b' + id)), f = criarFicha(D, { n: 'Teste', x, el: id, vd: 80 }, 'op'); ok(x.length > 40 && f.hab.length >= 2 && f.hab.some((q) => q.n === PODER[id][1]) && f.hab.every((q) => !/[{}]/.test(q.x)), `elementos: criatura de ${id} tem a habilidade dele`); }
