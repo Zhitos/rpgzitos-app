@@ -52,6 +52,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   sai com dois de cada tipo pedido (`op.itens`), cada um ligado a uma cena. O item normal vai para a IA sem elemento; o paranormal leva a matéria
   dele (`OBJETO`, em `motor.py`).
 - **Usar de novo:** na Biblioteca, qualquer imagem pode ser baixada, virar base ou estilo de outra arte, ou entrar na missão aberta.
+- **Personagens:** cada um sai de corpo inteiro sobre fundo liso (`npc`) e do peito para cima (`busto`), a partir do recorte da cabeça e dos ombros do corpo inteiro (`cabeca` em `motor.py`). Os dois são recortados: `rec` vira o token e `busto` entra no hexágono da ficha, desenhado por `pintarFicha` em `tokens.js`.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
 - **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
 - **Voz:** Qwen3-TTS, licença Apache 2.0. A descrição da pessoa inventa uma voz, e as falas seguintes repetem esse timbre. Não há campo para

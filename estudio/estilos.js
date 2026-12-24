@@ -10,7 +10,10 @@ export const TRACO = 'Ilustração em quadrinhos de terror, desenhada à mão co
 export const TRACO_GERAL = TRACO.replace('textura de pele e osso desenhada a pincel', 'texturas desenhadas a pincel');
 // o traço de quadrinhos puxa para cenas em perspectiva; no mapa ele vai nas linhas e nas tintas
 export const TRACO_MAPA = 'Mapa ilustrado com contornos pretos de nanquim, hachuras e manchas de tinta, cores escuras e sujas.';
+// personagens: corpo inteiro pintado sobre fundo liso, que vira o token e a imagem da ficha
+export const TRACO_PERSONAGEM = 'Arte conceitual de personagem, pintura a óleo digital semirrealista: pele e roupas modeladas com pinceladas largas e angulosas, sombras quentes e suaves na pele, linhas finas e irregulares de nanquim nas bordas e nas dobras, cores terrosas e dessaturadas, rosto expressivo e cheio de personalidade.';
 export const PRONTOS = [
+  ['personagem', 'Personagem pintado, com contorno fino', TRACO_PERSONAGEM],
   ['traco', 'Traço de quadrinhos, como no livro', TRACO],
   ['pintura', 'Pintura realista', 'Pintura digital realista e detalhada, luz dramática.'],
   ['gravura', 'Gravura antiga', 'Gravura antiga em preto e branco sobre papel envelhecido, feita só de linhas finas e hachuras, como em um livro do século XIX.'],
@@ -37,10 +40,10 @@ export function ligarEstilos({ ler, gravar }) { guarda = gravar; ler().then((l) 
 export const meusEstilos = () => meus;
 export async function juntarEstilos(l) { const n = l.filter((x) => !meus.some((m) => m.id === x.id)); if (n.length) { meus = [...meus, ...n]; await guarda(meus); mudou(); } }
 
-// um local tem um estilo só, visto de cima, de frente ou com gente dentro
-const chave = (tipo) => (['momento', 'mapa'].includes(tipo) ? 'fundo' : tipo);
-// em Ordem, tudo sai com o traço do livro; no d2Trinities, com a pintura que o motor usa quando nada é pedido
-export const padrao = (tipo, sis = sistema()) => (sis !== 'd2t' ? 'traco' : '');
+// um local tem um estilo só, visto de cima, de frente ou com gente dentro; o busto segue o do personagem
+const chave = (tipo) => (['momento', 'mapa'].includes(tipo) ? 'fundo' : tipo === 'busto' ? 'npc' : tipo);
+// os personagens têm o estilo deles nos dois sistemas. O resto, em Ordem, sai com o traço do livro; no d2Trinities, com a pintura que o motor usa quando nada é pedido
+export const padrao = (tipo, sis = sistema()) => (chave(tipo) === 'npc' ? 'personagem' : sis !== 'd2t' ? 'traco' : '');
 const existe = (id) => PRONTOS.some((p) => p[0] === id) || meus.some((m) => m.id === id);
 export const escolhido = (tipo, sis = sistema()) => { const v = escolhas[sis]?.[chave(tipo)]; return v && existe(v) ? v : ''; };
 export function escolher(tipo, id, sis = sistema()) {

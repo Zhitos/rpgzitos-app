@@ -115,7 +115,7 @@ async function instalarVoz() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), sisBom = (s) => (s === 'd2t' ? 'd2t' : 'op'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'busto', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), sisBom = (s) => (s === 'd2t' ? 'd2t' : 'op'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
 const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app.getPath('temp'), nome)); try { return await fn(d); } finally { await fsp.rm(d, { recursive: true, force: true }); } };
 // referências: até duas imagens do que deve se repetir, da tela ou de outra arte do mesmo lote, e no fim até duas de exemplo do estilo
 async function pedidoArte(o, d, n) {
@@ -140,7 +140,7 @@ const API = {
   },
   // a missão inteira de uma vez: cada imagem chega à tela pelo aviso 'feita', e o que ficou pronto vale mesmo se parar no meio
   async gerarLote(o) {
-    if (!Array.isArray(o.lote) || !o.lote.length || o.lote.length > 60) throw ERRO('Não há nada para criar.');
+    if (!Array.isArray(o.lote) || !o.lote.length || o.lote.length > 120) throw ERRO('Não há nada para criar.');
     return comPasta('studio-arte-', (d) => trabalhar('a criação da missão', async () => {
       const lote = []; for (const [i, q] of o.lote.entries()) lote.push({ ...(await pedidoArte(q, d, i)), chave: String(q.chave).slice(0, 40), quantas: 1 });
       entregas = [];
@@ -172,7 +172,7 @@ const API = {
       try {
         const fotos = [];
         for (const [i, f] of o.fotos.entries()) { const arquivo = path.join(d, `${i}.img`); await fsp.writeFile(arquivo, Buffer.from(f.dados)); fotos.push({ arquivo, legenda: String(f.legenda || '').slice(0, 300) }); }
-        return await pedir('treinar', { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) && o.tipo !== 'momento' ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
+        return await pedir('treinar', { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) && !['momento', 'busto'].includes(o.tipo) ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
       } finally { await fsp.rm(d, { recursive: true, force: true }); }
     });
   },

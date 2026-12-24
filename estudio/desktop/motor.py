@@ -22,9 +22,11 @@ RAPIDO = "black-forest-labs/FLUX.2-klein-4B"
 BASE = "black-forest-labs/FLUX.2-klein-base-4B"
 RECORTE = "onnx-community/BiRefNet_lite-ONNX"  # separa a figura do fundo; licença MIT
 PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/*", "model_index.json"]
-TAMANHO = {"npc": (832, 1216), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
+TAMANHO = {"npc": (768, 1536), "busto": (896, 896), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
-    "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
+    # personagem: o corpo inteiro vira o token, e o busto, feito a partir dele, vira a imagem da ficha. O fundo liso é para recortar
+    "npc": "Um único personagem de RPG de corpo inteiro, da cabeça aos pés, em pé, com o corpo virado de leve para o lado, braços soltos, olhar sério para fora da imagem, fundo branco liso.",
+    "busto": "Close do rosto e dos ombros, com o rosto grande e nítido no alto da imagem, os ombros cortados pelas bordas, olhar sério para fora da imagem, fundo branco liso.",
     "criatura": "Uma única criatura de RPG de terror, com o corpo exatamente como descrito, inteira no quadro, com espaço em volta, fundo liso cinza-escuro, sem moldura, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
     "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
@@ -304,7 +306,7 @@ class Motor:
         elif repete and tipo in MESMO:
             rosto = MESMO[tipo].format(qual)
         elif repete:
-            rosto = f"A mesma pessoa {qual}, com exatamente o mesmo rosto, cabelo, idade e tom de pele." if repete == 1 else f"As mesmas pessoas das {'duas primeiras imagens' if exemplos else 'imagens de referência'}, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele."
+            rosto = f"A mesma pessoa {qual}, com exatamente o mesmo rosto, cabelo, idade e tom de pele{' e a mesma roupa' if tipo == 'busto' else ''}." if repete == 1 else f"As mesmas pessoas das {'duas primeiras imagens' if exemplos else 'imagens de referência'}, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele."
         if exemplos:
             rosto += f" {'As últimas imagens servem' if repete and exemplos > 1 else 'A última imagem serve' if repete else 'As imagens de referência servem' if exemplos > 1 else 'A imagem de referência serve'} só como exemplo da técnica: mesmo traço, mesma pintura, mesmas sombras. Não copie o que está desenhado ali, nem a pose. Desenhe o que está descrito a seguir."
         estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
@@ -317,12 +319,28 @@ class Motor:
             marca = OBJETO.get(el, "")
         elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo
             marca = CORPO.get(el, "")
-        texto = q["texto"].strip().rstrip(".") + "."
+        # no busto, a imagem já mostra a pessoa: descrever a roupa de novo faz a IA voltar ao corpo inteiro
+        texto = "" if tipo == "busto" and repete else q["texto"].strip().rstrip(".") + "."
         # no monstro, a descrição vem antes: no fim, a IA cai sempre no mesmo corpo de homem forte
         meio = [texto, quadro] if tipo == "criatura" else [quadro, texto]
-        return " ".join(x for x in [f"{treino['gatilho']}." if treino else "", *estilo, rosto.strip(), *meio, marca, CLIMA.get(q.get("elemento"), "")] if x)
+        return " ".join(x for x in [f"{treino['gatilho']}." if treino else "", *estilo, rosto.strip(), *meio, marca, "" if tipo in ("npc", "busto") else CLIMA.get(q.get("elemento"), "")] if x)
 
-    def referencia(self, f):
+    def cabeca(self, im):
+        """Do corpo inteiro sobre fundo liso, um quadrado com a cabeça e os ombros. Outra imagem volta como veio."""
+        import numpy as np
+        from PIL import Image
+
+        cor = np.asarray(im, np.int16)
+        figura = np.abs(cor - np.median(np.concatenate([cor[:8].reshape(-1, 3), cor[:, :8].reshape(-1, 3)]), 0)).max(2) > 40
+        linhas, colunas = (np.flatnonzero(figura.mean(e) > 0.01) for e in (1, 0))
+        if not len(linhas) or not len(colunas) or linhas[-1] - linhas[0] < 1.6 * (colunas[-1] - colunas[0]):
+            return im
+        topo, lado = linhas[0], (linhas[-1] - linhas[0]) * 0.27
+        x = np.flatnonzero(figura[topo : topo + int(lado * 0.5)].any(0)).mean()
+        y = max(0, topo - lado * 0.08)
+        return im.crop((round(x - lado * 0.55), round(y), round(x + lado * 0.55), round(y + lado * 1.1))).resize((768, 768), Image.LANCZOS)
+
+    def referencia(self, f, busto=False):
         from PIL import Image, ImageOps
 
         im = ImageOps.exif_transpose(Image.open(f))
@@ -330,6 +348,8 @@ class Motor:
             im = im.convert("RGBA")
             im = Image.alpha_composite(Image.new("RGBA", im.size, (24, 24, 26, 255)), im)
         im = im.convert("RGB")
+        if busto:
+            im = self.cabeca(im)
         im.thumbnail((768, 768), Image.LANCZOS)  # maior que isso só gasta memória da placa
         return im
 
@@ -435,7 +455,7 @@ class Motor:
                     self.pipe.load_lora_weights(load_file(str(treino["arquivo"])))
                 self.qual = (repo, chave)
             w, h = q.get("tamanho") or p.get("tamanho") or TAMANHO[q["tipo"]]
-            refs = [self.referencia(por_chave[f["de"]] if isinstance(f, dict) else f) for f in q.get("referencias") or []]
+            refs = [self.referencia(por_chave[f["de"]] if isinstance(f, dict) else f, q["tipo"] == "busto" and n == 0) for n, f in enumerate(q.get("referencias") or [])]
             for _ in range(quantas[k]):
                 semente, i = random.randrange(2**31), len(saidas)
 
@@ -480,6 +500,13 @@ class Motor:
             if (m > 0.5).mean() < 0.01:
                 raise Aviso("Não encontrei uma figura para recortar nesta imagem. Use uma com a pessoa ou o objeto em destaque.")
             alfa = Image.fromarray((m * 255).astype("uint8")).resize(im.size, Image.BICUBIC)
+            # num fundo liso, a beira da figura vem misturada com a cor dele e vira um contorno claro: aqui essa cor é descontada
+            cor, a = np.asarray(im, np.float32), np.asarray(alfa, np.float32)[..., None] / 255
+            fora = cor[a[..., 0] < 0.02]
+            if len(fora) and fora.std(0).max() < 14:
+                beira = (a > 0.02) & (a < 0.98)
+                cor = np.where(beira, (cor - (1 - a) * np.median(fora, 0)) / np.maximum(a, 0.15), cor)
+                im = Image.fromarray(cor.clip(0, 255).astype("uint8"))
             im.putalpha(alfa)
             g = pasta / f"{int(time.time() * 1000)}-{i}-recorte.png"
             im.save(g)
