@@ -153,7 +153,7 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   const { planejar, PARTES } = await import('../estudio/producao.js'), { marca } = await import('../estudio/vozes.js'), { quadros, trilhaDa } = await import('../estudio/apresentar.js'), { limites, enquadrar } = await import('../estudio/tokens.js');
   const m = structuredClone(missoes[0]), tudo = Object.fromEntries(PARTES.map(([p]) => [p, true])), fotos = new Map(), tem = (id) => fotos.get(id) || null, l = planejar(m, tudo, false, tem);
   const conta = (p, x = l) => x.filter((i) => i.parte === p).length;
-  ok(conta('npc') === m.pessoas.length && conta('busto') === m.pessoas.length && conta('fundo') === m.cenas.length && conta('mapa') === m.cenas.length && conta('token') === m.pessoas.length && conta('musica') === 3, 'criar tudo: a missão nova pede cada parte uma vez');
+  ok(conta('npc') === m.pessoas.length && conta('busto') === m.pessoas.length && conta('fundo') === m.cenas.length && conta('mapa') === m.cenas.length && conta('token') === m.pessoas.length + (m.itens || []).length && conta('musica') === 3, 'criar tudo: a missão nova pede cada parte uma vez');
   ok(new Set(l.map((x) => x.chave)).size === l.length && l.filter((x) => x.tipo).every((x) => x.texto.length > 20 && !/undefined|null/.test(x.texto)), 'criar tudo: chaves únicas e descrições completas');
   ok(l.filter((x) => x.parte === 'momento').every((x) => x.rostos.length && x.rostos.length < 3 && x.rostos.every((r) => l.findIndex((y) => y.chave === r.de) < l.indexOf(x))), 'criar tudo: o retrato vem antes da cena que repete o rosto');
   ok(l.filter((x) => x.parte === 'npc').every((x) => !m.pessoas.some((p) => x.texto.includes(p.n))), 'criar tudo: o nome não vai para a descrição do retrato');
@@ -288,7 +288,7 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   vestir(m, [{ id: 'f1', c: 'item', n: m.itens[2].n }, { id: 'f2', c: 'item', n: 'coisa sem relação' }]); ok(m.itens.length === 4 && m.itens[2].foto === 'f1', 'itens: a imagem com o mesmo nome entra no item, e nenhum item some');
   const c2 = campanhaInteira(D, m, 3, 'x', null); ok(c2.every((q) => q.itens.length === 4) && new Set(c2.flatMap((q) => q.itens.filter((i) => i.tipo === 'paranormal').slice(0, 2).map((i) => i.n))).size >= 4, 'itens: a campanha leva a opção para as próximas e evita repetir');
   ok(comuns(D, 'op').length > 40 && comuns(D, 'd2t').length > 40 && sortearItem(D, { tipo: 'normal', sis: 'op' }, sorte('a')).el === '', 'itens: os normais vêm do equipamento do RPGzitos');
-  const l = planejar(m, { item: true }, false, (id) => id === 'f1'); ok(l.length === 3 && l.every((x) => x.tipo === 'item' && x.texto.length > 8) && l.filter((x) => x.elemento === 'medo').length === 1, 'itens: Criar tudo desenha os que não têm arte; o normal vai sem elemento');
+  const todos = planejar(m, { item: true }, false, (id) => id === 'f1'), l = todos.filter((x) => x.tipo); ok(l.length === 3 && todos.filter((x) => x.parte === 'token').map((x) => x.chave.slice(6)).join() === l.map((x) => x.chave.slice(5)).join() && l.every((x) => x.tipo === 'item' && x.texto.length > 8) && l.filter((x) => x.elemento === 'medo').length === 1, 'itens: Criar tudo desenha e recorta os que não têm arte; o normal vai sem elemento');
 }
 { // o estilo de arte: padrão de cada tipo, escolha da pessoa e quem manda quando há treino
   const { estiloDe, escolher, padrao, TRACO, TRACO_GERAL, TRACO_MAPA, TRACO_PERSONAGEM, PRONTOS } = await import('../estudio/estilos.js');

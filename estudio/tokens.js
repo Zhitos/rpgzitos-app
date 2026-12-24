@@ -23,7 +23,7 @@ export const corpoInteiro = (b) => b.a > b.w * 1.6;
 export async function pintarToken(f, o, figura) {
   const im = (o.estilo !== 'recorte' && f.busto) || f.im, [cv, g] = folha(LADO, LADO), c = corDe(o.elemento), R = LADO / 2, [t, q] = folha(im.width, im.height); q.drawImage(im, 0, 0);
   let b = f.alfa ? limites(q.getImageData(0, 0, t.width, t.height).data, t.width, t.height, 2) : { x: 0, y: 0, w: t.width, a: t.height };
-  if (f.corpo && o.estilo === 'recorte') { const [e, k] = folha(b.w + 8, b.a + 8); k.drawImage(t, b.x, b.y, b.w, b.a, 4, 4, b.w, b.a); return e; } // corpo inteiro: no tamanho em que foi pintado, sem sombra
+  if (f.nativo && o.estilo === 'recorte') { const [e, k] = folha(b.w + 8, b.a + 8); k.drawImage(t, b.x, b.y, b.w, b.a, 4, 4, b.w, b.a); return e; } // no tamanho em que foi pintado, sem sombra
   // no círculo, do corpo inteiro só entram cabeça e ombros
   if (f.corpo && im === f.im) { const a = Math.round(b.a * 0.3), d = limites(q.getImageData(0, b.y, t.width, a).data, t.width, a, 2); b = { x: d.x, y: b.y + d.y, w: d.w, a: d.a }; }
   g.imageSmoothingQuality = 'high';
@@ -87,12 +87,13 @@ export async function pintarFicha(f, figura) {
 
 // de onde sai a figura: a imagem do grupo (de preferência já sem fundo), o desenho do Studio ou a arte do livro
 export async function figuraDe(q, base, ctx) {
-  if (q.ameaca?.foto) { const i = ctx.imagem(q.ameaca.foto); if (i) return { im: await createImageBitmap(i.rec || i.b), alfa: !!i.rec || i.alfa, gente: false, i }; }
+  if (q.ameaca?.foto) { const i = ctx.imagem(q.ameaca.foto); if (i) return { im: await createImageBitmap(i.rec || i.b), alfa: !!i.rec || i.alfa, gente: false, nativo: !!i.rec || i.alfa, i }; }
   if (q.ameaca) return { im: await recorte(q.ameaca, ctx.figura, paleta(base.elemento, 'noite')), alfa: true, gente: false };
   const i = q.imagem || (q.pessoa?.foto && ctx.imagens().find((x) => x.id === q.pessoa.foto));
   if (i) {
     const im = await createImageBitmap(i.rec || i.b), alfa = !!i.rec || i.alfa, [t, g] = folha(im.width, im.height); if (alfa) g.drawImage(im, 0, 0);
-    return { im, alfa, gente: true, i, corpo: alfa && corpoInteiro(limites(g.getImageData(0, 0, t.width, t.height).data, t.width, t.height, 4)), busto: alfa && i.busto ? await createImageBitmap(i.busto) : null };
+    const gente = !!q.pessoa || i.c === 'npc', corpo = gente && alfa && corpoInteiro(limites(g.getImageData(0, 0, t.width, t.height).data, t.width, t.height, 4));
+    return { im, alfa, gente, i, corpo, nativo: corpo || (alfa && !gente), busto: alfa && i.busto ? await createImageBitmap(i.busto) : null };
   }
   return { im: await pintarRetrato(q.pessoa, { ...base, semFundo: true }, ctx.figura), alfa: true, gente: true };
 }
@@ -101,7 +102,7 @@ export async function fichaDe(q, base, ctx) {
   const i = q.imagem || (q.pessoa.foto && ctx.imagem(q.pessoa.foto)); if (!i || !(i.rec || i.alfa)) return null;
   const f = await figuraDe(q, base, ctx); return pintarFicha(f.busto ? { im: f.busto, corpo: false } : f, ctx.figura);
 }
-const inicial = (f) => (f.corpo ? 'recorte' : 'redondo');
+const inicial = (f) => (f.nativo ? 'recorte' : 'redondo');
 export const tokenDe = async (q, base, ctx, mais) => { const f = await figuraDe(q, base, ctx), aj = { estilo: inicial(f), ...(q.pessoa || q.ameaca || q.imagem).tk }; return pintarToken(f, { ...base, ...aj, ...(aj.estilo === 'recorte' && !f.alfa ? { estilo: 'redondo' } : {}), ...mais }, ctx.figura); };
 export const png = (c) => new Promise((ok) => c.toBlob(ok, 'image/png'));
 
@@ -111,7 +112,7 @@ export async function abrirToken(q, base, ctx, motor, salvou) {
   let f; try { f = await figuraDe(q, base, ctx); } catch { return avisar('Não consegui abrir essa imagem.'); }
   Object.assign(aj, { estilo: inicial(f) }, alvo.tk);
   const vista = h('div', { class: 'tokvista' }), estado = h('p', { role: 'status', class: 'dica' });
-  let vez = 0; const pintar = async () => { const v = ++vez, c = await pintarToken(f, { ...base, ...aj }, ctx.figura); if (v === vez) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Token de ${nome}`); vista.replaceChildren(c); } ajustes.hidden = !!f.corpo && aj.estilo === 'recorte'; btFicha.hidden = !f.i || !f.alfa; };
+  let vez = 0; const pintar = async () => { const v = ++vez, c = await pintarToken(f, { ...base, ...aj }, ctx.figura); if (v === vez) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Token de ${nome}`); vista.replaceChildren(c); } ajustes.hidden = !!f.nativo && aj.estilo === 'recorte'; btFicha.hidden = !f.i || !f.alfa || !f.gente; };
   const mudou = () => { alvo.tk = { ...aj }; pintar(); salvou?.(q); };
   const estilos = h('fieldset', { class: 'escolha' }, h('legend', {}, 'Formato'), [['redondo', 'Redondo com aro'], ['recorte', 'Só a figura']].map(([v, n]) => h('label', {}, h('input', { type: 'radio', name: 'tkEstilo', value: v, checked: aj.estilo === v, onchange: (e) => { if (v === 'recorte' && !f.alfa) { estilos.querySelector('[value=redondo]').checked = true; estado.textContent = motor.demo ? 'Esta imagem tem fundo. No PC, a IA recorta a figura. Imagens PNG já recortadas funcionam aqui.' : 'Esta imagem tem fundo. Use “Recortar com IA” primeiro.'; return; } estado.textContent = ''; aj.estilo = v; mudou(); } }), h('span', {}, n))));
   const desliza = (k, n, min, max, passo) => { const i = h('input', { type: 'range', id: 'tk-' + k, min, max, step: passo, value: aj[k], oninput: (e) => { aj[k] = +e.target.value; pintar(); }, onchange: mudou }); return h('div', { class: 'controle' }, h('label', { for: 'tk-' + k }, n), i); };
@@ -125,14 +126,25 @@ export async function abrirToken(q, base, ctx, motor, salvou) {
 }
 // guarda o recorte junto da imagem: a original continua inteira. O busto chega com fundo em i.bruto e fica recortado em i.busto
 export async function recortarImagens(l, ctx, motor, passo, parou) {
-  const f = l.flatMap((i) => [...(i.alfa ? [] : [[i, 'rec', i.b]]), ...(i.bruto ? [[i, 'busto', i.bruto]] : [])]), r = await motor.recortar(f.map((x) => x[2]), passo, parou); if (!r) return false;
-  for (const [k, [i, onde]] of f.entries()) { i[onde] = r[k]; if (onde === 'busto') delete i.bruto; }
+  const f = l.flatMap((i) => [...(i.alfa ? [] : [[i, 'rec', i.b]]), ...(i.bruto ? [[i, 'busto', i.bruto]] : [])]); let r;
+  try { r = await motor.recortar(f.map((x) => x[2]), passo, parou); } catch (e) {
+    // uma arte sem figura clara não pode deixar as outras com fundo
+    if (f.length < 2 || !/Não encontrei uma figura/.test(e.message)) throw e;
+    r = []; for (const x of f) { let b = null; if (!parou?.()) try { b = (await motor.recortar([x[2]], passo, parou))?.[0]; } catch (y) { if (!/Não encontrei uma figura/.test(y.message)) throw y; } r.push(b); }
+  }
+  if (!r) return false;
+  for (const [k, [i, onde]] of f.entries()) { if (!r[k]) continue; i[onde] = r[k]; if (onde === 'busto') delete i.bruto; }
   await ctx.guardarImagens(l); return true;
 }
 // corpo e ficha de uma pessoa, cada um no seu arquivo; null quando ela ainda não tem arte sem fundo
 export async function baixarForma(q, forma, base, ctx) {
   const nome = limpo((q.pessoa || q.imagem).n || 'personagem'), c = forma === 'ficha' ? await fichaDe(q, base, ctx) : await tokenDe(q, base, ctx, { estilo: 'recorte', z: 1, x: 0, y: 0 });
   if (c) await baixar(`${forma === 'ficha' ? 'Ficha' : 'Corpo'} ${nome}.png`, await png(c));
+}
+// a figura recortada, sem a sobra vazia em volta, pronta para usar em qualquer programa
+export async function justa(b) {
+  const im = await createImageBitmap(b), [t, g] = folha(im.width, im.height); g.drawImage(im, 0, 0); im.close();
+  const q = limites(g.getImageData(0, 0, t.width, t.height).data, t.width, t.height), [c, k] = folha(q.w + 8, q.a + 8); k.drawImage(t, q.x, q.y, q.w, q.a, 4, 4, q.w, q.a); return png(c);
 }
 export async function tokensDaMissao(M, base, ctx, qual = '') {
   const l = [], nomes = new Set();

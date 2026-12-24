@@ -14,7 +14,7 @@ import { textoUso } from './producao.js';
 import { doLivro } from './bestiario.js';
 import { sortearItem, pedidoItem } from './itens.js';
 import { sorte } from './sorte.js';
-import { recortarImagens, fichaDe, png } from './tokens.js';
+import { recortarImagens, fichaDe, justa, png } from './tokens.js';
 import { campoEstilo, estiloDe, carregarFolha } from './estilos.js';
 import { sistema, aoTrocarSistema, nomeSistema, treinoServe } from './sistema.js';
 
@@ -117,7 +117,7 @@ export function abaCriar(raiz, ctx) {
     rosto = rosto?.livro ? (tipo === 'criatura' && sistema() === 'op' ? rosto : null) : rosto && ctx.imagem(rosto.id); if (rosto && !cl.includes(rosto.c)) rosto = null; rostos.value = rosto?.id || ''; rostos.disabled = !tem; campoR.querySelector('label').textContent = BASE[tipo][0]; verRosto();
   };
   function pintar() {
-    saida.replaceChildren(obras.length ? h('div', { class: 'obras' + (obras.every((o) => LARGOS.includes(o.tipo) || o.ficha) ? ' largas' : '') }, obras.map((o) => h('div', { class: 'obra' }, o.ficha ? h('div', { class: 'par2' }, h('img', { src: o.url, alt: `${o.texto}, de corpo inteiro` }), h('img', { src: o.urlFicha, alt: `${o.texto}, para a ficha` })) : h('img', { src: o.url, alt: o.texto || PLURAL[o.tipo] }), LARGOS.includes(o.tipo) && h('b', {}, o.tipo === 'mapa' ? 'De cima, para a mesa' : 'De frente, para mostrar'), motor.demo && h('small', {}, o.tipo === 'item' ? 'Exemplo com um símbolo do livro. No PC, a IA desenha o item que você descreveu.' : 'Exemplo desenhado por regras. No PC, a IA segue a sua descrição.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; await guardarObra(o); b.textContent = 'Guardada'; encherRostos(); } }, 'Guardar'), h('button', { type: 'button', onclick: () => baixar(`${limpo(o.texto || 'arte')}.${o.blob.type === 'image/png' ? 'png' : 'jpg'}`, o.rec || o.blob) }, o.ficha ? 'Baixar corpo' : 'Baixar'), o.ficha && h('button', { type: 'button', onclick: () => baixar(`Ficha ${limpo(o.texto)}.png`, o.ficha) }, 'Baixar ficha'))))) : h('div', { class: 'nadinha' }, selo(el), h('b', {}, 'As artes aparecem aqui'), 'Guarde as que gostar: elas vão para a Biblioteca e entram nas próximas missões.'));
+    saida.replaceChildren(obras.length ? h('div', { class: 'obras' + (obras.every((o) => LARGOS.includes(o.tipo) || o.ficha) ? ' largas' : '') }, obras.map((o) => h('div', { class: 'obra' }, o.ficha ? h('div', { class: 'par2' }, h('img', { src: o.url, alt: `${o.texto}, de corpo inteiro` }), h('img', { src: o.urlFicha, alt: `${o.texto}, para a ficha` })) : h('img', { src: o.url, alt: o.texto || PLURAL[o.tipo] }), LARGOS.includes(o.tipo) && h('b', {}, o.tipo === 'mapa' ? 'De cima, para a mesa' : 'De frente, para mostrar'), motor.demo && h('small', {}, o.tipo === 'item' ? 'Exemplo com um símbolo do livro. No PC, a IA desenha o item que você descreveu.' : 'Exemplo desenhado por regras. No PC, a IA segue a sua descrição.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; await guardarObra(o); b.textContent = 'Guardada'; encherRostos(); } }, 'Guardar'), h('button', { type: 'button', onclick: async () => baixar(`${limpo(o.texto || 'arte')}.${o.rec || o.blob.type === 'image/png' ? 'png' : 'jpg'}`, o.rec ? await justa(o.rec) : o.blob) }, o.ficha ? 'Baixar corpo' : 'Baixar'), o.ficha && h('button', { type: 'button', onclick: () => baixar(`Ficha ${limpo(o.texto)}.png`, o.ficha) }, 'Baixar ficha'))))) : h('div', { class: 'nadinha' }, selo(el), h('b', {}, 'As artes aparecem aqui'), 'Guarde as que gostar: elas vão para a Biblioteca e entram nas próximas missões.'));
   }
   // o personagem sai de corpo inteiro, para o token, e do peito para cima, para a ficha; os dois sem fundo
   async function personagens(op, treino, base, passo) {
@@ -128,6 +128,13 @@ export function abaCriar(raiz, ctx) {
     // se o recorte falhar, a arte já desenhada não se perde
     let erro = ''; if (l.length && !parar) try { await recortarImagens(l, { guardarImagens: async () => {} }, motor, (t, v) => passo(t, 0.9 + v * 0.1), () => parar); } catch (x) { erro = x.message; }
     for (const i of l) { const o = { tipo: 'npc', texto: texto.value.trim(), blob: i.b, url: URL.createObjectURL(i.rec || i.b), rec: i.rec, busto: i.busto, bruto: i.bruto }; if (i.rec) { o.ficha = await png(await fichaDe({ imagem: { ...i, c: 'npc' } }, { elemento: el, sis: op.sis }, ctx)); o.urlFicha = URL.createObjectURL(o.ficha); } obras.unshift(o); }
+    if (erro) avisar(erro);
+  }
+  // item e criatura também chegam sem fundo; se o recorte falhar, a arte fica como a IA pintou
+  async function figuras(op, passo) {
+    const l = (await motor.gerar(op, ctx, (t, v) => passo(t, v * 0.9), () => parar)).map((b) => ({ b })); let erro = '';
+    if (l.length && !parar) try { await recortarImagens(l, { guardarImagens: async () => {} }, motor, (t, v) => passo(t, 0.9 + v * 0.1), () => parar); } catch (x) { erro = x.message; }
+    for (const i of l) obras.unshift({ tipo: op.tipo, texto: texto.value.trim(), blob: i.b, rec: i.rec, url: URL.createObjectURL(i.rec || i.b) });
     if (erro) avisar(erro);
   }
   const guardarObra = async (o) => { const i = await ctx.guardar(o.tipo, (o.texto.split(/[,.]/)[0] || 'arte').slice(0, 60), o.blob); if (o.rec || o.bruto) { Object.assign(i, Object.fromEntries(['rec', 'busto', 'bruto'].filter((k) => o[k]).map((k) => [k, o[k]]))); await ctx.guardarImagens([i]); } };
@@ -143,6 +150,7 @@ export function abaCriar(raiz, ctx) {
         // só com o texto a IA inclina a vista: o mapa novo é pintado por cima de uma planta sorteada para aquele tipo de lugar
         const guia = t === 'mapa' && rosto?.c !== t && !motor.demo, base = rosto?.c === t ? [rosto.busto || rosto.b] : guia ? [await new Promise((ok) => pintarMapa({ elemento: el, sis: sistema(), tipo: tipoDaPlanta(tipoDoLugar(op.texto.toLowerCase())), s: ctx.novaSemente(), lugar: '' }).toBlob(ok, 'image/png'))] : [];
         if (t === 'npc' && !motor.demo) await personagens(op, tr[i], base, passo);
+        else if (['item', 'criatura'].includes(t) && !motor.demo) await figuras({ ...op, tipo: t, treino: tr[i], ...comEstilo(t, tr[i], base) }, passo);
         else for (const b of await motor.gerar({ ...op, tipo: t, guia, treino: tr[i], ...comEstilo(t, tr[i], base) }, ctx, passo, () => parar)) obras.unshift({ tipo: t, texto: texto.value.trim(), blob: b, url: URL.createObjectURL(b) });
         pintar(); usoP.ver().catch(() => {});
       }
