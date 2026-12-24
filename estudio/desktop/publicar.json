@@ -1,5 +1,5 @@
 {
-  "run": 51653991503,
-  "versao": "0.10.0",
-  "motivo": "Personagens pintados de corpo inteiro, já sem fundo para o token, e o rosto no hexágono da ficha."
+  "run": 51688753132,
+  "versao": "0.10.1",
+  "motivo": "Corpo inteiro e ficha do personagem baixados em arquivos separados."
 }
