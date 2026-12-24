@@ -3423,3 +3423,114 @@ body.inv-cheia #rpgSessionView { position: fixed; inset: 0; z-index: 60; padding
 @media (max-width: 640px) {
   .op-inv-h:not(.slim) :is(.op-inv-win, .op-inv-hint) { grid-column: 1; grid-row: auto; justify-self: start; }
 }
+/* ============================================================ Ordem 2 (playtests de Ordem Paranormal RPG II) */
+.rt[data-sys="op2"], .rt-ov[data-sys="op2"] {
+  --bg: #0c0f12; --panel: #151a1f; --panel-2: #1c232a; --panel-3: #26303a; --line: #2f3a45; --text: #e9e4d8; --muted: #a39c8e; --faint: #7a7468;
+  --accent: #d9b44a; --accent-2: #b8932c; --accent-soft: rgba(217, 180, 74, .14); --on-accent: #17140c; --input: #10151a;
+  --rt-pv: #d0453c; --rt-pm: #5aa0d8; --o2-blood: #c4302b; --o2-bone: #efe7d2;
+  --f-tit: 'Special Elite', 'Courier New', monospace; --f-lbl: 'Tenor Sans', 'Gill Sans', 'Trebuchet MS', sans-serif; --f-num: 'Oswald', Impact, sans-serif;
+  color-scheme: dark;
+}
+.rt[data-sys="op2"] { background: radial-gradient(ellipse at 50% -10%, #1d2630 0, #0c0f12 60%) fixed; }
+.rt[data-sys="op2"] .rt-tab.on { background: var(--accent); color: var(--on-accent); }
+.rt[data-sys="op2"] .rt-tab { font: 400 13px var(--f-lbl); letter-spacing: .06em; text-transform: uppercase; }
+.o2-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 18px #0006; }
+.o2-card h3 { margin: 0; font: 400 19px/1.1 var(--f-tit); color: var(--o2-bone); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.o2-card h3 small { font: 400 11px var(--f-lbl); letter-spacing: .04em; }
+.o2-card h4 { margin: 6px 0 0; font: 400 11px var(--f-lbl); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.o2-card p { margin: 0; line-height: 1.5; }
+.o2-ficha { display: flex; flex-direction: column; gap: 12px; }
+.o2-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.o2-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 1000px) { .o2-cols { grid-template-columns: 1fr; } }
+.o2-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .o2-grid3 { grid-template-columns: 1fr; } }
+.o2-id { border-top: 3px solid var(--accent); }
+.o2-perfis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.o2-perfil { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--text); cursor: pointer; }
+.o2-perfil b { font: 400 15px var(--f-tit); }
+.o2-perfil small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.o2-perfil.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (max-width: 640px) { .o2-perfis { grid-template-columns: 1fr; } }
+.o2-ats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.o2-at { padding: 10px; border-radius: 8px; background: var(--panel-2); border-left: 4px solid var(--c); display: flex; flex-direction: column; gap: 6px; }
+.o2-at b { font: 400 17px var(--f-tit); color: var(--o2-bone); }
+.o2-at small { font-size: 11.5px; line-height: 1.35; }
+.o2-scale { color: var(--accent); }
+@media (max-width: 640px) { .o2-ats { grid-template-columns: 1fr; } }
+.o2-die { min-width: 66px; font: 700 15px var(--f-num); letter-spacing: .04em; }
+.o2-vbox { padding: 9px 11px; border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 6px; }
+.o2-vbox > label { font: 400 11px var(--f-lbl); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.o2-vbox.pv { border-left: 4px solid var(--rt-pv); }
+.o2-vbox.pd { border-left: 4px solid var(--rt-pm); }
+.o2-sks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.o2-sk { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; border-radius: 7px; background: var(--panel-2); }
+.o2-sk.tr { box-shadow: inset 3px 0 0 var(--accent); }
+.o2-skn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 6px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; border-radius: 6px; }
+.o2-skn:hover { background: var(--accent-soft); }
+.o2-skn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o2-skn em { font: 400 10px var(--f-lbl); letter-spacing: .1em; color: var(--faint); font-style: normal; }
+.o2-skn svg { width: 14px; height: 14px; opacity: .55; }
+.o2-rollbar { border-top: 1px dashed var(--line); padding-top: 10px; }
+.o2-mods { display: flex; flex-direction: column; gap: 7px; }
+.o2-mods .rt-row > label:first-child { min-width: 64px; color: var(--muted); }
+.o2-tip { font-size: 11.5px; }
+.o2-list { display: flex; flex-direction: column; gap: 6px; }
+.o2-item, .o2-rel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border-radius: 7px; background: var(--panel-2); }
+.o2-item > .rt-in:first-child, .o2-rel > .rt-in:first-child { flex: 1 1 160px; }
+.o2-hab { display: grid; grid-template-columns: 1fr auto; gap: 5px; padding: 6px; border-radius: 7px; background: var(--panel-2); }
+.o2-hab textarea { grid-column: 1 / -1; }
+.o2-hab > button { grid-row: 1; grid-column: 2; }
+.o2-rel.used { opacity: .6; }
+.o2-mark { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 9px; border-radius: 7px; background: #c4302b1f; border-left: 3px solid var(--o2-blood); }
+.o2-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 34px 26px; text-align: center; max-width: 560px; margin: 20px auto; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px; }
+.o2-empty b { font: 400 22px var(--f-tit); color: var(--o2-bone); }
+.o2-empty span { color: var(--muted); line-height: 1.5; }
+.o2-seal { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--accent); color: var(--accent); box-shadow: inset 0 0 0 5px var(--panel), inset 0 0 0 6px var(--accent-2); }
+.o2-fhead { flex-wrap: wrap; }
+/* registro de rolagens */
+.o2-roll { display: flex; flex-direction: column; gap: 6px; padding: 9px 11px; border-radius: 8px; background: var(--panel-2); border-left: 4px solid var(--line); }
+.o2-roll.ok { border-left-color: #4caf7a; }
+.o2-roll.bad { border-left-color: var(--o2-blood); }
+.o2-roll.crit { border-left-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.o2-roll.fumble { background: #c4302b26; }
+.o2-sub { font-size: 11.5px; }
+.o2-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.o2-d { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 42px; padding: 0 6px; border-radius: 8px; background: var(--o2-bone); color: #17140c; box-shadow: 0 2px 0 #0008; }
+.o2-d b { font: 700 19px/1 var(--f-num); }
+.o2-d small { font: 400 9px var(--f-lbl); letter-spacing: .08em; opacity: .7; }
+.o2-d.out { opacity: .38; }
+.o2-d.cancel { background: #5b5b5b; color: #ddd; text-decoration: line-through; }
+.o2-d.pavor { background: #2a0e10; color: #ff8d86; border: 1px solid var(--o2-blood); }
+.o2-total { font: 400 15px var(--f-lbl); color: var(--muted); }
+.o2-total b { font: 700 24px var(--f-num); color: var(--o2-bone); }
+.o2-res { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rt-eff.strong { font-weight: 700; }
+/* combate em fases */
+.o2-phases { display: flex; gap: 4px; flex-wrap: wrap; }
+.o2-ph { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; background: var(--panel-2); color: var(--muted); font: 400 12px var(--f-lbl); letter-spacing: .04em; }
+.o2-ph b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--panel-3); font: 700 11px var(--f-num); }
+.o2-ph.cur { background: var(--accent); color: var(--on-accent); }
+.o2-ph.cur b { background: #0003; }
+.o2-ph.done { opacity: .55; }
+.o2-mini { flex-wrap: wrap; }
+.o2-conds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; padding: 8px; }
+/* livro e mestre */
+.o2-livro, .o2-mestre { display: flex; flex-direction: column; gap: 12px; max-width: 980px; margin: 0 auto; width: 100%; }
+.o2-book { display: flex; flex-direction: column; gap: 12px; }
+.o2-tbl { width: 100%; border-collapse: collapse; }
+.o2-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.o2-tbl td:first-child { width: 56px; font: 700 13px var(--f-num); color: var(--accent); white-space: nowrap; }
+.o2-card ol { margin: 0; padding-left: 22px; line-height: 1.5; }
+.o2-npcf { display: flex; flex-direction: column; gap: 9px; }
+.o2-vl { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.o2-vl small { color: var(--muted); font-size: 11.5px; }
+.o2-skn { justify-content: flex-start; }
+.o2-skn em { white-space: nowrap; }
+.o2-skn span { text-align: left; }
+.o2-roll { text-align: left; align-items: stretch; }
+.o2-rh { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.o2-rh b { color: var(--accent); }
+.o2-rh span { font: 400 15px var(--f-tit); color: var(--o2-bone); }
+.o2-roll .o2-dice, .o2-roll .o2-res { justify-content: flex-start; }
+.o2-mestre > * { width: 100%; box-sizing: border-box; }

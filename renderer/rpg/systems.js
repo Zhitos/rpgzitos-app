@@ -7,6 +7,7 @@
 // As abas "mesa" (mapa, cenas, névoa, dados) e "diario" (sessões e handouts) funcionam em qualquer sistema.
 import * as R from './rules.js';
 import * as OP from './op/rules.js';
+import * as OP2 from './op2/rules.js';
 
 export const SYSTEMS = {
   d2t: {
@@ -29,6 +30,16 @@ export const SYSTEMS = {
     tabs: ['mesa', 'ficha', 'grimorio', 'livro', 'homebrew', 'diario', 'invest', 'mestre'],
     features: { sheet: true, book: true, bestiary: true, encounters: false, combat: true },
     cleanChar: OP.cleanChar,
+  },
+  op2: {
+    id: 'op2',
+    name: 'Ordem 2',
+    version: 'playtests alpha 1.1 + beta 1.2',
+    desc: 'Ordem Paranormal RPG II (playtests): dado do atributo + dado da perícia (d4 a d12) contra DT 7, perfis, PV e PD, combate em três fases sem iniciativa, lesões, traumas, dado de pavor e relações. Cenário moderno ou medieval.',
+    data: 'rpg-op2.json',
+    tabs: ['mesa', 'ficha', 'livro', 'diario', 'mestre'],
+    features: { sheet: true, book: true, bestiary: false, encounters: false, combat: true },
+    cleanChar: OP2.cleanChar,
   },
 };
 

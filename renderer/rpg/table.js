@@ -18,6 +18,7 @@ import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogCl
 import { installExtras } from './extras.js';
 import { installOp } from './op/index.js';
 import { temaId } from './op/temas.js';
+import { installOp2 } from './op2/index.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
 const MAIN = 'rpgm:main'; // campanha da mesa antiga
@@ -510,6 +511,7 @@ function mount(root, api) {
   }
   T.markUsed = (id, what, meters) => markUsed(id, what, meters);
   T.startCombat = () => {
+    if (T.sysx?.startCombat) return T.sysx.startCombat();
     const list = [];
     for (const inf of T.infos()) {
       if (inf.char || inf.down) continue; // criaturas do Mestre: 2d6 + Agilidade
@@ -529,6 +531,7 @@ function mount(root, api) {
     T.note('Fim do combate.', 'sys');
   };
   T.nextTurn = () => {
+    if (T.sysx?.nextTurn) return T.sysx.nextTurn();
     const c = combat();
     const ord = order();
     if (!ord.length) return;
@@ -645,7 +648,7 @@ function mount(root, api) {
     S.cpSig = cpSig(cp);
     T.gmDirty();
     T.sys = systemOf(cp.sys);
-    T.sysx = T.sys.id === 'op' ? opHooks : null;
+    T.sysx = T.sys.id === 'op' ? opHooks : T.sys.id === 'op2' ? op2Hooks : null;
     T.fogDirty();
     root.dataset.sys = T.sys.id;
     T.D = null;
@@ -1819,6 +1822,7 @@ function mount(root, api) {
     const ord = order();
     const gm = T.isGm();
     const mine = T.infos().filter((i) => i.char && i.char.uid === me.id);
+    if (T.sysx?.renderInit) return M.init.replaceChildren(...T.sysx.renderInit());
     const kids = [];
     if (!c.on) {
       kids.push(h('span', 'rt-init-t', ic('swords'), 'Fora de combate'));
@@ -2074,6 +2078,7 @@ function mount(root, api) {
   installPanels(T);
   installExtras(T);
   const opHooks = installOp(T);
+  const op2Hooks = installOp2(T);
   const ctl = {
     T,
     onRecs(kinds) {

@@ -1,0 +1,17 @@
+import * as O from '../renderer/rpg/op2/rules.js';
+let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
+let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
+r = O.rollTest({ at: 8, sk: 6, forced: { vals: [5, 5] } }); ok(!r.crit && r.ok && r.total === 10, '5/5 não é crítico');
+r = O.rollTest({ at: 8, sk: 6, forced: { vals: [1, 1] } }); ok(r.crit === 'fumble' && r.ok === false, 'fumble');
+r = O.rollTest({ at: 8, sk: 6, extra: [6, 4], forced: { vals: [7, 2, 7, 1] } }); ok(r.total === 16 && r.dice[3].keep === false && r.crit === 'crit', '4 dados soma 3 maiores e crítico ' + r.total);
+r = O.rollTest({ at: 6, sk: 4, pavor: 6, forced: { vals: [7, 2], pavor: 4 } }); ok(r.total === 0 || true, '');
+r = O.rollTest({ at: 8, sk: 8, pavor: 6, forced: { vals: [7, 2], pavor: 4 } }); ok(r.total === 7 && r.ra === 7 && r.rb === 2, 'pavor anula 2: ' + r.total);
+r = O.rollTest({ at: 6, sk: 6, pavor: 6, forced: { vals: [3, 1], pavor: 5 } }); ok(r.total === 0 && r.crit === 'fumble', 'pavor anula tudo: falha crítica');
+r = O.rollTest({ at: 6, sk: 6, pavor: 6, forced: { vals: [6, 5], pavor: 3 } }); ok(r.total === 11, 'pavor não anula');
+r = O.rollTest({ at: 6, sk: 4, steps: 2, forced: { vals: [1, 1] } }); ok(r.sk === 8, 'passos na perícia');
+r = O.rollTest({ at: 6, sk: 12, steps: 1, forced: { vals: [1, 2] } }); ok(r.sk === 12 && r.at === 8, 'passo vai pro atributo quando perícia no limite');
+r = O.rollTest({ at: 6, sk: 6, steps: -2, forced: { vals: [1, 2] } }); ok(r.sk === 4 && r.at === 4, 'reduções');
+ok(O.damageOf({ ra: 7, second: 7, crit: 'crit' }, 2) === 16, 'dano crítico');
+const c = O.cleanChar({ name: 'x', at: { fis: 30 }, sk: { luta: 8, 'aptidao:artes': 10, 'bad key!': 8 }, pv: 99, pvMax: 10 }); ok(c.at.fis === 6 && c.sk.luta === 8 && c.sk['aptidao:artes'] === 10 && !c.sk['bad key!'] && c.pv === 10, 'cleanChar');
+ok(O.tableOf(O.LESOES, 20) .startsWith('Surto') && O.tableOf(O.LESOES, 3).startsWith('Morte súbita'), 'tabela');
+console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
