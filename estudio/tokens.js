@@ -129,9 +129,18 @@ export async function recortarImagens(l, ctx, motor, passo, parou) {
   for (const [k, [i, onde]] of f.entries()) { i[onde] = r[k]; if (onde === 'busto') delete i.bruto; }
   await ctx.guardarImagens(l); return true;
 }
-export async function tokensDaMissao(M, base, ctx) {
+// corpo e ficha de uma pessoa, cada um no seu arquivo; null quando ela ainda não tem arte sem fundo
+export async function baixarForma(q, forma, base, ctx) {
+  const nome = limpo((q.pessoa || q.imagem).n || 'personagem'), c = forma === 'ficha' ? await fichaDe(q, base, ctx) : await tokenDe(q, base, ctx, { estilo: 'recorte', z: 1, x: 0, y: 0 });
+  if (c) await baixar(`${forma === 'ficha' ? 'Ficha' : 'Corpo'} ${nome}.png`, await png(c));
+}
+export async function tokensDaMissao(M, base, ctx, qual = '') {
   const l = [], nomes = new Set();
-  for (const q of [...M.pessoas.map((pessoa) => ({ pessoa })), ...M.ameacas.map((ameaca) => ({ ameaca }))]) { let n = limpo((q.pessoa || q.ameaca).n); while (nomes.has(n)) n += ' 2'; nomes.add(n); l.push([`tokens/${n}.png`, new Uint8Array(await (await png(await tokenDe(q, base, ctx))).arrayBuffer())]); const c = q.pessoa && await fichaDe(q, base, ctx); if (c) l.push([`fichas/${n}.png`, new Uint8Array(await (await png(c)).arrayBuffer())]); }
+  for (const q of [...M.pessoas.map((pessoa) => ({ pessoa })), ...M.ameacas.map((ameaca) => ({ ameaca }))]) { let n = limpo((q.pessoa || q.ameaca).n); while (nomes.has(n)) n += ' 2'; nomes.add(n); if (qual !== 'fichas') l.push([`tokens/${n}.png`, new Uint8Array(await (await png(await tokenDe(q, base, ctx))).arrayBuffer())]); const c = qual !== 'tokens' && q.pessoa && await fichaDe(q, base, ctx); if (c) l.push([`fichas/${n}.png`, new Uint8Array(await (await png(c)).arrayBuffer())]); }
   return l;
 }
-export const zipTokens = async (M, base, ctx) => baixar(`${limpo(M.titulo)} - tokens.zip`, zip(await tokensDaMissao(M, base, ctx)));
+// tokens e fichas em arquivos separados: qual é 'tokens' ou 'fichas'
+export async function zipDe(M, qual, base, ctx) {
+  const l = (await tokensDaMissao(M, base, ctx, qual)).map(([n, b]) => [n.slice(qual.length + 1), b]); if (!l.length) return false;
+  await baixar(`${limpo(M.titulo)} - ${qual}.zip`, zip(l)); return true;
+}

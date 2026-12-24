@@ -81,7 +81,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 
 - **Apresentar** abre o painel do Mestre. **Abrir a tela dos jogadores** cria uma segunda janela só com a imagem, para a TV ou a
   transmissão; **Tela cheia aqui** usa a mesma tela. Setas passam, B apaga. Ameaças são "surpresa": o avanço pula, e o nome não aparece.
-- **Token** ajusta e baixa um PNG redondo ou só com a figura. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
+- **Token** ajusta e baixa um PNG redondo ou só com a figura. **Baixar corpo** e **Baixar ficha** saem em arquivos separados. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
   colocadas pela aba Mestre; as **Ameaças suas** vão com ficha e arte. Os nomes vão nas notas da missão.
