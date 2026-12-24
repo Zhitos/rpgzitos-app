@@ -319,8 +319,11 @@ class Motor:
             marca = OBJETO.get(el, "")
         elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo
             marca = CORPO.get(el, "")
-        # no busto, a imagem já mostra a pessoa: descrever a roupa de novo faz a IA voltar ao corpo inteiro
-        texto = "" if tipo == "busto" and repete else q["texto"].strip().rstrip(".") + "."
+        # no busto, só a primeira frase: idade e feições se perdem sem ela, e a roupa inteira faz a IA voltar ao corpo inteiro
+        texto = q["texto"].strip()
+        if tipo == "busto" and repete:
+            texto = texto.split(". ")[0]
+        texto = texto.rstrip(".") + "."
         # no monstro, a descrição vem antes: no fim, a IA cai sempre no mesmo corpo de homem forte
         meio = [texto, quadro] if tipo == "criatura" else [quadro, texto]
         return " ".join(x for x in [f"{treino['gatilho']}." if treino else "", *estilo, rosto.strip(), *meio, marca, "" if tipo in ("npc", "busto") else CLIMA.get(q.get("elemento"), "")] if x)
