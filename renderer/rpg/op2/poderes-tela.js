@@ -14,6 +14,7 @@ export function installPoderes(T, hooks, { test, mod }) {
   const infOf = (c) => T.infos().find((i) => i.char?.id === c.id) || null;
   const pay = (c, n) => {
     const d = cur(c).d;
+    n = O.pdLoss(d, n);
     if (d.pd < n) return api.toast(`Precisa de ${n} PD`), false;
     save(c, { pd: d.pd - n });
     return true;
@@ -141,7 +142,7 @@ export function installPoderes(T, hooks, { test, mod }) {
     if (c) {
       if (d.kind === 'les' || d.kind === 'tra') {
         hooks.resolveLes(d, c.d);
-        patch = hooks.lesPatch(r, old, c.d, d.kind === 'les');
+        patch = hooks.lesPatch(r, old, c.d, d.kind === 'les', d.tbl0);
       }
       const imp = r.ok === false && P.hasPw(c.d, 'impeto') ? 1 : 0;
       if (imp !== (d.imp || 0)) patch = { ...patch, hab: hooks.fillImpeto(c.d.hab, imp - (d.imp || 0)) };

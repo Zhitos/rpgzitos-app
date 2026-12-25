@@ -1,5 +1,6 @@
 import * as O from '../renderer/rpg/op2/rules.js';
 import * as M from '../renderer/rpg/op2/mec.js';
+import * as D from '../renderer/rpg/op2/desafios.js';
 import * as BK from '../renderer/rpg/backup.js';
 import * as PW from '../renderer/rpg/op2/poderes.js';
 import * as K from '../renderer/rpg/op2/compendio.js';
@@ -65,7 +66,7 @@ LO = M.calcLock(lo, ordRecs);
 ok(LO.open && LO.used === 5 && JSON.stringify(LO.vals) === '[2,9,7]', 'ordem: abre quando o último dado da ordem é acertado');
 ok(M.calcLock({ ...lo, ord: false, ds: undefined, d: 6 }, rr([1, 2, 3], [0, 0, 0])).open, 'sem ordem: tudo exato abre (como antes)');
 ok(M.triesPerRound(8) === 3 && M.balPool(6) === 3 && M.foPool(12) === 6, 'tabelas de crime, equilíbrio e fôlego');
-let P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: false, ra: 3, rb: 1 }, ch: { act: 'cau', cid: 'a' } })]);
+let P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: false, ra: 3, rb: 1, total: 4, dt: 7 }, ch: { act: 'cau', cid: 'a' } })]);
 ok(P.P.a.p === 0 && P.P.a.hist[1].fall === 8, 'escalar: cai e sofre o que tinha juntado (8)');
 P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: true, ra: 5, rb: 3 }, ch: { act: 'cau', cid: 'a' } })]);
 ok(P.P.a.st === 'done' && P.P.a.p === 11, 'escalar: 8 (rápida, RA) + 3 (cautelosa, RB) chega ao topo');
@@ -129,4 +130,55 @@ const nt = K.cleanNote({ ent: 'e', m: ['temp:frio', 'temp:frio', '<b>'], el: ['m
 ok(JSON.stringify(K.cleanReads({ po: ['ondas', 'zzz'], temp: 5 }).po) === '["ondas"]', 'leituras limpas');
 const bk = BK.buildImport({ campaign: { name: 'c', sys: 'op2' }, sys: 'op2', diary: [{ id: 'a', t: 'o2ent', title: 'Vulto', hid: true, el: ['morte'], read: { temp: ['frio'] } }, { id: 'b', t: 'o2poi', title: 'Mesa', rows: [{ sk: 'percepcao', dt: 6, x: 'pó' }] }] }, { rid: O.rid, cleanChar: O.cleanChar, sysOk: () => true, uidOk: () => true, me: 'gm', imgId: () => '' }).recs.filter((x) => x.k === 'rpgd');
 ok(bk[0].t === 'o2ent' && bk[0].hid && bk[0].read.temp[0] === 'frio' && bk[1].t === 'o2poi' && bk[1].hid && bk[1].rows.length === 1, 'backup leva manifestações e pontos de interesse, escondidos');
+
+// ---- livro do playtest gamma
+ok(O.DT === 10 && O.DT_ATK === 7, 'DT padrão 10, ataque 7');
+r = O.rollTest({ at: 6, sk: 6, steps: 5, mod: 9, forced: { vals: [1, 2] } }); ok(r.steps === 2 && r.sk === 10 && r.at === 6 && r.total === 5, 'no máximo dois aumentos e +2');
+ok(O.condSteps(['cego', 'lento'], { key: 'luta', kind: 'atk', rg: 'cac' }).n === -4 && O.condSteps(['surdo'], { key: 'percepcao' }).n === -2 && O.condSteps(['caido'], { key: 'pontaria', kind: 'atk', rg: 'dist' }).n === 0, 'condições viram passos');
+ok(O.targetMods(['inconsciente'], false).steps === 1 && O.targetMods(['inconsciente'], true).dice[0] === 10 && O.targetMods(['cobertura-total'], true).block, 'condições do alvo');
+ok(O.atDie(O.cleanChar({ at: { fis: 10 }, conds: ['exausto'] }), 'fis') === 6 && O.weaken(['enf-fis'], 'fis').join() === 'deb-fis', 'enfraquecido, debilitado e exausto');
+ok(O.pdLoss({ conds: ['alquebrado'] }, 3) === 4 && O.pdLoss({ conds: [] }, 3) === 3, 'alquebrado perde 1 PD a mais');
+const shop = O.buyOf(O.cleanChar({ riq: 2, inv: [{ n: 'a', pr: 1 }, { n: 'b', pr: 2 }, { n: 'c', pr: 2 }, { n: 'd', pr: 2 }] })); ok(shop.left[1] === 3 && shop.left[2] === 0 && shop.miss === 1, 'humilde: quatro itens I e dois II');
+ok(O.cleanChar({ conds: ['sobrecarregado', 'imovel'] }).conds.join() === 'lento', 'condição antiga vira a nova');
+ok(O.overloadAt('pert', 2) === '1' && O.overloadAt('abom', 9) === '2d8' && !O.overloadAt('normal', 3), 'sobrecarga mental por rodada');
+P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: false, ra: 3, rb: 2, total: 5, dt: 7 }, ch: { act: 'cau', cid: 'a' } })]);
+ok(P.P.a.p === 8 && !P.P.a.falls, 'escalar: falhar por 2 só não avança');
+P = M.calcSteps({ ty: 'escalar', goal: 10, down: true, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: true, ra: 5, rb: 3 }, ch: { act: 'cau', cid: 'a' } })]);
+ok(P.P.a.st === 'done' && P.P.a.p === 0, 'descer: tira pontos até 0');
+P = M.calcSteps({ ty: 'alcan', cids: ['a'] }, [R({ r: { ok: true }, ch: { act: 'seg', cid: 'a' } }), R({ ch: { act: 'prep', cid: 'a' } }), R({ r: { ok: false, rb: 2, ra: 4 }, ch: { act: 'seg', cid: 'a' } })]);
+ok(!P.P.a.p && !P.P.a.st && P.P.a.hist.length === 1 && P.P.a.hist[0].dmg === 2, 'alcançar: prepara, um teste, falhou volta ao começo');
+P = M.calcSteps({ ty: 'arromb', pa: 20, cids: ['a'] }, [R({ r: { ok: true, ra: 8, second: 8, crit: 'crit' }, ch: { cid: 'a' } })]); ok(P.P.a.p === 16, 'arrombar: crítico soma as duas maiores');
+Q = M.calcPers({ th: [0, 0, 5, 15], cids: ['a', 'b'] }, [
+  R({ r: { ok: true, ra: 6, rb: 2, second: 4 }, ch: { rd: 1, act: 'cut', cid: 'a' } }),
+  R({ r: { ok: true, ra: 6, rb: 3 }, ch: { rd: 1, act: 'atr', cid: 'b' } }), R({ ch: { rd: 1, act: 'end' } }),
+  R({ r: { ok: true, ra: 2, rb: 1 }, ch: { rd: 2, act: 'sab', cid: 'a', to: 'b', win: 1 } }),
+  R({ r: { ok: true, ra: 3, rb: 1 }, ch: { rd: 2, act: 'adv', cid: 'b' } }), R({ ch: { rd: 2, act: 'end' } }),
+]);
+ok(Q.red === 3 && Q.need(2) === 2 && Q.P.a.pa === 12 && Q.P.a.st === 'salvo' && Q.P.b.sab[2] && !Q.P.b.st, 'perseguição: cortar caminho, atrapalhar e sabotar');
+ok(M.parseMarks('0, 5, 15').join() === '0,0,5,15' && !M.parseMarks('x'), 'metas escritas pelo Mestre');
+// furtividade com dados de esconderijo
+const es = { cids: ['a', 'b'] };
+const st0 = (cid, l) => R({ r: { dice: l.map(([s, v]) => ({ s, v })) }, ch: { rd: 1, act: 'start', cid } });
+let E = D.calcEsc(es, [st0('a', [[8, 5], [6, 3]]), st0('b', [[8, 5], [6, 5]]), R({ n: 7, dice: [{ s: 8, v: 5 }, { s: 8, v: 1 }], ch: { rd: 1, act: 'alg' } })]);
+ok(E.P.a.dice.length === 1 && E.P.a.dice[0].v === 3 && !E.P.a.found && E.P.b.found && E.clean === 0, 'algoz tira os dados iguais; sem dados, encontrado');
+E = D.calcEsc(es, [st0('a', [[8, 5], [6, 3]]), st0('b', [[8, 2], [6, 4]]), R({ ch: { rd: 1, act: 'give', cid: 'a', to: 'b' } }), R({ n: 10, ch: { rd: 1, act: 'alg' } })]);
+ok(E.P.a.found && E.P.b.dice.length === 3, 'chamar atenção: um dado vai para o aliado e outro sai');
+E = D.calcEsc(es, [st0('a', [[8, 5], [6, 3]]), R({ r: { ok: true, dice: [{ s: 8, v: 5 }, { s: 6, v: 4 }] }, ch: { rd: 1, act: 'hide', cid: 'a' } }), R({ r: { ok: true, dice: [{ s: 8, v: 1 }] }, ch: { rd: 1, act: 'hide', cid: 'a' } }), R({ n: 2, ch: { rd: 1, act: 'alg', to: 'a' } })]);
+ok(E.P.a.dice.length === 3 && E.P.a.dice[2].v === 4 && E.P.a.uses === 1 && E.P.a.near === 1 && E.clean === 0, 'esconder-se: ganha o número novo, uma ação por rodada');
+ok(D.algozPlan(3, 6).dice.join() === '10' && D.algozPlan(4, 6).dice.join() === '8,8' && D.algozPlan(8, 6, 12).dice.join() === '12' && D.algozPlan(8, 6, 8).dice.join() === '8,8,8' && D.algozPlan(9, 6, 10).dice.join() === '8,8', 'tabela do algoz (exemplos do livro)');
+// teste estendido
+const ex = { open: true, mp: 20, fail: 3, cids: ['a', 'b'] };
+const tr = (cid, key, ok, ra, more) => R({ r: { ok, ra, ...more }, ch: { act: 'try', cid, key } });
+let X = D.calcExt(ex, [tr('a', 'crime', true, 7), tr('b', 'crime', true, 9), R({ ch: { act: 'help', cid: 'b', key: 'luta', to: 'a', n: 2 } }), tr('a', 'vigor', true, 7, { second: 7, crit: 'crit' })]);
+ok(X.pts === 21 && X.st === 'done' && X.hist.length === 3, 'estendido: cada perícia uma vez, crítico soma duas');
+X = D.calcExt(ex, ['x', 'y', 'z', 'w'].map((k) => tr('a', k, false, 2))); ok(X.st === 'fail' && X.fails === 3, 'estendido: três falhas');
+// hack: exemplo do livro (2, 4, 3 rolado de novo = 4, 5)
+const sd = (s, v, more) => R({ s, v, ch: { act: 'sd', cid: 'a', rd: 1, ...more } });
+let H = D.calcSeq({ n: 4, cids: ['a'] }, [sd(4, 2), sd(4, 4), sd(6, 3), sd(6, 4, { re: 1 }), sd(8, 5)], () => 1).P.a; ok(H.st === 'done' && H.seq.map((x) => x.v).join('') === '2445' && H.left === 0, 'hack técnico: exemplo do livro');
+H = D.calcSeq({ n: 4, cids: ['a'] }, [sd(4, 3), sd(4, 1), sd(4, 4), sd(4, 1, { rd: 2 })], () => 0).P.a; ok(H.seq.length === 1 && H.tries === 1 && !H.st, 'hack: falhou, só recomeça na rodada seguinte');
+ok(D.rerollsOf('hack', 6) === 1 && D.rerollsOf('lab', 6) === 3 && [0, 1, 2, 3, 4, 5].map((i) => D.labDie(i, 10)).join() === '4,6,8,10,10,10', 'laboratório: exemplo do livro');
+const g0 = R({ g: ['rex', '1980'], ch: { act: 'guess', cid: 'a' } });
+let So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id } })]); ok(!So.open && So.P.a.used === 1 && !So.P.a.wait, 'hack social: uma certa não abre');
+So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id } }), R({ a: [1, 1], ch: { act: 'ans', to: g0.id } })]); ok(So.open && D.sameText(' Réx! ', 'totó/rex'), 'hack social: o Mestre aceita e a comparação ignora acento');
+const cut = (t) => D.cutSets({ sets: ['a', 'b'], fake: ['1', '2', '3', '4'] }, t).length; ok(cut(6) === 6 && cut(7) === 4 && cut(12) === 3 && cut(13) === 2, 'rádio: pedaços falsos por resultado');
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');

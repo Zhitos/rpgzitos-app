@@ -1,4 +1,4 @@
-// Ordem 2: o sistema na mesa (T.sysx). Testes de dado de atributo + dado de perícia contra DT 7, PV e PD,
+// Ordem 2: o sistema na mesa (T.sysx). Testes de dado de atributo + dado de perícia contra a DT (10 por padrão, 7 para acertar ataques), PV e PD,
 // combate em três fases (geral, à distância, corpo a corpo), lesões e traumas, dado de pavor e relações.
 // Os textos das regras aqui são resumos com palavras nossas: as regras completas estão nos playtests da Jambô.
 import * as O from './rules.js';
@@ -13,12 +13,13 @@ export function installOp2(T) {
   const gm = () => T.isGm();
   const setOf = () => (O.SETTINGS[T.state().o2set] ? T.state().o2set : 'mod');
   const whoOf = (inf, c) => inf?.name || c?.d.name || me.name;
-  const mod = () => (S.o2 ||= { steps: 0, extra: [], dt: O.DT, long: false, cover: false, pw: [] });
+  const mod = () => (S.o2 ||= { steps: 0, extra: [], dt: O.DT, long: false, cover: false, pw: [], pv: '' });
   const resetMod = () => {
     const m = mod();
     m.steps = 0;
     m.extra = [];
     m.pw = [];
+    m.pv = '';
     m.long = false;
     m.cover = false;
   };
@@ -35,7 +36,7 @@ export function installOp2(T) {
       return { ...base, side: t.side || 'a', name: d.name || T.userName(c.uid), color: api.user(c.uid)?.color || '#5b7bf0', conds: d.conds, pv: d.pv, pvMax: d.pvMax, pm: d.pd, pmMax: d.pdMax, pd: d.pd, pdMax: d.pdMax, npc: false, char: c, at: O.atNow(d), rd: 0, arm: d.arm, down: d.pv <= 0, desl: 6 };
     }
     const n = t.npc || {};
-    return { ...base, name: n.n || 'Criatura', color: base.side === 'a' ? '#3c9d6b' : base.side === 'n' ? '#6b7280' : '#b8423f', conds: t.cond || [], pv: n.pv ?? 0, pvMax: n.pvMax || 1, pm: n.pd ?? 0, pmMax: n.pdMax || 0, pd: n.pd ?? 0, pdMax: n.pdMax || 0, npc: true, at: n.at || {}, sk: n.sk || {}, rd: n.rd || 0, down: (n.pv ?? 0) <= 0, desl: 6, mon: n };
+    return { ...base, name: n.n || 'Criatura', color: base.side === 'a' ? '#3c9d6b' : base.side === 'n' ? '#6b7280' : '#b8423f', conds: t.cond || [], pv: n.pv ?? 0, pvMax: n.pvMax || 1, pm: n.pd ?? 0, pmMax: n.pdMax || 0, pd: n.pd ?? 0, pdMax: n.pdMax || 0, npc: true, at: n.at ? O.atNow({ at: n.at, conds: t.cond }) : {}, sk: n.sk || {}, rd: n.rd || 0, down: (n.pv ?? 0) <= 0, desl: 6, mon: n };
   };
   hooks.condList = () => O.CONDS;
   hooks.topBars = (c) => [['pv', 'PV', c.d.pv, c.d.pvMax], ['pm', 'PD', c.d.pd, c.d.pdMax]];
@@ -58,7 +59,7 @@ export function installOp2(T) {
     const inf = T.info(api.get(entry.d.tgt));
     if (!inf) return api.toast('Esse alvo não está mais no mapa');
     const emo = !!entry.d.emo;
-    let dmg = entry.d.final;
+    let dmg = emo ? O.pdLoss({ conds: inf.conds }, entry.d.final) : entry.d.final;
     if (armor && inf.char && inf.char.d.arm > 0) {
       dmg = Math.max(0, dmg - 10);
       T.putChar(inf.char, { ...T.charById(inf.char.id).d, arm: inf.char.d.arm - 1 });
@@ -96,6 +97,10 @@ export function installOp2(T) {
         if (keep.length !== inf.conds.length) T.setConds(inf, keep);
       }
       const dying = T.infos().filter((i) => i.char && i.conds.includes('moribundo'));
+      const burn = T.infos().filter((i) => i.conds.includes('fustigado'));
+      if (burn.length) T.note(`Fim da rodada: ${burn.map((i) => i.name).join(', ')} sofre${burn.length > 1 ? 'm' : ''} dano de fustigado (d6: ${burn.map(() => O.die(6)).join(', ')}, ou o que o efeito disser).`, 'sys');
+      const mad = T.infos().filter((i) => i.conds.includes('confuso'));
+      if (mad.length) T.note(`Início da rodada, confuso: ${mad.map((i) => { const n = O.die(6); return `${i.name} tirou ${n}, ${O.CONFUSO[n - 1]}`; }).join('; ')}.`, 'sys');
       if (dying.length) T.note(`Fim da rodada: ${dying.map((i) => i.name).join(', ')} faz${dying.length > 1 ? 'em' : ''} teste de lesão (moribundo).`, 'sys');
     }
     T.putState({ combat: { ...c, round, phase } });
@@ -118,19 +123,40 @@ export function installOp2(T) {
   // ------------------------------------------------------------ testes
   // um teste pronto para o registro: {t:'o2', r: resultado, …}
   // key: a perícia (para saber quais poderes valem); exa: teste da ação examinar; fogo: ataque com arma de fogo
-  function test({ label, sub, at, sk, inf, c, kind = 'test', dt, extra = {}, keepMods = false, key = '', attr = '', exa = false, fogo = false }) {
+  function test({ label, sub, at, sk, inf, c, kind = 'test', dt, extra = {}, keepMods = false, key = '', attr = '', exa = false, fogo = false, rg = '', critMin = 6 }) {
     const m = mod();
     const d0 = c ? T.charById(c.id)?.d || c.d : null;
     const tg = { at: attr || (key ? O.skillAt(key) : ''), key: key ? O.canonKey('mod', key) : '', kind, exa, fogo };
-    const pw = P.powersFor(d0, tg, m.pw, Math.max(0, 2 - m.extra.length - (extra.dice || []).length));
-    const pav = extra.pavor ?? (c ? c.d.pavor : 0);
-    const r = O.rollTest({ at, sk, extra: [...m.extra, ...(extra.dice || []), ...pw.dice], steps: m.steps + (extra.steps || 0) + pw.steps, mod: pw.mod, pavor: pav, dt: dt ?? (O.int(m.dt) || O.DT) });
+    const conds = d0 ? O.condsOf(d0) : inf?.conds || [];
+    const cs = O.condSteps(conds, { key: tg.key, kind, rg });
+    let pav = extra.pavor ?? (d0 ? d0.pavor : 0);
+    let pvCost = 0;
+    const pvNotes = [];
+    const pvDice = [];
+    // pavor: 1 PD baixa um passo; 5 PD transformam em dado bônus, só neste teste
+    if (pav && m.pv && d0) {
+      const cost = O.pdLoss(d0, m.pv === 'abr' ? 5 : 1);
+      if (d0.pd < cost) pvNotes.push('Pavor: faltou PD');
+      else if (m.pv === 'abr' && m.extra.length + (extra.dice || []).length >= 2) pvNotes.push('Pavor: não coube mais um dado');
+      else {
+        pvCost = cost;
+        if (m.pv === 'abr') { pvDice.push(pav); pvNotes.push(`Abraça o pavor: +d${pav} (−${cost} PD)`); pav = 0; } else { pvNotes.push(`Controla o pavor: d${pav} vira d${O.stepDie(pav, -1)} (−${cost} PD)`); pav = O.stepDie(pav, -1); }
+      }
+    }
+    const pw = P.powersFor(d0 ? { ...d0, pd: d0.pd - pvCost } : null, tg, m.pw, Math.max(0, 2 - m.extra.length - (extra.dice || []).length - pvDice.length));
+    if (pw.pd) pw.pd = O.pdLoss(d0, pw.pd);
+    const parts = [m.steps, extra.steps || 0, pw.steps, cs.n];
+    const steps = Math.min(O.MAX_UP, parts.filter((x) => x > 0).reduce((x, y) => x + y, 0)) + parts.filter((x) => x < 0).reduce((x, y) => x + y, 0);
+    const r = O.rollTest({ at, sk, extra: [...m.extra, ...(extra.dice || []), ...pvDice, ...pw.dice], steps, mod: pw.mod, pavor: pav, dt: dt ?? (O.int(m.dt) || O.DT), critMin });
+    pw.notes.unshift(...cs.why, ...pvNotes);
+    const calm = !!d0 && r.pavor === 1;
+    if (calm) pw.notes.push('O pavor rolou 1: o medo passa.');
     const d = { t: 'o2', kind, who: whoOf(inf, c), tok: inf?.id, ...(c ? { cid: c.id } : {}), label, sub, r, total: r.total, ...(r.ok != null ? { ok: r.ok } : {}), crit: r.crit === 'crit' ? 'crit' : r.crit === 'fumble' ? 'fumble' : '' };
     if (pw.notes.length) d.pwn = pw.notes;
     if (d0) {
       const imp = r.ok === false && P.hasPw(d0, 'impeto');
       if (imp) d.imp = 1;
-      if (pw.pd || pw.heal || imp) T.putChar(c, { ...d0, pd: O.clamp(d0.pd - pw.pd + pw.heal, 0, d0.pdMax), hab: imp ? hooks.fillImpeto(d0.hab, 1) : d0.hab });
+      if (pw.pd || pw.heal || imp || pvCost || calm) T.putChar(c, { ...d0, ...(calm ? { pavor: 0 } : {}), pd: O.clamp(d0.pd - pvCost - pw.pd + pw.heal, 0, d0.pdMax), hab: imp ? hooks.fillImpeto(d0.hab, 1) : d0.hab });
     }
     if (!keepMods) resetMod();
     return d;
@@ -157,7 +183,34 @@ export function installOp2(T) {
   const npcTest = (inf, key) => {
     const at = O.skillAt(key);
     const n = inf.mon || {};
-    const d = test({ label: O.skillName(key), sub: `${O.AT_BY[at].s} d${n.at?.[at] || 6} + d${O.skDie(n, key)}`, at: n.at?.[at] || 6, sk: O.skDie(n, key), inf, extra: { pavor: 0 } });
+    const d = test({ label: O.skillName(key), sub: `${O.AT_BY[at].s} d${inf.at?.[at] || 6} + d${O.skDie(n, key)}`, at: inf.at?.[at] || 6, sk: O.skDie(n, key), inf, key, extra: { pavor: 0 } });
+    T.log(d, S.secret);
+    T.renderDock();
+  };
+  // ações de combate que são testes opostos: o app rola e diz contra o que o outro lado testa
+  const MOVES = [
+    ['def-acrobacia', 'Defender-se (Acrobacia + d6)', 'acrobacia', 'Defender-se', 'oposto ao ataque: se vencer, não sofre dano', [6]],
+    ['def-luta', 'Defender-se de corpo a corpo (Luta + d6)', 'luta', 'Defender-se', 'oposto ao ataque corpo a corpo: se vencer, não sofre dano', [6]],
+    ['fintar', 'Fintar (Enganação)', 'enganacao', 'Fintar', 'oposto à Intuição do alvo: se vencer, dois passos a mais no próximo ataque contra ele'],
+    ['atr-enganacao', 'Atrapalhar: distrair (Enganação)', 'enganacao', 'Atrapalhar', 'oposto à Percepção do alvo: se vencer, ele tem um passo a menos em tudo até o fim da rodada'],
+    ['atr-intimidar', 'Atrapalhar: assustar (Intimidar)', 'intimidar', 'Atrapalhar', 'oposto à Percepção do alvo: se vencer, ele tem um passo a menos em tudo até o fim da rodada'],
+    ['atr-pontaria', 'Atrapalhar: atirar algo (Pontaria)', 'pontaria', 'Atrapalhar', 'oposto à Percepção do alvo: se vencer, ele tem um passo a menos em tudo até o fim da rodada'],
+    ['agarrar', 'Manobra: agarrar', 'luta', 'Agarrar', 'oposto à Acrobacia ou Luta do alvo: se vencer, ele fica agarrado'],
+    ['derrubar', 'Manobra: derrubar', 'luta', 'Derrubar', 'oposto à Acrobacia ou Luta do alvo: se vencer, ele cai; por 5 ou mais, sofre a sua RB'],
+    ['desarmar', 'Manobra: desarmar', 'luta', 'Desarmar', 'oposto à Acrobacia ou Luta do alvo: se vencer, ele solta o item; por 5 ou mais, você pega ou arremessa'],
+    ['empurrar', 'Manobra: empurrar', 'luta', 'Empurrar', 'oposto à Acrobacia ou Luta do alvo: se vencer, ele recua; por 5 ou mais, também cai'],
+    ['quebrar', 'Manobra: quebrar', 'luta', 'Quebrar', 'oposto à Acrobacia ou Luta do alvo: se vencer, o dano vai no objeto'],
+    ['soltar', 'Soltar-se', 'luta', 'Soltar-se', 'oposto à manobra de quem segura: se vencer, você se solta'],
+  ];
+  const moveRoll = (src, id) => {
+    const [, , key, label, vs, dice = []] = MOVES.find((x) => x[0] === id);
+    const at = O.skillAt(key);
+    const man = !/^(def|fintar|atr)/.test(id);
+    const a = src.char ? O.atDie(src.char.d, at) : src.at?.[at] || 6;
+    const k = src.char ? O.skDie(src.char.d, key) : O.skDie(src, key);
+    const d = test({ label, sub: `${O.AT_BY[at].n} d${a} + ${O.skillName(key)} d${k}`, at: a, sk: k, inf: src.id ? src : null, c: src.char, key, dt: 0, kind: man ? 'atk' : 'test', rg: man ? 'cac' : '', extra: { dice, pavor: src.char ? undefined : 0 } });
+    d.kind = 'man';
+    d.notes = [vs];
     T.log(d, S.secret);
     T.renderDock();
   };
@@ -172,7 +225,7 @@ export function installOp2(T) {
     const d = test({ label: isL ? 'Teste de lesão' : 'Teste de trauma', sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c, dt, kind: which, key });
     resolveLes(d, d0);
     const now = T.charById(c.id).d;
-    T.putChar(c, { ...now, ...lesPatch(d.r, null, now, isL), [isL ? 'les' : 'tra']: n + 1 });
+    T.putChar(c, { ...now, ...lesPatch(d.r, null, now, isL, d.tbl0), [isL ? 'les' : 'tra']: n + 1 });
     T.log(d);
     T.renderDock();
   };
@@ -196,44 +249,73 @@ export function installOp2(T) {
     else table(O.TRAUMAS, 'Falhou: sofre um trauma.');
   }
   // o que o teste de lesão muda na ficha (was: o resultado anterior, quando um dado foi trocado)
-  function lesPatch(r, was, d0, isL) {
+  function lesPatch(r, was, d0, isL, tbl0 = 0) {
     if (!isL) return {};
-    const crit = r.crit === 'crit', wasCrit = was?.crit === 'crit';
-    const down = r.ok && !crit, wasDown = !!was && was.ok && !wasCrit;
-    const rest = d0.conds.filter((x) => x !== 'inconsciente' && x !== 'moribundo');
-    return { pv: O.clamp(d0.pv + (crit ? 1 : 0) - (wasCrit ? 1 : 0), 0, d0.pvMax), conds: down ? [...rest, 'inconsciente', 'moribundo'] : crit || wasDown ? rest : d0.conds };
+    const tot = O.int(tbl0) + (O.PATAMARES.find((p) => p[0] === d0.pat)?.[2] || 0);
+    // o que cada resultado faz: PV recuperado e as condições que ficam
+    const fx = (x) => {
+      if (!x || x.crit === 'fumble') return { pv: 0 };
+      if (x.crit === 'crit') return { pv: 1, off: ['inconsciente', 'moribundo'] };
+      if (x.ok) return { pv: 0, on: true, off: ['inconsciente', 'moribundo'] };
+      if (tot >= 20 || (tot > 4 && tot <= 10)) return { pv: 1, off: ['inconsciente', 'moribundo'] };
+      return { pv: 0, off: tot > 10 ? ['moribundo'] : [] };
+    };
+    const now = fx(r), old = fx(was);
+    const off = new Set([...(now.off || []), ...(old.on ? ['inconsciente', 'moribundo'] : [])]);
+    const conds = d0.conds.filter((x) => !off.has(x));
+    return { pv: O.clamp(d0.pv + now.pv - old.pv, 0, d0.pvMax), conds: now.on ? [...conds, 'inconsciente', 'moribundo'] : conds };
   }
   Object.assign(hooks, { resolveLes, lesPatch });
-  // ataque: Físico + Luta ou Pontaria contra DT 7 (+3 longo, +3 cobertura leve; caído: corpo a corpo +1 passo, distância DT +3)
+  // ataque: Físico + Luta ou Pontaria contra DT 7 (+3 longo, +3 cobertura leve); condições do alvo em targetMods
   hooks.attack = (src, w, target) => {
     const m = mod();
     const ranged = w.rg === 'dist';
     const key = ranged ? 'pontaria' : 'luta';
-    let dt = O.DT;
+    let dt = O.DT_ATK;
     const notes = [];
     let steps = 0;
+    const dice = [];
+    const ab = w.ab || [];
+    if (ranged && w.mu === 0) return api.toast(`${w.n}: sem munição. Recarregue na ficha`);
     if (ranged && m.long) { dt += 3; notes.push('alcance longo: DT +3'); }
-    if (target) {
-      const tc = target.conds || [];
-      if (tc.includes('cobertura-total')) return api.toast(`${target.name} está com cobertura total: não pode ser atacado`);
-      if (tc.includes('cobertura') || m.cover) { dt += 3; notes.push('cobertura leve: DT +3'); }
-      if (tc.includes('caido')) {
-        if (ranged) { dt += 3; notes.push('alvo caído: DT +3 à distância'); } else { steps++; notes.push('alvo caído: +1 passo'); }
-      }
-      if (tc.includes('ocultacao')) { steps--; notes.push('ocultação leve: −1 passo'); }
-      if (tc.includes('ocultacao-total')) { steps -= 2; notes.push('ocultação total: −2 passos'); }
-    }
-    if ((src.conds || []).includes('agarrado')) { steps--; notes.push('agarrado: −1 passo'); }
-    if ((src.conds || []).includes('mirando') && ranged) notes.push('mirando: some +d6 (marque em "dado extra")');
+    const tm = O.targetMods([...(target?.conds || []), ...(m.cover ? ['cobertura'] : [])], ranged);
+    if (tm.block) return api.toast(`${target.name} está com cobertura total: não pode ser atacado`);
+    dt += tm.dt;
+    dice.push(...tm.dice);
+    notes.push(...tm.notes);
+    if (ab.includes('desbalanceada')) { steps--; notes.push('desbalanceada: −1 passo'); }
+    if (w.ns) { steps -= 2; notes.push('não sabe usar esta arma: −2 passos'); }
+    const srcC = src.char ? src.char.d.conds : src.conds || [];
+    if (srcC.includes('agarrado') && w.w && !ab.includes('pequena')) notes.push('agarrado: só dá para atacar desarmado ou com arma pequena');
+    const aim = srcC.includes('mirando') && ranged;
+    if (aim) { dice.push(6); notes.push('mirando: +d6'); }
     let at, sk;
     if (src.char) { at = O.atDie(src.char.d, 'fis'); sk = O.skDie(src.char.d, key); }
-    else { at = w.a || src.at?.fis || 6; sk = w.s || src.sk?.[key] || 6; }
-    const d = test({ label: w.n, sub: `${ranged ? 'À distância' : 'Corpo a corpo'} · Físico d${at} + ${ranged ? 'Pontaria' : 'Luta'} d${sk}`, at, sk, inf: src.id ? src : null, c: src.char, dt, kind: 'atk', key, fogo: ranged && !!w.fg, extra: { steps, pavor: src.char ? undefined : 0 } });
+    else { at = w.a ? O.stepDie(w.a, -O.atDrop(srcC, 'fis')) : src.at?.fis || 6; sk = w.s || src.sk?.[key] || 6; }
+    const up = tm.steps + steps;
+    const d = test({ label: w.n, sub: `${ranged ? 'À distância' : 'Corpo a corpo'} · Físico d${at} + ${ranged ? 'Pontaria' : 'Luta'} d${sk}`, at, sk, inf: src.id ? src : null, c: src.char, dt, kind: 'atk', key, rg: ranged ? 'dist' : 'cac', critMin: ab.includes('certeira') ? 5 : 6, fogo: ranged && !!w.fg, extra: { steps: up, dice: dice.slice(0, Math.max(0, 2 - m.extra.length)), pavor: src.char ? undefined : 0 } });
+    if (aim) {
+      if (src.char) { const c0 = T.charById(src.char.id); T.putChar(c0, { ...c0.d, conds: c0.d.conds.filter((x) => x !== 'mirando') }); } else T.setConds(src, srcC.filter((x) => x !== 'mirando'));
+    }
+    // munição contada na ficha: um disparo gasta uma
+    if (src.char && ranged && w.mu > 0) {
+      const c0 = T.charById(src.char.id);
+      const i = c0.d.inv.findIndex((x) => x.n === w.n && x.w && x.mu === w.mu);
+      if (i >= 0) { T.putChar(c0, { ...c0.d, inv: c0.d.inv.map((x, j) => (j === i ? { ...x, mu: x.mu - 1 } : x)) }); notes.push(`munição: ${w.mu - 1}`); }
+    }
     d.notes = notes;
     const pb = w.fg && P.hasPw(src.char?.d, 'parabellum') ? 2 : 0;
     if (pb) notes.push('Para Bellum: +2 de dano');
     d.mod = O.int(w.m) + pb;
-    if (target) d.tg0 = { id: target.id, name: target.name, rd: target.rd || 0 };
+    if (ab.includes('cruel')) d.cru = O.die(6);
+    if (w.tp) d.tp = w.tp;
+    if (target) {
+      const free = !!w.tp && !(w.fg && ranged) && (target.mon?.rdx || []).includes(w.tp);
+      const rd = free ? 0 : Math.max(0, (target.rd || 0) - (ab.includes('pungente') ? 5 : 0));
+      if (free && target.rd) notes.push('a RD não vale contra este tipo de dano');
+      else if (ab.includes('pungente') && target.rd) notes.push('pungente: ignora 5 da RD');
+      d.tg0 = { id: target.id, name: target.name, rd };
+    }
     resolveAtk(d);
     T.log(d, S.secret);
     T.renderDock();
@@ -243,7 +325,7 @@ export function installOp2(T) {
   function resolveAtk(d) {
     for (const k of ['dmg', 'tgt', 'tgtName', 'rd', 'final']) delete d[k];
     if (!d.r.ok) return;
-    d.dmg = O.damageOf(d.r, d.mod);
+    d.dmg = O.damageOf(d.r, d.mod) + (d.r.crit === 'crit' ? O.int(d.cru) : 0);
     if (d.tg0) Object.assign(d, { tgt: d.tg0.id, tgtName: d.tg0.name, rd: d.tg0.rd, final: Math.max(0, d.dmg - d.tg0.rd) });
   }
   hooks.resolveAtk = resolveAtk;
@@ -272,7 +354,7 @@ export function installOp2(T) {
     if (d.res) card.append(h('div', 'rt-eff strong', d.res));
     if (d.tbl) card.append(h('div', 'rt-eff', `d20 = ${d.tbl.roll}${d.tbl.bonus ? ` + ${d.tbl.bonus} (patamar)` : ''}: ${d.tbl.text}`));
     if (d.kind === 'atk' && r.ok) {
-      card.append(h('div', 'rt-eff strong', `Dano: ${d.dmg} (RA ${r.ra}${r.crit === 'crit' ? ` + ${r.second} do crítico` : ''}${d.mod ? ` ${d.mod > 0 ? '+' : '−'} ${Math.abs(d.mod)} da arma` : ''})${d.rd ? ` − RD ${d.rd} = ${d.final}` : ''}`));
+      card.append(h('div', 'rt-eff strong', `Dano: ${d.dmg} (RA ${r.ra}${r.crit === 'crit' ? ` + ${r.second} do crítico${d.cru ? ` + ${d.cru} da arma cruel` : ''}` : ''}${d.mod ? ` ${d.mod > 0 ? '+' : '−'} ${Math.abs(d.mod)} da arma` : ''})${d.tp ? ` de ${O.DMG_TYPES.find((x) => x[0] === d.tp)?.[1].toLowerCase()}` : ''}${d.rd ? ` − RD ${d.rd} = ${d.final}` : ''}`));
       const tgt = d.tgt ? api.get(d.tgt) : null;
       if (d.ap) card.append(h('div', 'rt-eff', `Aplicado: ${d.apv ?? d.final} em ${d.tgtName}`));
       else if (tgt && T.canCtl(tgt) && d.final > 0) {
@@ -291,17 +373,19 @@ export function installOp2(T) {
   };
 
   // ------------------------------------------------------------ painel da mesa
-  function modPanel(redraw) {
+  function modPanel(redraw, c = null) {
     const m = mod();
     const box = h('div', 'o2-mods');
+    const pav = c ? (T.charById(c.id)?.d || c.d).pavor : 0;
     box.append(
       h('div', 'rt-dk-h', h('b', null, 'Próxima rolagem')),
       h('div', 'rt-row', h('label', null, 'Passos'), h('div', 'rt-seg', [-2, -1, 0, 1, 2].map((v) => h('button', { class: m.steps === v ? 'on' : '', title: v ? `${v > 0 ? 'Aumento' : 'Redução'} de ${Math.abs(v)} passo${Math.abs(v) > 1 ? 's' : ''} (ex.: d6 → d${O.stepDie(6, v)})` : 'Sem mudança', onclick: () => { m.steps = v; redraw(); } }, v > 0 ? '+' + v : v)))),
-      h('div', 'rt-row', h('label', null, 'Dado extra'), h('div', 'rt-chips', [4, 6, 8, 10, 12].map((s) => btn('rt-chip' + (m.extra.includes(s) ? ' on' : ''), null, '+d' + s, () => { const i = m.extra.indexOf(s); if (i >= 0) m.extra.splice(i, 1); else if (m.extra.length < 2) m.extra.push(s); else api.toast('No máximo 4 dados por teste'); redraw(); })))),
-      h('div', 'rt-row', h('label', null, 'DT'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 40, value: m.dt, onchange: (e) => (m.dt = O.int(e.target.value, O.DT)) }),
+      h('div', 'rt-row', h('label', null, 'Dado extra'), h('div', 'rt-chips', [4, 6, 8, 10, 12].map((s) => btn('rt-chip' + (m.extra.includes(s) ? ' on' : ''), null, '+d' + s, () => { const i = m.extra.indexOf(s); if (i >= 0) m.extra.splice(i, 1); else if (m.extra.length < 2) m.extra.push(s); else api.toast('No máximo dois dados extras por teste'); redraw(); })))),
+      pav ? h('div', 'rt-row', h('label', null, `Pavor d${pav}`), h('div', 'rt-chips', [['ctl', '1 PD: baixar um passo', 'Controla o pavor neste teste'], ['abr', '5 PD: virar dado bônus', 'Abraça o pavor neste teste']].map(([v, l, x]) => btn('rt-chip' + (m.pv === v ? ' on' : ''), null, l, () => { m.pv = m.pv === v ? '' : v; redraw(); }, x)))) : '',
+      h('div', 'rt-row', h('label', null, 'DT'), h('select', { class: 'rt-sel', title: 'Dificuldade', onchange: (e) => { if (+e.target.value) m.dt = +e.target.value; redraw(); } }, O.DTS.map(([v, l]) => h('option', { value: v, selected: m.dt === v }, `${l} (${v})`)), O.DTS.some(([v]) => v === m.dt) ? '' : h('option', { value: 0, selected: true }, 'Outra')), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 40, value: m.dt, onchange: (e) => (m.dt = O.int(e.target.value, O.DT)) }),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: m.long, onchange: (e) => (m.long = e.target.checked) }), 'Alcance longo'),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: m.cover, onchange: (e) => (m.cover = e.target.checked) }), 'Cobertura')),
-      h('p', 'muted o2-tip', 'Rola atributo + perícia e soma (até 4 dados, somam os 3 maiores). Dois dados iguais em 6 ou mais: crítico. Tudo 1: falha crítica.'),
+      h('p', 'muted o2-tip', 'Rola atributo + perícia e soma (até 4 dados, somam os 3 maiores). Dois dados iguais em 6 ou mais: crítico. Tudo 1: falha crítica. No máximo dois aumentos de passo, dois dados extras e +2 por teste. A DT não vale para ataques (7).'),
     );
     return box;
   }
@@ -344,10 +428,15 @@ export function installOp2(T) {
         const src = actor || { char: c, at: O.atNow(c.d), id: '', name: c.d.name, conds: c.d.conds };
         const weapons = src.char ? src.char.d.inv.filter((i) => i.w) : (src.mon?.atk || []);
         const atkRow = h('div', 'rt-acts-row');
-        const list = weapons.length ? weapons : src.char ? [{ n: 'Desarmado', m: 0, rg: 'cac' }] : [];
+        const list = weapons.length ? weapons : src.char ? [{ n: 'Desarmado', m: 0, rg: 'cac', tp: 'impacto' }] : [];
         for (const w of list) atkRow.append(h('button', { class: 'rt-act atk', title: target ? `Atacar ${target.name}` : 'Sem alvo: só rola o ataque', onclick: () => hooks.attack(src, w, target) }, ic(w.rg === 'dist' ? 'crosshair' : 'swords'), h('span', null, h('b', null, w.n), h('small', null, `RA${w.m ? (w.m > 0 ? ' +' : ' −') + Math.abs(w.m) : ''}${w.rg === 'dist' ? ' · dist.' : ''}`))));
         if (!list.length) atkRow.append(h('span', 'muted', 'Sem ataques.'));
         col2.append(h('div', 'rt-dk-h', h('b', null, 'Atacar'), target ? h('span', 'rt-tgt', ic('target'), target.name, target.rd && gm() ? ` · RD ${target.rd}` : '') : h('span', 'muted', gm() ? 'botão direito num token para mirar' : 'clique num inimigo para mirar')), atkRow);
+        const aiming = (src.char ? T.charById(src.char.id).d.conds : src.conds || []).includes('mirando');
+        const setAim = () => { const l = src.char ? T.charById(src.char.id).d.conds : src.conds || []; const nx = aiming ? l.filter((x) => x !== 'mirando') : [...l, 'mirando']; if (src.char) T.putChar(src.char, { ...T.charById(src.char.id).d, conds: nx }); else T.setConds(src, nx); T.renderDock(); };
+        const mv = h('select', { class: 'rt-sel grow', title: 'O app rola o seu lado e diz contra o que o outro testa' }, h('option', { value: '' }, 'Defender-se, fintar, manobras…'), MOVES.map(([id, n]) => h('option', { value: id }, n)));
+        mv.onchange = () => { const v = mv.value; mv.value = ''; if (v) moveRoll(src, v); };
+        col2.append(h('div', 'rt-acts-row', btn('rt-chip' + (aiming ? ' on' : ''), 'crosshair', aiming ? 'Mirando: +d6' : 'Mirar', setAim, 'Fase geral: na próxima rodada, +d6 no ataque à distância contra o alvo'), mv));
         const tests = h('div', 'rt-acts-row');
         for (const a of O.AT) tests.append(h('button', { class: 'rt-act attr', style: { '--c': a.c }, title: `Teste de ${a.n} (d${src.at?.[a.id] || 6} + d4)`, onclick: () => hooks.testAttr(src.id ? src : null, a.id, src.char) }, h('b', null, a.s), h('small', null, 'd' + (src.at?.[a.id] || 6))));
         const rows = O.skillRows(src.char ? src.char.d.set : setOf());
@@ -362,11 +451,11 @@ export function installOp2(T) {
         if (src.char) col2.append(h('div', 'rt-acts-row',
           btn('rt-btn ghost sm', 'heart-crack', `Lesão (DT ${7 + 3 * src.char.d.les})`, () => hooks.lesao(src.char, actor, 'les'), 'Físico + Vigor quando chega a 0 PV ou sofre dano com 0 PV'),
           btn('rt-btn ghost sm', 'brain', `Trauma (DT ${7 + 3 * src.char.d.tra})`, () => hooks.lesao(src.char, actor, 'tra'), 'Emoção + Disciplina quando chega a 0 PD ou sofre dano emocional com 0 PD'),
-          btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => T.putChar(src.char, O.endScene(T.charById(src.char.id).d)), 'DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores esvaziam, poderes de uma vez por cena liberam')));
+          btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => T.putChar(src.char, O.endScene(T.charById(src.char.id).d)), 'Condições somem, 0 PV volta a 1, DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores esvaziam, poderes de uma vez por cena liberam')));
         if (src.mon?.ab) col2.append(h('div', 'rt-mod', src.mon.ab));
       }
     }
-    col3.append(modPanel(redraw));
+    col3.append(modPanel(redraw, c));
     dock.replaceChildren(col1, col2, col3);
   };
 
@@ -493,8 +582,8 @@ export function installOp2(T) {
         h('div', 'o2-vbox pd', h('label', null, 'Determinação'), h('div', 'o2-vl', h('small', null, 'Atual'), T.stepper(c.d.pd, (v) => save({ pd: O.clamp(v, 0, cur().pdMax) }))), h('div', 'o2-vl', h('small', null, 'Máximo'), can ? T.stepper(c.d.pdMax, (v) => save({ pdMax: O.clamp(v, 1, 99) })) : h('b', null, c.d.pdMax))),
         h('div', 'o2-vbox', h('label', null, 'Armadura e pavor'), h('div', 'o2-vl', h('small', null, 'Armadura'), T.stepper(c.d.arm, (v) => save({ arm: O.clamp(v, 0, 20) }), 'Pontos de armadura: gaste 1 para reduzir um dano em 10')), h('div', 'o2-vl', h('small', null, 'Pavor'), dieSel(c.d.pavor, (v) => save({ pavor: v }), [0, 4, 6, 8, 10, 12], 'Dado de pavor')))),
       h('div', 'rt-row', btn('rt-btn ghost sm', 'heart-crack', `Teste de lesão (DT ${7 + 3 * c.d.les})`, () => hooks.lesao(T.charById(c.id), inf, 'les')), btn('rt-btn ghost sm', 'brain', `Teste de trauma (DT ${7 + 3 * c.d.tra})`, () => hooks.lesao(T.charById(c.id), inf, 'tra')),
-        btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => save(O.endScene(cur())), 'DTs de lesão e trauma, Ímpeto, marcadores e poderes de uma vez por cena')),
-      c.d.pavor ? note('Pavor: antes de um teste você pode gastar 1 PD para baixar o dado de pavor um passo, ou 5 PD para virar ele um dado bônus. Se o pavor rolar 1, o medo passa.') : null);
+        btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => save(O.endScene(cur())), 'Condições, 0 PV volta a 1, DTs de lesão e trauma, Ímpeto, marcadores e poderes de uma vez por cena')),
+      c.d.pavor ? note('Pavor: em "Próxima rolagem" dá para gastar 1 PD e baixar o dado um passo, ou 5 PD e virar ele um dado bônus. Se o pavor rolar 1, o medo passa sozinho.') : null);
 
     // perícias
     const rows = O.skillRows(c.d.set);
@@ -508,19 +597,32 @@ export function installOp2(T) {
     const items = cur().inv;
     const setInv = (inv) => save({ inv });
     const load = O.loadOf(cur());
+    const buy = O.buyOf(cur());
+    const upd = (i, patch) => { const n = [...cur().inv]; n[i] = { ...n[i], ...patch }; setInv(n); };
+    const num1 = (v) => String(v).replace('.', ',');
     const loadBox = cur().set !== 'mod' ? null : h('div', 'o2-load ' + load.st,
-      h('div', 'o2-bar' + (load.st ? ' ' + load.st : ''), h('i', { style: { width: `${Math.min(100, (100 * load.used) / load.max)}%` } }), h('span', null, `${load.used} de ${load.free} espaços`)),
-      h('small', 'muted', load.st === 'over' ? `Carga demais: o máximo é ${load.max} espaços.` : load.st === 'slow' ? `Lento: passou de ${load.free} espaços. O máximo é ${load.max}.` : `Até ${load.free} espaços sem penalidade; até ${load.max}, fica lento.`));
+      h('div', 'o2-bar' + (load.st ? ' ' + load.st : ''), h('i', { style: { width: `${Math.min(100, (100 * load.used) / load.max)}%` } }), h('span', null, `${num1(load.used)} de ${load.free} espaços`)),
+      h('small', 'muted', load.st === 'over' ? `Carga demais: não dá para carregar mais de ${load.max} espaços.` : load.st === 'slow' ? `Lento: passou de ${load.free} espaços (−2 passos em Acrobacia, Atletismo e Luta). O máximo é ${load.max}.` : `Até ${load.free} espaços sem penalidade; até ${load.max}, fica lento.`));
     const inv = h('section', 'o2-card', h('h3', null, 'Equipamento'), loadBox,
+      c.d.set === 'mod' && h('div', 'rt-row o2-buy',
+        h('label', 'rt-f inline', h('span', null, 'Riqueza'), h('select', { class: 'rt-sel', disabled: !can, title: 'Define quantos itens de cada preço você tem no começo de cada missão', onchange: (e) => save({ riq: +e.target.value }) }, O.WEALTH.map(([n], i) => h('option', { value: i + 1, selected: cur().riq === i + 1 }, n)))),
+        h('small', 'muted', 'Espaços de compra livres: ' + (buy.left.map((n, i) => (i && O.WEALTH[cur().riq - 1][i] ? `${O.ROMAN[i]} ${n >= 99 ? 'à vontade' : n}` : '')).filter(Boolean).join(' · '))),
+        buy.miss ? h('span', 'rt-tag bad', `${buy.miss} item${buy.miss > 1 ? 's' : ''} além da riqueza`) : null),
       h('div', 'o2-list', items.map((it, i) => h('div', 'o2-item',
         h('input', { class: 'rt-in', value: it.n, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, n: e.target.value }; setInv(n); } }),
         h('label', { class: 'rt-check', title: 'Marque se é uma arma (aparece em Atacar, na mesa)' }, h('input', { type: 'checkbox', checked: it.w, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, w: e.target.checked }; setInv(n); } }), 'Arma'),
         it.w && h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, rg: e.target.value }; setInv(n); } }, [['cac', 'Corpo a corpo'], ['dist', 'À distância']].map(([v, l]) => h('option', { value: v, selected: it.rg === v }, l))),
         it.w && h('label', 'rt-f inline', h('span', null, 'Dano RA +'), h('input', { class: 'rt-in sm', type: 'number', value: it.m, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, m: O.int(e.target.value) }; setInv(n); } })),
         it.w && it.rg === 'dist' && h('label', { class: 'rt-check', title: 'Vale para Para Bellum e Linha de Tiro' }, h('input', { type: 'checkbox', checked: it.fg, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, fg: e.target.checked }; setInv(n); } }), 'Arma de fogo'),
-        c.d.set === 'mod' && h('label', 'rt-f inline', h('span', null, 'Espaços'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, value: it.esp, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, esp: O.clamp(O.int(e.target.value), 0, 20) }; setInv(n); } })),
+        c.d.set === 'mod' && h('label', 'rt-f inline', h('span', null, 'Espaços'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, step: 0.5, value: it.esp, disabled: !can, title: 'Item comum 1; leve ou consumível 0,5; arma de duas mãos ou volumoso 2; corpo de uma pessoa 5', onchange: (e) => upd(i, { esp: e.target.value }) })),
+        c.d.set === 'mod' && h('select', { class: 'rt-sel', disabled: !can, title: 'Preço: gasta um espaço de compra. Nulo não gasta (e é o caso das ferramentas da Ordem)', onchange: (e) => upd(i, { pr: +e.target.value }) }, O.PRICES.map((n, k) => h('option', { value: k, selected: it.pr === k }, k ? 'Preço ' + n : 'Sem preço'))),
+        it.w && h('select', { class: 'rt-sel', disabled: !can, title: 'Tipo de dano', onchange: (e) => upd(i, { tp: e.target.value }) }, O.DMG_TYPES.map(([v, l]) => h('option', { value: v, selected: (it.tp || '') === v }, l))),
+        it.w && it.rg === 'dist' && h('label', { class: 'rt-f inline', title: 'Cada disparo gasta uma. Um pacote traz 10. Vazio: o app não conta' }, h('span', null, 'Munição'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 999, value: it.mu ?? '', disabled: !can, onchange: (e) => upd(i, { mu: e.target.value === '' ? null : O.int(e.target.value) }) })),
+        it.w && h('details', { class: 'o2-wab', open: S.o2wab === i, ontoggle: (e) => { if (e.target.open) S.o2wab = i; else if (S.o2wab === i) S.o2wab = -1; } }, h('summary', null, it.ab?.length ? it.ab.map((a) => O.WEAPON_AB.find((y) => y.id === a).n).join(', ') : 'Habilidades da arma', it.ns ? ' · não sabe usar' : ''),
+          h('div', 'rt-chips', O.WEAPON_AB.map((a) => btn('rt-chip' + (it.ab?.includes(a.id) ? ' on' : ''), null, a.n, () => can && upd(i, { ab: it.ab?.includes(a.id) ? it.ab.filter((y) => y !== a.id) : [...(it.ab || []), a.id] }), a.x + (a.auto ? ' O app já conta.' : '')))),
+          h('label', { class: 'rt-check', title: 'Dois passos a menos no ataque' }, h('input', { type: 'checkbox', checked: !!it.ns, disabled: !can, onchange: (e) => upd(i, { ns: e.target.checked }) }), 'Não sei usar esta arma')),
         can && btn('rt-ib', 'x', null, () => setInv(items.filter((_, j) => j !== i)), 'Tirar')))),
-      can && btn('rt-btn ghost sm', 'plus', 'Adicionar item', () => setInv([...items, { n: 'Item novo', m: 0, x: '', w: false, rg: 'cac', esp: 1 }])),
+      can && btn('rt-btn ghost sm', 'plus', 'Adicionar item', () => setInv([...cur().inv, { n: 'Item novo', m: 0, x: '', w: false, rg: 'cac', esp: 1 }])),
       note('Dano de um ataque = rolagem alta (RA) + o bônus da arma. No crítico soma também a segunda maior.'));
 
     // habilidades
@@ -652,7 +754,7 @@ export function installOp2(T) {
               btn('rt-chip', 'brain', `Trauma DT ${7 + 3 * d.tra}`, () => hooks.lesao(T.charById(c.id), inf, 'tra'), 'Emoção + Disciplina'))),
           d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : h('div', 'o2-sh-panel', note('Sem poderes anotados.'))),
       ));
-    const rollBar = h('div', 'o2-sh-roll', modPanel(() => T.renderTab()));
+    const rollBar = h('div', 'o2-sh-roll', modPanel(() => T.renderTab(), c));
     const edit = h('details', { class: 'o2-edit', open: !!S.o2edit, ontoggle: (e) => (S.o2edit = e.target.open) }, h('summary', null, ic('pencil'), 'Editar a ficha: perfil, dados, PV, PD, perícias'),
       h('div', 'o2-col', id, h('div', 'o2-cols', ats, vit), sks));
     fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready ? readyBox() : null, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
@@ -661,68 +763,92 @@ export function installOp2(T) {
   // ------------------------------------------------------------ livro (resumo das regras)
   const BOOK = [
     ['Testes', [
-      'Role o dado do atributo e o dado da perícia juntos e some. Igual ou maior que a DT, passou. A DT padrão é 7.',
+      'Role o dado do atributo e o dado da perícia juntos e some. Igual ou maior que a DT, passou. A DT padrão é 10; para acertar um ataque, 7.',
+      `Dificuldades: ${O.DTS.map(([v, n]) => `${n.toLowerCase()} ${v}`).join(', ')}.`,
       'Atributos (Físico, Mente, Emoção) e perícias vão de d4 a d12. d20 só com ajuda do paranormal.',
       'Rolagem alta (RA) e rolagem baixa (RB): o maior e o menor resultado entre os dados, não o maior dado.',
-      'Passos: d4 < d6 < d8 < d10 < d12. Aumento de passo troca um dado pelo próximo; redução, pelo anterior. No RPGzitos o passo vai no dado da perícia (e no do atributo quando a perícia já está no limite).',
-      'Dados extras (ajuda de habilidade, item, relação): rola no máximo 4 dados e soma os 3 maiores.',
-      'Crítico: dois ou mais dados iguais, de valor 6 ou mais, passam sempre. Em ataque, o dano soma também a segunda maior rolagem.',
+      'Passos: d4 < d6 < d8 < d10 < d12. No máximo dois aumentos por teste; reduções não têm limite. No RPGzitos o passo vai no dado da perícia (e no do atributo quando a perícia já está no limite).',
+      'Bônus numérico: no máximo +2 por teste. Dados bônus: no máximo dois; com quatro dados, somam só três.',
+      'Crítico: dois ou mais dados iguais, de valor 6 ou mais, passam sempre. Em ataque e teste estendido, soma também a segunda maior rolagem.',
       'Falha crítica: todos os dados em 1. Falha sempre e traz uma consequência (o Mestre escolhe ou rola d8).',
       'Ajudar: gaste sua ação com uma perícia d6 ou maior. d6/d8 dão um passo a mais no teste do outro; d10/d12, dois.',
-      'Teste oposto: cada lado rola; o maior vence. Empate, rolem de novo.',
+      'Teste oposto: cada lado rola; o maior vence. Empate, vence a maior RA.',
+      'Teste estendido: some a RA de cada sucesso até a meta (20 curta, 35 média, 50 longa) antes de três falhas. Aberto: cada perícia vale uma vez, para testar ou ajudar. Em grupo, pontos e falhas somam juntos.',
     ]],
     ['Investigação', [
       'O Mestre apresenta os pontos de interesse. Na sua vez, escolha um e investigue ou interaja.',
       'Investigar: diga a perícia e o seu dado nela (ex.: "Intuição d6"). Você recebe, sem rolar, as informações cuja DT é igual ou menor que o seu dado.',
       'Depois, observe (diga outra perícia e receba do mesmo jeito) ou examine (role a perícia: recebe as linhas com DT até o resultado; se nada novo vier, perde 1 PD).',
       'Interagir: uma ação simples (abrir gaveta, tirar o quadro da parede). O Mestre responde ou pede um teste.',
+      'Recapitular: conte o que o grupo já sabe e role Intuição (DT 10) para um palpite. Compartilhar: explique uma pista a um aliado, que rola Inspecionar (DT 10) para deduzir algo novo. Cada uma funciona uma vez por cena.',
+      `Sobrecarga mental: no fim de cada rodada, dano emocional conforme o ambiente (rodadas 1, 2, 3, 4 e 5 em diante). ${O.OVERLOAD.map((o) => `${o.n}: ${o.d.map((x) => x || '0').join(', ')}`).join('. ')}.`,
       'Compêndio: use as ferramentas na manifestação, compare os sinais com os de cada elemento e escreva o relatório. Alguns sinais servem a mais de um elemento, e anomalias podem enganar.',
-      'Recapitular: conte o que o grupo já sabe e role Intuição (DT 10) para um palpite. Compartilhar: explique uma pista a um aliado, que rola (DT 10) para deduzir algo novo. Cada uma funciona uma vez por cena.',
+      'Rádio modificado: Tecnologia tira os pedaços falsos (6 ou menos, nenhum; 7 a 9, dois; 10 a 12, três; 13 ou mais, todos) e você ordena a frase. Laboratório portátil: 4 a 6 dados em sequência, de d4 até a sua Aptidão (Exatas), com novas rolagens iguais a metade da Mente. Os dois ficam na aba Desafios.',
+      `Opressão entre elementos: ${O.OPPRESS.map(([a, b]) => `${a} oprime ${b}`).join(', ')}.`,
     ]],
-    ['Playtest gamma: agentes da Ordo Realitas', [
-      'As fichas prontas (Raven, Heitor, Amanda, Antônio e Val, nível 6) trazem o que esta seção resume. O livro de regras do gamma não entrou aqui: onde ele não aparece, valem as regras dos playtests alpha e beta.',
+    ['Perfis, perícias e relações (gamma)', [
       'Perícias do cenário moderno: Carisma no lugar de Persuasão, Inspecionar no lugar de Pesquisa e Intimidar. Fichas antigas são convertidas sozinhas.',
       'Relações de 0 a 3 pontos: neutro, respeito, amizade e grande afeição.',
       'O pecado: algo ruim que o seu personagem fez e que ainda pesa. Só quem tem 3 pontos na sua lista de relações sabe.',
-      'Equipamento em espaços: você carrega sem penalidade até o seu dado de Físico (d10 = 10 espaços). Até o dobro disso, fica lento.',
       ...P.POWERS.map((p) => `${p.n} (${O.PERFIS.find((x) => x.id === p.pf).n}${p.voc ? ', vocação' : ''}): ${p.x}`),
+      'A edição gratuita do playtest gamma não traz a criação de personagem, a progressão de nível nem os dados das relações. Nesses pontos o app segue os playtests anteriores.',
     ]],
     ['Desafios de acesso', [
-      'Destrancar: o Mestre rola uma senha em dados escondidos; você arruma dados com os números que quiser e ele diz "alto", "baixo" ou "exato" para cada um. Tentativas por rodada pelo seu Crime (d4 = 1 … d12 = 5). Acabaram as tentativas da fechadura, só na força ou com a chave.',
-      'Arrombar: gaste 1 PV, role Atletismo contra a DT do objeto e acumule a RA até a pontuação alvo.',
-      'Alcançar: seguro (duas ações e dois testes de Acrobacia; falhou, sofre a RB) ou arriscado (uma ação, DT +3; falhou, sofre a RA).',
-      'Escalar: acumule pontos (10 por padrão). Rápido: DT 8, soma a RA. Cauteloso: DT 6, soma a RB. Falhou, cai e sofre o que já tinha acumulado.',
+      'Destrancar: o Mestre rola uma senha em dados escondidos; você arruma dados com os números que quiser e ele diz "alto", "baixo" ou "exato" para cada um. Tentativas por ação pelo seu Crime (d4 = 1 … d12 = 5). Acabaram as tentativas da fechadura, só na força ou com a chave.',
+      'Arrombar: gaste 1 PV, role Atletismo contra a DT do objeto e acumule a RA até a meta.',
+      'Alcançar: seguro (duas ações, um teste de Acrobacia no fim; falhou, sofre a RB) ou arriscado (uma ação, DT +3; falhou, sofre a RA).',
+      'Escalar: acumule pontos até a meta. Cauteloso: DT da superfície, soma a RB. Rápido: DT +3, soma a RA. Falhou: não avança. Falhou por 3 ou mais: cai e sofre os pontos acumulados. Descer é o mesmo, tirando pontos até 0.',
       'Equilíbrio: role 2d10; diferença de 0 ou 1 mantém o equilíbrio. Seus dados de equilíbrio (d4, metade da Acrobacia) somam a um dos d10 para corrigir.',
       'Sustentar: gaste 1 PV e role Atletismo; a cada rodada que segurar, rola de novo com um passo a menos.',
-      'No RPGzitos, o Mestre abre cada um desses desafios na aba Desafios: os dados aparecem para todos e o app faz as contas.',
+      'Hack técnico: 4 a 7 dados pela segurança, um por vez, começando no d4 e subindo até a sua Mente se quiser. Cada resultado igual ou maior que o anterior. Tecnologia d6 a d12 deixa rolar de novo 1 a 4 dados. Falhou, tenta na próxima rodada.',
+      'Hack social: responda às perguntas sobre o dono da senha. Tentativas pela Intuição (d4 = 1 … d12 = 5).',
+      'Na aba Desafios o Mestre abre cada um deles: os dados aparecem para todos e o app faz as contas.',
     ]],
-    ['Furtividade e perseguição', [
-      'Furtividade (adaptação do RPGzitos): cada um rola Físico + Furtividade e o Mestre rola os dados de atenção. Todo dado de jogador com o mesmo número de um dado do Mestre sai. Ficou sem dados, foi notado; sobrou algum, avança. Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD para rolar mais um dado da perícia.',
-      'Perseguição: dura 4 rodadas. Avançar é um teste de Atletismo (DT 10): passou, ganha a RA em pontos de avanço; falhou, a RB. No fim das rodadas 2, 3 e 4, quem tiver menos de 5, 15 e 25 PA é alcançado e sofre d6 por rodada até o fim.',
-      'Fôlego: no começo você tem dados de fôlego (d6) iguais à metade do Vigor, para somar nos testes de avançar. Esforço extra: +1 passo, mas perde d4 PV (2d4 na segunda vez, e assim por diante). Carregar outro: −1 passo; quem é carregado fica com os seus pontos de avanço.',
+    ['Furtividade', [
+      'No começo, cada um faz um teste de esconderijo (Furtividade) e guarda os dados sem somar: são os dados de esconderijo. Crítico dá mais um. Dois no mesmo lugar: um passo a menos para ambos.',
+      'Na sua fase, uma ação. Discreta: um passo a menos nos testes. Chamativa: descarta um dado.',
+      'Esconder-se: Furtividade DT 10 (+3 por uso seu). Passou, ganha um dos dados rolados; falhou, perde um. Distrair: Enganação contra a Intuição do algoz (+3 por uso na cena), com o mesmo efeito para você ou um aliado. Chamar atenção: passa um dado a um aliado e descarta outro.',
+      'Fase do algoz (d10): 1 fala dois números; 2 chega perto de alguém (ficar parado custa 2d6 PD, sair deixa um dado só); 3 a 7 procura todos; 8 e 9 procura um; 10 não procura. Ao procurar, todo dado de esconderijo igual ao que ele rolou sai. Sem dados: encontrado.',
+      'Para se esconder de uma criatura, 2d4 rodadas sem ser encontrado costumam bastar.',
+    ]],
+    ['Perseguição', [
+      'Cada rodada tem uma meta de pontos de avanço. Avançar: Atletismo a pé, Acrobacia de skate, Máquinas dirigindo. Passou, ganha a RA; falhou, a RB. DT 7 em terreno propício, 10 comum, 13 adverso, 16 muito adverso.',
+      'Cortar caminho: dois passos a menos; se passar, soma as duas maiores. Esforço extra: +1 passo, mas perde d4 PV (2d4 na segunda vez, e assim por diante). Em veículo, um dado 1 ou 2 o deixa ruim.',
+      'Fôlego (a pé): dados d6 iguais à metade do Vigor para somar nos testes. Recuperar fôlego: gasta a rodada e volta dois.',
+      'Atrapalhar: teste oposto; venceu, as metas desta rodada e das próximas baixam a sua RB (uma vez por cena). Sabotar: avança com um passo a menos e, se vencer a vítima em Luta, ela perde dois passos na rodada.',
+      'Carregar outro: um passo a menos, e quem é carregado fica com os seus pontos.',
     ]],
     ['Combate em fases', [
       'Não há iniciativa. Cada rodada tem três fases, e cada um age em uma só (uma ação por rodada):',
       '1. Fase geral: tudo menos atacar. 2. Ataques à distância. 3. Ataques corpo a corpo e manobras.',
-      'Dentro de uma fase, as ações acontecem ao mesmo tempo: quem morre na fase ainda resolve a sua ação da mesma fase.',
-      'Ações gerais: atrapalhar (oposto a Percepção: o alvo perde um passo até o fim da rodada), defender-se (Acrobacia + d6 oposto a um ataque; contra corpo a corpo pode usar Luta), fintar (Enganação × Intuição: dois passos no próximo ataque), mirar (+d6 no próximo disparo), preparar, sacar ou guardar, erguer-se, jogar-se no chão, usar habilidade ou item.',
-      'Ataque: Físico + Luta (corpo a corpo) ou Pontaria (à distância) contra DT 7. Alcance longo: +3. Atirar em quem está em corpo a corpo: dois passos a menos (ou arrisque acertar quem está com ele).',
-      'Dois que se atacam corpo a corpo fazem um teste oposto: o maior acerta; empate, ambos (se passarem de 7).',
-      'Dano = RA + bônus da arma. RD do alvo reduz. Ponto de armadura: gaste 1 para reduzir um dano em 10.',
-      'Manobras (no lugar do ataque corpo a corpo, contra Acrobacia ou Luta do alvo): agarrar, derrubar, desarmar, empurrar, quebrar.',
-      'Mapas grandes se dividem em zonas: mover-se dentro da zona é livre; trocar de zona custa uma ação. Corpo a corpo só na mesma zona.',
+      'Dentro de uma fase, as ações acontecem ao mesmo tempo: quem cai na fase ainda resolve a sua ação da mesma fase.',
+      'Ações gerais: atrapalhar (oposto a Percepção: o alvo perde um passo até o fim da rodada), defender-se (Acrobacia + d6 oposto a um ataque; contra corpo a corpo pode usar Luta), fintar (Enganação contra Intuição: dois passos no próximo ataque), mirar (+d6 no próximo disparo), preparar, sacar ou guardar, erguer-se, usar habilidade ou item.',
+      'Erguer-se e sacar também podem ser ação livre, com um passo a menos no resto da rodada. Trocar de zona acontece no fim da rodada.',
+      'Ataque: Físico + Luta (corpo a corpo) ou Pontaria (à distância) contra DT 7. Alcance longo: +3. Cobertura leve: +3.',
+      'Dois que se atacam corpo a corpo fazem um teste oposto: o maior acerta.',
+      'Dano = RA + bônus da arma. A RD do alvo reduz. Ponto de armadura: gaste 1 para reduzir um dano em 10.',
+      'Manobras (contra Acrobacia ou Luta do alvo): agarrar, derrubar, desarmar, empurrar, quebrar. Vencer por 5 ou mais dá um efeito extra. Os botões ficam junto dos ataques, na mesa.',
+      `Atacar objetos (DT, RD, PV): ${O.OBJECTS.map(([n, d, r, p]) => `${n} ${d}, ${r}, ${p}`).join('; ')}.`,
+    ]],
+    ['Condições', O.CONDS.map((c) => `${c.n}: ${c.x}`)],
+    ['Equipamento e riqueza', [
+      'Carga: você carrega sem penalidade até o seu dado de Físico em espaços. Até o dobro, fica lento. Mais que isso, não dá para carregar.',
+      'Item comum ocupa 1 espaço; leve ou consumível, meio; arma de duas mãos ou volumoso, 2; uma pessoa, 5. No máximo dois itens vestidos e dois empunhados.',
+      `Riqueza: quantos itens de cada preço (I, II, III…) você tem no começo da missão. ${O.WEALTH.map(([n, ...q]) => `${n}: ${q.map((x) => (x >= 99 ? 'à vontade' : x)).join(', ')}`).join('. ')}. Um espaço de compra serve para um item do mesmo preço ou mais barato. Todos começam em Humilde.`,
+      'Arma que você não sabe usar: dois passos a menos.',
+      ...O.WEAPON_AB.map((a) => `Arma ${a.n.toLowerCase()}: ${a.x}`),
     ]],
     ['Ferimentos, lesões e traumas', [
-      'Chegou a 0 PV (ou sofreu dano com 0 PV): teste de lesão, Físico + Vigor, DT 7 +3 por teste já feito na cena. Crítico: recupera 1 PV. Passou: inconsciente e moribundo. Falhou: lesão (d20 na tabela). Falha crítica: morte.',
-      'Moribundo: no fim de cada rodada, novo teste de lesão. Primeiros socorros (Mente + Medicina, DT 7 +3 por uso) estabiliza com 1 PV.',
+      'Chegou a 0 PV (ou sofreu dano com 0 PV): teste de lesão, Físico + Vigor, DT 7 +3 por teste já feito na cena. Crítico: recupera 1 PV. Passou: inconsciente e moribundo. Falhou: lesão (d20 na tabela); quem sobrevive deixa de estar moribundo. Falha crítica: morte.',
+      'Moribundo: no fim de cada rodada, novo teste de lesão. Primeiros socorros (Mente + Medicina, DT 7 +3 por uso) estabiliza com 1 PV. No fim da cena, quem está com 0 PV volta a 1.',
       'Chegou a 0 PD: teste de trauma, Emoção + Disciplina, DT 7 +3 por teste na cena. Falhou: trauma (d20 na tabela).',
       'Nas tabelas de lesão e trauma some +1 por patamar acima de iniciante (veterano +1, elite +2, lenda +3).',
-      'Dano não letal: anote à parte. Se cair por ele, +d6 no teste de lesão.',
+      'Dano não letal: se cair por ele, +d6 no teste de lesão e, na tabela, role 2d20 e fique com o melhor.',
     ]],
     ['Medo e relações', [
-      'Dado de pavor (d6, sobe um passo a cada novo efeito): role junto em todo teste. Ele não soma: anula os dados menores que ele. Se anular todos, falha crítica. Se rolar 1, o medo passa.',
+      'Dado de pavor (d6, sobe um passo a cada novo efeito): role junto em todo teste. Ele não soma: anula, na soma, os dados menores que ele. Se anular todos, falha crítica. Se rolar 1, o medo passa.',
       'Controlar o pavor: 1 PD para baixar um passo. Abraçar o pavor: 5 PD para virar um dado bônus.',
-      'Relações: invoque uma vez por missão descrevendo o sentimento. 1 ponto +d6, 2 pontos +d8, 3 pontos +d12 num teste ligado à pessoa (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar (ação: a pessoa recupera 2d4 ou 2d6 PD); com 3, uma ação extra para salvar a pessoa em perigo.',
+      'Relações (dos playtests anteriores): invoque uma vez por missão descrevendo o sentimento. 1 ponto +d6, 2 pontos +d8, 3 pontos +d12 num teste ligado à pessoa (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar (ação: a pessoa recupera 2d4 ou 2d6 PD); com 3, uma ação extra para salvar a pessoa em perigo.',
     ]],
   ];
   hooks.renderLivro = (body) => {
@@ -736,7 +862,7 @@ export function installOp2(T) {
       }).filter(Boolean), h('section', 'o2-card', h('h3', null, 'Tabelas'),
         h('h4', null, 'Falha crítica (d8)'), h('ol', null, O.FALHAS.map((x) => h('li', null, x))),
         h('h4', null, 'Lesões (d20)'), tbl(O.LESOES), h('h4', null, 'Traumas (d20)'), tbl(O.TRAUMAS)),
-      h('p', 'muted', 'Resumo do RPGzitos com palavras nossas, a partir dos playtests alpha (v1.1) e beta (v1.2) de Ordem Paranormal RPG II e das fichas e do Compêndio do playtest gamma. As regras completas e as missões estão nos Arquivos Secretos da Jambô.'));
+      h('p', 'muted', 'Resumo do RPGzitos com palavras nossas, a partir do playtest gamma (v1.0, edição Sobrevivente, com as fichas e o Compêndio) de Ordem Paranormal RPG II e, onde ele não cobre, dos playtests alpha (v1.1) e beta (v1.2). As regras completas e as missões estão nos Arquivos Secretos da Jambô.'));
     };
     const tbl = (rows) => {
       let lo = 1;
@@ -797,7 +923,7 @@ export function installOp2(T) {
       h('section', 'o2-card', h('h3', null, 'Cenário da campanha'),
         note('Muda a lista de perícias das fichas novas e do "Pedir teste". Cada ficha escolhe o seu, também.'),
         h('div', 'rt-seg', Object.values(O.SETTINGS).map((s) => h('button', { class: setOf() === s.id ? 'on' : '', onclick: () => { T.putState({ o2set: s.id }); setTimeout(() => T.renderTab(), 40); } }, s.n)))),
-      h('section', 'o2-card', h('h3', null, 'Fim da cena'), note('Para todos os personagens: as DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores de análise esvaziam e os poderes de uma vez por cena liberam.'),
+      h('section', 'o2-card', h('h3', null, 'Fim da cena'), note('Para todos os personagens: as condições somem, quem está com 0 PV volta a 1, as DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores de análise esvaziam e os poderes de uma vez por cena liberam.'),
         h('div', 'rt-row', btn('rt-btn ghost', 'rotate-ccw', 'Terminar a cena para todos', () => { for (const x of T.chars()) T.putChar(x, O.endScene(x.d)); T.note('Fim da cena.', 'sys'); }))),
       T.sceneSection(),
       h('section', 'o2-card', h('h3', null, 'Pedir teste'), T.reqControls()),
