@@ -273,7 +273,9 @@ export function cleanChar(raw) {
     notes: str(r.notes, 4000),
     hist: str(r.hist, 4000),
     look: str(r.look, 600),
-    img: typeof r.img === 'string' ? r.img.slice(0, 80) : '',
+    img: typeof r.img === 'string' ? r.img.slice(0, 80) : '', // token da mesa
+    body: typeof r.body === 'string' ? r.body.slice(0, 80) : '', // arte de corpo inteiro (fundo da ficha)
+    tkf: !!r.tkf, // o token já tem moldura própria (hexágono): a mesa não corta em círculo
     iz: clamp(int(r.iz, 100), 100, 300),
     ix: clamp(int(r.ix, 50), 0, 100),
     iy: clamp(int(r.iy, 50), 0, 100),

@@ -1,7 +1,7 @@
 {
   "name": "rpgzitos",
   "productName": "RPGzitos",
-  "version": "1.6.27",
+  "version": "1.6.28",
   "description": "Call, stream e música P2P para você e seus amigos.",
   "main": "main.js",
   "private": true,

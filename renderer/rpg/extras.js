@@ -116,7 +116,7 @@ export function installExtras(T) {
   };
   T.exportChar = async (c) => {
     const bag = imageBag(true);
-    const pack = B.packCharacter({ sys: T.sys.id, d: c.d, imgKey: bag.key(c.d.img) });
+    const pack = B.packCharacter({ sys: T.sys.id, d: c.d, imgKey: bag.key(c.d.img), bodyKey: c.d.body ? bag.key(c.d.body) : '' });
     pack.images = (await bag.collect()).images;
     api.download(`Ficha ${slug(c.d.name)}.json`, new Blob([JSON.stringify(pack)], { type: 'application/json' }));
     api.toast('Ficha exportada');

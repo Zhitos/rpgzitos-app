@@ -1773,7 +1773,7 @@ function mount(root, api) {
         M.toks.set(inf.id, n);
       }
       if (!n.el.classList.contains('drag')) Object.assign(n.el.style, { left: inf.x * CELL + 'px', top: inf.y * CELL + 'px', width: inf.sz * CELL + 'px', height: inf.sz * CELL + 'px' });
-      n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', T.mistIn(inf) && 'inmist', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canMove(inf.tok) && 'mine'].filter(Boolean).join(' ');
+      n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', T.mistIn(inf) && 'inmist', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canMove(inf.tok) && 'mine', (inf.char ? inf.char.d.img && inf.char.d.tkf : inf.tok.img && inf.tok.tkf) && 'framed'].filter(Boolean).join(' ');
       // sprite: a imagem enviada (ficha ou token) ou o desenho do tipo da criatura
       // imagem do pacote (ameaças do livro): caminho do próprio app, vira foto como as enviadas
       const asset = !inf.char && !inf.tok.img && typeof inf.tok.simg === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(inf.tok.simg) ? inf.tok.simg : '';

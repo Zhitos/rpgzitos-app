@@ -29,8 +29,8 @@ export function parseBackup(text) {
 }
 
 // ------------------------------------------------------------ exportar
-export function packCharacter({ sys, d, imgKey = '' }) {
-  return { app: APP, type: 'character', v: BACKUP_V, exported: new Date().toISOString(), sys, name: str(d?.name, 60), d: { ...clone(d), img: imgKey || undefined } };
+export function packCharacter({ sys, d, imgKey = '', bodyKey = '' }) {
+  return { app: APP, type: 'character', v: BACKUP_V, exported: new Date().toISOString(), sys, name: str(d?.name, 60), d: { ...clone(d), img: imgKey || undefined, body: bodyKey || undefined } };
 }
 
 // key(idDoArquivo) devolve a chave da imagem dentro do backup ("img:3"), ou '' se a imagem não vai junto
@@ -50,7 +50,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaId(cp?.el) || undefined },
     state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
-    chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined } })),
+    chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined } })),
     tokens: tokens.map((t) => ({
       id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, sc: t.sc || 'main',
     })),
@@ -158,6 +158,7 @@ export function buildImport(data, ctx) {
     charIds.set(String(c?.id), id);
     const raw = { ...(c?.d && typeof c.d === 'object' ? c.d : {}) };
     raw.img = typeof raw.img === 'string' && raw.img ? imgId(raw.img) : '';
+    if (raw.body !== undefined) raw.body = typeof raw.body === 'string' && raw.body ? imgId(raw.body) : '';
     const d = cleanChar(raw);
     if (!d.img) delete d.img;
     recs.push({ k: 'rpgc', id, cp: cpId, uid: typeof c?.uid === 'string' && uidOk(c.uid) ? c.uid : me, d });
@@ -255,6 +256,7 @@ export function buildImport(data, ctx) {
 export function buildCharacterImport(data, { cleanChar, imgId = () => '' }) {
   const raw = { ...(data.d && typeof data.d === 'object' ? data.d : {}) };
   raw.img = typeof raw.img === 'string' && raw.img ? imgId(raw.img) : '';
+  if (raw.body !== undefined) raw.body = typeof raw.body === 'string' && raw.body ? imgId(raw.body) : '';
   const d = cleanChar(raw);
   if (!d.img) delete d.img;
   d.on = false;

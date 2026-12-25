@@ -394,7 +394,7 @@ export function installOp2(T) {
       gm() && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', onchange: (e) => setOwner(c, e.target.value) },
         h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Mestre (NPC)'),
         api.users().filter((u) => !T.isGmUid(u.id)).map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))),
-      c && c.uid === me.id && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem' : 'Adicionar imagem', () => T.charImageDialog(c)),
+      c && c.uid === me.id && T.canEditChar(c) && h('span', 'o2-imgslot'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c)),
       btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile()),
       c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
@@ -516,45 +516,81 @@ export function installOp2(T) {
       h('label', 'rt-f', h('span', null, 'Aparência'), area('look', 'Como é, o que veste, marcas', 2)),
       h('label', 'rt-f', h('span', null, 'Histórico'), area('hist', 'De onde vem, o que perdeu, o que quer', 4)),
       h('label', 'rt-f', h('span', null, 'Anotações'), area('notes', 'Pistas, nomes, lugares', 4)));
-    // a ficha em si, no modelo das fichas prontas dos playtests: nome no alto, o retrato no meio,
-    // atributos e perícias à esquerda, perfil, PV, PD e habilidades à direita. Os ajustes ficam em "Editar a ficha".
+    // a ficha em si, no modelo das fichas prontas dos playtests: a arte de corpo inteiro no meio, como fundo,
+    // o nome no alto, atributos e perícias à esquerda, perfil, PV, PD e habilidades à direita.
+    // O token (o hexágono) é a imagem que vai para a mesa; a arte de corpo inteiro só aparece aqui.
+    // Os ajustes ficam em "Editar a ficha".
     const d = cur();
     const pf = O.PERFIS.find((p) => p.id === d.perfil) || O.PERFIS[0];
     const trained = rows.filter((r) => O.skDie(d, r.key) > 4);
     const shown = S.o2allsk || !trained.length ? rows : trained;
+    const mineImg = c.uid === me.id && can; // o arquivo fica com quem enviou: só o dono da ficha troca as imagens
+    const dieB = (sz, cls = '', title = '') => h('span', { class: `o2-dieb d${sz} ${cls}`, title: title || 'd' + sz }, h('b', null, sz));
     const boxes = (key, max, val) => h('div', 'o2-boxes', Array.from({ length: max }, (_, i) => h('button', { class: 'o2-box' + (i < val ? ' on' : ' off'), title: `${key === 'pv' ? 'PV' : 'PD'} ${i + 1}`, onclick: () => save({ [key]: i < val ? i : i + 1 }) })));
-    const vbox = (key, label, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('span', null, h('em', null, val), ` / ${max}`)), boxes(key, max, val));
+    const vbox = (key, label, full, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('small', null, full), h('span', null, h('em', null, val), `/${max}`)), boxes(key, max, val));
     const habCard = (x, i) => h('div', 'o2-sh-hab',
       h('b', null, x.n),
       x.x ? h('p', null, x.x) : null,
       x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
+    // arte do meio: corpo inteiro; sem ela, o token grande; sem nada, a inicial
+    const art = h('div', 'o2-sh-art' + (d.body ? ' body' : d.img ? ' token' : ' none'));
+    if (d.body || d.img) {
+      const img = h('img', { alt: d.name || '', draggable: false });
+      art.append(img);
+      api.fileUrl(d.body || d.img, c.uid).then((u) => u && (img.src = u));
+    } else art.append(h('span', null, (d.name || '?').trim().slice(0, 1).toUpperCase() || '?'));
+    const pickBody = () => {
+      const f = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg,image/gif' });
+      f.onchange = async () => {
+        const file = f.files?.[0];
+        if (!file) return;
+        if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) return api.toast('Use uma imagem PNG, WEBP, JPG ou GIF');
+        if (file.size > 8 * 1024 * 1024) return api.toast('A imagem passa de 8 MB');
+        const id = await api.addFile(file);
+        save({ body: id });
+        api.toast('Arte de corpo inteiro salva');
+        T.renderTab();
+      };
+      f.click();
+    };
+    const imgBar = mineImg && h('div', 'o2-sh-imgs rt-row',
+      btn('rt-chip', 'image', d.body ? 'Trocar a arte de corpo inteiro' : 'Arte de corpo inteiro (fundo da ficha)', pickBody, 'PNG com fundo transparente fica melhor'),
+      d.body ? btn('rt-chip', 'x', 'Tirar', () => { save({ body: '' }); T.renderTab(); }, 'Tirar a arte de corpo inteiro') : null,
+      btn('rt-chip', 'image', d.img ? 'Trocar o token da mesa' : 'Token da mesa', () => T.charImageDialog(c), 'A imagem que aparece no mapa (ex.: o hexágono)'),
+      d.img ? h('label', { class: 'rt-check', title: 'O token já tem a própria moldura (como o hexágono): a mesa mostra a imagem inteira, sem cortar em círculo' }, h('input', { type: 'checkbox', checked: !!d.tkf, onchange: (e) => save({ tkf: e.target.checked }) }), 'Token com moldura própria') : null);
+    head.querySelector('.o2-imgslot')?.replaceWith(...(imgBar ? [imgBar] : []));
     const sheet = h('section', { class: 'o2-sheet p-' + pf.id },
-      h('input', { class: 'o2-sh-name', value: d.name, placeholder: 'Nome do personagem', maxLength: 60, disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
+      art,
+      h('header', 'o2-sh-top',
+        h('input', { class: 'o2-sh-name', value: d.name, placeholder: 'Nome do personagem', maxLength: 60, disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
+        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, h('span', null, `Nível ${d.lv}`), d.player ? h('span', 'muted', d.player) : null)),
       h('div', 'o2-sh-grid',
         h('div', 'o2-sh-left',
-          h('h4', null, 'Atributos'),
-          h('div', 'o2-sh-ats', O.AT.map((a) => h('button', { class: 'o2-sh-at', style: { '--c': a.c }, title: `Teste de ${a.n} (${O.AT_SCALE[d.at[a.id]]})`, onclick: () => hooks.testAttr(inf || null, a.id, T.charById(c.id)) }, h('span', null, a.n), h('b', null, 'd' + d.at[a.id])))),
-          h('h4', null, 'Perícias', trained.length ? h('button', { class: 'o2-sh-more', onclick: () => { S.o2allsk = !S.o2allsk; T.renderTab(); } }, S.o2allsk ? 'só as treinadas' : 'mostrar todas') : null),
-          h('div', 'o2-sh-sks', shown.map((r) => h('button', { class: 'o2-sh-sk' + (O.skDie(d, r.key) > 4 ? ' tr' : ''), title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) },
-            h('span', 'n', r.sp ? `${r.base.n} (${r.sp})` : r.n), h('span', 'd', `d${O.skDie(d, r.key)} + d${d.at[r.at]}`), h('span', 'a', O.AT_BY[r.at].n)))),
-          !trained.length ? note('Nenhuma perícia treinada ainda: ajuste os dados em "Editar a ficha".') : null),
-        h('div', 'o2-sh-mid',
-          h('button', { class: 'o2-sh-por', disabled: !(c.uid === me.id && can), title: c.uid === me.id && can ? 'Trocar a imagem' : '', onclick: () => T.charImageDialog(c) }, T.portrait(c, 'xl round')),
-          d.player ? h('small', 'muted', d.player) : null),
+          h('div', 'o2-sh-panel',
+            h('h4', null, 'Atributos'),
+            h('div', 'o2-sh-ats', O.AT.map((a) => h('button', { class: 'o2-sh-at', style: { '--c': a.c }, title: `Teste de ${a.n} (${O.AT_SCALE[d.at[a.id]]})`, onclick: () => hooks.testAttr(inf || null, a.id, T.charById(c.id)) },
+              dieB(d.at[a.id], 'at'), h('span', 'n', h('b', null, a.n), h('small', null, O.AT_SCALE[d.at[a.id]])))))),
+          h('div', 'o2-sh-panel grow',
+            h('h4', null, 'Perícias', trained.length ? h('button', { class: 'o2-sh-more', onclick: () => { S.o2allsk = !S.o2allsk; T.renderTab(); } }, S.o2allsk ? 'só as treinadas' : 'todas') : null),
+            h('div', 'o2-sh-sks', shown.map((r) => h('button', { class: 'o2-sh-sk' + (O.skDie(d, r.key) > 4 ? ' tr' : ''), style: { '--c': O.AT_BY[r.at].c }, title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) },
+              h('span', 'n', r.sp ? `${r.base.n} (${r.sp})` : r.n, h('small', null, O.AT_BY[r.at].n)), h('span', 'dd', dieB(O.skDie(d, r.key), 'sk'), h('i', null, '+'), dieB(d.at[r.at], 'at sm'))))),
+            !trained.length ? note('Nenhuma perícia treinada ainda: ajuste os dados em "Editar a ficha".') : null)),
+        h('div', 'o2-sh-mid'),
         h('div', 'o2-sh-right',
-          h('div', 'o2-sh-tag', h('b', null, pf.n), d.voc ? h('span', null, d.voc) : null, h('span', null, `Nível ${d.lv}`)),
-          vbox('pv', 'PV', d.pv, d.pvMax),
-          vbox('pd', 'PD', d.pd, d.pdMax),
-          h('div', 'o2-sh-mini',
-            d.arm ? h('span', 'rt-tag', ic('shield'), `Armadura ${d.arm}`) : null,
-            d.pavor ? h('span', 'rt-tag bad', `Pavor d${d.pavor}`) : null,
-            btn('rt-chip', 'heart-crack', `Lesão DT ${7 + 3 * d.les}`, () => hooks.lesao(T.charById(c.id), inf, 'les'), 'Físico + Vigor'),
-            btn('rt-chip', 'brain', `Trauma DT ${7 + 3 * d.tra}`, () => hooks.lesao(T.charById(c.id), inf, 'tra'), 'Emoção + Disciplina')),
-          d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : note('Sem habilidades anotadas.'))),
-      h('div', 'o2-sh-roll', modPanel(() => T.renderTab())));
+          h('div', 'o2-sh-panel',
+            vbox('pv', 'PV', 'Pontos de vida', d.pv, d.pvMax),
+            vbox('pd', 'PD', 'Determinação', d.pd, d.pdMax),
+            h('div', 'o2-sh-mini',
+              d.arm ? h('span', 'rt-tag', ic('shield'), `Armadura ${d.arm}`) : null,
+              d.pavor ? h('span', 'rt-tag bad', `Pavor d${d.pavor}`) : null,
+              btn('rt-chip', 'heart-crack', `Lesão DT ${7 + 3 * d.les}`, () => hooks.lesao(T.charById(c.id), inf, 'les'), 'Físico + Vigor'),
+              btn('rt-chip', 'brain', `Trauma DT ${7 + 3 * d.tra}`, () => hooks.lesao(T.charById(c.id), inf, 'tra'), 'Emoção + Disciplina'))),
+          d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : h('div', 'o2-sh-panel', note('Sem habilidades anotadas.'))),
+      ));
+    const rollBar = h('div', 'o2-sh-roll', modPanel(() => T.renderTab()));
     const edit = h('details', { class: 'o2-edit', open: !!S.o2edit, ontoggle: (e) => (S.o2edit = e.target.open) }, h('summary', null, ic('pencil'), 'Editar a ficha: perfil, dados, PV, PD, perícias'),
       h('div', 'o2-col', id, h('div', 'o2-cols', ats, vit), sks));
-    fill(body, h('div', 'rt-ficha o2-ficha', head, sheet, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
+    fill(body, h('div', 'rt-ficha o2-ficha', head, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
   };
 
   // ------------------------------------------------------------ livro (resumo das regras)

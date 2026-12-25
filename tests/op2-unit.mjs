@@ -1,5 +1,6 @@
 import * as O from '../renderer/rpg/op2/rules.js';
 import * as M from '../renderer/rpg/op2/mec.js';
+import * as BK from '../renderer/rpg/backup.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
 r = O.rollTest({ at: 8, sk: 6, forced: { vals: [5, 5] } }); ok(!r.crit && r.ok && r.total === 10, '5/5 não é crítico');
@@ -67,4 +68,7 @@ ok(I.found.a.size === 1 && I.found.a.has('p#0') && I.found.b.size === 3, 'invest
 ok(M.rowsFor(poi, 'percepcao', 7).length === 1, 'linhas que um resultado revela');
 I = M.calcFound([poi], [R({ i: { act: 'rec', k: 'x' }, r: { ok: true } })]);
 ok(I.okScene.x.rec && !I.okScene.y, 'recapitular: uma vez por cena');
+const pk = BK.packCharacter({ sys: 'op2', d: O.cleanChar({ name: 'a', img: 'f:1', body: 'f:2', tkf: true }), imgKey: 'img:1', bodyKey: 'img:2' });
+const back = BK.buildCharacterImport(pk, { cleanChar: O.cleanChar, imgId: (k) => ({ 'img:1': 'n1', 'img:2': 'n2' })[k] || '' });
+ok(pk.d.body === 'img:2' && back.img === 'n1' && back.body === 'n2' && back.tkf === true, 'exportar/importar leva o token e a arte de corpo inteiro');
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
