@@ -37,6 +37,31 @@ let L = M.calcLock(lk, [R({ g: [1, 1, 1], ch: { act: 'guess', cid: 'a', rd: 1 } 
 ok(L.used === 1 && !L.open && !L.broken, 'fechadura: uma tentativa respondida');
 L = M.calcLock(lk, [R({ g: [1, 1, 1], ch: { act: 'guess', cid: 'a', rd: 1 } }), R({ a: [1, 1, 1], ch: { act: 'ans', to: 'r' + ts } }), R({ g: [2, 2, 2], ch: { act: 'guess', cid: 'a', rd: 1 } }), R({ a: [1, 0, 0], ch: { act: 'ans', to: 'r' + ts } })]);
 ok(L.broken && L.used === 2, 'fechadura: tentativas esgotadas = danificada');
+// fechadura com dados de tamanhos diferentes e ordem
+const lo = { id: 'o', ty: 'tranca', n: 3, d: 6, ds: [4, 12, 8], ord: true, os: [1, 0, 2], max: 0, cids: ['a'] };
+ok(JSON.stringify(M.lockSizes(lo)) === '[4,12,8]' && JSON.stringify(M.lockSizes({ n: 3, d: 8 })) === '[8,8,8]' && JSON.stringify(M.lockSizes({ n: 2, ds: [5, 99] })) === '[6,6]', 'fechadura: tamanho de cada dado (com reserva)');
+ok(JSON.stringify(M.lockSeq(lo)) === '[1,0,2]' && M.lockSeq({ ...lo, ord: false }) === null && JSON.stringify(M.lockSeq({ ...lo, os: [0, 0, 1] })) === '[0,1,2]', 'fechadura: ordem válida, desligada ou inválida');
+let st = M.lockStart(lo);
+ok(M.lockCur(lo, st) === 1 && JSON.stringify(M.lockReply(lo, [3, 9, 2], [1, 5, 1], st)) === '[null,1,null]', 'ordem: só o dado da vez (o 2º) é testado');
+M.lockApply(lo, st, [1, 9, 1], [null, 0, null]);
+ok(M.lockCur(lo, st) === 0 && JSON.stringify(M.lockReply(lo, [3, 9, 2], [1, 7, 1], st)) === '[1,0,null]', 'ordem: acertou o 2º, agora vale o 1º e o 2º fica fixo');
+const rr = (g, a) => [R({ g, ch: { act: 'guess', cid: 'a', rd: 1 } }), R({ a, ch: { act: 'ans', to: 'r' + ts } })];
+// o id do registro da tentativa é r<ts>: cada R() cria o seguinte; monta as respostas apontando para a tentativa certa
+const ordRecs = [];
+const addG = (g) => { const r = R({ g, ch: { act: 'guess', cid: 'a', rd: 1 } }); ordRecs.push(r); return r; };
+const addA = (g, a) => ordRecs.push(R({ a, ch: { act: 'ans', to: g.id } }));
+const g1 = addG([0, 5, 0]); addA(g1, [null, 1, null]);
+const g2 = addG([0, 9, 0]); addA(g2, [null, 0, null]);
+let LO = M.calcLock(lo, ordRecs);
+ok(LO.cur === 0 && LO.st.solved[1] && !LO.st.solved[0] && !LO.open && LO.gs[1].cur === 1 && LO.gs[1].fixed[1] === false, 'ordem: calcLock acompanha o dado da vez');
+const g3 = addG([4, 9, 0]); addA(g3, [-1, 0, null]);
+LO = M.calcLock(lo, ordRecs);
+ok(LO.gs[2].fixed[1] === true && LO.gs[2].cur === 0 && LO.cur === 0, 'ordem: o dado acertado fica fixo nas tentativas seguintes');
+const g4 = addG([2, 9, 0]); addA(g4, [0, 0, null]);
+const g5 = addG([2, 9, 7]); addA(g5, [0, 0, 0]);
+LO = M.calcLock(lo, ordRecs);
+ok(LO.open && LO.used === 5 && JSON.stringify(LO.vals) === '[2,9,7]', 'ordem: abre quando o último dado da ordem é acertado');
+ok(M.calcLock({ ...lo, ord: false, ds: undefined, d: 6 }, rr([1, 2, 3], [0, 0, 0])).open, 'sem ordem: tudo exato abre (como antes)');
 ok(M.triesPerRound(8) === 3 && M.balPool(6) === 3 && M.foPool(12) === 6, 'tabelas de crime, equilíbrio e fôlego');
 let P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: false, ra: 3, rb: 1 }, ch: { act: 'cau', cid: 'a' } })]);
 ok(P.P.a.p === 0 && P.P.a.hist[1].fall === 8, 'escalar: cai e sofre o que tinha juntado (8)');

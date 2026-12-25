@@ -9,7 +9,7 @@ import * as O from './rules.js';
 
 export const TYPES = [
   { id: 'furt', n: 'Furtividade', ic: 'eye', x: 'Passar sem ser notado. Cada um rola Físico + Furtividade; o Mestre rola os dados de atenção e tira todo dado de jogador com o mesmo número.' },
-  { id: 'tranca', n: 'Destrancar', ic: 'lock', x: 'O Mestre rola a senha em segredo. Você monta os dados com os números que quiser e o Mestre diz, dado a dado, se a senha é mais alta, mais baixa ou exata.' },
+  { id: 'tranca', n: 'Destrancar', ic: 'lock', x: 'O Mestre rola a senha em segredo (cada dado pode ter o seu tamanho, e dá para exigir uma ordem). Você monta os dados com os números que quiser e o Mestre diz, dado a dado, se a senha é mais alta, mais baixa ou exata.' },
   { id: 'arromb', n: 'Arrombar', ic: 'brick-wall', x: 'Força bruta: cada tentativa custa 1 PV e é um teste de Atletismo. Quem passa soma a rolagem alta até chegar à pontuação alvo.' },
   { id: 'escalar', n: 'Escalar', ic: 'activity', x: 'Junte pontos com Atletismo até o topo. Rápida (DT 8) soma a rolagem alta; cautelosa (DT 6) soma a baixa. Falhou: cai e sofre dano igual aos pontos que tinha.' },
   { id: 'equil', n: 'Equilíbrio', ic: 'ruler', x: 'Role 2d10 sem somar: iguais ou com 1 de diferença, você se equilibra. Começou a cair? Some um dado de equilíbrio (d4) a um dos lados.' },
@@ -24,6 +24,39 @@ export const foPool = (vig) => DIE_TABLE[vig] || 2; // dados de fôlego (d6) = m
 export const triesPerRound = (crime) => ({ 4: 1, 6: 2, 8: 3, 10: 4, 12: 5, 20: 5 })[crime] || 1;
 // resposta da fechadura, dado a dado: -1 = a senha é mais baixa, 0 = exato, 1 = a senha é mais alta
 export const lockAnswer = (code, g) => g.map((v, i) => (code[i] < v ? -1 : code[i] > v ? 1 : 0));
+// cada dado da fechadura pode ter o seu tamanho (ch.ds); sem isso, todos usam ch.d
+export const LOCK_DICE = [4, 6, 8, 10, 12, 20];
+export const lockSizes = (ch) => Array.from({ length: O.int(ch.n) }, (_, i) => (LOCK_DICE.includes(ch.ds?.[i]) ? ch.ds[i] : LOCK_DICE.includes(ch.d) ? ch.d : 6));
+// ordem opcional (ch.ord): ch.os[k] = qual dado é o k-ésimo a abrir. Sem ordem: null. Ordem inválida: da esquerda para a direita
+export function lockSeq(ch) {
+  if (!ch.ord) return null;
+  const n = O.int(ch.n);
+  const os = Array.isArray(ch.os) ? ch.os : [];
+  const okp = os.length === n && new Set(os).size === n && os.every((i) => Number.isInteger(i) && i >= 0 && i < n);
+  return okp ? os : Array.from({ length: n }, (_, i) => i);
+}
+export const lockStart = (ch) => ({ solved: Array(O.int(ch.n)).fill(false), vals: Array(O.int(ch.n)).fill(null) });
+// com ordem: o dado da vez (o primeiro da ordem que ainda não foi acertado); -1 = sem ordem ou tudo acertado
+export function lockCur(ch, st) {
+  const seq = lockSeq(ch);
+  if (!seq) return -1;
+  const i = seq.find((j) => !st.solved[j]);
+  return i === undefined ? -1 : i;
+}
+// resposta do Mestre a uma tentativa. Com ordem, só o dado da vez é testado: os já acertados ficam fixos (0)
+// e os que ainda estão trancados não dizem nada (null)
+export function lockReply(ch, code, g, st) {
+  const base = lockAnswer(code, g);
+  if (!lockSeq(ch)) return base;
+  const cur = lockCur(ch, st);
+  return base.map((v, i) => (st.solved[i] ? 0 : i === cur ? v : null));
+}
+// registra uma tentativa já respondida no estado (só importa quando há ordem)
+export function lockApply(ch, st, g, a) {
+  if (!a || !lockSeq(ch)) return;
+  const cur = lockCur(ch, st);
+  if (cur >= 0 && a[cur] === 0) { st.solved[cur] = true; st.vals[cur] = g[cur]; }
+}
 // marcas da perseguição: no fim da rodada r, quem tiver menos PA que th[r] é alcançado (25 PA: 5, 15, 25)
 export const persMarks = (goal = 25) => [0, 0, Math.round(goal / 5), Math.round((goal * 3) / 5), goal];
 const sorted = (recs) => [...recs].sort((a, b) => (a.ts || 0) - (b.ts || 0) || String(a.id).localeCompare(String(b.id)));
@@ -74,16 +107,22 @@ export function calcLock(ch, recs) {
   const ans = {};
   for (const r of recs) if (r.d.ch.act === 'ans' && r.d.ch.to && Array.isArray(r.d.a)) ans[r.d.ch.to] ||= r.d.a;
   const gs = [];
+  const st = lockStart(ch);
+  const seq = lockSeq(ch);
   let open = false;
   for (const r of sorted(recs)) {
     if (r.d.ch.act !== 'guess' || !Array.isArray(r.d.g)) continue;
     if (open || (ch.max && gs.length >= ch.max)) break;
-    const x = { id: r.id, cid: r.d.ch.cid, rd: r.d.ch.rd, g: r.d.g, a: ans[r.id] || null, who: r.d.who };
+    const x = { id: r.id, cid: r.d.ch.cid, rd: r.d.ch.rd, g: r.d.g, a: ans[r.id] || null, who: r.d.who, cur: lockCur(ch, st), fixed: [...st.solved] };
     gs.push(x);
-    if (x.a && x.a.every((v) => v === 0)) open = true;
+    if (!x.a) continue;
+    if (seq) { lockApply(ch, st, x.g, x.a); open = st.solved.every(Boolean); }
+    else open = x.a.every((v) => v === 0);
   }
   const broken = !open && !!ch.max && gs.length >= ch.max && gs.every((x) => x.a);
-  return { gs, open, broken, used: gs.length };
+  const last = gs.at(-1);
+  const vals = seq ? st.vals : open && last ? last.g : null;
+  return { gs, open, broken, used: gs.length, st, cur: lockCur(ch, st), vals };
 }
 
 // desafios de pontos: arrombar, escalar, alcançar e sustentar (cada um no seu ritmo)
@@ -269,19 +308,22 @@ export function installMec(T, hooks, ctx) {
   // senha da fechadura: só no aparelho do Mestre que criou (e em quem ele mandar "nova senha")
   const codeKey = (ch) => `rpgz.o2code.${S.cp}.${ch.id}.${O.int(ch.v)}`;
   const getCode = (ch) => { try { const v = JSON.parse(localStorage.getItem(codeKey(ch)) || 'null'); return Array.isArray(v) && v.length === ch.n ? v : null; } catch { return null; } };
+  const newCode = (ch) => lockSizes(ch).map((sz) => O.die(sz));
   const setCode = (ch, code) => { try { localStorage.setItem(codeKey(ch), JSON.stringify(code)); } catch { /* sem armazenamento: o Mestre responde à mão */ } };
   const answered = (S.o2ans ||= new Set());
-  const ARW = { '-1': ['↓', 'mais baixo'], 0: ['✓', 'exato'], 1: ['↑', 'mais alto'] };
+  const ARW = { '-1': ['↓', 'mais baixo'], 0: ['✓', 'exato'], 1: ['↑', 'mais alto'], null: ['🔒', 'trancado'] };
   hooks.onRecs = (kinds) => {
     if (!kinds.has('rpgr') || !gm()) return;
     for (const ch of chList()) {
       if (ch.ty !== 'tranca') continue;
       const code = getCode(ch);
       if (!code) continue;
+      const st = lockStart(ch);
       for (const x of calcLock(ch, recsOf(ch)).gs) {
+        const a = x.a || lockReply(ch, code, x.g, st); // com ordem, cada resposta depende das anteriores
+        lockApply(ch, st, x.g, a);
         if (x.a || answered.has(x.id)) continue;
         answered.add(x.id);
-        const a = lockAnswer(code, x.g);
         T.log({ t: 'o2x', who: 'Mestre', text: `${x.who}: ${x.g.join('-')} → ${a.map((v) => ARW[v][1]).join(', ')}`, a, ch: { id: ch.id, v: O.int(ch.v), rd: O.int(ch.rd, 1), act: 'ans', to: x.id, cid: x.cid } });
       }
     }
@@ -337,39 +379,62 @@ export function installMec(T, hooks, ctx) {
     const R = calcLock(ch, recsOf(ch));
     const code = gm() ? getCode(ch) : null;
     const rd = O.int(ch.rd, 1) || 1;
+    const sizes = lockSizes(ch);
+    const seq = lockSeq(ch);
+    const shown = (i) => (R.open && R.vals ? R.vals[i] : seq && R.st.solved[i] ? R.st.vals[i] : null);
+    const lockDie = (i) => {
+      const v = shown(i);
+      const st = !seq ? '' : R.open || R.st.solved[i] ? ' solved' : R.cur === i ? ' cur' : ' wait';
+      return h('span', { class: 'o2-lk-p' + st }, seq ? h('em', 'o2-ord', `${seq.indexOf(i) + 1}º`) : null, bigDie(v ?? (code ? code[i] : '?'), sizes[i], v == null && code ? 'secret' : ''));
+    };
     const lock = h('div', 'o2-lock' + (R.open ? ' open' : R.broken ? ' broken' : ''),
       h('div', 'o2-lock-ic', ic('lock')),
-      h('div', 'o2-lock-d', Array.from({ length: ch.n }, (_, i) => bigDie(R.open ? R.gs.at(-1).g[i] : code ? code[i] : '?', ch.d, code && !R.open ? 'secret' : ''))),
-      h('div', 'o2-lock-s', R.open ? stTag('Aberta!', 'ok') : R.broken ? stTag('Danificada: só arrombando ou com a chave', 'bad') : h('span', 'muted', `${ch.max ? `Tentativas: ${R.used} de ${ch.max}` : `${R.used} tentativa${R.used === 1 ? '' : 's'}`} · rodada ${rd}`)),
+      h('div', 'o2-lock-d', sizes.map((_, i) => lockDie(i))),
+      h('div', 'o2-lock-s', R.open ? stTag('Aberta!', 'ok') : R.broken ? stTag('Danificada: só arrombando ou com a chave', 'bad') : h('span', 'muted', `${ch.max ? `Tentativas: ${R.used} de ${ch.max}` : `${R.used} tentativa${R.used === 1 ? '' : 's'}`} · rodada ${rd}`, seq ? ` · os dados abrem na ordem marcada: agora é o ${seq.indexOf(R.cur) + 1}º dado` : '')),
       gm() && acts(
         code ? h('small', 'muted', 'Só você vê a senha. O app responde sozinho às tentativas.') : h('small', 'muted', 'A senha não está neste aparelho: responda às tentativas abaixo.'),
         !R.open && btn('rt-btn ghost sm', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: rd + 1 }), 'Libera de novo as tentativas por rodada (pelo Crime de cada um)'),
-        btn('rt-btn ghost sm', 'dices', 'Nova senha', () => { const v = O.int(ch.v) + 1; setCode({ ...ch, v }, Array.from({ length: ch.n }, () => O.die(ch.d))); updCh(ch.id, { v, rd: 1 }); }, 'Rola outra senha e zera as tentativas')));
+        btn('rt-btn ghost sm', 'dices', 'Nova senha', () => { const v = O.int(ch.v) + 1; setCode({ ...ch, v }, newCode(ch)); updCh(ch.id, { v, rd: 1 }); }, 'Rola outra senha e zera as tentativas')));
     const hist = h('div', 'o2-guesses', R.gs.length ? R.gs.slice().reverse().map((x) => h('div', 'o2-guess',
       h('b', null, x.who),
-      h('div', 'o2-dicerow', x.g.map((v, i) => h('span', 'o2-gd', bigDie(v, ch.d), x.a ? h('em', { class: 'a' + x.a[i], title: ARW[x.a[i]][1] }, ARW[x.a[i]][0], ' ', ARW[x.a[i]][1]) : h('em', 'wait', '…')))),
+      h('div', 'o2-dicerow', x.g.map((v, i) => {
+        const k = !seq ? 'free' : x.fixed[i] ? 'fixed' : x.cur === i ? 'cur' : 'lock';
+        return h('span', 'o2-gd', bigDie(k === 'lock' ? '–' : v, sizes[i], k === 'lock' ? 'wait' : ''),
+          k === 'fixed' ? h('em', 'a0', '✓ fixo') : k === 'lock' ? h('em', 'wait', '🔒 trancado') : x.a ? h('em', { class: 'a' + x.a[i], title: ARW[x.a[i]][1] }, ARW[x.a[i]][0], ' ', ARW[x.a[i]][1]) : h('em', 'wait', '…'));
+      })),
       gm() && !x.a && !code && manualAnswer(ch, x))) : note('Nenhuma tentativa ainda.'));
     const lanes = chars(ch).map((c) => {
       const crime = O.skDie(cur(c).d, 'crime');
       const per = triesPerRound(crime);
       const used = R.gs.filter((x) => x.cid === c.id && x.rd === rd).length;
-      const g = ((S.o2g ||= {})[ch.id + c.id] ||= Array(ch.n).fill(Math.ceil(ch.d / 2)));
+      const g = ((S.o2g ||= {})[ch.id + c.id] ||= sizes.map((sz) => Math.ceil(sz / 2)));
+      sizes.forEach((sz, i) => { if (!(g[i] >= 1 && g[i] <= sz)) g[i] = Math.ceil(sz / 2); });
       const can = canAct(c) && !R.open && !R.broken && used < per && !(ch.max && R.used >= ch.max);
-      const pick = h('div', 'o2-dicerow', g.map((v, i) => h('div', 'o2-dial',
-        h('button', { class: 'rt-ib', title: 'Mais', disabled: !can, onclick: () => { g[i] = v >= ch.d ? 1 : v + 1; T.renderTab(); } }, '▲'),
-        bigDie(v, ch.d, 'pick'),
-        h('button', { class: 'rt-ib', title: 'Menos', disabled: !can, onclick: () => { g[i] = v <= 1 ? ch.d : v - 1; T.renderTab(); } }, '▼'))));
+      const pick = h('div', 'o2-dicerow', g.map((v, i) => {
+        if (seq && R.st.solved[i]) return h('div', 'o2-dial fixed', bigDie(R.st.vals[i], sizes[i]), h('em', 'a0', '✓ fixo'));
+        if (seq && R.cur !== i) return h('div', 'o2-dial lockd', bigDie('🔒', sizes[i], 'wait'), h('em', 'wait', `${seq.indexOf(i) + 1}º`));
+        return h('div', 'o2-dial',
+          h('button', { class: 'rt-ib', title: 'Mais', disabled: !can, onclick: () => { g[i] = v >= sizes[i] ? 1 : v + 1; T.renderTab(); } }, '▲'),
+          bigDie(v, sizes[i], 'pick'),
+          h('button', { class: 'rt-ib', title: 'Menos', disabled: !can, onclick: () => { g[i] = v <= 1 ? sizes[i] : v - 1; T.renderTab(); } }, '▼'));
+      }));
+      // com ordem, só o dado da vez vai na tentativa (os acertados seguem fixos, os trancados vão zerados)
+      const sent = () => g.map((v, i) => (!seq ? v : R.st.solved[i] ? R.st.vals[i] : R.cur === i ? v : 0));
       return lane(c, h('small', 'muted', `Crime d${crime}: ${per} tentativa${per > 1 ? 's' : ''} por rodada (${used} usada${used === 1 ? '' : 's'})`),
-        canAct(c) && !R.open && !R.broken ? h('div', 'o2-lane-b', pick, acts(btn('rt-btn primary sm', 'lock', 'Tentar esta senha', () => {
-          logX(ch, c, 'guess', `tenta a senha ${g.join('-')}`, { g: [...g] });
-        }, 'O Mestre diz, dado a dado, se a senha é mais alta, mais baixa ou exata'))) : null,
+        canAct(c) && !R.open && !R.broken ? h('div', 'o2-lane-b', pick, acts(btn('rt-btn primary sm', 'lock', seq ? `Tentar o ${seq.indexOf(R.cur) + 1}º dado` : 'Tentar esta senha', () => {
+          const gv = sent();
+          logX(ch, c, 'guess', seq ? `tenta o ${seq.indexOf(R.cur) + 1}º dado: ${gv[R.cur]}` : `tenta a senha ${gv.join('-')}`, { g: gv });
+        }, seq ? 'Só o dado da vez é testado: o Mestre diz se é mais alto, mais baixo ou exato' : 'O Mestre diz, dado a dado, se a senha é mais alta, mais baixa ou exata'))) : null,
         canAct(c) && !can && !R.open && !R.broken ? note('Sem tentativas nesta rodada: espere o Mestre passar a rodada.') : null);
     });
     return [lock, h('div', 'o2-lanes', lanes), h('section', 'o2-card', h('h3', null, 'Tentativas'), hist)];
   }
   function manualAnswer(ch, x) {
-    const a = (S.o2ma ||= {})[x.id] ||= Array(ch.n).fill(0);
-    return h('div', 'o2-acts', a.map((v, i) => h('button', { class: 'rt-chip', title: 'Clique para trocar: mais alto, exato, mais baixo', onclick: () => { a[i] = v === 0 ? 1 : v === 1 ? -1 : 0; T.renderTab(); } }, `${i + 1}: ${ARW[v][0]} ${ARW[v][1]}`)),
+    const seq = lockSeq(ch);
+    const a = (S.o2ma ||= {})[x.id] ||= Array.from({ length: O.int(ch.n) }, (_, i) => (!seq || x.fixed[i] || x.cur === i ? 0 : null));
+    return h('div', 'o2-acts', a.map((v, i) => (seq && x.cur !== i
+      ? h('span', { class: 'rt-chip', style: { opacity: '.55' } }, `${i + 1}: ${ARW[v][0]} ${x.fixed[i] ? 'fixo' : 'trancado'}`)
+      : h('button', { class: 'rt-chip', title: 'Clique para trocar: mais alto, exato, mais baixo', onclick: () => { a[i] = v === 0 ? 1 : v === 1 ? -1 : 0; T.renderTab(); } }, `${i + 1}: ${ARW[v][0]} ${ARW[v][1]}`))),
       btn('rt-btn primary sm', 'check', 'Responder', () => T.log({ t: 'o2x', who: 'Mestre', text: `${x.who}: ${x.g.join('-')} → ${a.map((v) => ARW[v][1]).join(', ')}`, a: [...a], ch: { id: ch.id, v: O.int(ch.v), rd: O.int(ch.rd, 1), act: 'ans', to: x.id, cid: x.cid } })));
   }
 
@@ -498,9 +563,10 @@ export function installMec(T, hooks, ctx) {
   }
 
   // ------------------------------------------------ criar um desafio
-  const DEF = { furt: { n: 2, d: 6, goal: 3 }, tranca: { n: 3, d: 6, max: 6 }, arromb: { dt: 10, pa: 10 }, escalar: { goal: 10 }, equil: { goal: 3 }, alcan: { dt: 8 }, sust: { dt: 7, goal: 3 }, pers: { goal: 25, dt: 10 } };
+  const DEF = { furt: { n: 2, d: 6, goal: 3 }, tranca: { n: 3, d: 6, max: 6, ds: [6, 6, 6], ord: false, os: [0, 1, 2] }, arromb: { dt: 10, pa: 10 }, escalar: { goal: 10 }, equil: { goal: 3 }, alcan: { dt: 8 }, sust: { dt: 7, goal: 3 }, pers: { goal: 25, dt: 10 } };
   function newForm() {
-    const f = (S.o2cf ||= { ty: 'furt', n: '', cids: null, p: { ...DEF.furt } });
+    const defOf = (t) => JSON.parse(JSON.stringify(DEF[t]));
+    const f = (S.o2cf ||= { ty: 'furt', n: '', cids: null, p: defOf('furt') });
     const pcs = T.chars().filter((c) => !T.isGmUid(c.uid));
     const npcs = T.chars().filter((c) => T.isGmUid(c.uid));
     if (!f.cids) f.cids = pcs.filter((c) => c.d.on).map((c) => c.id);
@@ -508,7 +574,7 @@ export function installMec(T, hooks, ctx) {
     const dsel = (k, label, opts) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => (f.p[k] = +e.target.value) }, opts.map((v) => h('option', { value: v, selected: f.p[k] === v }, 'd' + v))));
     const P = {
       furt: [num('n', 'Dados de atenção do Mestre', 1, 6), dsel('d', 'Tamanho do dado', [4, 6, 8, 10, 12]), num('goal', 'Avanços para passar', 1, 8)],
-      tranca: [num('n', 'Dados da senha', 2, 5), dsel('d', 'Tamanho do dado', [4, 6, 8]), num('max', 'Tentativas até quebrar (0 = sem limite)', 0, 30)],
+      tranca: [num('n', 'Dados da senha', 2, 5), num('max', 'Tentativas até quebrar (0 = sem limite)', 0, 30)],
       arromb: [num('dt', 'DT', 4, 20), num('pa', 'Pontuação alvo (PA)', 4, 60)],
       escalar: [num('goal', 'Pontos até o topo', 4, 40)],
       equil: [num('goal', 'Passos da travessia', 1, 8)],
@@ -516,16 +582,32 @@ export function installMec(T, hooks, ctx) {
       sust: [num('dt', 'DT', 4, 20), num('goal', 'Rodadas que precisa aguentar', 1, 10)],
       pers: [num('goal', 'PA para escapar', 10, 60), num('dt', 'DT de avançar', 4, 20)],
     }[f.ty];
+    // fechadura: o tamanho de cada dado e, se quiser, a ordem em que eles têm que ser abertos
+    const lockForm = () => {
+      const p = f.p;
+      const n = O.int(p.n, 3);
+      if (!Array.isArray(p.ds) || p.ds.length !== n) p.ds = Array.from({ length: n }, (_, i) => (LOCK_DICE.includes(p.ds?.[i]) ? p.ds[i] : p.d || 6));
+      if (!lockSeq({ ord: true, n, os: p.os })?.every((v, i) => v === p.os?.[i])) p.os = Array.from({ length: n }, (_, i) => i);
+      const setPos = (pin, k) => { const j = p.os.indexOf(pin); [p.os[j], p.os[k]] = [p.os[k], p.os[j]]; T.renderTab(); };
+      return h('div', 'o2-lkform',
+        h('div', 'o2-lkrow', p.ds.map((sz, i) => h('div', 'o2-lkcol',
+          h('b', null, `Dado ${i + 1}`),
+          h('select', { class: 'rt-sel', title: 'Tamanho deste dado da senha', onchange: (e) => { p.ds[i] = +e.target.value; p.d = p.ds[0]; } }, LOCK_DICE.map((v) => h('option', { value: v, selected: sz === v }, 'd' + v))),
+          p.ord ? h('select', { class: 'rt-sel', title: 'Em que ordem este dado precisa ser aberto', onchange: (e) => setPos(i, +e.target.value) }, p.os.map((_, k) => h('option', { value: k, selected: p.os.indexOf(i) === k }, `${k + 1}º`))) : null))),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!p.ord, onchange: (e) => { p.ord = e.target.checked; T.renderTab(); } }), 'Exigir uma ordem para abrir os dados'),
+        p.ord ? h('small', 'muted', 'Só o dado da vez é testado (mais alto, mais baixo ou exato). Acertou, ele fica fixo e o próximo destranca. Os outros ficam trancados.') : h('small', 'muted', 'Sem ordem, cada tentativa testa todos os dados ao mesmo tempo.'));
+    };
     const who = (c) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: f.cids.includes(c.id), onchange: (e) => { f.cids = e.target.checked ? [...f.cids, c.id] : f.cids.filter((x) => x !== c.id); } }), c.d.name || 'Sem nome', h('small', 'muted', ' ' + (T.isGmUid(c.uid) ? 'NPC' : T.userName(c.uid))));
     return h('section', 'o2-card o2-newch', h('h3', null, 'Novo desafio'),
-      h('div', 'o2-types', TYPES.map((t) => h('button', { class: 'o2-type' + (f.ty === t.id ? ' on' : ''), onclick: () => { f.ty = t.id; f.p = { ...DEF[t.id] }; T.renderTab(); } }, ic(t.ic), h('b', null, t.n)))),
+      h('div', 'o2-types', TYPES.map((t) => h('button', { class: 'o2-type' + (f.ty === t.id ? ' on' : ''), onclick: () => { f.ty = t.id; f.p = defOf(t.id); T.renderTab(); } }, ic(t.ic), h('b', null, t.n)))),
       h('p', 'muted', TYPE_BY[f.ty].x),
       h('div', 'o2-grid3', h('label', 'rt-f', h('span', null, 'Nome (aparece para todos)'), h('input', { class: 'rt-in', value: f.n, placeholder: TYPE_BY[f.ty].n, maxLength: 60, oninput: (e) => (f.n = e.target.value) })), ...P),
+      f.ty === 'tranca' ? lockForm() : null,
       h('div', 'rt-fld', h('label', null, 'Quem participa'), h('div', 'o2-who', pcs.map(who), npcs.map(who), !pcs.length && !npcs.length ? note('Ninguém tem ficha ainda.') : null)),
       h('div', 'rt-row', btn('rt-btn primary', 'play', 'Começar e mostrar para todos', () => {
         if (!f.cids.length) return api.toast('Escolha quem participa');
         const ch = { id: O.rid(8), ty: f.ty, nm: (f.n.trim() || TYPE_BY[f.ty].n).slice(0, 60), cids: f.cids.slice(0, 12), v: 0, rd: 1, on: true, done: false, ts: Date.now(), ...f.p };
-        if (ch.ty === 'tranca') setCode(ch, Array.from({ length: ch.n }, () => O.die(ch.d)));
+        if (ch.ty === 'tranca') setCode(ch, newCode(ch));
         putList([...chList(), ch]);
         S.o2chCur = ch.id;
         S.o2chNew = false;
@@ -550,7 +632,7 @@ export function installMec(T, hooks, ctx) {
       gm() && acts(
         btn('rt-btn ghost sm', ch.on ? 'eye' : 'eye-off', ch.on ? 'Visível' : 'Escondido', () => updCh(ch.id, { on: !ch.on }), 'Mostrar ou esconder dos jogadores'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { if (!ch.on) updCh(ch.id, { on: true }); api.send?.({ t: 'goto', tab: 'desafio' }); api.toast('Os jogadores foram levados para os desafios'); }),
-        btn('rt-btn ghost sm', 'rotate-ccw', 'Recomeçar', () => { const v = O.int(ch.v) + 1; if (ch.ty === 'tranca') setCode({ ...ch, v }, Array.from({ length: ch.n }, () => O.die(ch.d))); updCh(ch.id, { v, rd: 1, done: false }); }, 'Zera o desafio (as rolagens ficam no registro)'),
+        btn('rt-btn ghost sm', 'rotate-ccw', 'Recomeçar', () => { const v = O.int(ch.v) + 1; if (ch.ty === 'tranca') setCode({ ...ch, v }, newCode(ch)); updCh(ch.id, { v, rd: 1, done: false }); }, 'Zera o desafio (as rolagens ficam no registro)'),
         btn('rt-btn ghost sm', 'check', ch.done ? 'Reabrir' : 'Encerrar', () => updCh(ch.id, { done: !ch.done })),
         btn('rt-btn ghost sm danger', 'x', 'Apagar', async () => { if (!(await window.askConfirm(`Apagar o desafio "${ch.nm}"?`, { ok: 'Apagar', danger: true }))) return; putList(chList().filter((x) => x.id !== ch.id)); S.o2chCur = ''; setTimeout(() => T.renderTab(), 40); })));
     const parts = ch.ty === 'furt' ? boardFurt(ch) : ch.ty === 'tranca' ? boardLock(ch) : ch.ty === 'equil' ? boardBal(ch) : ch.ty === 'pers' ? boardPers(ch) : boardSteps(ch);

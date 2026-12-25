@@ -3805,3 +3805,20 @@ input.o2-invtitle { background: transparent; border: 0; border-bottom: 1px dashe
 .o2-sh-art.token img { height: auto; width: 300px; }
 .o2-sh-mid { justify-content: flex-start; }
 .o2-dieb b { font: inherit; }
+
+/* fechadura: dado a dado, com tamanhos próprios e ordem opcional */
+.o2-lkform { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; padding: 10px; border-radius: 8px; background: var(--panel-2); }
+.o2-lkrow { display: flex; flex-wrap: wrap; gap: 10px; }
+.o2-lkcol { display: flex; flex-direction: column; gap: 4px; min-width: 84px; }
+.o2-lkcol b { font: 400 11px var(--f-lbl); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.o2-lk-p { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.o2-ord { font: 700 11px var(--f-lbl); font-style: normal; letter-spacing: .06em; color: var(--faint); }
+.o2-lk-p.cur .o2-ord { color: var(--accent); }
+.o2-lk-p.cur .o2-bd { box-shadow: 0 3px 0 #0007, 0 0 0 2px var(--accent); }
+.o2-lk-p.solved .o2-ord { color: #7fe0a6; }
+.o2-lk-p.solved .o2-bd { box-shadow: 0 3px 0 #0007, 0 0 0 2px #7fe0a6; }
+.o2-lk-p.wait .o2-bd { opacity: .55; }
+.o2-dial.fixed, .o2-dial.lockd { padding: 22px 0 0; }
+.o2-dial em { font: 700 11px var(--f-lbl); font-style: normal; letter-spacing: .04em; }
+.o2-dial em.a0 { color: #7fe0a6; }
+.o2-dial em.wait { color: var(--faint); }
