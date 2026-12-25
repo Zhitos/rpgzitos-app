@@ -10,7 +10,7 @@ import { CONTEXTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo } from './visual.js';
 import { motorPC } from './motor-pc.js';
 import { pedidoArte } from './ameacas.js';
-import { textoUso } from './producao.js';
+import { textoUso, FUNDOS } from './producao.js';
 import { doLivro } from './bestiario.js';
 import { sortearItem, pedidoItem } from './itens.js';
 import { sorte } from './sorte.js';
@@ -88,7 +88,7 @@ const BASE = {
   local: ['Partir de um local pronto', 'Nenhum, criar do zero', 'Descreva só o que muda, como a hora ou um estrago. A imagem vale para a vista em que ela foi feita.'],
 };
 export function abaCriar(raiz, ctx) {
-  let rosto = null, tipo = 'npc', vista = 'duas', tipoItem = 'paranormal', el = 'sangue', quantas = 2, ocupado = false, parar = false; const obras = [];
+  let rosto = null, tipo = 'npc', vista = 'duas', tipoItem = 'paranormal', cena = false, el = 'sangue', quantas = 2, ocupado = false, parar = false; const obras = [];
   const texto = h('textarea', { id: 'cTexto', rows: 5, maxlength: 800 }), estilo = h('select', { id: 'cEstilo' }), estilo2 = h('select', { id: 'cEstilo2' }), campo2 = campo('cEstilo2', 'Treino, de frente', estilo2), vistas = h('div', {}), qual = h('select', { id: 'cQual' }, h('option', { value: 'rapida' }, 'Rápida'), h('option', { value: 'caprichada' }, 'Caprichada')), qt = h('select', { id: 'cQt', onchange: (e) => (quantas = +e.target.value) }, [1, 2, 3, 4].map((n) => h('option', { value: n, selected: n === quantas }, String(n))));
   const missao = h('select', { id: 'cMissao', onchange: (e) => { if (e.target.value) texto.value = e.target.value; e.target.value = ''; } }), A = andamento(), saida = h('div'), usoP = painelUso(), bt = h('button', { type: 'button', class: 'primary', onclick: gerar }, 'Criar arte'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
   const EX = { op: { criatura: 'Ex.: criatura alta de braços compridos que anda pelo teto, com a boca costurada', npc: 'Ex.: freira idosa de olhar cansado, hábito preto, segurando um rosário partido', item: 'Ex.: adaga de osso com símbolos gravados no cabo', local: 'Ex.: corredor de hospital abandonado, com macas viradas e luz vermelha no fim' }, d2t: { criatura: 'Ex.: lobo do tamanho de um cavalo, com galhos secos crescendo nas costas', npc: 'Ex.: ferreira de braços queimados, avental de couro, segurando um martelo rachado', item: 'Ex.: espada curta com runas acesas na lâmina e cabo de chifre', local: 'Ex.: salão de um castelo em ruínas, com tochas acesas e um trono quebrado no fim' } };
@@ -100,9 +100,9 @@ export function abaCriar(raiz, ctx) {
   const daMissao = () => { const M = ctx.missao(), l = !M ? [] : tipo === 'npc' ? M.pessoas.map((p) => [p.n, `${p.n}, ${p.oficio}. Tem ${p.aparencia}.`]) : tipo === 'criatura' ? M.ameacas.filter((a) => a.ficha).map((a) => [a.n, pedidoArte(a)]) : tipo === 'local' ? M.cenas.map((c) => [c.n, `${c.n}, ${M.lugar.n}. ${c.leitura}`]) : (M.itens || []).map((i) => [i.n, pedidoItem(i)]); missao.replaceChildren(h('option', { value: '' }, l.length ? 'Escolher da missão aberta' : 'Nenhuma missão com isso aberta'), ...l.map(([n, v]) => h('option', { value: v }, n))); missao.disabled = !l.length; };
   // o item normal não tem elemento: é um objeto do mundo, sem nada de paranormal
   const semEl = () => { const n = tipo === 'item' && tipoItem === 'normal'; for (const e of [raiz.querySelector('.elementos'), sobre]) if (e) e.hidden = n; };
-  const itensE = h('div', { hidden: true }); let vezes = 0;
+  const itensE = h('div', { hidden: true }), fundoE = h('div', { hidden: true }), onde = h('input', { id: 'cOnde', type: 'text', maxlength: 200, placeholder: 'Ex.: pântano à noite, com neblina e árvores mortas' }), ondeE = h('div', { class: 'campo', hidden: true }, h('label', { for: 'cOnde' }, 'Onde ela está'), onde, h('p', { class: 'dica' }, 'Se deixar vazio, o lugar combina com o elemento.')); let vezes = 0;
   const sugerirItem = () => { const antes = texto.value; texto.value = sortearItem(ctx.D, { tipo: tipoItem, el, sis: sistema() }, sorte(`arte${tipoItem}${el}${Date.now()}`)).vis; if (antes.trim() && !vezes++) avisar('Troquei a descrição.', ['Desfazer', () => (texto.value = antes)]); };
-  const troca = () => { arteE.pintar(); vistas.hidden = tipo !== 'local'; itensE.hidden = tipo !== 'item'; semEl(); texto.placeholder = EX[sistema()][tipo]; estilos(); daMissao(); encherRostos(); };
+  const troca = () => { arteE.pintar(); vistas.hidden = tipo !== 'local'; itensE.hidden = tipo !== 'item'; fundoE.hidden = tipo !== 'criatura'; semEl(); texto.placeholder = EX[sistema()][tipo]; estilos(); daMissao(); encherRostos(); };
   const arteE = campoEstilo(() => (tipo === 'local' ? 'fundo' : tipo), ctx);
   // uma imagem pronta guia as artes novas: o mesmo rosto, a mesma criatura, o mesmo objeto ou o mesmo lugar
   const rostos = h('select', { id: 'cRosto', onchange: async (e) => { const v = e.target.value; rosto = v.startsWith('livro:') ? await doBestiario(v.slice(6)) : ctx.imagem(v); if (e.target.value === v) verRosto(); } }), cara = h('img', { class: 'cara', alt: '', hidden: true }), campoR = campo('cRosto', 'Manter o rosto de', h('div', { class: 'comcara' }, cara, rostos), h('p', { class: 'dica' }));
@@ -137,7 +137,7 @@ export function abaCriar(raiz, ctx) {
     for (const i of l) obras.unshift({ tipo: op.tipo, texto: texto.value.trim(), blob: i.b, rec: i.rec, url: URL.createObjectURL(i.rec || i.b) });
     if (erro) avisar(erro);
   }
-  const guardarObra = async (o) => { const i = await ctx.guardar(o.tipo, (o.texto.split(/[,.]/)[0] || 'arte').slice(0, 60), o.blob); if (o.rec || o.bruto) { Object.assign(i, Object.fromEntries(['rec', 'busto', 'bruto'].filter((k) => o[k]).map((k) => [k, o[k]]))); await ctx.guardarImagens([i]); } };
+  const guardarObra = async (o) => { const i = await ctx.guardar(o.tipo, (o.texto.split(/[,.]/)[0] || 'arte').slice(0, 60), o.blob); if (o.cena) { i.cena = true; await ctx.guardarImagens([i]); } if (o.rec || o.bruto) { Object.assign(i, Object.fromEntries(['rec', 'busto', 'bruto'].filter((k) => o[k]).map((k) => [k, o[k]]))); await ctx.guardarImagens([i]); } };
   const comEstilo = (t, treino, base) => { const e = estiloDe(t, sistema(), treino, el); if (base.length && e.folha) e.fotos = []; return { estilo: e.texto, exemplos: e.fotos.length, referencias: [...base, ...e.fotos] }; };
   async function gerar() {
     if (ocupado) return; if (!texto.value.trim()) { texto.focus(); return avisar('Descreva a arte primeiro.'); }
@@ -150,8 +150,8 @@ export function abaCriar(raiz, ctx) {
         // só com o texto a IA inclina a vista: o mapa novo é pintado por cima de uma planta sorteada para aquele tipo de lugar
         const guia = t === 'mapa' && rosto?.c !== t && !motor.demo, base = rosto?.c === t ? [rosto.busto || rosto.b] : guia ? [await new Promise((ok) => pintarMapa({ elemento: el, sis: sistema(), tipo: tipoDaPlanta(tipoDoLugar(op.texto.toLowerCase())), s: ctx.novaSemente(), lugar: '' }).toBlob(ok, 'image/png'))] : [];
         if (t === 'npc' && !motor.demo) await personagens(op, tr[i], base, passo);
-        else if (['item', 'criatura'].includes(t) && !motor.demo) await figuras({ ...op, tipo: t, treino: tr[i], ...comEstilo(t, tr[i], base) }, passo);
-        else for (const b of await motor.gerar({ ...op, tipo: t, guia, treino: tr[i], ...comEstilo(t, tr[i], base) }, ctx, passo, () => parar)) obras.unshift({ tipo: t, texto: texto.value.trim(), blob: b, url: URL.createObjectURL(b) });
+        else if ((t === 'item' || (t === 'criatura' && !cena)) && !motor.demo) await figuras({ ...op, tipo: t, treino: tr[i], ...comEstilo(t, tr[i], base) }, passo);
+        else for (const b of await motor.gerar({ ...op, tipo: t, guia, ...(t === 'criatura' && cena ? { cenario: onde.value.trim() } : {}), treino: tr[i], ...comEstilo(t, tr[i], base) }, ctx, passo, () => parar)) obras.unshift({ tipo: t, cena: t === 'criatura' && cena, texto: texto.value.trim(), blob: b, url: URL.createObjectURL(b) });
         pintar(); usoP.ver().catch(() => {});
       }
     } catch (e) { avisar(e?.message || 'Não deu para criar a arte. Tente de novo.'); }
@@ -159,8 +159,9 @@ export function abaCriar(raiz, ctx) {
   }
   const sobreEl = () => `${uniao(el) && uniao(el) + '. '}${SOBRE[el]}`, sobre = h('p', { class: 'dica', id: 'cSobre', role: 'status' }, sobreEl());
   raiz.append(cabeca('Criar arte', 'Diga o que você quer ver e em que estilo. A IA desenha no seu computador.'), h('div', { class: 'pagina' }, portao(h('div', { class: 'duas' },
-    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, itensE, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', [...ELEMENTOS, SEM_ELEMENTO], el, (v) => { el = v; sobre.textContent = sobreEl(); tingir(raiz, el); if (!obras.length) pintar(); }), sobre, arteE.e, campo('cEstilo', 'Treino da IA', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
+    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, itensE, fundoE, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolha('cEl', 'Elemento', [...ELEMENTOS, SEM_ELEMENTO], el, (v) => { el = v; sobre.textContent = sobreEl(); tingir(raiz, el); if (!obras.length) pintar(); }), sobre, arteE.e, campo('cEstilo', 'Treino da IA', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
   tingir(raiz, el);
+  fundoE.append(escolha('cFundo', 'Fundo', FUNDOS.map(([f, n]) => [f ? 'com' : 'sem', n]), 'sem', (v) => { cena = v === 'com'; ondeE.hidden = !cena; }), ondeE);
   itensE.append(escolha('cItem', 'Tipo de item', [['paranormal', 'Paranormal'], ['normal', 'Normal']], tipoItem, (v) => { tipoItem = v; semEl(); }), h('div', { class: 'campo' }, h('button', { type: 'button', onclick: sugerirItem }, 'Sugerir um item')));
   vistas.append(escolha('cVista', 'Vista do local', VISTAS, vista, (v) => { vista = v; estilos(); encherRostos(); }), h('p', { class: 'dica' }, 'De cima é o mapa onde os personagens andam. De frente é a cena para mostrar aos jogadores.'));
   ouvintes.push(estilos); aoTrocarSistema(troca); troca(); pintar(); recarregar();

@@ -74,7 +74,7 @@ export function campoEstilo(tipo, ctx) {
 
 // criar ou mudar um estilo; fotos: imagens que já entram como exemplo
 export function abrirEstilo(ctx, tipo, velho = null, fotos = []) {
-  const dlg = document.getElementById('estiloD'), nome = h('input', { id: 'esNome', type: 'text', maxlength: 40, placeholder: 'Ex.: Nanquim da nossa mesa' }), tx = h('textarea', { id: 'esTexto', rows: 4, maxlength: 400, placeholder: 'Ex.: desenho a lápis borrado, papel velho, só preto, branco e vermelho' });
+  const dlg = document.getElementById('estiloD'), nome = h('input', { id: 'esNome', type: 'text', maxlength: 40, placeholder: 'Ex.: Nanquim da nossa mesa' }), tx = h('textarea', { id: 'esTexto', rows: 4, maxlength: 600, placeholder: 'Ex.: desenho a lápis borrado, papel velho, só preto, branco e vermelho' });
   let l = [...(velho?.fotos || fotos)].slice(0, 2); const urls = [], ver = h('div', { class: 'exEstilo' });
   nome.value = velho?.n || ''; tx.value = velho?.x || '';
   const arq = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: async () => { for (const f of [...arq.files]) { if (l.length > 1) break; try { l.push((await ctx.lerImagem(f, tipo)).b); } catch { avisar('Não consegui ler essa imagem. Use PNG, JPG ou WEBP.'); } } arq.value = ''; pintar(); } });

@@ -1,5 +1,5 @@
 {
-  "run": 51690024384,
-  "versao": "0.10.2",
-  "motivo": "Itens e criaturas saem sem fundo, em PNG transparente, como os personagens."
+  "run": 51796888600,
+  "versao": "0.10.4",
+  "motivo": "Criatura com fundo ou sem fundo, à escolha."
 }
