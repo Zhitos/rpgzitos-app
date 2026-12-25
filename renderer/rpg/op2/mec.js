@@ -6,6 +6,7 @@
 // então todos veem o mesmo quadro sem ninguém precisar escrever no estado. As regras resumidas aqui são palavras
 // nossas; a furtividade é uma adaptação do RPGzitos (os playtests não trazem uma regra de dados para ela).
 import * as O from './rules.js';
+import * as P from './poderes.js';
 
 export const TYPES = [
   { id: 'furt', n: 'Furtividade', ic: 'eye', x: 'Passar sem ser notado. Cada um rola Físico + Furtividade; o Mestre rola os dados de atenção e tira todo dado de jogador com o mesmo número.' },
@@ -257,12 +258,12 @@ export function calcFound(pois, recs) {
     const poi = byId.get(i.poi);
     if (!poi || !i.cid) continue;
     const v = i.act === 'exa' ? O.int(r.d.r?.total) : O.int(i.v);
-    (poi.rows || []).forEach((row, ri) => { if (row.sk === i.sk && O.int(row.dt) <= v) add(i.cid, `${poi.id}#${ri}`); });
+    (poi.rows || []).forEach((row, ri) => { if (O.sameSkill(row.sk, i.sk) && O.int(row.dt) <= v) add(i.cid, `${poi.id}#${ri}`); });
   }
   return { found, by, all, okScene };
 }
 // as linhas que um teste revelaria (para saber se houve algo novo no "examinar")
-export const rowsFor = (poi, sk, v) => (poi.rows || []).map((row, ri) => [row, ri]).filter(([row]) => row.sk === sk && O.int(row.dt) <= v).map(([, ri]) => `${poi.id}#${ri}`);
+export const rowsFor = (poi, sk, v) => (poi.rows || []).map((row, ri) => [row, ri]).filter(([row]) => O.sameSkill(row.sk, sk) && O.int(row.dt) <= v).map(([, ri]) => `${poi.id}#${ri}`);
 
 // ---------------------------------------------------------- tela
 export function installMec(T, hooks, ctx) {
@@ -297,7 +298,7 @@ export function installMec(T, hooks, ctx) {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((i) => i.char?.id === c.id);
-    const d = test({ label: label || `${ch.nm}: ${O.skillName(key)}`, sub: `${O.AT_BY[at].n} d${d0.at[at]} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: d0.at[at], sk: O.skDie(d0, key), inf, c: cur(c), dt, extra: { steps, dice } });
+    const d = test({ label: label || `${ch.nm}: ${O.skillName(key)}`, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, extra: { steps, dice } });
     d.ch = chx(ch, c, act, chMore);
     T.log(d);
     return d;
@@ -363,7 +364,7 @@ export function installMec(T, hooks, ctx) {
       return lane(c, status,
         h('div', 'o2-lane-b', h('div', 'o2-dicerow', dice), h('div', 'o2-prog', pips(p.p, ch.goal || 3), h('small', 'muted', `avanços ${p.p}/${ch.goal || 3}`))),
         mine && !L && acts(
-          btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${cur(c).d.at.fis}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0)),
+          btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${O.atDie(cur(c).d, 'fis')}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0)),
           btn('rt-btn ghost sm', 'pause', 'Pular o teste', () => logX(ch, c, 'skip', 'fica parado, escondido (não avança)'), 'Fica parado: não corre risco nesta rodada, mas também não avança'),
           btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => logX(ch, c, 'att', 'chama a atenção para si'), 'Faz barulho de propósito: o Mestre rola um dado de atenção a menos nesta rodada, mas você é notado')),
         mine && L?.act === 'roll' && !L.add && acts(btn('rt-btn ghost sm', 'plus', `Adicionar um dado (1 PD · d${sk})`, () => {
@@ -642,6 +643,23 @@ export function installMec(T, hooks, ctx) {
   // ------------------------------------------------ investigação: pontos de interesse
   const inv = () => T.state().o2inv || { k: '', title: '' };
   const pois = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'o2poi').sort((a, b) => O.int(a.num) - O.int(b.num) || (a.ts || 0) - (b.ts || 0));
+  // examinar rendeu algo novo? Cuida do PD perdido ou recuperado, também quando um poder troca um dado depois
+  // (rec: a rolagem já registrada; was: o que valia antes da troca)
+  hooks.exaResult = (c, d, others, was = null) => {
+    const poi = pois().find((p) => p.id === d.i.poi);
+    if (!poi) return;
+    const R = calcFound(pois(), others);
+    const got = rowsFor(poi, d.i.sk, d.r.total).some((k) => !R.all.has(k) && !R.found[c.id]?.has(k));
+    const d0 = cur(c).d;
+    const gain = P.hasPw(d0, 'descoberta') ? 1 + (P.hasPw(d0, 'curandeiro') ? 4 : 0) : 0;
+    const eff = (x) => (x == null ? 0 : x ? gain : -1);
+    d.i.novo = got;
+    const diff = eff(got) - eff(was);
+    if (!diff) return;
+    T.putChar(c, { ...d0, pd: O.clamp(d0.pd + diff, 0, d0.pdMax) });
+    T.note(`${d0.name || 'Alguém'} ${got ? 'examina e descobre algo novo' : 'examina e não acha nada novo'}: ${diff > 0 ? 'recupera' : 'perde'} ${Math.abs(diff)} PD.`, 'sys');
+  };
+  hooks.iRecs = () => iRecs();
   const visPois = () => pois().filter((p) => gm() || !p.hid);
   const iRecs = () => T.recs('rpgr').filter((r) => !r.del && r.d?.i);
   hooks.investVisible = () => gm() || visPois().length > 0;
@@ -651,12 +669,13 @@ export function installMec(T, hooks, ctx) {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((x) => x.char?.id === c.id);
-    const d = test({ label, sub: `${O.AT_BY[at].n} d${d0.at[at]} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: d0.at[at], sk: O.skDie(d0, key), inf, c: cur(c), dt });
+    const d = test({ label, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, exa: i.act === 'exa' });
     d.i = { cid: c.id, k: inv().k || '', ...i };
+    if (i.act === 'exa') hooks.exaResult(cur(c), d, iRecs());
     T.log(d);
     return d;
   };
-  const shareSkill = () => (setOf() === 'vig' ? 'inspecionar' : 'pesquisa');
+  const shareSkill = () => 'inspecionar';
 
   function poiForm() {
     const f = S.o2pf;
@@ -700,6 +719,7 @@ export function installMec(T, hooks, ctx) {
       gm() && acts(
         btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }] }; T.renderTab(); }),
         btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6) } }), 'Libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
+        btn('rt-btn ghost sm', 'book', 'Compêndio', () => T.go('compendio'), 'Manifestações, ferramentas e sinais'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'invest' }); api.toast('Os jogadores foram levados para a investigação'); })));
     const help = h('details', 'o2-invhelp', h('summary', null, 'Como investigar'),
       h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Você recebe, sem rolar, toda linha daquela perícia com DT até o seu dado nela. Depois escolha: ',
@@ -726,17 +746,20 @@ export function installMec(T, hooks, ctx) {
       else if (c) {
         if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
         else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', 'Você recebe as linhas com DT até o seu dado, sem rolar.'),
-          acts(...sks.map((sk) => btn('rt-btn primary sm', null, `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = { poi: poi.id, step: 3, sk }; T.renderTab(); })), btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
+          sel.sks?.length ? h('small', null, `Observador: escolha mais uma perícia. Já usou ${O.skillName(sel.sks[0])}.`) : null,
+          acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => btn('rt-btn primary sm', null, `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v });
+            // Observador: duas perícias na mesma ação de investigar
+            const done = [...(sel.sks || []), sk];
+            S.o2iSel = { poi: poi.id, step: P.hasPw(cur(c).d, 'observador') && done.length < 2 && sks.length > 1 ? 2 : 3, sk, sks: done };
+            T.renderTab(); })),
+            sel.sks?.length ? btn('rt-btn ghost sm', 'arrow-right', 'Só esta', () => { S.o2iSel = { ...sel, step: 3 }; T.renderTab(); }) : btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 3) card.append(h('div', 'o2-istep', h('b', null, 'Aprofundar'), h('small', 'muted', 'Observar: outra perícia, sem rolar. Examinar: rola a mesma; nada novo custa 1 PD.'),
-          acts(...sks.filter((sk) => sk !== sel.sk).map((sk) => btn('rt-btn ghost sm', 'eye', `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
-            btn('rt-btn primary sm', 'dices', `Examinar: rolar ${O.skillName(sel.sk)}`, () => {
-              const before = new Set(mine);
-              const d = iTest(c, sel.sk, 0, { poi: poi.id, act: 'exa', sk: sel.sk }, `Examinar ${poi.title}: ${O.skillName(sel.sk)}`);
-              const got = rowsFor(poi, sel.sk, d.r.total).filter((k) => !before.has(k) && !R.all.has(k));
-              if (!got.length) { const d0 = cur(c).d; T.putChar(c, { ...d0, pd: Math.max(0, d0.pd - 1) }); T.note(`${d0.name || 'Alguém'} examina e não acha nada novo: perde 1 PD.`, 'sys'); }
+          acts(...sks.filter((sk) => !(sel.sks || [sel.sk]).includes(sk)).map((sk) => btn('rt-btn ghost sm', 'eye', `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
+            (sel.sks || [sel.sk]).map((sk) => btn('rt-btn primary sm', 'dices', `Examinar: rolar ${O.skillName(sk)}`, () => {
+              iTest(c, sk, 0, { poi: poi.id, act: 'exa', sk }, `Examinar ${poi.title}: ${O.skillName(sk)}`);
               S.o2iSel = null;
               T.renderTab();
-            }),
+            })),
             btn('rt-btn ghost sm', 'x', 'Terminar', () => { S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 'int') {
           const i = h('input', { class: 'rt-in', placeholder: 'Ex.: abro a tampa do pote e olho dentro', maxLength: 200 });

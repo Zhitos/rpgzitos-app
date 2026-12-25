@@ -34,10 +34,10 @@ export const SYSTEMS = {
   op2: {
     id: 'op2',
     name: 'Ordem 2',
-    version: 'playtests alpha 1.1 + beta 1.2',
-    desc: 'Ordem Paranormal RPG II (playtests): dado do atributo + dado da perícia (d4 a d12) contra DT 7, perfis, PV e PD, combate em três fases sem iniciativa, lesões, traumas, dado de pavor e relações. Cenário moderno ou medieval.',
+    version: 'playtests alpha 1.1 + beta 1.2 + gamma',
+    desc: 'Ordem Paranormal RPG II (playtests): dado do atributo + dado da perícia (d4 a d12) contra DT 7, perfis, PV e PD, combate em três fases sem iniciativa, lesões, traumas, dado de pavor, relações, fichas prontas e o Compêndio da Ordem. Cenário moderno ou medieval.',
     data: 'rpg-op2.json',
-    tabs: ['mesa', 'ficha', 'livro', 'diario', 'invest', 'desafio', 'mestre'],
+    tabs: ['mesa', 'ficha', 'livro', 'diario', 'invest', 'compendio', 'desafio', 'mestre'],
     features: { sheet: true, book: true, bestiary: false, encounters: false, combat: true },
     cleanChar: OP2.cleanChar,
   },

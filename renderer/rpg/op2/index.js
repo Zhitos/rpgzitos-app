@@ -2,7 +2,10 @@
 // combate em três fases (geral, à distância, corpo a corpo), lesões e traumas, dado de pavor e relações.
 // Os textos das regras aqui são resumos com palavras nossas: as regras completas estão nos playtests da Jambô.
 import * as O from './rules.js';
+import * as P from './poderes.js';
 import { installMec } from './mec.js';
+import { installPoderes } from './poderes-tela.js';
+import { installCompendio } from './compendio-tela.js';
 
 export function installOp2(T) {
   const { h, api, S, ic, btn, me, fill } = T;
@@ -10,11 +13,12 @@ export function installOp2(T) {
   const gm = () => T.isGm();
   const setOf = () => (O.SETTINGS[T.state().o2set] ? T.state().o2set : 'mod');
   const whoOf = (inf, c) => inf?.name || c?.d.name || me.name;
-  const mod = () => (S.o2 ||= { steps: 0, extra: [], dt: O.DT, long: false, cover: false });
+  const mod = () => (S.o2 ||= { steps: 0, extra: [], dt: O.DT, long: false, cover: false, pw: [] });
   const resetMod = () => {
     const m = mod();
     m.steps = 0;
     m.extra = [];
+    m.pw = [];
     m.long = false;
     m.cover = false;
   };
@@ -28,7 +32,7 @@ export function installOp2(T) {
       const c = T.charById(t.cid);
       if (!c) return { ...base, name: '(sem ficha)', color: '#666', conds: [], pv: 0, pvMax: 1, pm: 0, pmMax: 0, npc: true, at: {}, down: false, desl: 6, rd: 0 };
       const d = c.d;
-      return { ...base, side: t.side || 'a', name: d.name || T.userName(c.uid), color: api.user(c.uid)?.color || '#5b7bf0', conds: d.conds, pv: d.pv, pvMax: d.pvMax, pm: d.pd, pmMax: d.pdMax, pd: d.pd, pdMax: d.pdMax, npc: false, char: c, at: d.at, rd: 0, arm: d.arm, down: d.pv <= 0, desl: 6 };
+      return { ...base, side: t.side || 'a', name: d.name || T.userName(c.uid), color: api.user(c.uid)?.color || '#5b7bf0', conds: d.conds, pv: d.pv, pvMax: d.pvMax, pm: d.pd, pmMax: d.pdMax, pd: d.pd, pdMax: d.pdMax, npc: false, char: c, at: O.atNow(d), rd: 0, arm: d.arm, down: d.pv <= 0, desl: 6 };
     }
     const n = t.npc || {};
     return { ...base, name: n.n || 'Criatura', color: base.side === 'a' ? '#3c9d6b' : base.side === 'n' ? '#6b7280' : '#b8423f', conds: t.cond || [], pv: n.pv ?? 0, pvMax: n.pvMax || 1, pm: n.pd ?? 0, pmMax: n.pdMax || 0, pd: n.pd ?? 0, pdMax: n.pdMax || 0, npc: true, at: n.at || {}, sk: n.sk || {}, rd: n.rd || 0, down: (n.pv ?? 0) <= 0, desl: 6, mon: n };
@@ -113,18 +117,28 @@ export function installOp2(T) {
 
   // ------------------------------------------------------------ testes
   // um teste pronto para o registro: {t:'o2', r: resultado, …}
-  function test({ label, sub, at, sk, inf, c, kind = 'test', dt, extra = {}, keepMods = false }) {
+  // key: a perícia (para saber quais poderes valem); exa: teste da ação examinar; fogo: ataque com arma de fogo
+  function test({ label, sub, at, sk, inf, c, kind = 'test', dt, extra = {}, keepMods = false, key = '', attr = '', exa = false, fogo = false }) {
     const m = mod();
+    const d0 = c ? T.charById(c.id)?.d || c.d : null;
+    const tg = { at: attr || (key ? O.skillAt(key) : ''), key: key ? O.canonKey('mod', key) : '', kind, exa, fogo };
+    const pw = P.powersFor(d0, tg, m.pw, Math.max(0, 2 - m.extra.length - (extra.dice || []).length));
     const pav = extra.pavor ?? (c ? c.d.pavor : 0);
-    const r = O.rollTest({ at, sk, extra: [...m.extra, ...(extra.dice || [])], steps: m.steps + (extra.steps || 0), pavor: pav, dt: dt ?? (O.int(m.dt) || O.DT) });
-    const d = { t: 'o2', kind, who: whoOf(inf, c), tok: inf?.id, label, sub, r, total: r.total, ...(r.ok != null ? { ok: r.ok } : {}), crit: r.crit === 'crit' ? 'crit' : r.crit === 'fumble' ? 'fumble' : '' };
+    const r = O.rollTest({ at, sk, extra: [...m.extra, ...(extra.dice || []), ...pw.dice], steps: m.steps + (extra.steps || 0) + pw.steps, mod: pw.mod, pavor: pav, dt: dt ?? (O.int(m.dt) || O.DT) });
+    const d = { t: 'o2', kind, who: whoOf(inf, c), tok: inf?.id, ...(c ? { cid: c.id } : {}), label, sub, r, total: r.total, ...(r.ok != null ? { ok: r.ok } : {}), crit: r.crit === 'crit' ? 'crit' : r.crit === 'fumble' ? 'fumble' : '' };
+    if (pw.notes.length) d.pwn = pw.notes;
+    if (d0) {
+      const imp = r.ok === false && P.hasPw(d0, 'impeto');
+      if (imp) d.imp = 1;
+      if (pw.pd || pw.heal || imp) T.putChar(c, { ...d0, pd: O.clamp(d0.pd - pw.pd + pw.heal, 0, d0.pdMax), hab: imp ? hooks.fillImpeto(d0.hab, 1) : d0.hab });
+    }
     if (!keepMods) resetMod();
     return d;
   }
   hooks.test = test;
   const charTest = (c, key, inf, dt, label) => {
     const at = O.skillAt(key);
-    const d = test({ label: label || O.skillName(key), sub: `${O.AT_BY[at].n} d${c.d.at[at]} + ${O.skillName(key)} d${O.skDie(c.d, key)}`, at: c.d.at[at], sk: O.skDie(c.d, key), inf, c, dt });
+    const d = test({ label: label || O.skillName(key), sub: `${O.AT_BY[at].n} d${O.atDie(c.d, at)} + ${O.skillName(key)} d${O.skDie(c.d, key)}`, at: O.atDie(c.d, at), sk: O.skDie(c.d, key), inf, c, dt, key });
     return d;
   };
   hooks.testSkill = (c, key, inf, dt) => {
@@ -135,15 +149,15 @@ export function installOp2(T) {
   };
   hooks.testAttr = (inf, attr, c) => {
     const ch = c || inf?.char;
-    const at = ch ? ch.d.at[attr] : inf?.at?.[attr] || 6;
-    const d = test({ label: 'Teste de ' + O.AT_BY[attr].n, sub: `${O.AT_BY[attr].n} d${at} + d4`, at, sk: 4, inf, c: ch });
+    const at = ch ? O.atDie(ch.d, attr) : inf?.at?.[attr] || 6;
+    const d = test({ label: 'Teste de ' + O.AT_BY[attr].n, sub: `${O.AT_BY[attr].n} d${at} + d4`, at, sk: 4, inf, c: ch, attr });
     T.log(d, S.secret);
     T.renderDock();
   };
   const npcTest = (inf, key) => {
     const at = O.skillAt(key);
     const n = inf.mon || {};
-    const d = test({ label: O.skillName(key), sub: `${O.AT_BY[at].s} d${n.at?.[at] || 6} + d${n.sk?.[key] || 4}`, at: n.at?.[at] || 6, sk: n.sk?.[key] || 4, inf, extra: { pavor: 0 } });
+    const d = test({ label: O.skillName(key), sub: `${O.AT_BY[at].s} d${n.at?.[at] || 6} + d${O.skDie(n, key)}`, at: n.at?.[at] || 6, sk: O.skDie(n, key), inf, extra: { pavor: 0 } });
     T.log(d, S.secret);
     T.renderDock();
   };
@@ -153,32 +167,43 @@ export function installOp2(T) {
     const isL = which === 'les';
     const n = isL ? d0.les : d0.tra;
     const dt = 7 + 3 * n;
-    const d = test({ label: isL ? 'Teste de lesão' : 'Teste de trauma', sub: isL ? `Físico d${d0.at.fis} + Vigor d${O.skDie(d0, 'vigor')}` : `Emoção d${d0.at.emo} + Disciplina d${O.skDie(d0, 'disciplina')}`, at: isL ? d0.at.fis : d0.at.emo, sk: O.skDie(d0, isL ? 'vigor' : 'disciplina'), inf, c, dt, kind: which });
+    const at = isL ? 'fis' : 'emo';
+    const key = isL ? 'vigor' : 'disciplina';
+    const d = test({ label: isL ? 'Teste de lesão' : 'Teste de trauma', sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c, dt, kind: which, key });
+    resolveLes(d, d0);
+    const now = T.charById(c.id).d;
+    T.putChar(c, { ...now, ...lesPatch(d.r, null, now, isL), [isL ? 'les' : 'tra']: n + 1 });
+    T.log(d);
+    T.renderDock();
+  };
+  // o efeito escrito no cartão; se o resultado mudar depois (um poder trocou um dado), refaz com o mesmo d20 da tabela
+  function resolveLes(d, d0) {
+    const isL = d.kind === 'les';
     const bonus = O.PATAMARES.find((p) => p[0] === d0.pat)?.[2] || 0;
-    const patch = { [isL ? 'les' : 'tra']: n + 1 };
+    const table = (tbl, res) => {
+      const roll = d.tbl0 ?? O.die(20);
+      d.tbl0 = roll;
+      d.tbl = { roll, bonus, text: O.tableOf(tbl, roll + bonus) };
+      d.res = res;
+    };
+    delete d.tbl;
     if (isL) {
       if (d.r.crit === 'crit') d.res = 'Sucesso crítico: recupera 1 PV e sai de inconsciente/moribundo.';
       else if (d.r.crit === 'fumble') d.res = 'Falha crítica: morte.';
       else if (d.r.ok) d.res = 'Passou: fica inconsciente e moribundo.';
-      else {
-        const roll = O.die(20);
-        d.tbl = { roll, bonus, text: O.tableOf(O.LESOES, roll + bonus) };
-        d.res = 'Falhou: sofre uma lesão.';
-      }
-      if (d.r.ok && d.r.crit !== 'crit') patch.conds = [...new Set([...d0.conds, 'inconsciente', 'moribundo'])];
-      if (d.r.crit === 'crit') Object.assign(patch, { pv: Math.min(d0.pvMax, d0.pv + 1), conds: d0.conds.filter((x) => x !== 'inconsciente' && x !== 'moribundo') });
-    } else {
-      if (d.r.ok) d.res = 'Passou: nenhum efeito.';
-      else {
-        const roll = O.die(20);
-        d.tbl = { roll, bonus, text: O.tableOf(O.TRAUMAS, roll + bonus) };
-        d.res = 'Falhou: sofre um trauma.';
-      }
-    }
-    T.putChar(c, { ...d0, ...patch });
-    T.log(d);
-    T.renderDock();
-  };
+      else table(O.LESOES, 'Falhou: sofre uma lesão.');
+    } else if (d.r.ok) d.res = 'Passou: nenhum efeito.';
+    else table(O.TRAUMAS, 'Falhou: sofre um trauma.');
+  }
+  // o que o teste de lesão muda na ficha (was: o resultado anterior, quando um dado foi trocado)
+  function lesPatch(r, was, d0, isL) {
+    if (!isL) return {};
+    const crit = r.crit === 'crit', wasCrit = was?.crit === 'crit';
+    const down = r.ok && !crit, wasDown = !!was && was.ok && !wasCrit;
+    const rest = d0.conds.filter((x) => x !== 'inconsciente' && x !== 'moribundo');
+    return { pv: O.clamp(d0.pv + (crit ? 1 : 0) - (wasCrit ? 1 : 0), 0, d0.pvMax), conds: down ? [...rest, 'inconsciente', 'moribundo'] : crit || wasDown ? rest : d0.conds };
+  }
+  Object.assign(hooks, { resolveLes, lesPatch });
   // ataque: Físico + Luta ou Pontaria contra DT 7 (+3 longo, +3 cobertura leve; caído: corpo a corpo +1 passo, distância DT +3)
   hooks.attack = (src, w, target) => {
     const m = mod();
@@ -201,29 +226,33 @@ export function installOp2(T) {
     if ((src.conds || []).includes('agarrado')) { steps--; notes.push('agarrado: −1 passo'); }
     if ((src.conds || []).includes('mirando') && ranged) notes.push('mirando: some +d6 (marque em "dado extra")');
     let at, sk;
-    if (src.char) { at = src.char.d.at.fis; sk = O.skDie(src.char.d, key); }
+    if (src.char) { at = O.atDie(src.char.d, 'fis'); sk = O.skDie(src.char.d, key); }
     else { at = w.a || src.at?.fis || 6; sk = w.s || src.sk?.[key] || 6; }
-    const d = test({ label: w.n, sub: `${ranged ? 'À distância' : 'Corpo a corpo'} · Físico d${at} + ${ranged ? 'Pontaria' : 'Luta'} d${sk}`, at, sk, inf: src.id ? src : null, c: src.char, dt, kind: 'atk', extra: { steps, pavor: src.char ? undefined : 0 } });
+    const d = test({ label: w.n, sub: `${ranged ? 'À distância' : 'Corpo a corpo'} · Físico d${at} + ${ranged ? 'Pontaria' : 'Luta'} d${sk}`, at, sk, inf: src.id ? src : null, c: src.char, dt, kind: 'atk', key, fogo: ranged && !!w.fg, extra: { steps, pavor: src.char ? undefined : 0 } });
     d.notes = notes;
-    d.mod = O.int(w.m);
-    if (d.r.ok) {
-      d.dmg = O.damageOf(d.r, w.m);
-      if (target) {
-        d.tgt = target.id;
-        d.tgtName = target.name;
-        d.rd = target.rd || 0;
-        d.final = Math.max(0, d.dmg - d.rd);
-      }
-    }
+    const pb = w.fg && P.hasPw(src.char?.d, 'parabellum') ? 2 : 0;
+    if (pb) notes.push('Para Bellum: +2 de dano');
+    d.mod = O.int(w.m) + pb;
+    if (target) d.tg0 = { id: target.id, name: target.name, rd: target.rd || 0 };
+    resolveAtk(d);
     T.log(d, S.secret);
     T.renderDock();
   };
+
+  // dano e alvo de um ataque, a partir do resultado
+  function resolveAtk(d) {
+    for (const k of ['dmg', 'tgt', 'tgtName', 'rd', 'final']) delete d[k];
+    if (!d.r.ok) return;
+    d.dmg = O.damageOf(d.r, d.mod);
+    if (d.tg0) Object.assign(d, { tgt: d.tg0.id, tgtName: d.tg0.name, rd: d.tg0.rd, final: Math.max(0, d.dmg - d.tg0.rd) });
+  }
+  hooks.resolveAtk = resolveAtk;
 
   // ------------------------------------------------------------ registro
   const DIE_CLS = (dd) => 'o2-d' + (dd.keep ? '' : ' out') + (dd.cancel ? ' cancel' : '');
   hooks.logCard = (rec) => {
     const d = rec.d;
-    if (d.t !== 'o2' || !d.r) return hooks.logMec?.(rec) || null;
+    if (d.t !== 'o2' || !d.r) return hooks.logPoder(rec) || hooks.logMec?.(rec) || null;
     const r = d.r;
     const card = h('div', 'rt-roll o2-roll' + (r.crit ? ' ' + r.crit : '') + (r.ok === true ? ' ok' : r.ok === false ? ' bad' : ''));
     card.append(
@@ -231,13 +260,14 @@ export function installOp2(T) {
       d.sub && h('div', 'muted o2-sub', d.sub + (r.steps ? ` · ${r.steps > 0 ? '+' : ''}${r.steps} passo${Math.abs(r.steps) > 1 ? 's' : ''}` : '')),
       h('div', 'o2-dice', r.dice.map((dd) => h('span', { class: DIE_CLS(dd), title: dd.cancel ? 'anulado pelo pavor' : dd.keep ? '' : 'menor: fica de fora (só 3 somam)' }, h('small', null, 'd' + dd.s), h('b', null, dd.v))),
         r.pavor ? h('span', { class: 'o2-d pavor', title: 'dado de pavor: anula, na soma, os dados menores que ele' }, h('small', null, 'pavor d' + r.pavorS), h('b', null, r.pavor)) : null,
+        r.mod ? h('span', 'o2-total', (r.mod > 0 ? '+' : '−') + Math.abs(r.mod)) : null,
         h('span', 'o2-total', '= ', h('b', null, r.total))),
       h('div', 'o2-res',
         r.crit === 'crit' ? h('span', 'rt-tag ok', 'Sucesso crítico!') : r.crit === 'fumble' ? h('span', 'rt-tag bad', 'Falha crítica!') : null,
         r.dt ? h('span', 'rt-tag ' + (r.ok ? 'ok' : 'bad'), `${r.ok ? 'Passou' : 'Falhou'} (DT ${r.dt})`) : null,
         h('span', 'muted', `RA ${r.ra} · RB ${r.rb}`)),
     );
-    for (const n of d.notes || []) card.append(h('div', 'rt-eff', n));
+    for (const n of [...(d.notes || []), ...(d.pwn || [])]) card.append(h('div', 'rt-eff', n));
     if (r.crit === 'fumble' && d.kind !== 'les') card.append(h('div', 'rt-eff', 'Falha crítica: o Mestre escolhe a consequência ou rola d8 na tabela (aba Mestre).'));
     if (d.res) card.append(h('div', 'rt-eff strong', d.res));
     if (d.tbl) card.append(h('div', 'rt-eff', `d20 = ${d.tbl.roll}${d.tbl.bonus ? ` + ${d.tbl.bonus} (patamar)` : ''}: ${d.tbl.text}`));
@@ -255,6 +285,7 @@ export function installOp2(T) {
     if (d.kind === 'atk' && r.ok === false) card.append(h('div', 'rt-eff', 'Errou.'));
     if (d.req) card.append(h('div', 'muted', 'pedido do Mestre'));
     const ch = d.ch && mec.chList().find((x) => x.id === d.ch.id);
+    hooks.powerCard(rec, card);
     if (ch) card.append(btn('rt-chip', 'dices', ch.nm, () => { S.o2chCur = ch.id; T.go('desafio'); }, 'Abrir o desafio'));
     return card;
   };
@@ -310,7 +341,7 @@ export function installOp2(T) {
       } else col1.append(h('div', 'muted', 'Você não controla este token.'));
       // ações
       if (can) {
-        const src = actor || { char: c, at: c.d.at, id: '', name: c.d.name, conds: c.d.conds };
+        const src = actor || { char: c, at: O.atNow(c.d), id: '', name: c.d.name, conds: c.d.conds };
         const weapons = src.char ? src.char.d.inv.filter((i) => i.w) : (src.mon?.atk || []);
         const atkRow = h('div', 'rt-acts-row');
         const list = weapons.length ? weapons : src.char ? [{ n: 'Desarmado', m: 0, rg: 'cac' }] : [];
@@ -320,17 +351,18 @@ export function installOp2(T) {
         const tests = h('div', 'rt-acts-row');
         for (const a of O.AT) tests.append(h('button', { class: 'rt-act attr', style: { '--c': a.c }, title: `Teste de ${a.n} (d${src.at?.[a.id] || 6} + d4)`, onclick: () => hooks.testAttr(src.id ? src : null, a.id, src.char) }, h('b', null, a.s), h('small', null, 'd' + (src.at?.[a.id] || 6))));
         const rows = O.skillRows(src.char ? src.char.d.set : setOf());
-        const sel = h('select', { class: 'rt-sel grow' }, h('option', { value: '' }, 'Perícia…'), rows.map((r) => h('option', { value: r.key }, `${r.n} d${src.char ? O.skDie(src.char.d, r.key) : src.sk?.[r.key] || 4}`)));
+        const sel = h('select', { class: 'rt-sel grow' }, h('option', { value: '' }, 'Perícia…'), rows.map((r) => h('option', { value: r.key }, `${r.n} d${src.char ? O.skDie(src.char.d, r.key) : O.skDie(src, r.key)}`)));
         sel.onchange = () => {
           if (sel.value) (src.char ? hooks.testSkill(src.char, sel.value, actor) : npcTest(src, sel.value));
           sel.value = '';
         };
         tests.append(sel);
         col2.append(h('div', 'rt-dk-h', h('b', null, 'Testes')), tests);
+        if (src.char) hooks.powerRow(src.char, col2, redraw);
         if (src.char) col2.append(h('div', 'rt-acts-row',
           btn('rt-btn ghost sm', 'heart-crack', `Lesão (DT ${7 + 3 * src.char.d.les})`, () => hooks.lesao(src.char, actor, 'les'), 'Físico + Vigor quando chega a 0 PV ou sofre dano com 0 PV'),
           btn('rt-btn ghost sm', 'brain', `Trauma (DT ${7 + 3 * src.char.d.tra})`, () => hooks.lesao(src.char, actor, 'tra'), 'Emoção + Disciplina quando chega a 0 PD ou sofre dano emocional com 0 PD'),
-          (src.char.d.les || src.char.d.tra) ? btn('rt-chip', 'rotate-ccw', 'Zerar', () => T.putChar(src.char, { ...T.charById(src.char.id).d, les: 0, tra: 0 }), 'Nova cena: as DTs de lesão e trauma voltam para 7') : null));
+          btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => T.putChar(src.char, O.endScene(T.charById(src.char.id).d)), 'DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores esvaziam, poderes de uma vez por cena liberam')));
         if (src.mon?.ab) col2.append(h('div', 'rt-mod', src.mon.ab));
       }
     }
@@ -353,7 +385,7 @@ export function installOp2(T) {
         let d;
         if (isAt) {
           const a = q.sk.slice(3);
-          d = test({ label: 'Teste de ' + name, sub: `${name} d${c.d.at[a]} + d4`, at: c.d.at[a], sk: 4, inf, c, dt: q.df || O.DT });
+          d = test({ label: 'Teste de ' + name, sub: `${name} d${O.atDie(c.d, a)} + d4`, at: O.atDie(c.d, a), sk: 4, inf, c, attr: a, dt: q.df || O.DT });
         } else d = charTest(c, q.sk, inf, q.df || O.DT);
         d.req = q.id;
         if (q.hide) { d.r = { ...d.r, dt: 0 }; delete d.r.ok; }
@@ -372,15 +404,22 @@ export function installOp2(T) {
     for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ ...t, uid });
     T.renderTab();
   }
-  function newChar(set) {
-    const d = O.newChar('', set || setOf());
+  function newChar(set, ready) {
+    const d = ready ? O.cleanChar(P.readyChar(ready)) : O.newChar('', set || setOf());
     d.on = !T.myChars().some((x) => x.d.on);
     d.player = gm() ? '' : me.name;
     const id = 'rpgc:' + O.rid(12);
     api.put({ k: 'rpgc', id, cp: S.cp, uid: me.id, d });
     S.cid = id;
+    S.o2ready = false;
     setTimeout(() => T.renderTab(), 30);
   }
+  // as cinco fichas prontas do playtest gamma
+  const readyBox = () => h('section', 'o2-card o2-ready', h('h3', null, 'Fichas prontas ', h('small', 'muted', 'playtest gamma, nível 6')),
+    h('div', 'o2-readyg', P.READY.map((x) => h('button', { class: 'o2-readyc p-' + x.perfil, title: x.hist, onclick: () => newChar('mod', x.id) },
+      h('b', null, x.name), h('small', null, `${O.PERFIS.find((p) => p.id === x.perfil).n} · ${x.voc}`),
+      h('span', null, `FIS d${x.at.fis} · MEN d${x.at.men} · EMO d${x.at.emo}`), h('span', null, `PV ${x.pvMax} · PD ${x.pdMax}`), h('em', null, x.hab.map((y) => y.n).join(', '))))),
+    note('A ficha vem com perícias, poderes e relações. O equipamento, o pecado e a arte ficam para você pôr.'));
   hooks.renderFicha = (body) => {
     const mine = T.myChars();
     const list = gm() ? T.chars() : mine;
@@ -391,6 +430,7 @@ export function installOp2(T) {
       c && T.portrait(c, 'md'),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm() ? ' — ' + (T.isGmUid(x.uid) ? 'NPC' : T.userName(x.uid)) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum personagem)')]),
       btn('rt-btn primary', 'plus', 'Novo personagem', () => newChar()),
+      btn('rt-btn ghost', 'users', 'Fichas prontas', () => { S.o2ready = !S.o2ready; T.renderTab(); }, 'Raven, Heitor, Amanda, Antônio e Val'),
       gm() && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', onchange: (e) => setOwner(c, e.target.value) },
         h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Mestre (NPC)'),
         api.users().filter((u) => !T.isGmUid(u.id)).map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))),
@@ -411,11 +451,16 @@ export function installOp2(T) {
         h('div', 'o2-seal', ic('fingerprint', 'md')), h('b', null, 'Você ainda não tem um personagem.'),
         h('span', null, 'Em Ordem 2 você começa como um sobrevivente: uma pessoa comum diante do paranormal. Escolha o perfil, os dados dos atributos e das perícias, e anote PV e PD.'),
         h('div', 'rt-row', btn('rt-btn primary big', 'plus', 'Criar personagem (moderno)', () => newChar('mod')), btn('rt-btn ghost', 'plus', 'Criar personagem (medieval)', () => newChar('vig'))),
-        btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile()))));
+        btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile())), readyBox()));
     }
     const can = T.canEditChar(c);
     const cur = () => T.charById(c.id)?.d || c.d;
-    const save = (patch) => T.putChar(c, { ...cur(), ...patch });
+    // cliques, listas e caixinhas redesenham a ficha; digitação não, porque trocar a tela ao sair do campo engoliria o próximo clique
+    const save = (patch) => {
+      T.putChar(c, { ...cur(), ...patch });
+      const ev = window.event;
+      if (ev?.type === 'click' || (ev?.type === 'change' && ev.target?.matches?.('select, input[type=checkbox]'))) setTimeout(() => S.tab === 'ficha' && T.renderTab());
+    };
     const inp = (key, ph, max = 60, props = {}) => h('input', { class: 'rt-in', value: c.d[key], placeholder: ph, maxLength: max, disabled: !can, onchange: (e) => save({ [key]: e.target.value }), ...props });
     const area = (key, ph, rows = 4) => h('textarea', { class: 'rt-in', rows, placeholder: ph, disabled: !can, onchange: (e) => save({ [key]: e.target.value }) }, c.d[key]);
     const inf = T.infos().find((i) => i.char?.id === c.id);
@@ -425,7 +470,7 @@ export function installOp2(T) {
     const id = h('section', 'o2-card o2-id',
       h('div', 'o2-grid3',
         h('label', 'rt-f', h('span', null, 'Nome'), inp('name', 'Nome do personagem')),
-        h('label', 'rt-f', h('span', null, 'Vocação'), inp('voc', 'O que tende a fazer bem')),
+        h('label', 'rt-f', h('span', null, 'Vocação'), inp('voc', 'O que tende a fazer bem'), h('div', 'rt-chips', P.VOCS.filter((v) => v.pf === c.d.perfil).map((v) => btn('rt-chip' + (c.d.voc === v.n ? ' on' : ''), null, v.n, () => can && save({ voc: v.n }), 'Vocação do playtest gamma'))) ),
         h('label', 'rt-f', h('span', null, 'Cenário'), h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => save({ set: e.target.value }) }, Object.values(O.SETTINGS).map((s) => h('option', { value: s.id, selected: c.d.set === s.id }, s.n))))),
       h('div', 'o2-perfis', O.PERFIS.map((p) => h('button', { class: 'o2-perfil' + (c.d.perfil === p.id ? ' on' : ''), disabled: !can, onclick: () => save({ perfil: p.id }), title: p.x }, h('b', null, p.n), h('small', null, p.x)))),
       h('div', 'o2-grid3',
@@ -434,7 +479,7 @@ export function installOp2(T) {
         h('label', 'rt-f', h('span', null, 'Patamar'), h('select', { class: 'rt-sel', disabled: !can, title: 'Soma nas tabelas de lesão e trauma', onchange: (e) => save({ pat: e.target.value }) }, O.PATAMARES.map(([v, n, b]) => h('option', { value: v, selected: c.d.pat === v }, `${n}${b ? ' (+' + b + ')' : ''}`))))));
 
     // atributos
-    const ats = h('section', 'o2-card', h('h3', null, 'Atributos'),
+    const ats = h('section', 'o2-card', h('h3', null, 'Atributos ', h('small', 'muted', `${O.atSteps(c.d)} passos acima de d4${c.d.set === 'mod' ? ` (cada ficha pronta de nível 6 tem ${P.READY_STEPS})` : ''}`)),
       h('div', 'o2-ats', O.AT.map((a) => h('div', { class: 'o2-at', style: { '--c': a.c } },
         h('b', null, a.n), h('small', 'muted', a.x),
         h('div', 'rt-row', dieSel(c.d.at[a.id], (v) => can && save({ at: { ...cur().at, [a.id]: v } }), [4, 6, 8, 10, 12, 20], O.AT_SCALE[c.d.at[a.id]]),
@@ -448,7 +493,7 @@ export function installOp2(T) {
         h('div', 'o2-vbox pd', h('label', null, 'Determinação'), h('div', 'o2-vl', h('small', null, 'Atual'), T.stepper(c.d.pd, (v) => save({ pd: O.clamp(v, 0, cur().pdMax) }))), h('div', 'o2-vl', h('small', null, 'Máximo'), can ? T.stepper(c.d.pdMax, (v) => save({ pdMax: O.clamp(v, 1, 99) })) : h('b', null, c.d.pdMax))),
         h('div', 'o2-vbox', h('label', null, 'Armadura e pavor'), h('div', 'o2-vl', h('small', null, 'Armadura'), T.stepper(c.d.arm, (v) => save({ arm: O.clamp(v, 0, 20) }), 'Pontos de armadura: gaste 1 para reduzir um dano em 10')), h('div', 'o2-vl', h('small', null, 'Pavor'), dieSel(c.d.pavor, (v) => save({ pavor: v }), [0, 4, 6, 8, 10, 12], 'Dado de pavor')))),
       h('div', 'rt-row', btn('rt-btn ghost sm', 'heart-crack', `Teste de lesão (DT ${7 + 3 * c.d.les})`, () => hooks.lesao(T.charById(c.id), inf, 'les')), btn('rt-btn ghost sm', 'brain', `Teste de trauma (DT ${7 + 3 * c.d.tra})`, () => hooks.lesao(T.charById(c.id), inf, 'tra')),
-        (c.d.les || c.d.tra) ? btn('rt-chip', 'rotate-ccw', 'Nova cena: zerar', () => save({ les: 0, tra: 0 })) : null),
+        btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => save(O.endScene(cur())), 'DTs de lesão e trauma, Ímpeto, marcadores e poderes de uma vez por cena')),
       c.d.pavor ? note('Pavor: antes de um teste você pode gastar 1 PD para baixar o dado de pavor um passo, ou 5 PD para virar ele um dado bônus. Se o pavor rolar 1, o medo passa.') : null);
 
     // perícias
@@ -462,46 +507,58 @@ export function installOp2(T) {
     // itens e armas
     const items = cur().inv;
     const setInv = (inv) => save({ inv });
-    const inv = h('section', 'o2-card', h('h3', null, 'Itens e armas'),
+    const load = O.loadOf(cur());
+    const loadBox = cur().set !== 'mod' ? null : h('div', 'o2-load ' + load.st,
+      h('div', 'o2-bar' + (load.st ? ' ' + load.st : ''), h('i', { style: { width: `${Math.min(100, (100 * load.used) / load.max)}%` } }), h('span', null, `${load.used} de ${load.free} espaços`)),
+      h('small', 'muted', load.st === 'over' ? `Carga demais: o máximo é ${load.max} espaços.` : load.st === 'slow' ? `Lento: passou de ${load.free} espaços. O máximo é ${load.max}.` : `Até ${load.free} espaços sem penalidade; até ${load.max}, fica lento.`));
+    const inv = h('section', 'o2-card', h('h3', null, 'Equipamento'), loadBox,
       h('div', 'o2-list', items.map((it, i) => h('div', 'o2-item',
         h('input', { class: 'rt-in', value: it.n, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, n: e.target.value }; setInv(n); } }),
         h('label', { class: 'rt-check', title: 'Marque se é uma arma (aparece em Atacar, na mesa)' }, h('input', { type: 'checkbox', checked: it.w, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, w: e.target.checked }; setInv(n); } }), 'Arma'),
         it.w && h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, rg: e.target.value }; setInv(n); } }, [['cac', 'Corpo a corpo'], ['dist', 'À distância']].map(([v, l]) => h('option', { value: v, selected: it.rg === v }, l))),
         it.w && h('label', 'rt-f inline', h('span', null, 'Dano RA +'), h('input', { class: 'rt-in sm', type: 'number', value: it.m, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, m: O.int(e.target.value) }; setInv(n); } })),
+        it.w && it.rg === 'dist' && h('label', { class: 'rt-check', title: 'Vale para Para Bellum e Linha de Tiro' }, h('input', { type: 'checkbox', checked: it.fg, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, fg: e.target.checked }; setInv(n); } }), 'Arma de fogo'),
+        c.d.set === 'mod' && h('label', 'rt-f inline', h('span', null, 'Espaços'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, value: it.esp, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, esp: O.clamp(O.int(e.target.value), 0, 20) }; setInv(n); } })),
         can && btn('rt-ib', 'x', null, () => setInv(items.filter((_, j) => j !== i)), 'Tirar')))),
-      can && btn('rt-btn ghost sm', 'plus', 'Adicionar item', () => setInv([...items, { n: 'Item novo', m: 0, x: '', w: false, rg: 'cac' }])),
+      can && btn('rt-btn ghost sm', 'plus', 'Adicionar item', () => setInv([...items, { n: 'Item novo', m: 0, x: '', w: false, rg: 'cac', esp: 1 }])),
       note('Dano de um ataque = rolagem alta (RA) + o bônus da arma. No crítico soma também a segunda maior.'));
 
     // habilidades
     const habs = cur().hab;
-    const hab = h('section', 'o2-card', h('h3', null, 'Habilidades'),
-      note('Uma do perfil, uma da vocação e as que vierem com o nível e o treino. Anote o nome e o que fazem.'),
-      h('div', 'o2-list', habs.map((x, i) => h('div', 'o2-hab',
+    const pwLeft = P.POWERS.filter((p) => !P.hasPw(cur(), p.id));
+    const hab = h('section', 'o2-card', h('h3', null, 'Poderes'),
+      note('Uma do perfil, uma da vocação e as que vierem com o nível e o treino. Os da lista do playtest gamma já funcionam sozinhos nas rolagens; os outros ficam como anotação.'),
+      h('div', 'o2-list', habs.map((x, i) => h('div', 'o2-hab' + (x.p ? ' known' : ''),
         h('input', { class: 'rt-in', value: x.n, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, n: e.target.value }; save({ hab: n }); } }),
         h('textarea', { class: 'rt-in', rows: 2, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, x: e.target.value }; save({ hab: n }); } }, x.x),
         h('label', { class: 'rt-f inline', title: 'Espaços para marcar na ficha (ex.: Ímpeto tem 3). 0 = sem espaços' }, h('span', null, 'Espaços'), T.stepper(x.sp || 0, (v) => { const n = [...habs]; n[i] = { ...x, sp: O.clamp(v, 0, 10), u: Math.min(x.u || 0, O.clamp(v, 0, 10)) }; save({ hab: n }); })),
         can && btn('rt-ib', 'x', null, () => save({ hab: habs.filter((_, j) => j !== i) }), 'Tirar')))),
-      can && btn('rt-btn ghost sm', 'plus', 'Adicionar habilidade', () => save({ hab: [...habs, { n: 'Habilidade', x: '' }] })));
+      can && h('div', 'rt-row',
+        h('select', { class: 'rt-sel grow', onchange: (e) => { if (e.target.value) save({ hab: [...habs, P.habOf(e.target.value)] }); } }, h('option', { value: '' }, 'Adicionar um poder do playtest gamma…'),
+          O.PERFIS.map((p) => h('optgroup', { label: p.n }, pwLeft.filter((x) => x.pf === p.id).map((x) => h('option', { value: x.id, title: x.x }, x.n + (x.voc ? ' (vocação)' : '')))))),
+        btn('rt-btn ghost sm', 'plus', 'Outro', () => save({ hab: [...habs, { n: 'Poder', x: '' }] }))));
 
     // relações
     const rels = cur().rel;
-    const GR = ['', 'Afinidade (d6)', 'Vínculo (d8)', 'Devoção (d12)'];
+    const GR = [0, 1, 2, 3].map((g) => `${O.relName(cur().set, g)}${g ? ` (d${O.REL_DIE[g]})` : ''}`);
+    const isMod = cur().set === 'mod';
     const rel = h('section', 'o2-card', h('h3', null, 'Relações'),
-      note('Invoque uma relação (uma vez por missão) descrevendo o que sente pela pessoa: afinidade dá +d6, vínculo +d8, devoção +d12 num teste ligado a ela (ou ao ajudá-la). Vínculo e devoção também deixam motivar a pessoa para recuperar PD.'),
+      note(`De 0 a 3 pontos. Invoque uma relação (uma vez por missão) descrevendo o que sente pela pessoa: ${O.relName(cur().set, 1).toLowerCase()} dá +d6, ${O.relName(cur().set, 2).toLowerCase()} +d8, ${O.relName(cur().set, 3).toLowerCase()} +d12 num teste ligado a ela (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar a pessoa, para ela recuperar PD.`),
       h('div', 'o2-list', rels.map((x, i) => h('div', 'o2-rel' + (x.used ? ' used' : ''),
         h('input', { class: 'rt-in', value: x.n, placeholder: 'Com quem', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, n: e.target.value }; save({ rel: n }); } }),
-        h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, g: +e.target.value }; save({ rel: n }); } }, [1, 2, 3].map((g) => h('option', { value: g, selected: x.g === g }, GR[g]))),
-        btn('rt-btn ghost sm', x.used ? 'rotate-ccw' : 'heart', x.used ? 'Já invocada' : 'Invocar', () => {
+        h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, g: +e.target.value }; save({ rel: n }); } }, [0, 1, 2, 3].map((g) => h('option', { value: g, selected: x.g === g }, GR[g]))),
+        x.g > 0 && btn('rt-btn ghost sm', x.used ? 'rotate-ccw' : 'heart', x.used ? 'Já invocada' : 'Invocar', () => {
           const n = [...rels];
           n[i] = { ...x, used: !x.used };
           save({ rel: n });
           if (!x.used) {
-            mod().extra = [...mod().extra.slice(0, 1), [0, 6, 8, 12][x.g]];
+            mod().extra = [...mod().extra.slice(0, 1), O.REL_DIE[x.g]];
             T.note(`${c.d.name || 'Alguém'} invoca a relação com ${x.n} (${GR[x.g]}).`, 'sys');
-            api.toast(`+d${[0, 6, 8, 12][x.g]} na próxima rolagem`);
+            api.toast(`+d${O.REL_DIE[x.g]} na próxima rolagem`);
           }
         }, x.used ? 'Desmarcar (nova missão)' : 'Põe o dado da relação na próxima rolagem'),
-        can && btn('rt-ib', 'x', null, () => save({ rel: rels.filter((_, j) => j !== i) }), 'Tirar')))),
+        can && btn('rt-ib', 'x', null, () => save({ rel: rels.filter((_, j) => j !== i) }), 'Tirar'),
+        h('input', { class: 'rt-in o2-relx', value: x.x, placeholder: 'O que sente por essa pessoa', maxLength: 300, disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, x: e.target.value }; save({ rel: n }); } })))),
       can && btn('rt-btn ghost sm', 'plus', 'Adicionar relação', () => save({ rel: [...rels, { n: '', g: 1, x: '', used: false }] })));
 
     // marcas (lesões e traumas permanentes), condições e notas
@@ -512,7 +569,14 @@ export function installOp2(T) {
         const i = h('input', { class: 'rt-in', placeholder: 'Ex.: Sem olho (−1 em Percepção e Pontaria)', maxLength: 200 });
         return h('div', 'rt-row', i, btn('rt-btn ghost sm', 'plus', 'Anotar', () => { if (i.value.trim()) save({ marks: [...marks, i.value.trim()] }); }));
       })());
+    // quem tem 3 pontos de relação com você contou o pecado dele
+    const nk = (x) => O.norm(x).trim();
+    const told = !isMod || !cur().name ? [] : T.chars().filter((x) => x.id !== c.id && x.d.pecado && x.d.name && x.d.rel.some((y) => y.g === 3 && nk(y.n) === nk(cur().name)));
     const pess = h('section', 'o2-card', h('h3', null, 'Pessoal'),
+      h('label', 'rt-f', h('span', null, 'Idade'), inp('idade', 'Ex.: 29', 20)),
+      isMod ? h('label', 'rt-f', h('span', null, 'Seu pecado'), area('pecado', 'Algo ruim que você fez e que ainda pesa', 3)) : null,
+      isMod ? note('Só sabem do seu pecado o Mestre e as pessoas com quem você tem 3 pontos de relação.') : null,
+      told.map((x) => h('div', 'o2-mark', h('span', null, h('b', null, `Pecado de ${x.d.name}: `), x.d.pecado))),
       h('label', 'rt-f', h('span', null, 'Aparência'), area('look', 'Como é, o que veste, marcas', 2)),
       h('label', 'rt-f', h('span', null, 'Histórico'), area('hist', 'De onde vem, o que perdeu, o que quer', 4)),
       h('label', 'rt-f', h('span', null, 'Anotações'), area('notes', 'Pistas, nomes, lugares', 4)));
@@ -531,6 +595,7 @@ export function installOp2(T) {
     const habCard = (x, i) => h('div', 'o2-sh-hab',
       h('b', null, x.n),
       x.x ? h('p', null, x.x) : null,
+      x.p && can ? hooks.powerBtns(c, x, () => T.renderTab()) : null,
       x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
     // arte do meio: corpo inteiro; sem ela, o token grande; sem nada, a inicial
     const art = h('div', 'o2-sh-art' + (d.body ? ' body' : d.img ? ' token' : ' none'));
@@ -563,17 +628,17 @@ export function installOp2(T) {
       art,
       h('header', 'o2-sh-top',
         h('input', { class: 'o2-sh-name', value: d.name, placeholder: 'Nome do personagem', maxLength: 60, disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
-        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, h('span', null, `Nível ${d.lv}`), d.player ? h('span', 'muted', d.player) : null)),
+        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, h('span', null, `Nível ${d.lv}`), d.idade ? h('span', null, `${d.idade} anos`) : null, d.player ? h('span', 'muted', d.player) : null)),
       h('div', 'o2-sh-grid',
         h('div', 'o2-sh-left',
           h('div', 'o2-sh-panel',
             h('h4', null, 'Atributos'),
             h('div', 'o2-sh-ats', O.AT.map((a) => h('button', { class: 'o2-sh-at', style: { '--c': a.c }, title: `Teste de ${a.n} (${O.AT_SCALE[d.at[a.id]]})`, onclick: () => hooks.testAttr(inf || null, a.id, T.charById(c.id)) },
-              dieB(d.at[a.id], 'at'), h('span', 'n', h('b', null, a.n), h('small', null, O.AT_SCALE[d.at[a.id]])))))),
+              dieB(O.atDie(d, a.id), 'at'), h('span', 'n', h('b', null, a.n), h('small', null, d.atb === a.id ? 'um passo acima (Ímpeto)' : O.AT_SCALE[d.at[a.id]])))))),
           h('div', 'o2-sh-panel grow',
             h('h4', null, 'Perícias', trained.length ? h('button', { class: 'o2-sh-more', onclick: () => { S.o2allsk = !S.o2allsk; T.renderTab(); } }, S.o2allsk ? 'só as treinadas' : 'todas') : null),
             h('div', 'o2-sh-sks', shown.map((r) => h('button', { class: 'o2-sh-sk' + (O.skDie(d, r.key) > 4 ? ' tr' : ''), style: { '--c': O.AT_BY[r.at].c }, title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) },
-              h('span', 'n', r.sp ? `${r.base.n} (${r.sp})` : r.n, h('small', null, O.AT_BY[r.at].n)), h('span', 'dd', dieB(O.skDie(d, r.key), 'sk'), h('i', null, '+'), dieB(d.at[r.at], 'at sm'))))),
+              h('span', 'n', r.sp ? `${r.base.n} (${r.sp})` : r.n, h('small', null, O.AT_BY[r.at].n)), h('span', 'dd', dieB(O.skDie(d, r.key), 'sk'), h('i', null, '+'), dieB(O.atDie(d, r.at), 'at sm'))))),
             !trained.length ? note('Nenhuma perícia treinada ainda: ajuste os dados em "Editar a ficha".') : null)),
         h('div', 'o2-sh-mid'),
         h('div', 'o2-sh-right',
@@ -585,12 +650,12 @@ export function installOp2(T) {
               d.pavor ? h('span', 'rt-tag bad', `Pavor d${d.pavor}`) : null,
               btn('rt-chip', 'heart-crack', `Lesão DT ${7 + 3 * d.les}`, () => hooks.lesao(T.charById(c.id), inf, 'les'), 'Físico + Vigor'),
               btn('rt-chip', 'brain', `Trauma DT ${7 + 3 * d.tra}`, () => hooks.lesao(T.charById(c.id), inf, 'tra'), 'Emoção + Disciplina'))),
-          d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : h('div', 'o2-sh-panel', note('Sem habilidades anotadas.'))),
+          d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : h('div', 'o2-sh-panel', note('Sem poderes anotados.'))),
       ));
     const rollBar = h('div', 'o2-sh-roll', modPanel(() => T.renderTab()));
     const edit = h('details', { class: 'o2-edit', open: !!S.o2edit, ontoggle: (e) => (S.o2edit = e.target.open) }, h('summary', null, ic('pencil'), 'Editar a ficha: perfil, dados, PV, PD, perícias'),
       h('div', 'o2-col', id, h('div', 'o2-cols', ats, vit), sks));
-    fill(body, h('div', 'rt-ficha o2-ficha', head, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
+    fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready ? readyBox() : null, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
   };
 
   // ------------------------------------------------------------ livro (resumo das regras)
@@ -611,7 +676,16 @@ export function installOp2(T) {
       'Investigar: diga a perícia e o seu dado nela (ex.: "Intuição d6"). Você recebe, sem rolar, as informações cuja DT é igual ou menor que o seu dado.',
       'Depois, observe (diga outra perícia e receba do mesmo jeito) ou examine (role a perícia: recebe as linhas com DT até o resultado; se nada novo vier, perde 1 PD).',
       'Interagir: uma ação simples (abrir gaveta, tirar o quadro da parede). O Mestre responde ou pede um teste.',
+      'Compêndio: use as ferramentas na manifestação, compare os sinais com os de cada elemento e escreva o relatório. Alguns sinais servem a mais de um elemento, e anomalias podem enganar.',
       'Recapitular: conte o que o grupo já sabe e role Intuição (DT 10) para um palpite. Compartilhar: explique uma pista a um aliado, que rola (DT 10) para deduzir algo novo. Cada uma funciona uma vez por cena.',
+    ]],
+    ['Playtest gamma: agentes da Ordo Realitas', [
+      'As fichas prontas (Raven, Heitor, Amanda, Antônio e Val, nível 6) trazem o que esta seção resume. O livro de regras do gamma não entrou aqui: onde ele não aparece, valem as regras dos playtests alpha e beta.',
+      'Perícias do cenário moderno: Carisma no lugar de Persuasão, Inspecionar no lugar de Pesquisa e Intimidar. Fichas antigas são convertidas sozinhas.',
+      'Relações de 0 a 3 pontos: neutro, respeito, amizade e grande afeição.',
+      'O pecado: algo ruim que o seu personagem fez e que ainda pesa. Só quem tem 3 pontos na sua lista de relações sabe.',
+      'Equipamento em espaços: você carrega sem penalidade até o seu dado de Físico (d10 = 10 espaços). Até o dobro disso, fica lento.',
+      ...P.POWERS.map((p) => `${p.n} (${O.PERFIS.find((x) => x.id === p.pf).n}${p.voc ? ', vocação' : ''}): ${p.x}`),
     ]],
     ['Desafios de acesso', [
       'Destrancar: o Mestre rola uma senha em dados escondidos; você arruma dados com os números que quiser e ele diz "alto", "baixo" ou "exato" para cada um. Tentativas por rodada pelo seu Crime (d4 = 1 … d12 = 5). Acabaram as tentativas da fechadura, só na força ou com a chave.',
@@ -648,7 +722,7 @@ export function installOp2(T) {
     ['Medo e relações', [
       'Dado de pavor (d6, sobe um passo a cada novo efeito): role junto em todo teste. Ele não soma: anula os dados menores que ele. Se anular todos, falha crítica. Se rolar 1, o medo passa.',
       'Controlar o pavor: 1 PD para baixar um passo. Abraçar o pavor: 5 PD para virar um dado bônus.',
-      'Relações: invoque uma vez por missão descrevendo o sentimento. Afinidade +d6, vínculo +d8, devoção +d12 num teste ligado à pessoa (ou ao ajudá-la). Vínculo e devoção também motivam (ação: a pessoa recupera 2d4 ou 2d6 PD); devoção dá uma ação extra para salvar a pessoa em perigo.',
+      'Relações: invoque uma vez por missão descrevendo o sentimento. 1 ponto +d6, 2 pontos +d8, 3 pontos +d12 num teste ligado à pessoa (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar (ação: a pessoa recupera 2d4 ou 2d6 PD); com 3, uma ação extra para salvar a pessoa em perigo.',
     ]],
   ];
   hooks.renderLivro = (body) => {
@@ -662,7 +736,7 @@ export function installOp2(T) {
       }).filter(Boolean), h('section', 'o2-card', h('h3', null, 'Tabelas'),
         h('h4', null, 'Falha crítica (d8)'), h('ol', null, O.FALHAS.map((x) => h('li', null, x))),
         h('h4', null, 'Lesões (d20)'), tbl(O.LESOES), h('h4', null, 'Traumas (d20)'), tbl(O.TRAUMAS)),
-      h('p', 'muted', 'Resumo do RPGzitos com palavras nossas, a partir dos playtests alpha (v1.1) e beta (v1.2) de Ordem Paranormal RPG II. As regras completas e as missões estão nos Arquivos Secretos da Jambô.'));
+      h('p', 'muted', 'Resumo do RPGzitos com palavras nossas, a partir dos playtests alpha (v1.1) e beta (v1.2) de Ordem Paranormal RPG II e das fichas e do Compêndio do playtest gamma. As regras completas e as missões estão nos Arquivos Secretos da Jambô.'));
     };
     const tbl = (rows) => {
       let lo = 1;
@@ -723,6 +797,8 @@ export function installOp2(T) {
       h('section', 'o2-card', h('h3', null, 'Cenário da campanha'),
         note('Muda a lista de perícias das fichas novas e do "Pedir teste". Cada ficha escolhe o seu, também.'),
         h('div', 'rt-seg', Object.values(O.SETTINGS).map((s) => h('button', { class: setOf() === s.id ? 'on' : '', onclick: () => { T.putState({ o2set: s.id }); setTimeout(() => T.renderTab(), 40); } }, s.n)))),
+      h('section', 'o2-card', h('h3', null, 'Fim da cena'), note('Para todos os personagens: as DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores de análise esvaziam e os poderes de uma vez por cena liberam.'),
+        h('div', 'rt-row', btn('rt-btn ghost', 'rotate-ccw', 'Terminar a cena para todos', () => { for (const x of T.chars()) T.putChar(x, O.endScene(x.d)); T.note('Fim da cena.', 'sys'); }))),
       T.sceneSection(),
       h('section', 'o2-card', h('h3', null, 'Pedir teste'), T.reqControls()),
       h('section', 'o2-card', h('h3', null, 'Criaturas e NPCs'), form,
@@ -736,6 +812,10 @@ export function installOp2(T) {
     ));
   };
 
+  installPoderes(T, hooks, { test, mod, note });
   const mec = installMec(T, hooks, { test, gm, note, setOf });
+  installCompendio(T, hooks, { gm, note });
+  const mecRecs = hooks.onRecs;
+  hooks.onRecs = (kinds) => { mecRecs?.(kinds); hooks.adjustRecs(kinds); };
   return hooks;
 }

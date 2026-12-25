@@ -1,6 +1,8 @@
 import * as O from '../renderer/rpg/op2/rules.js';
 import * as M from '../renderer/rpg/op2/mec.js';
 import * as BK from '../renderer/rpg/backup.js';
+import * as PW from '../renderer/rpg/op2/poderes.js';
+import * as K from '../renderer/rpg/op2/compendio.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
 r = O.rollTest({ at: 8, sk: 6, forced: { vals: [5, 5] } }); ok(!r.crit && r.ok && r.total === 10, '5/5 não é crítico');
@@ -96,4 +98,35 @@ ok(I.okScene.x.rec && !I.okScene.y, 'recapitular: uma vez por cena');
 const pk = BK.packCharacter({ sys: 'op2', d: O.cleanChar({ name: 'a', img: 'f:1', body: 'f:2', tkf: true }), imgKey: 'img:1', bodyKey: 'img:2' });
 const back = BK.buildCharacterImport(pk, { cleanChar: O.cleanChar, imgId: (k) => ({ 'img:1': 'n1', 'img:2': 'n2' })[k] || '' });
 ok(pk.d.body === 'img:2' && back.img === 'n1' && back.body === 'n2' && back.tkf === true, 'exportar/importar leva o token e a arte de corpo inteiro');
+
+// ---- playtest gamma: ajustes depois de rolar, perícias, poderes, fichas prontas e carga
+r = O.setDie(O.rollTest({ at: 8, sk: 8, forced: { vals: [3, 7] } }), 0, 7); ok(r.total === 14 && r.crit === 'crit', 'mudar um dado refaz a soma e o crítico');
+ok(O.setDie(r, 0, 99).dice[0].v === 8, 'o ajuste não passa do máximo do dado');
+ok(O.canonKey('mod', 'inspecionar') === 'inspecionar', 'chave atual fica igual');
+const old = Object.keys(O.cleanChar({ set: 'mod', sk: { persuasao: 8, pesquisa: 10, luta: 8 } }).sk); ok(old.sort().join() === 'carisma,inspecionar,luta' && old.every((k) => O.canonKey('mod', k) === k), 'ficha antiga troca para as perícias do gamma ' + old);
+for (const x of PW.READY) {
+  const d = O.cleanChar(PW.readyChar(x.id));
+  ok(d.lv === 6 && O.atSteps(d) === PW.READY_STEPS && d.hab.length === x.hab.length && d.hab.every((y) => PW.POWER_BY[y.p]) && Object.keys(d.sk).every((k) => O.skillRow('mod', k)), 'ficha pronta: ' + x.name);
+}
+const hero = O.cleanChar({ set: 'mod', pd: 5, pdMax: 20, hab: [PW.habOf('focomental'), PW.habOf('observador')] });
+let pw = PW.powersFor(hero, { at: 'men', key: 'medicina', kind: 'sk' }, ['focomental']); ok(pw.dice.join() === '8' && pw.pd === 4, 'Foco Mental: +d8 por 4 PD');
+ok(!PW.powersFor(hero, { at: 'fis', key: 'luta', kind: 'sk' }, ['focomental']).pd, 'Foco Mental só em Mente');
+pw = PW.powersFor({ ...hero, pd: 3 }, { at: 'men', kind: 'sk' }, ['focomental']); ok(!pw.dice.length && !pw.pd, 'sem PD não gasta nem soma');
+pw = PW.powersFor(hero, { at: 'men', kind: 'sk', exa: true }, ['focomental'], 1); ok(pw.dice.length === 1 && pw.pd === 0, 'sem espaço para o quarto dado, não gasta PD');
+const bag = (n) => O.loadOf(O.cleanChar({ at: { fis: 8 }, inv: [{ n: 'a', esp: n }] })).st;
+ok(bag(8) === '' && bag(9) === 'slow' && bag(17) === 'over', 'carga: Físico, dobro e acima');
+const end = O.endScene(O.cleanChar({ les: 2, tra: 1, hab: [{ ...PW.habOf('analise'), u: 3 }] })); ok(!end.les && !end.tra && !end.hab[0].u, 'fim da cena limpa marcadores e DTs');
+
+// ---- Compêndio
+const none = K.TOOLS.map((t) => t.id);
+for (const e of K.ELS) {
+  const rd = K.rollReads([e.id], () => 0.4); ok(none.every((t) => rd[t].length), 'toda ferramenta responde: ' + e.id);
+  const c2 = K.compare(none.flatMap((t) => rd[t].map((x) => `${t}:${x}`))).find((x) => x.el === e.id); ok(!c2.no.length && c2.ok.length >= 8, 'as leituras sorteadas batem com o elemento: ' + e.id);
+}
+ok(K.compare(['temp:frio', 'x:y']).filter((x) => x.ok.length).map((x) => x.el).join() === 'morte,energia,medo', 'frio serve a Morte e Energia, e Medo imita');
+ok(K.readingAt({ temp: ['quente', 'frio'] }, 'temp', 1).join() === 'frio' && K.readingAt({ po: ['ondas', 'umido'] }, 'po', 3).length === 2, 'a temperatura muda a cada medição');
+const nt = K.cleanNote({ ent: 'e', m: ['temp:frio', 'temp:frio', '<b>'], el: ['morte', 'z'], r: { comp: 'x'.repeat(5000), ruim: 1 } }); ok(nt.m.length === 1 && nt.el.length === 1 && nt.r.comp.length === 1200 && !('ruim' in nt.r), 'caderno limpo');
+ok(JSON.stringify(K.cleanReads({ po: ['ondas', 'zzz'], temp: 5 }).po) === '["ondas"]', 'leituras limpas');
+const bk = BK.buildImport({ campaign: { name: 'c', sys: 'op2' }, sys: 'op2', diary: [{ id: 'a', t: 'o2ent', title: 'Vulto', hid: true, el: ['morte'], read: { temp: ['frio'] } }, { id: 'b', t: 'o2poi', title: 'Mesa', rows: [{ sk: 'percepcao', dt: 6, x: 'pó' }] }] }, { rid: O.rid, cleanChar: O.cleanChar, sysOk: () => true, uidOk: () => true, me: 'gm', imgId: () => '' }).recs.filter((x) => x.k === 'rpgd');
+ok(bk[0].t === 'o2ent' && bk[0].hid && bk[0].read.temp[0] === 'frio' && bk[1].t === 'o2poi' && bk[1].hid && bk[1].rows.length === 1, 'backup leva manifestações e pontos de interesse, escondidos');
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
