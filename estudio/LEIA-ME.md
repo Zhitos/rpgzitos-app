@@ -1,7 +1,7 @@
 # RPGzitos Studio
 
-Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, três
-músicas e os sons de cada lugar. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
+Escreva a ideia de uma missão e receba cenas (arte, mapa e texto para ler), personagens com retrato, ameaças, pistas, e três
+músicas. Tudo é gerado no computador, por regras, a partir do que já existe no RPGzitos: ameaças,
 rituais, origens, criaturas, símbolos e ilustrações. Não usa internet, chave nem serviço pago.
 No PC, o aplicativo também cria artes com uma IA local e aprende o estilo das suas imagens.
 
@@ -33,8 +33,27 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   usado no treino. Cada elemento vira um treino. A tela pede confirmação de que a pessoa pode treinar com aqueles arquivos.
 - **Tema e música de base:** o áudio vira um desenho de melodia e ritmo (peças `audio_tokenizer` do ACE-Step) que a IA segue nos primeiros
   passos e depois solta. O tema entra em alguns pontos da trilha; a música de base, do começo ao fim. O tema viaja dentro do treino exportado.
+  Com tema, a trilha é feita em duas passadas (`REFAZER` em `motor_musica.py`): a melodia é posta por cima da primeira, volta um pouco de
+  ruído e os últimos passos a refazem com os instrumentos da trilha. A influência escolhe quanto é refeito.
 - **Criar tudo com IA:** `producao.js` lista o que falta na missão e manda as artes num lote só (`gerarLote`): os textos são lidos de
   uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
+- **Estilo da arte:** `estilos.js` guarda a escolha por sistema e por tipo (criatura, personagem, item, local). O estilo vai no pedido como texto
+  e até duas imagens, no fim das referências (`exemplos` diz quantas). Sem escolha, o treino manda; sem treino, tudo em Ordem sai com o
+  traço do livro (só as criaturas levam a folha de recortes), e o d2Trinities com a pintura de `ESTILO` em `motor.py`.
+- **Criaturas do livro:** `bestiario.js` descreve, com palavras próprias, a aparência de cada ameaça que tem arte. Servem de ponto de partida em
+  Criar arte e em Criar ameaça, dão um traço às criaturas inventadas e formam a folha de estilo do elemento (as do próprio elemento vêm primeiro).
+  Em Treinar IA > Criaturas, um botão põe todas na lista, já descritas. O treino feito com elas fica no PC: nunca no repositório, na Release ou na prévia.
+- **Criatura da missão:** a missão usa uma ameaça que já existe ou inventa uma (`inventar`, em `ameacas.js`), com a força da que sairia sorteada.
+  Para a arte vai só o que se vê (`vis`): sem um corpo concreto (lagarto, aranha, vulto), a IA desenha sempre um homem musculoso.
+  Quem cita uma ameaça pelo nome recebe ela. A inventada fica guardada nas ameaças da pessoa.
+- **Mapa de cima:** só com o texto, a IA inclina a vista. Em Criar arte, o mapa novo é pintado por cima de uma planta sorteada para o tipo de lugar
+  (`guia`): paredes e portas ficam, móveis e piso seguem a descrição. No QUADRO, não escrever o que não pode sair (margem branca, perspectiva): atrai.
+- **Itens:** `itens.js` cria itens normais, do equipamento do RPGzitos, e paranormais, inventados por elemento, na medida de cada sistema. A missão
+  sai com dois de cada tipo pedido (`op.itens`), cada um ligado a uma cena. O item normal vai para a IA sem elemento; o paranormal leva a matéria
+  dele (`OBJETO`, em `motor.py`).
+- **Usar de novo:** na Biblioteca, qualquer imagem pode ser baixada, virar base ou estilo de outra arte, ou entrar na missão aberta.
+- **Personagens:** cada um sai de corpo inteiro sobre fundo liso (`npc`) e do peito para cima (`busto`), a partir do recorte da cabeça e dos ombros do corpo inteiro (`cabeca` em `motor.py`). Os dois são recortados: `rec` vira o token e `busto` entra no hexágono da ficha, desenhado por `pintarFicha` em `tokens.js`.
+- **Itens e criaturas:** também são recortados logo depois de criados. O arquivo baixado é PNG transparente, sem sobra em volta.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
 - **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
 - **Voz:** Qwen3-TTS, licença Apache 2.0. A descrição da pessoa inventa uma voz, e as falas seguintes repetem esse timbre. Não há campo para
@@ -53,7 +72,8 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 | `ambiente.js` | Planta do mapa com paredes, portas, luzes e névoa no formato da mesa. Em Criar tudo, a pessoa escolhe: **Paredes prontas** (a IA repinta por cima da planta) ou **Desenho livre** (paredes marcadas à mão) |
 | `vivo.js` | Chuva, névoa, luz falhando e outros efeitos da apresentação |
 | `documentos.js` | Transforma cada pista em carta, jornal, laudo, recibo e outros papéis, com a versão do Mestre e a dos jogadores. Trechos entre `[sigilo]` ou `[estrangeiro]` saem com os alfabetos de `renderer/rpg-op/alfabetos` |
-| `elementos.js` | O que faz cada elemento ser ele mesmo: descrição, clima, rastro, criatura, habilidade e as palavras que o chamam. As quatro uniões também ficam aqui |
+| `elementos.js` | O que faz cada elemento ser ele mesmo: descrição, clima, rastro, criatura, habilidade e as palavras que o chamam. As quatro uniões também ficam aqui. `realidade` ("Sem elemento") tem as mesmas tabelas, mas fica fora de `ELEMENTOS` e só entra quando é escolhida |
+| `jeito.js` | Como cada elemento muda a missão: causa, relato da testemunha, pistas com teste próprio, regra no confronto e desfecho. A chave `realidade` é a missão sem elemento |
 | `ameacas.js` | Ficha, habilidades e pedido de arte a partir da descrição de uma criatura |
 | `campanha.js` | Missões ligadas: lê o resumo da sessão, traz de volta quem sobrou e junta tudo num arquivo |
 | `vozes.js` | Voz e falas de cada pessoa, e a narração das cenas |
@@ -62,12 +82,11 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 
 - **Apresentar** abre o painel do Mestre. **Abrir a tela dos jogadores** cria uma segunda janela só com a imagem, para a TV ou a
   transmissão; **Tela cheia aqui** usa a mesma tela. Setas passam, B apaga. Ameaças são "surpresa": o avanço pula, e o nome não aparece.
-- **Token** ajusta e baixa um PNG redondo ou só com a figura. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
+- **Token** ajusta e baixa um PNG redondo ou só com a figura. **Baixar corpo** e **Baixar ficha** saem em arquivos separados. **Levar para a mesa** e **Baixar tudo** já levam os tokens.
 - **Levar para a mesa** baixa um `.json`. No RPGzitos, abra a mesa, use **Importar campanha** e escolha o arquivo. Vira uma
   campanha nova, com cenas e mapas, tokens escondidos, artes no diário e pistas. Em Ordem Paranormal, as ameaças são
   colocadas pela aba Mestre; as **Ameaças suas** vão com ficha e arte. Os nomes vão nas notas da missão.
-- **Baixar tudo** junta textos, imagens (JPG), músicas e sons (WAV) num `.zip`. Todos os sons têm menos de 15 s, o limite
-  da soundboard.
+- **Baixar tudo** junta textos, imagens (JPG) e músicas (WAV) num `.zip`.
 - **Campanha como contexto** lê uma campanha exportada do RPGzitos para citar os personagens e as cenas que o grupo já viveu.
 
 ## Banco de ideias
@@ -96,6 +115,14 @@ Missões, ideias e imagens ficam no navegador. **Salvar cópia** junta tudo num 
 O comando também cria `estudio/dist/link.html`, a versão para publicar num link do Claude (a política de segurança é a do site).
 Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganha uma missão feita pela IA. Essa pasta fica fora do repositório.
 
+## O estudo de Sangue
+
+As 41 faixas de Sangue enviadas pelo Guilherme foram medidas e transcritas por programa. O repositório guarda só o resultado em
+palavras e números (`SOM`, `CENA_EL` e `MEDIDO` em `pedido-musica.js`): nenhum áudio, trecho ou melodia gerada a partir delas entra
+aqui, na Release ou na prévia. Combate: perto de 123 batidas por minuto, tom menor, som alto e grave (metade das faixas já começa pesada) e uma pausa curta.
+O que se repete entre as faixas: a nota grave da casa que sobe meio tom e volta, e uma melodia que sobe três notas vizinhas, desce
+abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as faixas dele e preencha as mesmas três tabelas.
+
 ## Arquivos
 
 | Arquivo | O que faz |
@@ -104,11 +131,15 @@ Com `EXEMPLO=pasta` (um `missao.json` e as imagens e músicas dele), o link ganh
 | `banco.js` | lê as ideias importadas e acha as que combinam |
 | `imagens.js` | escolhe quais imagens do grupo entram na missão |
 | `arte.js`, `mapa.js` | desenham cenas, retratos, pistas e mapas (30 x 20 casas) |
-| `som.js`, `som-worker.js` | compõem músicas e efeitos por síntese |
+| `estudo-musicas.js` | padrões e descrição das 41 faixas de Sangue, em palavras e números; entram na tela, no pedido à IA e no treino |
+| `som.js`, `som-worker.js` | compõem músicas por síntese |
 | `exportar.js`, `zip.js` | arquivo para a mesa e pacote com tudo |
 | `producao.js` | criar tudo com IA: a lista do que falta e o andamento |
 | `tokens.js` | tokens redondos e recortados |
 | `apresentar.js` | painel do Mestre e tela dos jogadores |
+| `bestiario.js` | aparência das criaturas do livro, para a base das artes, o treino e as inventadas |
+| `itens.js` | itens normais e paranormais: sorteio, tela de criar, arquivo para a aba Homebrew |
+| `estilos.js` | estilos de arte prontos e os criados pela pessoa |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
 | `sistema.js` | sistema de RPG escolhido no menu (Ordem ou d2Trinities); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |

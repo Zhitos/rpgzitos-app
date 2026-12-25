@@ -22,7 +22,8 @@ export function vestir(m, imagens, ideias = []) {
   // a de cima é onde os personagens andam; a de frente é para mostrar aos jogadores
   for (const [classe, campo] of [['mapa', 'fotoMapa'], ['fundo', 'foto']]) { const idx = indice(de(classe)); for (const c of m.cenas) { const i = melhor(idx, c.n) || melhor(idx, `${m.lugar.n} ${m.lugar.id}`); if (i) c[campo] = usar(i); } }
   const it = buscar(indice(de('item')), [m.ideia, m.verdade, ...m.pistas.map((k) => k.n + ' ' + k.x), ...m.cenas.flatMap((c) => (c.banco || []).map((b) => b.n + ' ' + b.x))].join(' '), 2);
-  m.itens = it.map(([x]) => novoItem(x.i, ideias));
+  for (const i of m.itens || []) { const q = de('item').find((x) => !usadas.has(x.id) && norm(x.n) === norm(i.n)); if (q && !i.foto) i.foto = usar(q); }
+  m.itens = [...(m.itens || []), ...it.filter(([x]) => !usadas.has(x.i.id)).map(([x]) => novoItem(x.i, ideias))];
   return m;
 }
 export function novoItem(i, ideias = []) {

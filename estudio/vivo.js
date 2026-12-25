@@ -1,6 +1,6 @@
 // Cena viva: chuva, névoa, cinzas e luz por cima da imagem, na tela dos jogadores e na prévia do Mestre.
 export const EFEITOS = [['chuva', 'Chuva'], ['nevoa', 'Névoa'], ['luz', 'Luz falhando'], ['raio', 'Relâmpago'], ['cinza', 'Cinzas'], ['neve', 'Neve'], ['zoom', 'Câmera lenta']];
-const COR = { sangue: '255,96,70', morte: '190,190,170', conhecimento: '255,205,110', energia: '190,130,255', medo: '225,230,240', transmissao: '150,235,120', intencao: '255,110,70', assombracao: '120,205,245', contemplacao: '205,150,120' };
+const COR = { sangue: '255,96,70', morte: '190,190,170', conhecimento: '255,205,110', energia: '190,130,255', medo: '225,230,240', transmissao: '150,235,120', intencao: '255,110,70', assombracao: '120,205,245', contemplacao: '205,150,120', realidade: '225,205,170' };
 
 // o que combina com a cena: os sons do lugar, a hora e o elemento já dizem
 export function efeitosDe(M, c) {

@@ -1,4 +1,4 @@
-// Música e efeitos sonoros feitos por síntese, sem arquivos nem serviços: contas puras que devolvem Float32Array.
+// Música feita por síntese, sem arquivos nem serviços: contas puras que devolvem Float32Array.
 // Tudo é escrito num buffer circular, então músicas e ambientes repetem sem emenda.
 import { sorte } from './sorte.js';
 
@@ -95,7 +95,7 @@ const ruido = (r, dur, corte, passa = 'baixa') => { let lp = 0; return (t) => { 
 const ESCALAS = { menor: [0, 2, 3, 5, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8, 10], harmonica: [0, 2, 3, 5, 7, 8, 11], dorico: [0, 2, 3, 5, 7, 9, 10], locrio: [0, 1, 3, 5, 6, 8, 10] };
 const JEITO_EL = {
   sangue: { esc: 'frigio', solo: 'cordas', pulso: 'coracao' }, morte: { esc: 'menor', solo: 'sino', pulso: 'relogio' }, conhecimento: { esc: 'harmonica', solo: 'caixinha', pulso: 'relogio' }, energia: { esc: 'dorico', solo: 'serra', pulso: 'arpejo' }, medo: { esc: 'locrio', solo: 'caixinha', pulso: 'coracao' },
-  transmissao: { esc: 'dorico', solo: 'serra', pulso: 'relogio' }, intencao: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, assombracao: { esc: 'menor', solo: 'cordas', pulso: 'coracao' }, contemplacao: { esc: 'frigio', solo: 'piano', pulso: 'relogio' },
+  transmissao: { esc: 'dorico', solo: 'serra', pulso: 'relogio' }, intencao: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, assombracao: { esc: 'menor', solo: 'cordas', pulso: 'coracao' }, contemplacao: { esc: 'frigio', solo: 'piano', pulso: 'relogio' }, realidade: { esc: 'menor', solo: 'piano', pulso: 'relogio' },
   sombra: { esc: 'frigio', solo: 'cordas', pulso: 'coracao' }, fogo: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, gelo: { esc: 'menor', solo: 'caixinha', pulso: 'relogio' }, natureza: { esc: 'dorico', solo: 'piano', pulso: 'tambor' }, arcano: { esc: 'harmonica', solo: 'sino', pulso: 'arpejo' },
 };
 const PROG = { exploracao: [[0, 5, 3, 4], [0, 3, 5, 6], [0, 2, 5, 4]], tensao: [[0, 0, 1, 0], [0, 1, 0, 4], [0, 5, 1, 0]], confronto: [[0, 0, 5, 6], [0, 3, 1, 4], [0, 5, 6, 4]] };
@@ -106,7 +106,7 @@ export const CONTROLES = [['ritmo', 'Ritmo', 'lento', 'acelerado'], ['percussao'
 const pf = (ritmo, percussao, distorcao, sussurros, sinos, eletrico, vazio, grave) => ({ ritmo, percussao, distorcao, sussurros, sinos, eletrico, vazio, grave });
 export const PERFIS = {
   morte: pf(0.15, 0.15, 0.55, 0, 0.1, 0, 0.35, 0.5), sangue: pf(0.85, 1, 0.2, 0, 0, 0, 0, 0.6), conhecimento: pf(0.35, 0.05, 0, 0.8, 0.9, 0, 0.2, 0.3), energia: pf(0.65, 0.35, 0.25, 0, 0, 1, 0.1, 0.3), medo: pf(0.1, 0.1, 0.05, 0.15, 0, 0, 0.9, 1),
-  transmissao: pf(0.4, 0.15, 0.1, 0.45, 0.1, 0.75, 0.3, 0.35), intencao: pf(0.7, 0.8, 0.3, 0.1, 0.6, 0, 0, 0.5), assombracao: pf(0.15, 0.45, 0.35, 0.3, 0.7, 0.3, 0.45, 0.75), contemplacao: pf(0.2, 0.05, 0.1, 0.1, 0.75, 0, 0.72, 0.35),
+  transmissao: pf(0.4, 0.15, 0.1, 0.45, 0.1, 0.75, 0.3, 0.35), intencao: pf(0.7, 0.8, 0.3, 0.1, 0.6, 0, 0, 0.5), assombracao: pf(0.15, 0.45, 0.35, 0.3, 0.7, 0.3, 0.45, 0.75), contemplacao: pf(0.2, 0.05, 0.1, 0.1, 0.75, 0, 0.72, 0.35), realidade: pf(0.45, 0.2, 0.05, 0, 0, 0, 0.45, 0.45),
   sombra: pf(0.3, 0.2, 0.15, 0.4, 0.1, 0, 0.5, 0.7), fogo: pf(0.75, 0.8, 0.2, 0, 0, 0, 0, 0.5), gelo: pf(0.3, 0.05, 0, 0.1, 0.6, 0, 0.5, 0.2), natureza: pf(0.5, 0.5, 0, 0, 0.1, 0, 0.1, 0.3), arcano: pf(0.55, 0.2, 0, 0.3, 0.7, 0.3, 0.1, 0.3),
 };
 
@@ -199,69 +199,8 @@ export function musica({ humor: pedido = 'exploracao', elemento = 'morte', s = 1
   return { ...P.fechar(), bpm };
 }
 
-// ------------------------------------------------------------ efeitos
 // filtro ressonante de duas ordens (estado variável), para ruídos com cor
 const filtro = () => { let lo = 0, ba = 0; return (x, f, q = 0.5) => { const k = 2 * Math.sin((Math.PI * Math.min(f, TAXA / 7)) / TAXA); lo += k * ba; const hi = x - lo - q * ba; ba += k * hi; return [lo, ba, hi]; }; };
-// ruído que fecha a volta: a mesma sequência de graves no fim e no começo, com uma passagem curta entre as duas
-function leito(P, r, f, vol, pan = 0) {
-  const X = Math.round(TAXA * 0.8), N = P.n + X, v = new Float32Array(N);
-  for (let i = 0; i < N; i++) v[i] = f(i / TAXA, i, r() * 2 - 1);
-  P.nota(0, P.n / TAXA, (_, i) => (i < X ? v[i] * Math.sqrt(i / X) + v[P.n + i] * Math.sqrt(1 - i / X) : v[i]), vol, pan);
-}
-const volta = (t, seg, n, p = 0) => Math.sin((TAU * n * t) / seg + p); // oscilação com número inteiro de ciclos
-
-const A = 14; // ambientes: 14 s (cabem no soundboard do RPGzitos, que corta em 15)
-export const SONS = {
-  chuva: ['Chuva', A, (P, r) => { for (const pan of [-0.7, 0.7]) { const f = filtro(); leito(P, r, (t, i, x) => f(x, 2600 + 500 * volta(t, A, 1, pan), 1.2)[1], 0.35, pan); } for (let i = 0; i < 260; i++) { const f0 = r.entre(900, 3800); P.nota(r() * A, 0.05, (t) => Math.sin(TAU * f0 * t) * Math.exp(-t * 110), r.entre(0.02, 0.11), r.entre(-1, 1)); } }],
-  vento: ['Vento', A, (P, r) => { for (const pan of [-0.5, 0.5]) { const f = filtro(), p = r() * TAU; leito(P, r, (t, i, x) => { const m = 0.5 + 0.3 * volta(t, A, 2, p) + 0.2 * volta(t, A, 3, p * 2); return f(x, 240 + 620 * m, 0.16)[1] * (0.25 + m); }, 0.4, pan); } P.sala(2, 0.2); }],
-  mar: ['Mar', A, (P, r) => { for (const pan of [-0.6, 0.6]) { const f = filtro(); leito(P, r, (t, i, x) => { const m = Math.max(0, volta(t, A, 2, pan)) ** 1.6; return f(x, 260 + 1500 * m, 1)[0] * (0.25 + m); }, 0.8, pan); } }],
-  agua: ['Água corrente', A, (P, r) => { const f = filtro(); leito(P, r, (t, i, x) => f(x, 900, 0.9)[1], 0.35); for (let i = 0; i < 170; i++) { const f0 = r.entre(300, 1100); P.nota(r() * A, 0.12, (t) => Math.sin(TAU * (f0 * t + f0 * 1.8 * t * t)) * Math.exp(-t * 38), r.entre(0.05, 0.16), r.entre(-0.8, 0.8)); } }],
-  goteira: ['Goteira', A, (P, r) => { leito(P, r, (() => { const f = filtro(); return (t, i, x) => f(x, 160, 0.8)[0]; })(), 0.12); for (let i = 0; i < 9; i++) { const f0 = r.entre(700, 1500); P.nota((i * A) / 9 + r() * 0.7, 0.3, (t) => Math.sin(TAU * (f0 * t + 500 * t * t)) * Math.exp(-t * 26), r.entre(0.35, 0.7), r.entre(-0.8, 0.8)); } P.sala(2.6, 0.6); }],
-  grilos: ['Noite na mata', A, (P, r) => { for (let g = 0; g < 5; g++) { const f0 = r.entre(3600, 5200), n = r.int(9, 16), pan = r.entre(-1, 1), v = r.entre(0.05, 0.13); for (let i = 0; i < n; i++) P.nota((i * A) / n + g * 0.17, 0.42, (t) => Math.sin(TAU * f0 * t) * Math.max(0, Math.sin(TAU * 26 * t)) * env(t, 0.42, 0.05, 0.1), v, pan); } const f = filtro(); leito(P, r, (t, i, x) => f(x, 420, 0.4)[1], 0.07); }],
-  fogo: ['Fogo', A, (P, r) => { const f = filtro(); leito(P, r, (t, i, x) => f(x, 320 + 90 * volta(t, A, 5), 0.8)[0] * (0.8 + 0.2 * volta(t, A, 17)), 0.55); for (let i = 0; i < 150; i++) P.nota(r() * A, 0.04, ruido(r, r.entre(0.01, 0.04), 0.5, 'alta'), r.entre(0.08, 0.5) * r(), r.entre(-0.7, 0.7)); }],
-  multidao: ['Vozes ao longe', A, (P, r) => { for (let i = 0; i < 90; i++) { const f0 = r.entre(95, 230), d = r.entre(0.18, 0.5), a = filtro(), b1 = r.entre(420, 800), b2 = r.entre(900, 1900), pan = r.entre(-0.9, 0.9); P.nota(r() * A, d, (t) => { const s = ((f0 * (1 + 0.06 * Math.sin(9 * t)) * t) % 1) * 2 - 1; return (a(s, b1 + (b2 - b1) * (t / d) * 0.4, 0.25)[1]) * env(t, d, 0.05, 0.1); }, 0.14, pan); } P.sala(1.8, 0.5); }],
-  sussurros: ['Sussurros', A, (P, r) => { for (let i = 0; i < 44; i++) { const d = r.entre(0.12, 0.42), f = filtro(), a = r.entre(1100, 2600), z = r.entre(1100, 3800); P.nota(r() * A, d, (t) => f(r() * 2 - 1, a + (z - a) * (t / d), 0.18)[1] * env(t, d, 0.05, 0.1), r.entre(0.1, 0.3), r.entre(-1, 1)); } P.sala(2.2, 0.55); }],
-  radio: ['Rádio fora de sintonia', A, (P, r) => { const f = filtro(); leito(P, r, (t, i, x) => f(x, 1700 + 700 * volta(t, A, 3), 0.7)[1] * (0.6 + 0.4 * volta(t, A, 7)), 0.3); for (let i = 0; i < 7; i++) { const f0 = r.entre(500, 1600), d = r.entre(0.3, 1.1), q = r.um([0, 7, 11]); P.nota(r() * A, d, (t) => Math.sin(TAU * (f0 * t + r.entre(-0.001, 0.001)) + 3 * Math.sin(TAU * q * t)) * env(t, d, 0.05, 0.05), 0.12, r.entre(-0.4, 0.4)); } }],
-  relogio: ['Relógio', 12, (P) => { for (let i = 0; i < 12; i++) for (const [q, f0] of [[0, 2300], [0.5, 1750]]) P.nota(i + q, 0.09, (t) => (Math.sin(TAU * f0 * t) + 0.6 * Math.sin(TAU * f0 * 1.52 * t)) * Math.exp(-t * 85), 0.4, q ? 0.2 : -0.2); P.sala(0.9, 0.35); }],
-  batimento: ['Batimento cardíaco', 12, (P, r) => { const n = r.int(11, 15); for (let i = 0; i < n; i++) { P.nota((i * 12) / n, 0.4, tambor(48), 0.9); P.nota((i * 12) / n + 0.24, 0.35, tambor(41), 0.6); } P.sala(0.7, 0.15); }],
-  passos: ['Passos', 7, (P, r) => { for (let i = 0; i < 9; i++) { const v = 0.35 + i * 0.05; P.nota(0.3 + i * 0.68 + r() * 0.05, 0.2, tambor(88), v, i % 2 ? 0.25 : -0.25); P.nota(0.33 + i * 0.68, 0.12, ruido(r, 0.1, 0.25), v * 0.9, i % 2 ? 0.25 : -0.25); } P.sala(1.7, 0.4); }, 1],
-  porta: ['Porta rangendo', 4.5, (P, r) => { const f0 = r.entre(170, 260), a = filtro(); let fase = 0; P.nota(0.2, 3.2, (t) => { const vel = f0 * (0.4 + 0.9 * Math.sin((Math.PI * t) / 3.2) + 0.25 * Math.sin(TAU * 1.7 * t)) * 0.25; fase += vel / TAXA; const p = fase % 1; return a(p < 0.12 ? 1 - p / 0.12 : 0, 900 + 700 * Math.sin((Math.PI * t) / 3.2), 0.09)[1] * env(t, 3.2, 0.2, 0.4); }, 0.7); P.sala(1.5, 0.45); }, 1],
-  portabate: ['Porta batendo', 3, (P, r) => { P.nota(0.05, 0.9, tambor(62), 1); P.nota(0.05, 0.25, ruido(r, 0.2, 0.3), 1); P.nota(0.19, 0.12, ruido(r, 0.08, 0.5, 'alta'), 0.3); P.sala(2.4, 0.5); }, 1],
-  papel: ['Papéis', 4, (P, r) => { for (let i = 0; i < 7; i++) { const d = r.entre(0.12, 0.4), f = filtro(); P.nota(i * 0.5 + r() * 0.25, d, (t) => f(r() * 2 - 1, 3200, 0.8)[2] * (r() < 0.3 ? 1 : 0.35) * env(t, d, 0.03, 0.08), r.entre(0.15, 0.4), r.entre(-0.4, 0.4)); } P.sala(0.6, 0.15); }, 1],
-  sino: ['Sino', 10, (P, r) => { const f0 = hz(r.int(48, 55)); for (let i = 0; i < 3; i++) P.nota(0.1 + i * 2.7, 6, sino(f0, 6), 0.7); P.sala(2.6, 0.4); }, 1],
-  metal: ['Metal arrastado', 6, (P, r) => { const ms = Array.from({ length: 7 }, () => [r.entre(180, 2200), r() * TAU, r.entre(0.3, 1)]), f = filtro(); P.nota(0.2, 4.6, (t) => { let v = 0; const j = 1 + 0.012 * Math.sin(TAU * 7 * t); for (const [q, p, a] of ms) v += a * Math.sin(TAU * q * j * t + p); return (v * 0.12 * (0.5 + 0.5 * Math.sin(TAU * 13 * t) ** 2) + f(r() * 2 - 1, 1900, 0.3)[1] * 0.25) * env(t, 4.6, 0.8, 1.2); }, 0.8); P.sala(2.4, 0.5); }, 1],
-  eletricidade: ['Eletricidade', 8, (P, r) => { P.nota(0, 8, (t) => (((60 * t) % 1) * 2 - 1) * 0.12 + 0.1 * Math.sin(TAU * 120 * t), 0.7); for (let i = 0; i < 9; i++) { const d = r.entre(0.05, 0.35); P.nota(r() * 7.4, d, (t) => (r() * 2 - 1) * (Math.sin(TAU * 60 * t) > 0.3 ? 1 : 0.1) * env(t, d, 0.003, 0.03), r.entre(0.25, 0.7), r.entre(-0.7, 0.7)); } P.sala(1, 0.15); }],
-  corvo: ['Corvos', 7, (P, r) => { for (let i = 0; i < 6; i++) { const f0 = r.entre(430, 580), d = 0.34, f = filtro(); P.nota(0.3 + i * 0.95 + r() * 0.3, d, (t) => f((((f0 * (1 - 0.3 * t) * t) % 1) * 2 - 1) * (0.6 + 0.4 * r()), 1500, 0.3)[1] * env(t, d, 0.03, 0.12), 0.5, r.entre(-0.9, 0.9)); } P.sala(2.6, 0.5); }, 1],
-  trovao: ['Trovão', 9, (P, r) => { const f = filtro(); P.nota(0.1, 8, (t) => f(r() * 2 - 1, 60 + 700 * Math.exp(-t * 1.6), 0.7)[0] * (Math.exp(-t * 0.6) + 0.5 * Math.exp(-((t - 1.6) ** 2) * 3)), 1.4); P.sala(2.8, 0.4); }, 1],
-  espadas: ['Espadas', 4, (P, r) => { for (let i = 0; i < 6; i++) { const f0 = r.entre(900, 1700); P.nota(0.1 + i * 0.5 + r() * 0.15, 0.9, (t) => [1, 2.76, 4.1, 5.4].reduce((s, k, j) => s + Math.sin(TAU * f0 * k * t) * Math.exp(-t * (6 + j * 4)), 0) * 0.3, 0.6, r.entre(-0.5, 0.5)); } P.sala(1.4, 0.3); }, 1],
-  impacto: ['Impacto', 4, (P, r) => { P.nota(0.05, 2.5, (t) => Math.sin(TAU * (34 * t + 4 * (1 - Math.exp(-t * 14)))) * Math.exp(-t * 1.8), 1.2); P.nota(0.05, 0.5, ruido(r, 0.5, 0.15), 1.2); P.sala(2.8, 0.4); }, 1],
-  // a voz da criatura muda com o tamanho (grave se for grande) e com o elemento
-  criatura: ['Criatura', 5, (P, r, o) => {
-    const base = { Minúsculo: 260, Pequeno: 200, Médio: 120, Grande: 78, Enorme: 55, Colossal: 40 }[o.tam] || 110;
-    const el = o.elemento, f1 = filtro(), f2 = filtro(), D = 3.4;
-    let fase = 0;
-    P.nota(0.15, D, (t) => {
-      const q = t / D, f = base * (0.8 + 0.9 * Math.sin(Math.PI * q ** 0.6) + 0.06 * Math.sin(TAU * 23 * t) + (['medo', 'assombracao', 'sombra'].includes(el) ? 0.8 * q : 0));
-      fase += f / TAXA;
-      let s = (fase % 1) * 2 - 1 + 0.7 * (((fase * 0.503) % 1) * 2 - 1) + (r() * 2 - 1) * (['morte', 'contemplacao', 'gelo'].includes(el) ? 1.5 : 0.6);
-      if (['energia', 'transmissao', 'arcano'].includes(el)) s *= Math.sin(TAU * 31 * t) > 0 ? 1.3 : 0.2;
-      const ab = Math.sin(Math.PI * q);
-      return (f1(s, 260 + 700 * ab, 0.22)[1] + 0.6 * f2(s, 900 + 1500 * ab, 0.2)[1]) * env(t, D, 0.12, 1.1);
-    }, 0.6);
-    P.nota(0.1, 3, (t) => Math.sin(TAU * base * 0.5 * t) * env(t, 3, 0.4, 1.4), 0.45);
-    P.sala(2.6, 0.5);
-  }, 1],
-};
-export const somNome = (id) => SONS[id]?.[0] || id;
-export const somRepete = (id) => !SONS[id]?.[3];
-
-export function efeito(id, op = {}) {
-  const [, seg, f, unico] = SONS[id] || SONS.vento;
-  const r = sorte(`som|${id}|${op.s || 1}`);
-  const P = new Pista(seg, !unico);
-  f(P, r, op);
-  return P.fechar(0.8);
-}
 
 export function wav({ e, d, taxa }) {
   const n = e.length, b = new DataView(new ArrayBuffer(44 + n * 4));

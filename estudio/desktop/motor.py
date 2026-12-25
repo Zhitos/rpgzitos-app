@@ -22,14 +22,17 @@ RAPIDO = "black-forest-labs/FLUX.2-klein-4B"
 BASE = "black-forest-labs/FLUX.2-klein-base-4B"
 RECORTE = "onnx-community/BiRefNet_lite-ONNX"  # separa a figura do fundo; licença MIT
 PASTAS = ["transformer/*", "text_encoder/*", "tokenizer/*", "vae/*", "scheduler/*", "model_index.json"]
-TAMANHO = {"npc": (832, 1216), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
+TAMANHO = {"npc": (768, 1536), "busto": (896, 896), "criatura": (1024, 1024), "item": (1024, 1024), "fundo": (1344, 768), "mapa": (1344, 896), "momento": (1344, 768)}
 QUADRO = {
-    "npc": "Retrato de personagem de RPG, uma única pessoa, enquadramento da cintura para cima, sem texto.",
-    "criatura": "Criatura de RPG de terror, uma só, corpo inteiro visível e centralizado, com espaço em volta, fundo simples e escuro, sem texto.",
+    # personagem: o corpo inteiro vira o token, e o busto, feito a partir dele, vira a imagem da ficha. O fundo liso é para recortar
+    "npc": "Um único personagem de RPG de corpo inteiro, da cabeça aos pés, em pé, com o corpo virado de leve para o lado, braços soltos, olhar sério para fora da imagem, fundo branco liso.",
+    "busto": "Close do rosto e dos ombros, com o rosto grande e nítido no alto da imagem, os ombros cortados pelas bordas, olhar sério para fora da imagem, fundo branco liso.",
+    "criatura": "Uma única criatura de RPG de terror, com o corpo exatamente como descrito, inteira no quadro, com espaço em volta, fundo liso cinza-escuro, sem moldura, sem texto.",
     "item": "Um único objeto de RPG, centralizado, inteiro no quadro, fundo simples e escuro.",
-    "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, sem texto.",
-    "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, sem texto.",
-    "mapa": "Mapa de batalha para mesa de RPG, projeção ortográfica exatamente de cima, a 90 graus, como uma planta baixa pintada, sem perspectiva. As paredes aparecem só como faixas grossas e escuras vistas pelo topo, nunca de frente; móveis e objetos também são vistos pelo topo, planos no chão. Chão livre para andar, sem horizonte, sem pessoas, sem grade, sem texto.",
+    "fundo": "Cenário de RPG visto de frente, na altura dos olhos, em plano aberto, sem pessoas em destaque, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
+    "momento": "Cena de RPG em plano aberto, com os personagens dentro do lugar, a arte ocupa a imagem inteira, de borda a borda, sem texto.",
+    # nomear o que não pode sair (margem branca, perspectiva) atrai justamente isso
+    "mapa": "Mapa de RPG de mesa visto de cima, como uma planta baixa pintada: só o piso e o topo das coisas. Móveis, objetos e entulho aparecem como formas planas vistas pelo topo. Paredes em faixas pretas grossas e retas. O piso preenche a imagem de borda a borda. Sem pessoas, sem grade, sem texto.",
 }
 CLIMA = {
     "sangue": "Luz vermelha, sombras densas, tensão e violência.", "morte": "Tons cinza esverdeados, poeira, decadência e lodo preto.",
@@ -37,27 +40,45 @@ CLIMA = {
     "medo": "Quase sem luz, névoa branca, vazio e silêncio.",
     "transmissao": "Luz verde fria e amarelo pálido, chiado e interferência.", "intencao": "Luz vermelha e laranja, sombras duras, traços vermelhos rabiscados no ar.",
     "assombracao": "Luz azul ciano sobre preto, fumaça azul fantasmagórica, cinza no ar.", "contemplacao": "Tons marrons e pretos, luz fraca e quente, tinta marrom escorrendo.",
+    "realidade": "Luz natural ou de lâmpada comum, cores sóbrias, clima de filme policial, algo fora do lugar.",
 }
-# do que o elemento é feito: entra nos lugares e nas criaturas, não nos retratos nem nos itens
+# do que o elemento é feito: entra nos lugares, nas criaturas e nos itens paranormais, não nos retratos
 LUGAR = {
     "sangue": "Metal enferrujado e poças de um líquido vermelho e grosso.", "morte": "Lodo preto nas frestas, madeira apodrecida e marcas em espiral.",
     "conhecimento": "Inscrições de símbolos desconhecidos nas paredes, papéis e ouro velho.", "energia": "Uma chama líquida roxa e azul e faíscas no ar.",
     "medo": "Névoa rente ao chão e o ar distorcido como vidro torto.", "transmissao": "Cabos grossos pelas paredes, telas com chiado verde e ácido verde brilhante no chão.",
     "intencao": "Rasgos vermelhos no ar como rabiscos e pequenos glifos vermelhos nas paredes.", "assombracao": "Cinza de vulcão no chão, fumaça azul rasteira e raios azuis ao longe.",
     "contemplacao": "Tinta marrom viscosa escorrendo das paredes, que parecem derreter.",
+    "realidade": "Lugar comum e vivido, com objetos do dia a dia e sinais discretos de abandono.",
 }
 LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
+# item paranormal: o que o elemento deixa em um objeto. O item normal vem sem elemento
+OBJETO = {
+    "sangue": "Ferrugem, manchas de um líquido vermelho e grosso e veias finas na superfície.", "morte": "Rachado e envelhecido, com cinzas, lodo preto escorrendo e marcas em espiral.",
+    "conhecimento": "Símbolos desconhecidos gravados, detalhes de ouro velho e um leve brilho dourado.", "energia": "Partes derretidas, chama líquida roxa e azul e faíscas em volta.",
+    "medo": "Pálido, com névoa branca em volta e um pedaço transparente que entorta o que está atrás.", "transmissao": "Veias verdes brilhantes e gotas de ácido verde.",
+    "intencao": "Rabiscos vermelhos no ar em volta, pequenos símbolos vermelhos e pontas de metal dourado.", "assombracao": "Fumaça azul em volta, cinza fina e um brilho azul ciano.",
+    "contemplacao": "Tinta marrom quase preta escorrendo e corroendo as bordas.", "realidade": "Um objeto comum com um único detalhe errado.",
+}
+# só matéria e cor: a forma vem da descrição (com "quase humana" aqui, toda criatura virava gente)
 CORPO = {
-    "sangue": "Pele avermelhada com carne exposta, garras e dentes afiados.", "morte": "Corpo seco e escuro, ossos à mostra, cinzas e tentáculos de lodo preto.",
-    "conhecimento": "Quase humana, membros longos e finos, símbolos gravados na pele e brilho dourado nos olhos.", "energia": "Corpo etéreo de chama roxa e azul, em transformação.",
-    "medo": "Forma pálida e impossível, contorno que se desfaz em névoa.", "transmissao": "Quase humana mas errada, magra, com roupas comuns, pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
-    "intencao": "Magra e alongada, de roupas escuras rasgadas, contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Corpo espectral azul translúcido, partes do rosto repetidas, envolta em fumaça azul.",
-    "contemplacao": "Magra e torta, de roupas encharcadas, derretendo em tinta marrom quase preta, veias saltadas, sem rosto.",
+    "sangue": "Carne exposta em vermelho escuro, tendões à mostra, pele rasgada e garras.", "morte": "Seco e escuro, ossos à mostra, cinzas e lodo preto escorrendo.",
+    "conhecimento": "Símbolos gravados no corpo, ouro velho e brilho dourado nos olhos.", "energia": "Chama líquida roxa e azul e faíscas.",
+    "medo": "Pálida, com o contorno que se desfaz em névoa.", "transmissao": "Pele cinzenta, veias verdes brilhantes e ácido verde escorrendo.",
+    "intencao": "Contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Azul e translúcida, envolta em fumaça azul e cinzas.",
+    "contemplacao": "Derretendo em tinta marrom quase preta, com veias saltadas.",
+    "realidade": "Quase igual a algo comum, com um único detalhe errado e perturbador.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
 ESTILO = {
     "op": "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática.",
     "d2t": "Pintura digital realista e detalhada, estilo de livro de RPG de fantasia medieval sombria, com roupas, objetos e construções medievais, luz dramática.",
+}
+# quando a pessoa parte de uma imagem pronta que não é de gente
+MESMO = {
+    "criatura": "A mesma criatura {}, com o mesmo número de patas e de cabeças, o mesmo corpo, as mesmas cores e os mesmos detalhes.",
+    "item": "O mesmo objeto {}, com a mesma forma, os mesmos materiais e os mesmos detalhes.",
+    "fundo": "O mesmo lugar {}, com a mesma arquitetura e os mesmos objetos nos mesmos lugares.",
 }
 PASSOS = {"rapido": 500, "normal": 1250, "caprichado": 2000}
 LADO = {"rapido": 768, "normal": 768, "caprichado": 1024}
@@ -274,19 +295,55 @@ class Motor:
 
     # ------------------------------------------------------------ gerar
     def frase(self, q, treino):
-        gente, sis = len(q.get("referencias") or []), "d2t" if q.get("sis") == "d2t" else "op"
-        quadro = QUADRO[q["tipo"]].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[q["tipo"]]
-        rosto = {0: "", 1: "A mesma pessoa da imagem de referência, com exatamente o mesmo rosto, cabelo, idade e tom de pele."}.get(gente, "As mesmas pessoas das imagens de referência, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele.")
-        if gente and q["tipo"] == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
-            rosto = "Repinte a planta da imagem de referência com acabamento realista. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas, caminhos e móveis."
+        # as últimas referências podem ser só exemplos do estilo; as primeiras mostram o que deve se repetir
+        refs, exemplos, sis = q.get("referencias") or [], int(q.get("exemplos") or 0), "d2t" if q.get("sis") == "d2t" else "op"
+        repete, tipo = len(refs) - exemplos, q["tipo"]
+        quadro = QUADRO[tipo].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[tipo]
+        qual = "da primeira imagem" if exemplos else "da imagem de referência"
+        rosto = ""
+        if repete and tipo == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
+            rosto = f"Repinte a planta {qual}{'' if q.get('estilo') else ' com acabamento realista'}. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas{' e caminhos. Troque os móveis e o piso pelos da descrição, sempre vistos pelo topo' if q.get('guia') else ', caminhos e móveis'}."
+        elif repete and tipo in MESMO:
+            rosto = MESMO[tipo].format(qual)
+        elif repete:
+            rosto = f"A mesma pessoa {qual}, com exatamente o mesmo rosto, cabelo, idade e tom de pele{' e a mesma roupa' if tipo == 'busto' else ''}." if repete == 1 else f"As mesmas pessoas das {'duas primeiras imagens' if exemplos else 'imagens de referência'}, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele."
+        if exemplos:
+            rosto += f" {'As últimas imagens servem' if repete and exemplos > 1 else 'A última imagem serve' if repete else 'As imagens de referência servem' if exemplos > 1 else 'A imagem de referência serve'} só como exemplo da técnica: mesmo traço, mesma pintura, mesmas sombras. Não copie o que está desenhado ali, nem a pose. Desenhe o que está descrito a seguir."
+        estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
+        if sis == "d2t" and (estilo != [ESTILO[sis]]):
+            estilo.append("Mundo de fantasia medieval.")
         el, marca = q.get("elemento"), ""
         if q["tipo"] in ("fundo", "momento", "mapa"):
             marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
-        elif q["tipo"] == "criatura":
+        elif tipo == "item":
+            marca = OBJETO.get(el, "")
+        elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo
             marca = CORPO.get(el, "")
-        return " ".join(x for x in [f"{treino['gatilho']}." if treino else ESTILO[sis], "Mundo de fantasia medieval." if treino and sis == "d2t" else "", rosto, quadro, q["texto"].strip().rstrip(".") + ".", marca, CLIMA.get(q.get("elemento"), "")] if x)
+        # no busto, só a primeira frase: idade e feições se perdem sem ela, e a roupa inteira faz a IA voltar ao corpo inteiro
+        texto = q["texto"].strip()
+        if tipo == "busto" and repete:
+            texto = texto.split(". ")[0]
+        texto = texto.rstrip(".") + "."
+        # no monstro, a descrição vem antes: no fim, a IA cai sempre no mesmo corpo de homem forte
+        meio = [texto, quadro] if tipo == "criatura" else [quadro, texto]
+        return " ".join(x for x in [f"{treino['gatilho']}." if treino else "", *estilo, rosto.strip(), *meio, marca, "" if tipo in ("npc", "busto") else CLIMA.get(q.get("elemento"), "")] if x)
 
-    def referencia(self, f):
+    def cabeca(self, im):
+        """Do corpo inteiro sobre fundo liso, um quadrado com a cabeça e os ombros. Outra imagem volta como veio."""
+        import numpy as np
+        from PIL import Image
+
+        cor = np.asarray(im, np.int16)
+        figura = np.abs(cor - np.median(np.concatenate([cor[:8].reshape(-1, 3), cor[:, :8].reshape(-1, 3)]), 0)).max(2) > 40
+        linhas, colunas = (np.flatnonzero(figura.mean(e) > 0.01) for e in (1, 0))
+        if not len(linhas) or not len(colunas) or linhas[-1] - linhas[0] < 1.6 * (colunas[-1] - colunas[0]):
+            return im
+        topo, lado = linhas[0], (linhas[-1] - linhas[0]) * 0.27
+        x = np.flatnonzero(figura[topo : topo + int(lado * 0.5)].any(0)).mean()
+        y = max(0, topo - lado * 0.08)
+        return im.crop((round(x - lado * 0.55), round(y), round(x + lado * 0.55), round(y + lado * 1.1))).resize((768, 768), Image.LANCZOS)
+
+    def referencia(self, f, busto=False):
         from PIL import Image, ImageOps
 
         im = ImageOps.exif_transpose(Image.open(f))
@@ -294,6 +351,8 @@ class Motor:
             im = im.convert("RGBA")
             im = Image.alpha_composite(Image.new("RGBA", im.size, (24, 24, 26, 255)), im)
         im = im.convert("RGB")
+        if busto:
+            im = self.cabeca(im)
         im.thumbnail((768, 768), Image.LANCZOS)  # maior que isso só gasta memória da placa
         return im
 
@@ -399,7 +458,7 @@ class Motor:
                     self.pipe.load_lora_weights(load_file(str(treino["arquivo"])))
                 self.qual = (repo, chave)
             w, h = q.get("tamanho") or p.get("tamanho") or TAMANHO[q["tipo"]]
-            refs = [self.referencia(por_chave[f["de"]] if isinstance(f, dict) else f) for f in q.get("referencias") or []]
+            refs = [self.referencia(por_chave[f["de"]] if isinstance(f, dict) else f, q["tipo"] == "busto" and n == 0) for n, f in enumerate(q.get("referencias") or [])]
             for _ in range(quantas[k]):
                 semente, i = random.randrange(2**31), len(saidas)
 
@@ -444,6 +503,13 @@ class Motor:
             if (m > 0.5).mean() < 0.01:
                 raise Aviso("Não encontrei uma figura para recortar nesta imagem. Use uma com a pessoa ou o objeto em destaque.")
             alfa = Image.fromarray((m * 255).astype("uint8")).resize(im.size, Image.BICUBIC)
+            # num fundo liso, a beira da figura vem misturada com a cor dele e vira um contorno claro: aqui essa cor é descontada
+            cor, a = np.asarray(im, np.float32), np.asarray(alfa, np.float32)[..., None] / 255
+            fora = cor[a[..., 0] < 0.02]
+            if len(fora) and fora.std(0).max() < 14:
+                beira = (a > 0.02) & (a < 0.98)
+                cor = np.where(beira, (cor - (1 - a) * np.median(fora, 0)) / np.maximum(a, 0.15), cor)
+                im = Image.fromarray(cor.clip(0, 255).astype("uint8"))
             im.putalpha(alfa)
             g = pasta / f"{int(time.time() * 1000)}-{i}-recorte.png"
             im.save(g)

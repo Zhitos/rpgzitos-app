@@ -66,7 +66,7 @@ export const LUGARES = [
   },
   {
     id: 'mansao', sis: '*', mapa: 'interno', padrao: ['casarão antigo de família', 'm'],
-    pal: { casarao: 'm', mansao: 'f', casa: 'f', fazenda: 'f', sitio: 'm', solar: 'm', apartamento: 'm', condominio: 'm', predio: 'm', edificio: 'm' },
+    pal: { casarao: 'm', mansao: 'f', casa: 'f', fazenda: 'f', sitio: 'm', solar: 'm' },
     nomes: ['dos Alvarenga', 'dos Monte Real', 'da Viúva Prado', 'dos Vasconcelos'],
     comodos: [
       c('Entrada', 'fachada', 'A casa parece maior a cada olhada. No alto, uma cortina foi puxada depressa.', ['vento', 'portabate']),
@@ -144,7 +144,7 @@ export const LUGARES = [
       c('Corredor das cabines', 'corredor', 'O chão inclina, mas a água nos copos continua reta. Uma cabine tem a luz acesa.', ['metal', 'passos']),
       c('Cabine do capitão', 'sala', 'O diário de bordo registra esta noite, com letra calma, até a hora seguinte.', ['radio', 'relogio']),
       c('Porão de carga', 'caverna', 'Os caixotes têm furos para respirar. O maior está vazio.', ['goteira', 'metal']),
-      c('Casa de máquinas', 'caverna', 'Os motores estão desligados e quentes. O barulho vem de trás deles.', ['batimento', 'eletricidade']),
+      c('Casa de máquinas', 'corredor', 'Os motores estão desligados e quentes. O barulho vem de trás deles.', ['batimento', 'eletricidade']),
     ],
     gente: ['capitã', 'imediato', 'passageiro clandestino', 'mecânica de bordo', 'estivador', 'cozinheiro de bordo'],
   },
@@ -164,7 +164,7 @@ export const LUGARES = [
   },
   {
     id: 'laboratorio', sis: 'op', mapa: 'interno', padrao: ['laboratório clandestino', 'm'],
-    pal: { laboratorio: 'm', fabrica: 'f', usina: 'f', galpao: 'm', armazem: 'm', delegacia: 'f', prisao: 'f', presidio: 'm', escritorio: 'm', empresa: 'f', instituto: 'm' },
+    pal: { laboratorio: 'm', fabrica: 'f', usina: 'f', galpao: 'm', armazem: 'm', instituto: 'm' },
     nomes: ['Hélio-9', 'Verne', 'Santa Clara', 'Marca Azul'],
     comodos: [
       c('Portaria', 'fachada', 'As câmeras acompanham vocês, mas os monitores mostram o pátio vazio.', ['eletricidade', 'vento']),
@@ -175,6 +175,34 @@ export const LUGARES = [
       c('Doca de carga', 'caverna', 'O caminhão está com o motor ligado e sem motorista. A carga bate, com educação, três vezes.', ['portabate', 'metal']),
     ],
     gente: ['pesquisadora', 'segurança do turno da noite', 'estagiário', 'diretor', 'faxineira', 'investigador particular'],
+  },
+  {
+    id: 'predio', sis: 'op', mapa: 'interno', padrao: ['conjunto habitacional na periferia', 'm'],
+    pal: { conjunto: 'm', condominio: 'm', predio: 'm', edificio: 'm', apartamento: 'm', residencial: 'm', cortico: 'm', kitnet: 'f' },
+    nomes: ['Vista Alegre', 'Boa Esperança', 'das Palmeiras', 'Bloco Sete'],
+    comodos: [
+      c('Portaria', 'sala', 'O porteiro anota os nomes sem levantar os olhos. A página de hoje já está cheia.', ['radio', 'papel']),
+      c('Escada de serviço', 'corredor', 'A luz do sensor acende um andar acima, onde não há ninguém.', ['passos', 'eletricidade']),
+      c('Apartamento vazio', 'sala', 'A mesa está posta para quatro. A comida ainda solta vapor, e a poeira do chão não tem pegadas.', ['relogio', 'sussurros']),
+      c('Pátio dos blocos', 'fachada', 'Todas as janelas estão apagadas, menos uma. Alguém acena de lá, devagar demais.', ['vento', 'multidao']),
+      c('Garagem', 'corredor', 'Um carro coberto por uma lona tem o motor quente. A vaga não está no nome de ninguém.', ['metal', 'goteira']),
+      c('Casa de máquinas', 'corredor', 'O elevador para sozinho entre dois andares. O painel mostra um número que o prédio não tem.', ['metal', 'eletricidade']),
+    ],
+    gente: ['síndica', 'porteiro', 'zeladora', 'entregador', 'moradora do térreo', 'técnico de elevador'],
+  },
+  {
+    id: 'reparticao', sis: 'op', mapa: 'interno', padrao: ['delegacia de bairro', 'f'],
+    pal: { delegacia: 'f', prefeitura: 'f', cartorio: 'm', forum: 'm', reparticao: 'f', escritorio: 'm', empresa: 'f', prisao: 'f', presidio: 'm', rodoviaria: 'f' },
+    nomes: ['Central', 'da Zona Norte', 'do Terceiro Distrito', 'Figueira'],
+    comodos: [
+      c('Balcão de atendimento', 'sala', 'O painel chama uma senha que ninguém tirou. As pessoas na fila olham para o chão.', ['multidao', 'papel']),
+      c('Sala de arquivo', 'corredor', 'As pastas estão em ordem de data. Falta exatamente um mês, e a poeira mostra que saiu ontem.', ['papel', 'passos']),
+      c('Sala de reunião', 'sala', 'Há copos de café ainda mornos e nenhuma cadeira fora do lugar. O quadro foi apagado às pressas.', ['relogio', 'eletricidade']),
+      c('Corredor dos fundos', 'corredor', 'Uma porta sem placa tem três fechaduras, todas do lado de fora.', ['passos', 'porta']),
+      c('Estacionamento', 'fachada', 'Um carro sem placa está ali desde a semana passada, com a mesma pessoa ao volante.', ['vento', 'passos']),
+      c('Subsolo', 'corredor', 'As caixas do depósito formam um corredor estreito. No fim dele, alguém deixou uma cadeira virada para a parede.', ['goteira', 'metal']),
+    ],
+    gente: ['escrivã', 'chefe do setor', 'faxineira do turno da noite', 'segurança terceirizado', 'estagiário', 'advogada'],
   },
   {
     id: 'castelo', sis: 'd2t', mapa: 'interno', padrao: ['castelo em ruínas', 'm'],

@@ -2,6 +2,7 @@
 // Os números saem das ameaças do próprio RPGzitos mais próximas em força; as habilidades, do que a descrição diz.
 import { sorte, norm } from './sorte.js';
 import { h, avisar, baixar, limpo } from './tela.js';
+import { traco, doLivro } from './bestiario.js';
 import { ELEMENTOS, FORCA, PODER, PARTES, sugerirBicho } from './elementos.js';
 
 export const TAMANHOS = ['Minúsculo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Colossal'];
@@ -82,14 +83,26 @@ export function colocar(M, f, papel) {
   while (M.ameacas.some((a) => a.id === nova.id && a !== velha)) nova.id += '-2';
   const trocaNome = (o, ks) => ks.forEach((k) => typeof o[k] === 'string' && velha && (o[k] = o[k].split(velha.n).join(nova.n)));
   if (velha) {
-    M.ameacas[M.ameacas.indexOf(velha)] = nova; trocaNome(M, ['resumo', 'verdade', 'gancho', 'prazo', 'virada']); for (const c of M.cenas) { trocaNome(c, ['mestre', 'leitura']); c.ameacas = c.ameacas.map((i) => (i === velha.id ? nova.id : i)); if (papel === 'Ameaça principal' && c.ameacas.includes(nova.id)) c.qtd = 1; if (velha.vul && c.ameacas.includes(nova.id)) c.mestre = c.mestre.replace(`Fraqueza: ${velha.vul}.`, nova.vul ? `Fraqueza: ${nova.vul}.` : ''); }
-    for (const k of M.pistas) { trocaNome(k, ['x']); if (k.doc) trocaNome(k.doc, ['corpo', 'titulo']); } for (const p of M.pessoas) trocaNome(p, ['segredo']);
+    M.ameacas[M.ameacas.indexOf(velha)] = nova; trocaNome(M, ['resumo', 'verdade', 'gancho', 'prazo', 'virada', 'regra', 'fim', 'ruim']); for (const c of M.cenas) { trocaNome(c, ['mestre', 'leitura']); c.ameacas = c.ameacas.map((i) => (i === velha.id ? nova.id : i)); if (papel === 'Ameaça principal' && c.ameacas.includes(nova.id)) c.qtd = 1; if (velha.vul && c.ameacas.includes(nova.id)) c.mestre = c.mestre.replace(`Fraqueza: ${velha.vul}.`, nova.vul ? `Fraqueza: ${nova.vul}.` : ''); }
+    for (const k of M.pistas) { trocaNome(k, ['x']); if (k.mais) trocaNome(k.mais, ['x']); if (k.doc) trocaNome(k.doc, ['corpo', 'titulo']); } for (const p of M.pessoas) trocaNome(p, ['segredo']);
     // a pista e a nota que citavam uma habilidade da antiga passam a citar uma da nova
     const h0 = nova.hab[0]; if (h0) for (const v of velha.hab) for (const [o, k] of [...M.pistas.map((q) => [q, 'x']), ...M.cenas.map((c) => [c, 'mestre'])]) o[k] = o[k].split(`“${v}”`).join(`“${h0}”`);
   } else { M.ameacas.push(nova); const c = M.cenas.at(-1); if (!c.ameacas.length) c.qtd = 1; c.ameacas.push(nova.id); }
   return nova;
 }
-export const pedidoArte = (a) => `${a.x || a.n}. ${{ Minúsculo: 'Tamanho de um inseto', Pequeno: 'Do tamanho de uma criança', Médio: 'Do tamanho de uma pessoa', Grande: 'Maior que uma pessoa', Enorme: 'Enorme, do tamanho de uma casa', Colossal: 'Colossal' }[a.tam] || ''}. Criatura inteira no quadro`;
+export const pedidoArte = (a) => `${a.ficha?.vis || a.vis || a.x || a.n}. ${{ Minúsculo: 'Tamanho de um inseto', Pequeno: 'Do tamanho de uma criança', Grande: 'Maior que uma pessoa', Enorme: 'Enorme, do tamanho de uma casa', Colossal: 'Colossal' }[a.tam] || 'Criatura'}, com o corpo inteiro no quadro`;
+
+// uma criatura inventada para a missão: entra no lugar da ameaça principal, com ficha da mesma força e um traço das do livro
+const NOMES = { sangue: ['Esfolado', 'Faminto', 'Dilacerador', 'Carniceiro'], morte: ['Definhado', 'Coveiro', 'Apodrecido', 'Velador'], conhecimento: ['Copista', 'Decifrador', 'Calado', 'Leitor'], energia: ['Curto-circuito', 'Incandescente', 'Chiado', 'Lampejo'], medo: ['Ausente', 'Inominado', 'Pálido', 'Quase-visto'], transmissao: ['Repetidor', 'Hospedeiro', 'Sintonizado', 'Impostor'], intencao: ['Rabiscado', 'Credor', 'Desejoso', 'Coroado'], assombracao: ['Penitente', 'Cinzento', 'Insone', 'Retornado'], contemplacao: ['Pintor', 'Derretido', 'Admirador', 'Borrado'], realidade: ['Vizinho', 'Estranho', 'Observador', 'Seguidor'] };
+const DONDE = ['sem Rosto', 'da Meia-noite', 'de Treze Dedos', 'do Teto', 'da Porta Fechada', 'que Espera', 'das Paredes', 'do Último Andar'];
+export function inventar(D, M, nivel, r) {
+  const velha = M.ameacas.find((a) => a.papel === 'Ameaça principal'); if (!velha) return null;
+  const el = M.elemento, t = traco(el, r), bicho = sugerirBicho(el, r, M.sis), x = `${bicho}${t ? ` Tem ${t}.` : ''}`, tem = new Set([...(D.op?.ameacas || []), ...(D.minhas || [])].map((a) => norm(a.n)));
+  let n; do n = `${r.um(NOMES[el] || NOMES.medo)} ${r.um(DONDE)}`; while (tem.has(norm(n)) && r() < 0.98);
+  const f = criarFicha(D, { n, x, el: el === 'realidade' ? '' : el, vd: velha.nd, forca: Math.min(4, nivel + 1), tipo: 'Criatura' }, M.sis, M.semente);
+  f.vis = `${bicho.split('. ')[0]}${t ? `, com ${t}` : ''}`; // para a arte, só o que se vê: o comportamento confunde a IA
+  return colocar(M, f, 'Ameaça principal');
+}
 
 // ------------------------------------------------------------ tela
 const VDS = [[5, 'VD 5, muito fraca'], [20, 'VD 20, fraca'], [40, 'VD 40'], [60, 'VD 60'], [80, 'VD 80'], [120, 'VD 120, forte'], [160, 'VD 160'], [200, 'VD 200'], [280, 'VD 280, chefe'], [360, 'VD 360'], [400, 'VD 400, fim de campanha']], FORCAS = [[0, 'Fraca'], [1, 'Média'], [2, 'Forte'], [3, 'Muito forte'], [4, 'Chefe']];
@@ -98,9 +111,10 @@ export function abrirAmeaca(ctx, velha = null) {
   const dlg = document.getElementById('criatura'), M = ctx.missao(), sis = velha?.sis || M.sis; let f = velha ? structuredClone(velha) : null, vez = 0;
   const cp = (id, rot, e, dica) => h('div', { class: 'campo' }, h('label', { for: id }, rot), e, dica && h('p', { class: 'dica' }, dica)), sel = (id, l, v) => { const s = h('select', { id }, l.map(([a, b]) => h('option', { value: a }, b))); s.value = v; return s; };
   const nome = h('input', { id: 'crNome', type: 'text', maxlength: 60, placeholder: 'Ex.: O Coveiro Calado' }), tx = h('textarea', { id: 'crTexto', rows: 5, maxlength: 700, placeholder: 'Ex.: criatura alta de braços compridos que anda pelo teto, com a boca costurada, e imita a voz de quem já morreu' });
-  const el = sel('crEl', [['', 'Nenhum'], ...ELEMENTOS], f ? f.el : M.elemento), forca = sis === 'op' ? sel('crVd', VDS, f?.vd || M.ameacas[0]?.nd || 80) : sel('crVd', FORCAS, f?.forca ?? 2), tam = sel('crTam', [['', 'Pela descrição'], ...TAMANHOS.map((t) => [t, t])], f?.tam || ''), papel = sel('crPapel', [['Ameaça principal', 'Trocar a ameaça principal'], ['Capangas', 'Trocar os capangas'], ['Extra', 'Somar à última cena']], 'Ameaça principal');
+  const el = sel('crEl', [['', 'Nenhum'], ...ELEMENTOS], f ? f.el : M.elemento === 'realidade' ? '' : M.elemento), forca = sis === 'op' ? sel('crVd', VDS, f?.vd || M.ameacas[0]?.nd || 80) : sel('crVd', FORCAS, f?.forca ?? 2), tam = sel('crTam', [['', 'Pela descrição'], ...TAMANHOS.map((t) => [t, t])], f?.tam || ''), papel = sel('crPapel', [['Ameaça principal', 'Trocar a ameaça principal'], ['Capangas', 'Trocar os capangas'], ['Extra', 'Somar à última cena']], 'Ameaça principal');
   if (sis === 'op' && forca.selectedIndex < 0) forca.value = VDS.reduce((a, [v]) => (Math.abs(v - (f?.vd || M.ameacas[0]?.nd || 80)) < Math.abs(a - (f?.vd || M.ameacas[0]?.nd || 80)) ? v : a), 80);
   nome.value = f?.n || ''; tx.value = f?.x || '';
+  const livro = doLivro(ctx.D), base = h('select', { id: 'crBase', onchange: () => { const a = livro.find((q) => q.n === base.value); if (!a) return; tx.value = `${a.x[0].toUpperCase()}${a.x.slice(1)}`; el.value = a.el === 'realidade' ? 'medo' : a.el; if (TAMANHOS.includes(a.tam)) tam.value = a.tam; } }, h('option', { value: '' }, 'Nenhuma, criar do zero'), livro.map((a) => h('option', { value: a.n }, a.n)));
   const saida = h('div', { class: 'fichaC' }), lista = h('div');
   const num = (o, k, rot, max) => { const id = `cr_${rot.replace(/\W/g, '')}`, i = h('input', { id, type: 'number', min: 0, max, onchange: () => { o[k] = Math.max(0, Math.min(max, +i.value || 0)); i.value = o[k]; } }); i.value = o[k]; return h('div', {}, h('label', { for: id }, rot), i); };
   const caixa = (o, k, rot, linhas) => { const t = h(linhas ? 'textarea' : 'input', { 'aria-label': rot, ...(linhas ? { rows: linhas } : { type: 'text' }), maxlength: linhas ? 900 : 60, oninput: () => (o[k] = t.value) }); t.value = o[k]; return t; };
@@ -119,7 +133,7 @@ export function abrirAmeaca(ctx, velha = null) {
   const bm = h('button', { type: 'button', class: 'primary', onclick: montar }, f ? 'Montar de novo' : 'Montar ficha');
   async function fim(por) { const l = [f, ...ctx.minhas().filter((q) => !(q.sis === f.sis && norm(q.n) === norm(f.n)))].slice(0, 300); await ctx.guardar(l); dlg.close(); if (por) ctx.entrou(colocar(M, f, papel.value)); else avisar(`${f.n} está guardada para as próximas missões.`); }
   const guardadas = () => { const l = ctx.minhas().filter((q) => q.sis === sis); lista.replaceChildren(...(l.length && !velha ? [h('h3', {}, 'Suas ameaças'), h('div', { class: 'linha' }, l.slice(0, 40).map((q) => h('button', { type: 'button', onclick: () => abrirAmeaca(ctx, q) }, q.n))), sis === 'op' && l.length > 1 && h('button', { type: 'button', onclick: () => levarFicha(l) }, `Baixar as ${l.length} para a aba Homebrew`)].filter(Boolean) : [])); };
-  dlg.replaceChildren(h('header', {}, h('h2', { id: 'crTit' }, velha ? velha.n : 'Criar ameaça'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'doccorpo' }, h('div', { class: 'ambla' }, cp('crNome', 'Nome', nome), cp('crTexto', 'Como ela é e o que ela faz', tx, 'As habilidades saem do que você escrever aqui.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: sugerir }, 'Sugerir pelo elemento')), h('div', { class: 'par' }, cp('crEl', 'Elemento', el), cp('crTam', 'Tamanho', tam)), cp('crVd', sis === 'op' ? 'Valor de Desafio' : 'Força', forca), h('div', { class: 'linha' }, bm), lista), saida));
+  dlg.replaceChildren(h('header', {}, h('h2', { id: 'crTit' }, velha ? velha.n : 'Criar ameaça'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')), h('div', { class: 'doccorpo' }, h('div', { class: 'ambla' }, sis === 'op' && !velha && cp('crBase', 'Partir de uma do livro', base, 'A descrição e o elemento dela entram abaixo, para você mudar.'), cp('crNome', 'Nome', nome), cp('crTexto', 'Como ela é e o que ela faz', tx, 'As habilidades saem do que você escrever aqui.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: sugerir }, 'Sugerir pelo elemento')), h('div', { class: 'par' }, cp('crEl', 'Elemento', el), cp('crTam', 'Tamanho', tam)), cp('crVd', sis === 'op' ? 'Valor de Desafio' : 'Força', forca), h('div', { class: 'linha' }, bm), lista), saida));
   guardadas(); pintar(); if (!dlg.open) dlg.showModal();
 }
 export async function levarFicha(l) { const ok = await baixar(`RPGzitos ameacas ${limpo(l.length > 1 ? 'do Studio' : l[0].n)}.json`, new Blob([JSON.stringify(paraHomebrew(l))], { type: 'application/json' })); if (ok) avisar('Arquivo pronto. No RPGzitos, abra a aba Homebrew e use Importar.'); }

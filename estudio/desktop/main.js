@@ -115,13 +115,13 @@ async function instalarVoz() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), sisBom = (s) => (s === 'd2t' ? 'd2t' : 'op'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'busto', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), sisBom = (s) => (s === 'd2t' ? 'd2t' : 'op'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
 const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app.getPath('temp'), nome)); try { return await fn(d); } finally { await fsp.rm(d, { recursive: true, force: true }); } };
-// referências: até duas imagens de rosto, vindas da tela ou de outra arte do mesmo lote
+// referências: até duas imagens do que deve se repetir, da tela ou de outra arte do mesmo lote, e no fim até duas de exemplo do estilo
 async function pedidoArte(o, d, n) {
   const referencias = [];
-  for (const [k, r] of (Array.isArray(o.referencias) ? o.referencias.slice(0, 2) : []).entries()) { if (r?.de) { referencias.push({ de: String(r.de).slice(0, 40) }); continue; } const f = path.join(d, `${n}-${k}.img`); await fsp.writeFile(f, Buffer.from(r)); referencias.push(f); }
-  return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), referencias };
+  for (const [k, r] of (Array.isArray(o.referencias) ? o.referencias.slice(0, 4) : []).entries()) { if (r?.de) { referencias.push({ de: String(r.de).slice(0, 40) }); continue; } const f = path.join(d, `${n}-${k}.img`); await fsp.writeFile(f, Buffer.from(r)); referencias.push(f); }
+  return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), estilo: String(o.estilo || '').slice(0, 400), guia: o.guia === true, exemplos: Math.min(referencias.length, 2, Math.max(0, +o.exemplos || 0)), referencias };
 }
 const API = {
   async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion(), uso, voz: temVoz() }; },
@@ -140,7 +140,7 @@ const API = {
   },
   // a missão inteira de uma vez: cada imagem chega à tela pelo aviso 'feita', e o que ficou pronto vale mesmo se parar no meio
   async gerarLote(o) {
-    if (!Array.isArray(o.lote) || !o.lote.length || o.lote.length > 60) throw ERRO('Não há nada para criar.');
+    if (!Array.isArray(o.lote) || !o.lote.length || o.lote.length > 120) throw ERRO('Não há nada para criar.');
     return comPasta('studio-arte-', (d) => trabalhar('a criação da missão', async () => {
       const lote = []; for (const [i, q] of o.lote.entries()) lote.push({ ...(await pedidoArte(q, d, i)), chave: String(q.chave).slice(0, 40), quantas: 1 });
       entregas = [];
@@ -172,7 +172,7 @@ const API = {
       try {
         const fotos = [];
         for (const [i, f] of o.fotos.entries()) { const arquivo = path.join(d, `${i}.img`); await fsp.writeFile(arquivo, Buffer.from(f.dados)); fotos.push({ arquivo, legenda: String(f.legenda || '').slice(0, 300) }); }
-        return await pedir('treinar', { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) && o.tipo !== 'criatura' ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
+        return await pedir('treinar', { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) && !['momento', 'busto'].includes(o.tipo) ? o.tipo : 'npc', ritmo: RITMOS.includes(o.ritmo) ? o.ritmo : 'normal', nome: String(o.nome).slice(0, 60), fotos });
       } finally { await fsp.rm(d, { recursive: true, force: true }); }
     });
   },

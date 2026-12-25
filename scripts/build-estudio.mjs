@@ -23,8 +23,8 @@ for (const [id] of ELEMENTOS) img[`rpg-op/elementos/${id}.webp`] = uri(E + `simb
 // só o traço, sem a mancha de tinta: para o app desenhar o símbolo no chão das cenas e dos mapas
 for (const [id] of ELEMENTOS) { const f = ['webp', 'svg'].map((x) => `${R}rpg-op/temas/${id}.${x}`).find((x) => fs.existsSync(x)); if (f) img['simbolo:' + id] = uri(f, f.endsWith('.svg') ? 'image/svg+xml' : 'image/webp'); else console.warn('sem símbolo:', id); }
 const dados = {
-  op: { ameacas: op.ameacas, rituais: op.rituais.map((r) => so(r, ['n', 'el', 'ci', 'x', 'img'])), origens: op.origens.map((o) => ({ n: o.n })), insanidade: op.insanidade, gerador: op.gerador },
-  hb: { ameacas: hb.ameacas }, d2t: { monsters: d2t.monsters, races: d2t.races.map((x) => ({ n: x.n })), classes: d2t.classes.map((x) => ({ n: x.n })) }, img,
+  op: { ameacas: op.ameacas, rituais: op.rituais.map((r) => so(r, ['n', 'el', 'ci', 'x', 'img'])), origens: op.origens.map((o) => ({ n: o.n })), insanidade: op.insanidade, gerador: op.gerador, equip: { armas: op.equip.armas.map((a) => so(a, ['n', 'x', 'd', 'cat', 'e'])), geral: op.equip.geral.map((g) => ({ g: g.g, it: g.it.map((i) => so(i, ['n', 'x', 'cat', 'e'])) })) } },
+  hb: { ameacas: hb.ameacas }, d2t: { monsters: d2t.monsters, races: d2t.races.map((x) => ({ n: x.n })), classes: d2t.classes.map((x) => ({ n: x.n })), gear: d2t.gear.map((x) => so(x, ['n', 'k', 'g', 'x'])) }, img,
 };
 // "<" escapado: nada nos dados ou no código fecha a etiqueta <script> antes da hora
 const cod = (t) => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');

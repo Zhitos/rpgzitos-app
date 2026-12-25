@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const json = (f) => JSON.parse(fs.readFileSync(ROOT + 'renderer/' + f, 'utf8'));
 const { criarMissao, missaoTexto, lerCampanha } = await import('../estudio/missao.js');
-const { musica, efeito, SONS, wav } = await import('../estudio/som.js');
+const { musica, wav } = await import('../estudio/som.js');
 const { planta, COLS, ROWS } = await import('../estudio/mapa.js');
 const { campanha } = await import('../estudio/exportar.js');
 const { crc } = await import('../estudio/zip.js');
@@ -23,7 +23,7 @@ for (const sis of ['op', 'd2t']) for (const ideia of ideias) for (const cenas of
   const m = criarMissao(D, { ideia, sis, nivel, cenas, elemento: '' }, 's' + s);
   missoes.push(m);
   const t = missaoTexto({ ...m, ideia: '' }), ids = new Set([...m.pessoas, ...m.ameacas].map((x) => x.id));
-  const motivo = /undefined|null|NaN|\[object/.test(t) ? 'valor vazio no texto' : !ideia.includes('{') && /[{}]/.test(t) ? 'marca {…} sobrando' : m.cenas.length !== cenas ? 'número de cenas' : !m.ameacas.length ? 'sem ameaça' : m.cenas.some((c) => !c.sons.length || c.sons.some((x) => !SONS[x]) || [...c.pessoas, ...c.ameacas].some((i) => !ids.has(i))) ? 'cena com som ou presença que não existe' : m.pistas.some((k) => !m.cenas.some((c) => c.id === k.cena)) ? 'pista sem cena' : '';
+  const motivo = /undefined|null|NaN|\[object/.test(t) ? 'valor vazio no texto' : !ideia.includes('{') && /[{}]/.test(t) ? 'marca {…} sobrando' : m.cenas.length !== cenas ? 'número de cenas' : !m.ameacas.length ? 'sem ameaça' : m.cenas.some((c) => !c.sons.length || [...c.pessoas, ...c.ameacas].some((i) => !ids.has(i))) ? 'cena com som ou presença que não existe' : m.pistas.some((k) => !m.cenas.some((c) => c.id === k.cena)) ? 'pista sem cena' : '';
   if (motivo) ruins.push(`${motivo} (${sis}, "${ideia}", ${cenas}, ${nivel}, s${s})`);
 }
 ok(!ruins.length, `${total} missões completas ${ruins.slice(0, 3).join(' | ')}`);
@@ -83,7 +83,6 @@ ok(!partido.length, `240 mapas sem área isolada ${partido.slice(0, 5)}`);
 
 // --- som
 const mau = (a) => a.e.length !== a.d.length || a.e.some((v) => !(Math.abs(v) <= 1)) || !a.e.some((v) => Math.abs(v) > 0.05);
-ok(!Object.keys(SONS).filter((k) => { const a = efeito(k, { s: 3, elemento: 'sangue', tam: 'Grande' }); return mau(a) || a.e.length / a.taxa > 15; }).length, `${Object.keys(SONS).length} efeitos audíveis e com até 15 s`);
 const mus = musica({ humor: 'tensao', elemento: 'medo', s: 5 });
 ok(!mau(mus) && mus.seg > 30, 'música sem estouro e com mais de 30 s');
 const w = wav(mus), v = new DataView(w.buffer, w.byteOffset);
@@ -105,6 +104,11 @@ ok(CONTEXTOS.every(([c]) => frase('morte', 'tensao', undefined, '', c).includes(
   ok(ids.every((e) => faixasDe(e, 'confronto').length > 2) && FAIXAS.every((f) => f.climas.length && f.els.every((e) => ids.includes(e)) && /track\/\w{22}$/.test(f.url)), `faixas do Ordem: ${FAIXAS.length}, todas com elemento, clima e link`);
   igual(['01 - JuVi - Spiralis.mp3', 'Músicas/Alheios.wav', 'Sangue frio.mp3', 'minha trilha.ogg'].map((n) => reconhecer(n)?.els[0] || ''), ['morte', 'transmissao', '', ''], 'faixas do Ordem: o nome do arquivo diz o elemento, sem confundir');
   ok(frase('sangue', 'confronto').includes('heavy metal') && frase('medo', 'calmaria', undefined, '', '', 'abertura').includes('opening title') && new Set(ids.map((e) => frase(e, 'tensao'))).size === 9, 'IA de música: cada elemento e cada momento pede um som próprio');
+}
+{
+  const de = (clima, perfil) => pedidoMusica({ elemento: 'sangue', clima, perfil, s: 1 });
+  igual([de('confronto').bpm, de('confronto').tom], [123, 'D minor'], 'IA de música: Sangue usa o ritmo e o tom medidos nas músicas do Ordem');
+  ok(/half-step/.test(de('confronto').texto) && !/heavy percussion|fast driving/.test(de('exploracao').texto) && /heavy percussion/.test(de('exploracao', { percussao: 0.9 }).texto), 'IA de música: Sangue só fica cheio e rápido fora do combate quando a pessoa pede');
 }
 { const p = pedidoMusica({ elemento: 'medo', clima: 'tensao', ref: { bpm: 90 }, tom: 'E minor' }), t = pedidoTema('sangue', 1); igual([p.bpm, p.tom, t.quantas, t.duracao], [90, 'E minor', 3, 15], 'IA de música: a trilha usa o ritmo e o tom da base'); }
 {
@@ -149,16 +153,17 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   const { planejar, PARTES } = await import('../estudio/producao.js'), { marca } = await import('../estudio/vozes.js'), { quadros, trilhaDa } = await import('../estudio/apresentar.js'), { limites, enquadrar } = await import('../estudio/tokens.js');
   const m = structuredClone(missoes[0]), tudo = Object.fromEntries(PARTES.map(([p]) => [p, true])), fotos = new Map(), tem = (id) => fotos.get(id) || null, l = planejar(m, tudo, false, tem);
   const conta = (p, x = l) => x.filter((i) => i.parte === p).length;
-  ok(conta('npc') === m.pessoas.length && conta('fundo') === m.cenas.length && conta('mapa') === m.cenas.length && conta('token') === m.pessoas.length && conta('musica') === 3, 'criar tudo: a missão nova pede cada parte uma vez');
+  ok(conta('npc') === m.pessoas.length && conta('busto') === m.pessoas.length && conta('fundo') === m.cenas.length && conta('mapa') === m.cenas.length && conta('token') === m.pessoas.length + (m.itens || []).length && conta('musica') === 3, 'criar tudo: a missão nova pede cada parte uma vez');
   ok(new Set(l.map((x) => x.chave)).size === l.length && l.filter((x) => x.tipo).every((x) => x.texto.length > 20 && !/undefined|null/.test(x.texto)), 'criar tudo: chaves únicas e descrições completas');
   ok(l.filter((x) => x.parte === 'momento').every((x) => x.rostos.length && x.rostos.length < 3 && x.rostos.every((r) => l.findIndex((y) => y.chave === r.de) < l.indexOf(x))), 'criar tudo: o retrato vem antes da cena que repete o rosto');
   ok(l.filter((x) => x.parte === 'npc').every((x) => !m.pessoas.some((p) => x.texto.includes(p.n))), 'criar tudo: o nome não vai para a descrição do retrato');
-  for (const p of m.pessoas) { p.foto = 'f' + p.id; fotos.set(p.foto, { id: p.foto, rec: 1 }); } for (const c of m.cenas) { c.foto = 'a' + c.id; c.fotoMapa = 'b' + c.id; c.momento = 'c' + c.id; for (const k of [c.foto, c.fotoMapa, c.momento]) fotos.set(k, {}); } m.trilha[0].arquivo = 'x';
+  for (const p of m.pessoas) { p.foto = 'f' + p.id; fotos.set(p.foto, { id: p.foto, rec: 1, busto: 1 }); } for (const c of m.cenas) { c.foto = 'a' + c.id; c.fotoMapa = 'b' + c.id; c.momento = 'c' + c.id; for (const k of [c.foto, c.fotoMapa, c.momento]) fotos.set(k, {}); } m.trilha[0].arquivo = 'x';
   for (const p of m.pessoas) for (const f of p.falas) Object.assign(f, { a: 'x', m: marca(p.voz, f.x) }); for (const c of m.cenas) Object.assign(c.narra, { a: 'x', m: marca(m.narrador, c.leitura) });
   ok(planejar(m, tudo, false, tem).map((x) => x.chave).join() === 't:t2,t:t3', 'criar tudo: continua só do que falta');
   ok(planejar(m, { mapa: true }, true, tem).every((x) => x.planta) && planejar(m, { mapa: true }, true, tem, true).length === m.cenas.length && !planejar(m, { mapa: true }, true, tem, true).some((x) => x.planta), 'criar tudo: mapa com paredes leva a planta; mapa livre, não');
   m.cenas[0].leitura += ' E chove.'; ok(planejar(m, { voz: true }, false, tem).length === 1, 'voz: mudar o texto da cena pede só aquela narração de novo');
-  fotos.delete(m.pessoas[0].foto); ok(planejar(m, { npc: true }, false, tem).length === 1, 'criar tudo: imagem apagada da Biblioteca volta para a lista');
+  fotos.delete(m.pessoas[0].foto); ok(planejar(m, { npc: true }, false, tem).map((x) => x.chave).join() === `rosto:${m.pessoas[0].id},token:${m.pessoas[0].id}`, 'criar tudo: imagem apagada da Biblioteca volta para a lista, e o corpo inteiro é sempre recortado');
+  { const p = m.pessoas[1], f = fotos.get(p.foto); delete f.busto; const [b, t] = planejar(m, { busto: true }, false, tem); ok(b.tipo === 'busto' && b.rostos[0].foto === p.foto && t.chave === 'token:' + p.id, 'criar tudo: quem já tem o corpo inteiro ganha só o rosto da ficha'); f.bruto = 1; ok(!planejar(m, { busto: true }, false, tem).length && planejar(m, { token: true }, false, tem).length === 1, 'criar tudo: rosto pronto e sem recorte pede só o recorte'); delete f.bruto; f.busto = 1; }
   ok(planejar(m, { momento: true }, true, tem).every((x) => x.rostos.every((r) => r.foto && tem(r.foto))), 'criar tudo: rosto pronto é reaproveitado');
   const q = quadros(m), nomes = m.ameacas.map((a) => a.n);
   ok(q[0].ch === 'capa' && new Set(q.map((x) => x.ch)).size === q.length && m.pistas.every((k) => q.some((x) => x.ch === 'pista:' + k.id)), 'apresentar: tudo aparece uma vez');
@@ -226,6 +231,18 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(PUROS.join() === Object.keys(ELEM).filter((k) => ELEM[k].base && !PARTES[k]).join() && ELEMENTOS.every(([id, n]) => !ELEM[id] || ELEM[id].n === n), 'elementos: os cinco do livro são os mesmos do RPGzitos');
   ok(ids.length === 9 && Object.entries(PARTES).every(([u, p]) => ids.includes(u) && p.every((e) => PUROS.includes(e))), 'elementos: as quatro uniões vêm de dois elementos do livro');
   ok(ids.every((id) => [SOBRE, RASTRO, FORCA, PODER, BICHO, ELEM_RX, PERFIS].every((t) => t[id])), 'elementos: nenhum ficou sem descrição, som, força ou criatura');
+  // o estudo das músicas: cada descrição é de uma faixa que existe, e ela muda o pedido sem passar por cima do tema
+  const { ESTUDO } = await import('../estudio/estudo-musicas.js'), { FAIXAS } = await import('../estudio/faixas.js'), { pedidoMusica: PM } = await import('../estudio/pedido-musica.js');
+  ok(Object.keys(ESTUDO.sangue.faixas).length === 41 && Object.keys(ESTUDO.sangue.faixas).every((n) => FAIXAS.some((f) => (f.n || f[0]) === n)), 'estudo: 41 descrições de Sangue, todas de faixas da lista');
+  { const g = { elemento: 'sangue', clima: 'confronto', duracao: 60 }, a = PM({ ...g, como: 'Cangaceiro' }), b = PM({ ...g, como: 'Cangaceiro', ref: { bpm: 100 }, tom: 'E minor' }), c = PM({ ...g, elemento: 'morte', como: 'Cangaceiro' }); ok(/accordion/.test(a.texto) && a.bpm === 123 && a.tom === 'A minor' && b.bpm === 100 && b.tom === 'E minor' && !/accordion/.test(c.texto), 'estudo: "parecida com" entra no pedido, e o tema manda no ritmo e no tom'); }
+  // a missão carrega o elemento: pistas com teste próprio, regra no confronto e desfecho; "sem elemento" funciona igual e nunca é sorteada
+  const { JEITO_MISSAO } = await import('../estudio/jeito.js'), falhas = [], ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\./.test(t);
+  for (const sis of ['op', 'd2t']) for (const el of [...ids, 'realidade']) for (let cenas = 3; cenas <= 6; cenas++) {
+    const m = criarMissao(D, { ideia: '', sis, elemento: el, cenas }, `jeito${el}${cenas}`), t = missaoTexto(m), c = m.cenas.at(-1), fora = /.{30}(telefone|câmera|celular|televis|elétric|internet|computador|polícia).{20}/i.exec(t.split('\n').filter((l) => !l.includes('Ataques: ')).join('\n')); // elétrico é tipo de dano no d2Trinities
+    if (ruim(t) || m.elemento !== el || m.pistas.filter((k) => k.mais).length !== 2 || !m.regra || !m.fim || !m.ruim || !c.mestre.includes(m.regra) || !campanha(m, {}, {})) falhas.push(`${sis} ${el} ${cenas}`);
+    if (sis === 'd2t' && fora) falhas.push(`${sis} ${el} ${cenas}: ${fora[0]}`);
+  }
+  ok(!falhas.length && JEITO_MISSAO.realidade && missoes.every((q) => q.elemento !== 'realidade'), `elementos: cada um muda a missão inteira ${falhas.slice(0, 12).join(' | ')}`);
   igual(['A Transmissão tomou o rádio da cidade', 'Um pintor viciado na tinta', 'O vulcão acordou e a vila sonha', 'Cada estigma cobra um desejo', 'Um rádio toca sozinho'].map((t) => elementoDaIdeia(norm(t), 'op')), ['transmissao', 'contemplacao', 'assombracao', 'intencao', 'energia'], 'elementos: a ideia chama as uniões');
   for (const id of Object.keys(PARTES)) for (const sis of ['op', 'd2t']) { const m = criarMissao(D, { ideia: 'Um casarão vazio', sis, elemento: id, nivel: 'medio' }, 'u' + id); ok(m.elemento === id && m.elNome === ELEMENTOS.find((e) => e[0] === id)[1] && m.pistas.length > 2 && !/undefined|null/.test(JSON.stringify([m.cenas, m.pistas, m.resumo])), `elementos: missão de ${id} em ${sis}`); }
   for (const id of ids) { const x = sugerirBicho(id, sorte('b' + id)), f = criarFicha(D, { n: 'Teste', x, el: id, vd: 80 }, 'op'); ok(x.length > 40 && f.hab.length >= 2 && f.hab.some((q) => q.n === PODER[id][1]) && f.hab.every((q) => !/[{}]/.test(q.x)), `elementos: criatura de ${id} tem a habilidade dele`); }
@@ -244,5 +261,40 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('d2t'))) && !/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('op'))), 'sistema: a trilha de d2Trinities sai medieval');
 }
 
+{ // criatura inventada para a missão e base do livro
+  const { APARENCIA, amostrasDe } = await import('../estudio/bestiario.js'), arte = D.op.ameacas.filter((a) => a.art); let ruim = '';
+  ok(arte.every((a) => APARENCIA[a.n]?.length > 40 && APARENCIA[a.n].length < 200) && Object.keys(APARENCIA).length === arte.length, 'bestiário: toda ameaça do livro com arte tem a aparência descrita');
+  for (const sis of ['op', 'd2t']) for (const elemento of ['sangue', 'energia', 'intencao', 'realidade']) for (const nivel of ['iniciante', 'epico']) {
+    const op = { ideia: '', sis, elemento, nivel, cenas: 4 }, a = criarMissao(D, op, 'nova1'), b = criarMissao(D, { ...op, criatura: 'nova' }, 'nova1'), v = a.ameacas[0], n = b.ameacas.find((x) => x.papel === 'Ameaça principal');
+    if (!n?.ficha || n.n === v.n || D.op.ameacas.some((x) => x.n === n.n)) ruim ||= `${sis} ${elemento} ${nivel}: não inventou`;
+    if (JSON.stringify({ ...b, ameacas: [] }).includes(v.n)) ruim ||= `${sis} ${elemento} ${nivel}: sobrou o nome ${v.n}`;
+    if (sis === 'op' && Math.abs(n.ficha.vd - v.nd) > 5) ruim ||= `${elemento} ${nivel}: VD ${n.ficha.vd} no lugar de ${v.nd}`;
+  }
+  igual(ruim, '', 'missão: a criatura nova toma o lugar da principal, com a mesma força');
+  ok(!criarMissao(D, { ideia: 'Um kerberos no metrô', sis: 'op', elemento: 'sangue', nivel: 'medio', cenas: 4, criatura: 'nova' }, 'k').ameacas[0].ficha, 'missão: quem cita uma ameaça pelo nome recebe ela');
+  D.img ||= {}; for (const a of arte) D.img[a.art] ||= 'x'; ok(amostrasDe(D, 'morte').filter((a) => a.el === 'morte').length === 9 && amostrasDe(D, 'medo').length === 9, 'estilo: a folha de traço vem das criaturas do elemento');
+}
+{ // itens da missão
+  const { campanhaInteira } = await import('../estudio/campanha.js'), { planejar } = await import('../estudio/producao.js');
+  const { itensDaMissao, sortearItem, itensHomebrew, rotuloItem, comuns } = await import('../estudio/itens.js'), { ELEMENTOS } = await import('../estudio/elementos.js'), { sorte } = await import('../estudio/sorte.js'), { cleanHb } = await import('../renderer/rpg/op/homebrew.js').catch(() => ({})); let ruim = '';
+  for (const sis of ['op', 'd2t']) for (const elemento of [...ELEMENTOS.map((e) => e[0]), 'realidade']) for (const [itens, n, p] of [['ambos', 2, 2], ['normais', 2, 0], ['paranormais', 0, 2], ['', 0, 0]]) {
+    const m = criarMissao(D, { ideia: '', sis, elemento, nivel: 'medio', cenas: 3, itens }, 'it' + elemento), l = m.itens, q = (t) => l.filter((i) => i.tipo === t).length;
+    if (q('normal') !== n || q('paranormal') !== p || new Set(l.map((i) => i.id)).size !== l.length || new Set(l.map((i) => i.n)).size !== l.length) ruim ||= `${sis} ${elemento} ${itens}: ${JSON.stringify(l.map((i) => i.n))}`;
+    if (l.some((i) => /[{}]|undefined/.test(i.x + i.vis) || !m.cenas.some((c) => c.id === i.cena) || (i.tipo === 'normal') !== !i.el || (sis === 'd2t' && /Sanidade|PE\b|cassete|telefone|pilha/i.test(i.x)))) ruim ||= `${sis} ${elemento}: ${JSON.stringify(l)}`;
+  }
+  igual(ruim, '', 'itens: dois de cada tipo pedido, com cena, na medida do sistema');
+  const m = criarMissao(D, { ideia: '', sis: 'op', elemento: 'medo', nivel: 'medio', cenas: 4, itens: 'ambos' }, 'x'), hb = itensHomebrew(m.itens);
+  ok(rotuloItem(m.itens[2], m).startsWith('Item paranormal de Medo. Em: ') && missaoTexto(m).includes(m.itens[2].n) && hb.itens.every((i) => /^[a-z0-9-]+$/.test(i.id) && (!cleanHb || cleanHb('itens', i)?.x)), 'itens: aparecem no texto da missão e no arquivo da aba Homebrew');
+  vestir(m, [{ id: 'f1', c: 'item', n: m.itens[2].n }, { id: 'f2', c: 'item', n: 'coisa sem relação' }]); ok(m.itens.length === 4 && m.itens[2].foto === 'f1', 'itens: a imagem com o mesmo nome entra no item, e nenhum item some');
+  const c2 = campanhaInteira(D, m, 3, 'x', null); ok(c2.every((q) => q.itens.length === 4) && new Set(c2.flatMap((q) => q.itens.filter((i) => i.tipo === 'paranormal').slice(0, 2).map((i) => i.n))).size >= 4, 'itens: a campanha leva a opção para as próximas e evita repetir');
+  ok(comuns(D, 'op').length > 40 && comuns(D, 'd2t').length > 40 && sortearItem(D, { tipo: 'normal', sis: 'op' }, sorte('a')).el === '', 'itens: os normais vêm do equipamento do RPGzitos');
+  const todos = planejar(m, { item: true }, false, (id) => id === 'f1'), l = todos.filter((x) => x.tipo); ok(l.length === 3 && todos.filter((x) => x.parte === 'token').map((x) => x.chave.slice(6)).join() === l.map((x) => x.chave.slice(5)).join() && l.every((x) => x.tipo === 'item' && x.texto.length > 8) && l.filter((x) => x.elemento === 'medo').length === 1, 'itens: Criar tudo desenha e recorta os que não têm arte; o normal vai sem elemento');
+}
+{ // o estilo de arte: padrão de cada tipo, escolha da pessoa e quem manda quando há treino
+  const { estiloDe, escolher, padrao, TRACO, TRACO_GERAL, TRACO_MAPA, TRACO_PERSONAGEM, PRONTOS } = await import('../estudio/estilos.js');
+  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && ['fundo', 'mapa', 'momento', 'item'].every((t) => estiloDe(t, 'op').texto === (t === 'mapa' ? TRACO_MAPA : TRACO_GERAL) && !estiloDe(t, 'op').fotos.length) && TRACO_GERAL !== TRACO && !padrao('criatura', 'd2t') && ['npc', 'busto'].every((t) => ['op', 'd2t'].every((s) => estiloDe(t, s).texto === TRACO_PERSONAGEM)) && !estiloDe('busto', 'op', 't1').texto, 'estilo: em Ordem sai com o traço do livro, os personagens têm o deles, e o treino manda quando ninguém escolheu');
+  escolher('fundo', 'gravura', 'op'); ok(['fundo', 'mapa', 'momento'].every((t) => /Gravura/.test(estiloDe(t, 'op', 't1').texto)) && !estiloDe('fundo', 'd2t').texto, 'estilo: o do local vale para mapa e cena, só no sistema em que foi escolhido'); escolher('fundo', '', 'op');
+  ok(PRONTOS.every((p) => p[2].length <= 400), 'estilo: os prontos cabem no pedido');
+}
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);
