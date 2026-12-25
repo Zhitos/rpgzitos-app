@@ -1,21 +1,27 @@
 // Ordem 2: as mecânicas de dados como coisas que se veem na tela, iguais para o Mestre e para os jogadores.
-// Desafios (furtividade, fechaduras, arrombar, escalar, equilíbrio, alcançar, sustentar, perseguição) e a
+// Desafios (os do gamma que têm segredo ou sequência ficam em desafios.js; aqui, fechaduras, arrombar, escalar, equilíbrio, alcançar, sustentar, perseguição) e a
 // investigação por pontos de interesse (investigar, observar, examinar, interagir, recapitular, compartilhar).
 // Cada desafio é uma linha no estado da mesa (o Mestre cria); o que cada um faz vai no registro de rolagens
 // (d.ch = { id, v, rd, act, cid }). Tudo o que aparece na tela é recalculado a partir desses registros,
 // então todos veem o mesmo quadro sem ninguém precisar escrever no estado. As regras resumidas aqui são palavras
-// nossas; a furtividade é uma adaptação do RPGzitos (os playtests não trazem uma regra de dados para ela).
+// nossas. A "furtividade simples" (furt) é a adaptação antiga do RPGzitos; a oficial é a 'esc', em desafios.js.
 import * as O from './rules.js';
+import * as P from './poderes.js';
+import { dieSvg } from './dados.js';
+import { installVisual } from './visual.js';
+import { TYPES2, gainOf, installDesafios } from './desafios.js';
 
 export const TYPES = [
-  { id: 'furt', n: 'Furtividade', ic: 'eye', x: 'Passar sem ser notado. Cada um rola Físico + Furtividade; o Mestre rola os dados de atenção e tira todo dado de jogador com o mesmo número.' },
+  ...TYPES2.slice(0, 2),
   { id: 'tranca', n: 'Destrancar', ic: 'lock', x: 'O Mestre rola a senha em segredo (cada dado pode ter o seu tamanho, e dá para exigir uma ordem). Você monta os dados com os números que quiser e o Mestre diz, dado a dado, se a senha é mais alta, mais baixa ou exata.' },
-  { id: 'arromb', n: 'Arrombar', ic: 'brick-wall', x: 'Força bruta: cada tentativa custa 1 PV e é um teste de Atletismo. Quem passa soma a rolagem alta até chegar à pontuação alvo.' },
-  { id: 'escalar', n: 'Escalar', ic: 'activity', x: 'Junte pontos com Atletismo até o topo. Rápida (DT 8) soma a rolagem alta; cautelosa (DT 6) soma a baixa. Falhou: cai e sofre dano igual aos pontos que tinha.' },
+  { id: 'arromb', n: 'Arrombar', ic: 'brick-wall', x: 'Força bruta: cada tentativa custa 1 PV e é um teste de Atletismo. Quem passa soma a rolagem alta (no crítico, as duas mais altas) até a meta.' },
+  { id: 'escalar', n: 'Escalar', ic: 'activity', x: 'Junte pontos com Atletismo até a meta. Cautelosa: DT da superfície, soma a rolagem baixa. Rápida: DT +3, soma a alta. Falhar só faz perder a ação; falhar por 3 ou mais é queda, com dano igual à altura em pontos.' },
   { id: 'equil', n: 'Equilíbrio', ic: 'ruler', x: 'Role 2d10 sem somar: iguais ou com 1 de diferença, você se equilibra. Começou a cair? Some um dado de equilíbrio (d4) a um dos lados.' },
-  { id: 'alcan', n: 'Alcançar', ic: 'target', x: 'Segura: dois testes de Acrobacia seguidos (falhou, dano = rolagem baixa e começa de novo). Arriscada: um teste com DT +3 (falhou, dano = rolagem alta).' },
+  { id: 'alcan', n: 'Alcançar', ic: 'target', x: 'Segura: uma ação para se preparar e outra para o teste de Acrobacia (falhou, dano = rolagem baixa e começa de novo). Arriscada: uma ação só, com DT +3 (falhou, dano = rolagem alta).' },
   { id: 'sust', n: 'Sustentar', ic: 'shield', x: 'Erguer algo pesado custa 1 PV e um teste de Atletismo. Para manter, um novo teste a cada rodada, com um passo a menos por rodada.' },
-  { id: 'pers', n: 'Perseguição', ic: 'arrow-right', x: 'Quatro rodadas para juntar pontos de avanço (PA). No fim das rodadas 2, 3 e 4, quem estiver atrás da marca é alcançado.' },
+  { id: 'pers', n: 'Perseguição', ic: 'arrow-right', x: 'Junte pontos de avanço (PA). Cada rodada tem uma meta: no fim dela, quem estiver atrás sofre a consequência.' },
+  ...TYPES2.slice(2),
+  { id: 'furt', n: 'Furtividade simples', ic: 'eye', x: 'Versão rápida do RPGzitos, fora do livro. Cada um rola Físico + Furtividade; o Mestre rola os dados de atenção e tira todo dado de jogador com o mesmo número.' },
 ];
 export const TYPE_BY = Object.fromEntries(TYPES.map((t) => [t.id, t]));
 const DIE_TABLE = { 4: 2, 6: 3, 8: 4, 10: 5, 12: 6, 20: 6 };
@@ -59,6 +65,8 @@ export function lockApply(ch, st, g, a) {
 }
 // marcas da perseguição: no fim da rodada r, quem tiver menos PA que th[r] é alcançado (25 PA: 5, 15, 25)
 export const persMarks = (goal = 25) => [0, 0, Math.round(goal / 5), Math.round((goal * 3) / 5), goal];
+// marcas escritas pelo Mestre: "0, 5, 15, 25" → [0, 0, 5, 15, 25] (a posição é a rodada)
+export const parseMarks = (t) => { const l = String(t).split(/[^0-9]+/).filter(Boolean).map((x) => O.clamp(+x, 0, 300)).slice(0, 10); return l.length > 1 ? [0, ...l] : null; };
 const sorted = (recs) => [...recs].sort((a, b) => (a.ts || 0) - (b.ts || 0) || String(a.id).localeCompare(String(b.id)));
 
 // ---------------------------------------------------------- cálculos (puros: registros → quadro)
@@ -128,32 +136,38 @@ export function calcLock(ch, recs) {
 // desafios de pontos: arrombar, escalar, alcançar e sustentar (cada um no seu ritmo)
 export function calcSteps(ch, recs) {
   const P = {};
-  for (const cid of ch.cids || []) P[cid] = { p: 0, st: '', falls: 0, held: 0, hist: [] };
+  const top = ch.goal || 10;
+  for (const cid of ch.cids || []) P[cid] = { p: ch.ty === 'escalar' && ch.down ? top : 0, st: '', falls: 0, held: 0, hist: [] };
   for (const r of sorted(recs)) {
     const c = r.d.ch;
     const p = P[c.cid];
     const t = r.d.r;
-    if (!p || !t || p.st === 'done') continue;
+    if (!p || p.st === 'done') continue;
+    // forma segura de alcançar: a primeira ação só prepara, sem teste
+    if (ch.ty === 'alcan' && c.act === 'prep') { p.p = 1; continue; }
+    if (!t) continue;
     const ok = !!t.ok;
     if (ch.ty === 'arromb') {
-      if (ok) p.p += t.ra;
-      p.hist.push({ ok, v: ok ? t.ra : 0 });
-      if (p.p >= (ch.pa || 10)) p.st = 'done';
+      const v = ok ? gainOf(t) : 0;
+      p.p += v;
+      p.hist.push({ ok, v });
+      if (p.p >= (ch.pa || 20)) p.st = 'done';
     } else if (ch.ty === 'escalar') {
       if (ok) {
         const v = c.act === 'rap' ? t.ra : t.rb;
-        p.p += v;
+        p.p = ch.down ? Math.max(0, p.p - v) : p.p + v;
         p.hist.push({ ok, v, act: c.act });
-        if (p.p >= (ch.goal || 10)) p.st = 'done';
-      } else {
+        if (ch.down ? p.p <= 0 : p.p >= top) p.st = 'done';
+      } else if (climbFall(t) && p.p > 0) {
         p.hist.push({ ok, v: 0, fall: p.p, act: c.act });
         p.p = 0;
         p.falls++;
-      }
+        if (ch.down) p.st = 'done'; // caiu: chegou ao chão do pior jeito
+      } else p.hist.push({ ok, v: 0, act: c.act });
     } else if (ch.ty === 'alcan') {
-      if (c.act === 'arr') { if (ok) { p.p = 2; p.st = 'done'; } else p.p = 0; }
-      else if (ok) { p.p++; if (p.p >= 2) p.st = 'done'; }
-      else p.p = 0;
+      if (c.act === 'seg' && p.p !== 1) continue;
+      p.p = ok ? 2 : 0;
+      if (ok) p.st = 'done';
       p.hist.push({ ok, act: c.act, dmg: ok ? 0 : c.act === 'arr' ? t.ra : t.rb });
     } else if (ch.ty === 'sust') {
       if (c.act === 'lift') { p.held = ok ? 1 : 0; p.st = ok ? 'up' : ''; }
@@ -164,6 +178,8 @@ export function calcSteps(ch, recs) {
   }
   return { P };
 }
+// escalar: só cai quem falha por 3 ou mais (ou tem falha crítica)
+export const climbFall = (t) => !t.ok && (t.crit === 'fumble' || (t.dt || 7) - t.total >= 3);
 
 export function calcBal(ch, recs, poolOf = () => 2) {
   const goal = ch.goal || 3;
@@ -198,43 +214,72 @@ export function calcBal(ch, recs, poolOf = () => 2) {
   return { P };
 }
 
+// perseguição. red: quanto as metas baixaram (atrapalhar); sab: quem foi sabotado na rodada; bad: rodada desde a qual o veículo está ruim
 export function calcPers(ch, recs, poolOf = () => 2) {
-  const goal = ch.goal || 25;
-  const th = ch.th || persMarks(goal);
+  const th = ch.th || persMarks(ch.goal || 25);
+  const goal = Math.max(...th);
   const P = {};
-  for (const cid of ch.cids || []) P[cid] = { pa: 0, st: '', ef: 0, fo: poolOf(cid), foUsed: 0, acted: {}, at: 0, dmg: 0, last: null };
+  for (const cid of ch.cids || []) P[cid] = { pa: 0, st: '', ef: 0, fo: poolOf(cid), foUsed: 0, acted: {}, at: 0, dmg: 0, last: null, sab: {}, bad: 0 };
   const ended = new Set();
+  let red = 0, atr = false;
+  const need = (rd) => Math.max(0, (th[rd] || 0) - red);
+  const safe = (p) => p.pa >= Math.max(1, goal - red);
   for (const r of sorted(recs)) {
     const c = r.d.ch;
     if (c.act === 'end') {
       if (ended.has(c.rd)) continue;
       ended.add(c.rd);
-      const m = th[c.rd] || 0;
+      const m = need(c.rd);
       for (const p of Object.values(P)) if (!p.st && p.pa < m) { p.st = 'pego'; p.at = c.rd; }
       for (const [cid, v] of Object.entries(r.d.dm || {})) if (P[cid]) P[cid].dmg += O.int(v);
       continue;
     }
     const p = P[c.cid];
     if (!p || p.st || ended.has(c.rd) || p.acted[c.rd]) continue;
-    if (c.act === 'adv' && r.d.r) {
-      p.acted[c.rd] = 'adv';
-      if (c.ef) p.ef++;
+    const t = r.d.r;
+    if (['adv', 'cut', 'sab'].includes(c.act) && t) {
+      p.acted[c.rd] = c.act;
+      if (c.ef) { p.ef++; if (ch.vei && t.dice?.some((x) => x.v <= 2)) p.bad ||= c.rd + 1; }
       p.foUsed += O.clamp(O.int(c.fo), 0, 2);
-      const t = r.d.r;
-      const gain = t.ok ? t.ra : t.rb;
+      if (c.act === 'sab' && c.win && P[c.to]) P[c.to].sab[c.rd] = true;
+      const gain = !t.ok ? t.rb : c.act === 'cut' ? t.ra + (t.second || 0) : t.ra;
       const q = c.car && c.car !== c.cid ? P[c.car] : null;
       const carry = q && !q.st && !q.acted[c.rd] && q.pa <= p.pa;
       if (carry && q.pa < p.pa) p.pa = q.pa;
       p.pa += gain;
       p.last = { gain, ok: !!t.ok, rd: c.rd };
-      if (carry) { q.acted[c.rd] = 'car'; if (p.pa > q.pa) q.pa = p.pa; if (q.pa >= goal) q.st = 'salvo'; }
-      if (p.pa >= goal) p.st = 'salvo';
-    } else if (c.act === 'out') p.acted[c.rd] = 'out';
+      if (carry) { q.acted[c.rd] = 'car'; if (p.pa > q.pa) q.pa = p.pa; if (safe(q)) q.st = 'salvo'; }
+      if (safe(p)) p.st = 'salvo';
+    } else if (c.act === 'atr' && t) {
+      p.acted[c.rd] = 'atr';
+      p.foUsed += O.clamp(O.int(c.fo), 0, 2);
+      if (t.ok && !atr) { atr = true; red += t.rb; for (const q of Object.values(P)) if (!q.st && safe(q)) q.st = 'salvo'; }
+    } else if (c.act === 'fol') { p.acted[c.rd] = 'fol'; p.foUsed = Math.max(0, p.foUsed - 2); }
+    else if (c.act === 'fix') { p.acted[c.rd] = 'fix'; p.bad = 0; }
+    else if (c.act === 'out') p.acted[c.rd] = 'out';
   }
-  return { P, ended, th };
+  return { P, ended, th, goal, red, atr, need };
 }
 
 // investigação: o que cada personagem já descobriu. found: cid → Set('poi#linha'); by: 'poi#linha' → [cid]
+// Rodada da investigação. Cada um tem uma ação por rodada: escolhe ponto e perícia, e as pistas sem teste só saem quando
+// todos escolheram (ou o Mestre soltou). O Vigilante age quando quiser: não espera nem segura ninguém. O Mestre age por último.
+// scene = { k, rd, rel }; pcs = [{ id, vig }]. st: livre (não agiu), pronto (escolheu, espera), aprof (falta o passo 2), fim
+export function invRound(recs, scene, pcs) {
+  const k = scene?.k || '';
+  const rd = O.int(scene?.rd, 1) || 1;
+  const now = recs.filter((r) => r.d?.i && (r.d.i.k || '') === k && r.d.i.rd === rd && r.d.i.cid);
+  const vig = new Set(pcs.filter((p) => p.vig).map((p) => p.id));
+  const did = (cid, acts) => now.some((r) => r.d.i.cid === cid && acts.includes(r.d.i.act));
+  const LAST = ['obs', 'exa', 'fim', 'int', 'rec', 'sha'];
+  const normal = pcs.filter((p) => !p.vig);
+  const open = scene?.rel === rd || (normal.length > 0 && normal.every((p) => did(p.id, ['inv', ...LAST]))) || now.some((r) => !vig.has(r.d.i.cid) && ['obs', 'exa', 'fim'].includes(r.d.i.act));
+  const st = {};
+  for (const p of pcs) st[p.id] = did(p.id, LAST) ? 'fim' : !did(p.id, ['inv']) ? 'livre' : open || p.vig ? 'aprof' : 'pronto';
+  const held = (r) => !open && now.includes(r) && r.d.i.act === 'inv' && !vig.has(r.d.i.cid);
+  const pick = (cid) => { const l = now.filter((r) => r.d.i.cid === cid && r.d.i.act === 'inv'); return l.length ? { poi: l[0].d.i.poi, sks: [...new Set(l.map((r) => r.d.i.sk))], recs: l } : null; };
+  return { rd, open, st, held, pick, wait: normal.filter((p) => st[p.id] === 'livre').map((p) => p.id), busy: normal.filter((p) => st[p.id] !== 'fim').map((p) => p.id) };
+}
 export function calcFound(pois, recs) {
   const byId = new Map(pois.map((p) => [p.id, p]));
   const found = {};
@@ -257,12 +302,12 @@ export function calcFound(pois, recs) {
     const poi = byId.get(i.poi);
     if (!poi || !i.cid) continue;
     const v = i.act === 'exa' ? O.int(r.d.r?.total) : O.int(i.v);
-    (poi.rows || []).forEach((row, ri) => { if (row.sk === i.sk && O.int(row.dt) <= v) add(i.cid, `${poi.id}#${ri}`); });
+    (poi.rows || []).forEach((row, ri) => { if (O.sameSkill(row.sk, i.sk) && O.int(row.dt) <= v) add(i.cid, `${poi.id}#${ri}`); });
   }
   return { found, by, all, okScene };
 }
 // as linhas que um teste revelaria (para saber se houve algo novo no "examinar")
-export const rowsFor = (poi, sk, v) => (poi.rows || []).map((row, ri) => [row, ri]).filter(([row]) => row.sk === sk && O.int(row.dt) <= v).map(([, ri]) => `${poi.id}#${ri}`);
+export const rowsFor = (poi, sk, v) => (poi.rows || []).map((row, ri) => [row, ri]).filter(([row]) => O.sameSkill(row.sk, sk) && O.int(row.dt) <= v).map(([, ri]) => `${poi.id}#${ri}`);
 
 // ---------------------------------------------------------- tela
 export function installMec(T, hooks, ctx) {
@@ -270,14 +315,17 @@ export function installMec(T, hooks, ctx) {
   const { test, gm, note, setOf } = ctx;
   const cur = (c) => T.charById(c.id) || c;
   const addTo = (n, ...k) => n.append(...k.flat(Infinity).filter((x) => x != null && x !== false));
-  const hurt = (c, n, why) => {
+  const hurt = (c, n, why, k = 'pv') => {
     if (!c || n <= 0) return;
     const d = cur(c).d;
-    T.putChar(c, { ...d, pv: Math.max(0, d.pv - n) });
-    if (why) T.note(`${d.name || 'Alguém'} perde ${n} PV (${why}).`, 'sys');
+    if (k === 'pd') n = O.pdLoss(d, n);
+    T.putChar(c, { ...d, [k]: Math.max(0, d[k] - n) });
+    if (why) T.note(`${d.name || 'Alguém'} perde ${n} ${k.toUpperCase()} (${why}).`, 'sys');
+    if (d[k] - n <= 0) hooks.afterDamage({ char: cur(c), name: d.name || 'Alguém', pv: d.pv, pd: d.pd }, n, k === 'pd');
   };
   const payPd = (c, n) => {
     const d = cur(c).d;
+    n = O.pdLoss(d, n);
     if (d.pd < n) return api.toast(`Precisa de ${n} PD`), false;
     T.putChar(c, { ...d, pd: d.pd - n });
     return true;
@@ -293,12 +341,13 @@ export function installMec(T, hooks, ctx) {
   const canAct = (c) => gm() || c.uid === me.id;
   const chx = (ch, c, act, more = {}) => ({ id: ch.id, v: O.int(ch.v), rd: O.int(ch.rd, 1) || 1, act, cid: c?.id || '', ...more });
   const logX = (ch, c, act, text, more = {}, chMore = {}) => T.log({ t: 'o2x', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, ch: chx(ch, c, act, chMore), ...more });
-  const chTest = (ch, c, act, key, dt, { steps = 0, dice = [], chMore = {}, label } = {}) => {
+  const chTest = (ch, c, act, key, dt, { steps = 0, dice = [], chMore = {}, label, after } = {}) => {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((i) => i.char?.id === c.id);
-    const d = test({ label: label || `${ch.nm}: ${O.skillName(key)}`, sub: `${O.AT_BY[at].n} d${d0.at[at]} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: d0.at[at], sk: O.skDie(d0, key), inf, c: cur(c), dt, extra: { steps, dice } });
+    const d = test({ label: label || `${ch.nm}: ${O.skillName(key)}`, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, extra: { steps, dice } });
     d.ch = chx(ch, c, act, chMore);
+    after?.(d);
     T.log(d);
     return d;
   };
@@ -315,6 +364,7 @@ export function installMec(T, hooks, ctx) {
   hooks.onRecs = (kinds) => {
     if (!kinds.has('rpgr') || !gm()) return;
     for (const ch of chList()) {
+      extra.answer(ch);
       if (ch.ty !== 'tranca') continue;
       const code = getCode(ch);
       if (!code) continue;
@@ -330,12 +380,18 @@ export function installMec(T, hooks, ctx) {
   };
 
   // ------------------------------------------------ peças visuais
-  const bigDie = (v, s, cls = '', title = '') => h('span', { class: 'o2-bd ' + cls, title }, h('small', null, s ? 'd' + s : ''), h('b', null, v ?? '?'));
+  const bigDie = (v, s, cls = '', title = '') => h('span', { class: 'o2-bd ' + cls, title: title || (s ? 'd' + s : '') }, dieSvg(s, v ?? '?'), s ? h('small', null, 'd' + s) : null);
+  // botão com o dado que vai ser rolado (ou usado) desenhado no lugar do ícone
+  const dieBtn = (cls, s, text, on, title) => { const b = btn(cls, null, text, on, title); b.prepend(dieSvg(s, null, 'mini')); return b; };
   const pips = (n, of, cls = '') => h('span', 'o2-pips ' + cls, Array.from({ length: of }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
   const bar = (v, of, cls = '') => h('div', 'o2-bar ' + cls, h('i', { style: { width: `${Math.min(100, (100 * v) / Math.max(1, of))}%` } }), h('span', null, `${Math.min(v, of)} / ${of}`));
   const stTag = (txt, cls) => h('span', 'rt-tag ' + cls, txt);
-  const lane = (c, status, ...kids) => h('div', 'o2-lane' + (c.uid === me.id ? ' me' : ''), h('div', 'o2-lane-h', T.portrait(c, 'sm'), h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', T.isGmUid(c.uid) ? 'NPC' : T.userName(c.uid)), status || null), ...kids);
+  const lane = (c, status, ...kids) => h('div', { class: 'o2-lane' + (c.uid === me.id ? ' me' : ''), 'data-cid': c.id }, h('div', 'o2-lane-h', T.portrait(c, 'sm'), h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', T.isGmUid(c.uid) ? 'NPC' : T.userName(c.uid)), status || null), ...kids);
   const acts = (...b) => h('div', 'o2-acts', ...b.filter(Boolean));
+
+  const V = installVisual(T, { gm, btn, acts });
+  const roundBtn = (ch) => btn('rt-btn ghost sm', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: (O.int(ch.rd, 1) || 1) + 1 }));
+  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn });
 
   // ------------------------------------------------ cada desafio
   function boardFurt(ch) {
@@ -363,7 +419,7 @@ export function installMec(T, hooks, ctx) {
       return lane(c, status,
         h('div', 'o2-lane-b', h('div', 'o2-dicerow', dice), h('div', 'o2-prog', pips(p.p, ch.goal || 3), h('small', 'muted', `avanços ${p.p}/${ch.goal || 3}`))),
         mine && !L && acts(
-          btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${cur(c).d.at.fis}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0)),
+          btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${O.atDie(cur(c).d, 'fis')}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0)),
           btn('rt-btn ghost sm', 'pause', 'Pular o teste', () => logX(ch, c, 'skip', 'fica parado, escondido (não avança)'), 'Fica parado: não corre risco nesta rodada, mas também não avança'),
           btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => logX(ch, c, 'att', 'chama a atenção para si'), 'Faz barulho de propósito: o Mestre rola um dado de atenção a menos nesta rodada, mas você é notado')),
         mine && L?.act === 'roll' && !L.add && acts(btn('rt-btn ghost sm', 'plus', `Adicionar um dado (1 PD · d${sk})`, () => {
@@ -444,29 +500,31 @@ export function installMec(T, hooks, ctx) {
       const p = R.P[c.id] || { p: 0, st: '', hist: [], held: 0 };
       const can = canAct(c) && !ch.done && p.st !== 'done';
       const last = p.hist.at(-1);
-      const hist = h('div', 'o2-hits', p.hist.slice(-8).map((x) => h('span', { class: 'o2-hit ' + (x.ok ? 'ok' : 'bad') }, x.ok ? (x.v != null ? '+' + x.v : '✓') : x.fall != null ? `caiu (−${x.fall} PV)` : x.dmg ? `−${x.dmg} PV` : '✗')));
+      const hist = h('div', 'o2-hits', p.hist.slice(-8).map((x) => h('span', { class: 'o2-hit ' + (x.ok ? 'ok' : 'bad') }, x.ok ? (x.v != null ? (ch.down ? '−' : '+') + x.v : '✓') : x.fall != null ? `caiu (−${x.fall} PV)` : x.dmg ? `−${x.dmg} PV` : '✗')));
       if (ch.ty === 'arromb') {
         return lane(c, p.st === 'done' ? stTag('Arrombou!', 'ok') : null,
-          h('div', 'o2-lane-b', bar(p.p, ch.pa || 10, 'force'), hist),
-          can && acts(btn('rt-btn primary sm', 'brick-wall', `Forçar (Atletismo DT ${ch.dt || 10} · −1 PV)`, () => { hurt(c, 1); chTest(ch, c, 'try', 'atletismo', ch.dt || 10); }, 'Cada tentativa custa 1 PV. Passou: soma a rolagem alta')));
+          h('div', 'o2-lane-b', bar(p.p, ch.pa || 20, 'force'), hist),
+          can && acts(btn('rt-btn primary sm', 'brick-wall', `Forçar (Atletismo DT ${ch.dt || 10} · −1 PV)`, () => { hurt(c, 1); chTest(ch, c, 'try', 'atletismo', ch.dt || 10); }, 'Cada tentativa custa 1 PV. Passou: soma a rolagem alta (no crítico, as duas mais altas)')));
       }
       if (ch.ty === 'escalar') {
         const goal = ch.goal || 10;
         const wall = h('div', 'o2-wall', h('i', { style: { bottom: `${Math.min(100, (100 * p.p) / goal)}%` } }, T.portrait(c, 'sm')), h('span', 'top', 'topo'), h('span', 'pts', `${Math.min(p.p, goal)}/${goal}`));
-        const fall = (d) => { if (d.r && !d.r.ok && p.p > 0) hurt(c, p.p, 'queda'); };
-        return lane(c, p.st === 'done' ? stTag('No topo!', 'ok') : last && !last.ok ? stTag('Caiu', 'bad') : null,
+        const dt = ch.dt || 7;
+        const fall = (d) => { if (d.r && climbFall(d.r) && p.p > 0) hurt(c, p.p, 'queda'); };
+        return lane(c, p.st === 'done' ? (last?.fall ? stTag('Caiu até o chão', 'bad') : stTag(ch.down ? 'No chão!' : 'No topo!', 'ok')) : last?.fall ? stTag('Caiu', 'bad') : last && !last.ok ? stTag('Não avançou', '') : null,
           h('div', 'o2-lane-b row', wall, h('div', null, hist, note(p.p ? `Se cair agora: ${p.p} de dano.` : 'No chão.'))),
           can && acts(
-            btn('rt-btn primary sm', 'activity', 'Rápida (DT 8 · soma RA)', () => fall(chTest(ch, c, 'rap', 'atletismo', 8))),
-            btn('rt-btn ghost sm', 'activity', 'Cautelosa (DT 6 · soma RB)', () => fall(chTest(ch, c, 'cau', 'atletismo', 6)))));
+            btn('rt-btn primary sm', 'activity', `Cautelosa (DT ${dt} · RB)`, () => fall(chTest(ch, c, 'cau', 'atletismo', dt)), 'Soma a rolagem baixa. Falhou por 3 ou mais: queda'),
+            btn('rt-btn ghost sm', 'activity', `Rápida (DT ${dt + 3} · RA)`, () => fall(chTest(ch, c, 'rap', 'atletismo', dt + 3)), 'Soma a rolagem alta. Falhou por 3 ou mais: queda')));
       }
       if (ch.ty === 'alcan') {
-        const dt = ch.dt || 8;
+        const dt = ch.dt || 10;
         const after = (d, arr) => { if (d.r && !d.r.ok) hurt(c, arr ? d.r.ra : d.r.rb, arr ? 'forma arriscada' : 'forma segura'); };
         return lane(c, p.st === 'done' ? stTag('Alcançou!', 'ok') : null,
-          h('div', 'o2-lane-b', h('div', 'o2-prog', pips(p.p, 2), h('small', 'muted', p.p === 1 ? 'meio caminho (forma segura)' : '')), hist),
+          h('div', 'o2-lane-b', h('div', 'o2-prog', pips(p.p, 2), h('small', 'muted', p.p === 1 ? 'preparado: falta o teste' : '')), hist),
           can && acts(
-            btn('rt-btn primary sm', 'target', `${p.p === 1 ? 'Continuar' : 'Forma segura'} (Acrobacia DT ${dt})`, () => after(chTest(ch, c, 'seg', 'acrobacia', dt)), 'Dois testes seguidos. Falhou: dano igual à rolagem baixa e começa de novo'),
+            p.p === 1 ? btn('rt-btn primary sm', 'target', `Alcançar (Acrobacia DT ${dt})`, () => after(chTest(ch, c, 'seg', 'acrobacia', dt)), 'Falhou: dano igual à rolagem baixa e começa de novo')
+              : btn('rt-btn primary sm', 'target', 'Forma segura: preparar', () => logX(ch, c, 'prep', 'se prepara com calma (forma segura)'), `Gasta esta ação. Na próxima, um teste de Acrobacia DT ${dt}`),
             p.p === 0 && btn('rt-btn ghost sm', 'flame', `Forma arriscada (DT ${dt + 3})`, () => after(chTest(ch, c, 'arr', 'acrobacia', dt + 3), true), 'Um teste só. Falhou: dano igual à rolagem alta')));
       }
       // sustentar
@@ -474,8 +532,8 @@ export function installMec(T, hooks, ctx) {
       return lane(c, p.st === 'done' ? stTag('Aguentou!', 'ok') : p.st === 'up' ? stTag('Segurando', 'ok') : p.st === 'drop' ? stTag('Soltou', 'bad') : null,
         h('div', 'o2-lane-b', h('div', 'o2-prog', pips(p.st === 'drop' ? 0 : p.held, goal), h('small', 'muted', `rodadas ${p.st === 'drop' ? 0 : p.held}/${goal}`)), hist),
         can && acts(
-          p.st !== 'up' && btn('rt-btn primary sm', 'shield', `Erguer (Atletismo DT ${ch.dt || 7} · −1 PV)`, () => { hurt(c, 1); chTest(ch, c, 'lift', 'atletismo', ch.dt || 7); }),
-          p.st === 'up' && btn('rt-btn primary sm', 'shield', `Manter (−${p.held} passo${p.held > 1 ? 's' : ''})`, () => chTest(ch, c, 'hold', 'atletismo', ch.dt || 7, { steps: -p.held }), 'Cada rodada segurando tira um passo do teste')));
+          p.st !== 'up' && btn('rt-btn primary sm', 'shield', `Erguer (Atletismo DT ${ch.dt || 10} · −1 PV)`, () => { hurt(c, 1); chTest(ch, c, 'lift', 'atletismo', ch.dt || 10); }),
+          p.st === 'up' && btn('rt-btn primary sm', 'shield', `Manter (−${p.held} passo${p.held > 1 ? 's' : ''})`, () => chTest(ch, c, 'hold', 'atletismo', ch.dt || 10, { steps: -p.held }), 'Cada rodada segurando tira um passo do teste')));
     });
     return [h('div', 'o2-lanes', lanes)];
   }
@@ -509,26 +567,31 @@ export function installMec(T, hooks, ctx) {
   }
 
   function boardPers(ch) {
-    const poolOf = (cid) => foPool(O.skDie(T.charById(cid)?.d || {}, 'vigor'));
+    const vei = !!ch.vei;
+    const poolOf = (cid) => (vei ? 0 : (() => { const d = T.charById(cid)?.d; return Math.max(0, foPool(O.skDie(d || {}, 'vigor')) - (d?.conds.includes('exausto') ? 9 : d?.conds.includes('fatigado') ? 2 : 0)); })());
     const R = calcPers(ch, recsOf(ch), poolOf);
-    const goal = ch.goal || 25;
+    const hunt = ch.role === 'cac';
+    const goal = R.goal;
     const rd = O.int(ch.rd, 1) || 1;
-    const rounds = 4;
-    const mark = R.th[rd] || 0;
+    const rounds = R.th.length - 1;
+    const mark = R.need(rd);
+    const sk = ch.sk || 'atletismo';
+    const dt = ch.dt || 10;
     const pct = (v) => `${Math.min(100, (100 * v) / goal)}%`;
     const list = chars(ch);
+    const lostTxt = hunt ? 'perde a presa de vista' : 'é alcançado';
     const track = h('div', 'o2-track',
-      h('div', 'o2-track-h', h('b', null, `Rodada ${Math.min(rd, rounds)} de ${rounds}`), mark ? h('span', 'muted', `no fim desta rodada, quem tiver menos de ${mark} PA é alcançado`) : h('span', 'muted', 'nesta rodada ninguém é alcançado')),
+      h('div', 'o2-track-h', h('b', null, `Rodada ${Math.min(rd, rounds)} de ${rounds}`), mark ? h('span', 'muted', `no fim desta rodada, quem tiver menos de ${mark} PA ${lostTxt}`) : h('span', 'muted', 'nesta rodada não há meta'), R.red ? stTag(`Atrapalhados: metas −${R.red}`, 'ok') : null),
       h('div', { class: 'o2-road', style: { '--n': String(Math.max(1, list.length)) } },
         mark ? h('div', { class: 'o2-water', style: { width: pct(mark) } }, h('span', null, `${mark}`)) : null,
-        [R.th[2], R.th[3]].filter((v) => v && v !== mark).map((v) => h('i', { class: 'o2-tick', style: { left: pct(v) } })),
-        h('div', 'o2-flag', ic('crown'), goal),
+        [...new Set(R.th.slice(1).map((v) => v - R.red))].filter((v) => v > 0 && v !== mark && v < goal).map((v) => h('i', { class: 'o2-tick', style: { left: pct(v) } })),
+        h('div', 'o2-flag', ic('crown'), goal - R.red),
         list.map((c, i) => { const p = R.P[c.id]; return h('div', { class: 'o2-runner' + (p.st ? ' ' + p.st : ''), style: { left: pct(p.pa), top: `${12 + i * 36}px` }, title: `${c.d.name}: ${p.pa} PA` }, T.portrait(c, 'sm'), h('b', null, p.pa)); })),
       gm() && acts(
         !ch.done && btn('rt-btn primary', 'arrow-right', `Fim da rodada ${rd}`, () => {
           const swept = [];
           const dm = {};
-          for (const c of list) {
+          if (ch.dano !== false && !hunt) for (const c of list) {
             const p = R.P[c.id];
             if (p.st === 'salvo') continue;
             if (p.st === 'pego' || p.pa < mark) { swept.push(c); dm[c.id] = O.die(6); }
@@ -536,51 +599,91 @@ export function installMec(T, hooks, ctx) {
           logX(ch, null, 'end', `fim da rodada ${rd}${swept.length ? ': ' + swept.map((c) => `${c.d.name} sofre ${dm[c.id]}`).join(', ') : ''}`, { dm });
           for (const c of swept) hurt(c, dm[c.id]);
           updCh(ch.id, rd >= rounds ? { done: true } : { rd: rd + 1 });
-        }, 'Quem estiver atrás da marca é alcançado. Quem já foi alcançado sofre d6 por rodada até o fim')));
+        }, ch.dano !== false && !hunt ? 'Quem estiver atrás da meta é alcançado. Quem já foi alcançado sofre d6 por rodada até o fim' : 'Quem estiver atrás da meta fica para trás')));
+    const ACT = { adv: 'avançar', cut: 'cortar caminho', sab: 'sabotar', atr: 'atrapalhar', fol: 'recuperar fôlego', fix: 'recuperar o veículo', out: 'outra ação', car: 'carregado' };
     const lanes = list.map((c) => {
       const p = R.P[c.id];
-      const o = ((S.o2po ||= {})[ch.id + c.id] ||= { ef: false, fo: 0, car: '' });
+      const d0 = cur(c).d;
+      const o = ((S.o2po ||= {})[ch.id + c.id] ||= { ef: false, fo: 0, car: '', to: '', ask: 'atletismo' });
       const can = canAct(c) && !p.st && !ch.done && !p.acted[rd];
-      const left = p.fo - p.foUsed;
-      const others = list.filter((x) => x.id !== c.id && !R.P[x.id].st && !R.P[x.id].acted[rd] && R.P[x.id].pa <= p.pa);
-      return lane(c, p.st === 'salvo' ? stTag('Escapou!', 'ok') : p.st === 'pego' ? stTag(`Alcançado na rodada ${p.at}`, 'bad') : p.acted[rd] === 'car' ? stTag('Carregado', '') : p.acted[rd] ? stTag('Já agiu', '') : null,
-        h('div', 'o2-lane-b', bar(p.pa, goal, 'run'), h('div', 'o2-prog', pips(left, p.fo, 'd6'), h('small', 'muted', `fôlego: ${left}d6${p.ef ? ` · esforço extra usado ${p.ef}×` : ''}${p.dmg ? ` · dano sofrido ${p.dmg}` : ''}`))),
+      const left = Math.max(0, p.fo - p.foUsed);
+      const alive = list.filter((x) => x.id !== c.id && !R.P[x.id].st && !R.P[x.id].acted[rd]);
+      const others = alive.filter((x) => R.P[x.id].pa <= p.pa);
+      if (!others.some((x) => x.id === o.car)) o.car = '';
+      if (!alive.some((x) => x.id === o.to)) o.to = '';
+      const base = O.int(ch.esc) + (p.sab[rd] ? -2 : 0) + (p.bad && rd >= p.bad ? -2 : 0);
+      const run = (act, key, d, steps, more = {}, after) => {
+        const fo = Math.min(o.fo, left);
+        const ups = act !== 'atr' && o.ef;
+        const car = act === 'atr' ? '' : o.car;
+        if (ups && !vei) { let n = 0; for (let i = 0; i <= p.ef; i++) n += O.die(4); hurt(c, n, 'esforço extra'); }
+        chTest(ch, c, act, key, d, { label: `${ch.nm}: ${ACT[act]}`, steps: base + steps + (ups ? 1 : 0) - (car ? 1 : 0), dice: Array(fo).fill(6), chMore: { ef: ups ? 1 : 0, fo, car, ...more }, after });
+        Object.assign(o, { ef: false, fo: 0, car: '' });
+      };
+      const sab = () => {
+        if (!o.to) return api.toast('Escolha quem você sabota');
+        const v = T.charById(o.to).d;
+        const k = O.skDie(v, 'acrobacia') > O.skDie(v, 'luta') ? 'acrobacia' : 'luta';
+        const me1 = O.rollTest({ at: O.atDie(d0, 'fis'), sk: O.skDie(d0, 'luta'), steps: O.condSteps(O.condsOf(d0), { key: 'luta' }).n, dt: 0 });
+        const him = O.rollTest({ at: O.atDie(v, 'fis'), sk: O.skDie(v, k), steps: O.condSteps(O.condsOf(v), { key: k }).n, dt: 0 });
+        const win = me1.total > him.total || (me1.total === him.total && me1.ra > him.ra);
+        run('sab', sk, dt, -1, { to: o.to, win: win ? 1 : 0 }, (d) => { d.notes = [...(d.notes || []), `Luta ${me1.total} contra ${O.skillName(k)} ${him.total} de ${v.name}: ${win ? 'dois passos a menos para a vítima nesta rodada' : 'não atrapalhou'}`]; });
+      };
+      const atr = () => {
+        const op = O.rollTest({ at: ch.oa || 8, sk: ch.os || 6, dt: 0 });
+        run('atr', o.ask, op.total, 0, {}, (d) => { d.notes = [...(d.notes || []), `Adversário: ${op.total}`, d.r.ok ? `metas baixam ${d.r.rb}` : 'não atrapalhou']; });
+      };
+      const chk = (k, l, t) => h('label', { class: 'rt-check', title: t }, h('input', { type: 'checkbox', checked: o[k], onchange: (e) => (o[k] = e.target.checked) }), l);
+      const pick = (k, l, first, opts) => h('label', 'rt-f inline', h('span', null, l), h('select', { class: 'rt-sel', onchange: (e) => (o[k] = e.target.value) }, first ? h('option', { value: '' }, first) : null, opts.map(([v, n]) => h('option', { value: v, selected: o[k] === v }, n))));
+      const names = (l) => l.map((x) => [x.id, x.d.name || 'Sem nome']);
+      return lane(c, p.st === 'salvo' ? stTag(hunt ? 'Alcançou!' : 'Escapou!', 'ok') : p.st === 'pego' ? stTag(hunt ? `Ficou para trás na rodada ${p.at}` : `Alcançado na rodada ${p.at}`, 'bad') : p.acted[rd] ? stTag(`Já agiu: ${ACT[p.acted[rd]]}`, '') : p.sab[rd] ? stTag('Sabotado: −2 passos', 'bad') : null,
+        h('div', 'o2-lane-b', bar(p.pa, goal - R.red, 'run'), h('div', 'o2-prog', vei ? null : pips(left, p.fo, 'd6'), h('small', 'muted', [vei ? '' : `fôlego: ${left}d6`, p.ef ? `esforço extra usado ${p.ef}×` : '', p.dmg ? `dano sofrido ${p.dmg}` : '', p.bad ? 'veículo ruim: −2 passos' : ''].filter(Boolean).join(' · ')))),
         can && h('div', 'o2-opts',
-          h('label', { class: 'rt-check', title: `+1 passo, mas perde ${p.ef + 1}d4 PV` }, h('input', { type: 'checkbox', checked: o.ef, onchange: (e) => (o.ef = e.target.checked) }), `Esforço extra (−${p.ef + 1}d4 PV)`),
+          chk('ef', vei ? 'Esforço extra (risco de estragar)' : `Esforço extra (−${p.ef + 1}d4 PV)`, vei ? '+1 passo; se um dado for 1 ou 2, dois passos a menos a partir da próxima rodada até recuperar o veículo' : `+1 passo, mas perde ${p.ef + 1}d4 PV`),
           left > 0 && h('label', 'rt-f inline', h('span', null, 'Fôlego'), h('select', { class: 'rt-sel', onchange: (e) => (o.fo = +e.target.value) }, [0, 1, 2].filter((n) => n <= left).map((n) => h('option', { value: n, selected: o.fo === n }, n ? `+${n}d6` : 'nenhum')))),
-          others.length ? h('label', 'rt-f inline', h('span', null, 'Carregar'), h('select', { class: 'rt-sel', onchange: (e) => (o.car = e.target.value) }, h('option', { value: '' }, 'ninguém'), others.map((x) => h('option', { value: x.id, selected: o.car === x.id }, x.d.name)))) : null),
+          others.length ? pick('car', 'Carregar', 'ninguém', names(others)) : null),
         can && acts(
-          btn('rt-btn primary sm', 'arrow-right', `Avançar (Atletismo DT ${ch.dt || 10})`, () => {
-            const fo = Math.min(o.fo, left);
-            const steps = (o.ef ? 1 : 0) - (o.car ? 1 : 0);
-            if (o.ef) { let n = 0; for (let i = 0; i <= p.ef; i++) n += O.die(4); hurt(c, n, 'esforço extra'); }
-            chTest(ch, c, 'adv', 'atletismo', ch.dt || 10, { steps, dice: Array(fo).fill(6), chMore: { ef: o.ef ? 1 : 0, fo, car: o.car || '' } });
-            Object.assign(o, { ef: false, fo: 0, car: '' });
-          }, 'Passou: ganha a rolagem alta em PA. Falhou: a baixa'),
-          btn('rt-btn ghost sm', 'sparkles', 'Outra ação', () => logX(ch, c, 'out', 'faz outra coisa nesta rodada (não avança)'))));
+          btn('rt-btn primary sm', 'arrow-right', `Avançar (${O.skillName(sk)} DT ${dt})`, () => run('adv', sk, dt, 0), 'Passou: ganha a rolagem alta em PA. Falhou: a baixa'),
+          ch.corta !== false && btn('rt-btn ghost sm', 'activity', 'Cortar caminho', () => run('cut', sk, dt, -2), 'Dois passos a menos; se passar, soma as duas rolagens mais altas'),
+          !vei && p.foUsed > 0 && btn('rt-btn ghost sm', 'heart', 'Recuperar fôlego', () => logX(ch, c, 'fol', 'recupera dois dados de fôlego'), 'Usa a rodada para recuperar 2d6 de fôlego'),
+          p.bad && btn('rt-btn ghost sm', 'rotate-ccw', 'Recuperar o veículo', () => logX(ch, c, 'fix', 'conserta o veículo (ou deixa a montaria descansar)')),
+          btn('rt-btn ghost sm', 'sparkles', 'Outra ação', () => logX(ch, c, 'out', 'faz outra coisa nesta rodada (não avança)'))),
+        can && (!R.atr || (!hunt && alive.length)) ? h('details', 'o2-more', h('summary', null, 'Atrapalhar', !hunt && alive.length ? ' ou sabotar' : ''),
+          !R.atr ? h('div', 'o2-acts', pick('ask', 'Com', '', [['atletismo', 'Atletismo'], ['pontaria', 'Pontaria'], ['enganacao', 'Enganação'], ['intimidar', 'Intimidar']]), btn('rt-btn ghost sm', 'brick-wall', 'Atrapalhar os adversários', atr, 'Oposto a Acrobacia ou Atletismo do adversário. Venceu: as metas desta rodada e das próximas baixam a sua rolagem baixa. Só dá certo uma vez na cena')) : null,
+          !hunt && alive.length ? h('div', 'o2-acts', pick('to', 'Vítima', 'escolha…', names(alive)), btn('rt-btn ghost sm danger', 'x', 'Sabotar outra presa', sab, 'Avança com um passo a menos e testa Luta contra a vítima. Venceu: ela tem dois passos a menos nesta rodada')) : null) : null);
     });
     return [track, h('div', 'o2-lanes', lanes)];
   }
 
   // ------------------------------------------------ criar um desafio
-  const DEF = { furt: { n: 2, d: 6, goal: 3 }, tranca: { n: 3, d: 6, max: 6, ds: [6, 6, 6], ord: false, os: [0, 1, 2] }, arromb: { dt: 10, pa: 10 }, escalar: { goal: 10 }, equil: { goal: 3 }, alcan: { dt: 8 }, sust: { dt: 7, goal: 3 }, pers: { goal: 25, dt: 10 } };
+  const DEF = { furt: { n: 2, d: 6, goal: 3 }, tranca: { n: 3, d: 6, max: 6, ds: [6, 6, 6], ord: false, os: [0, 1, 2] }, arromb: { dt: 10, pa: 20 }, escalar: { dt: 7, goal: 10, down: false }, equil: { goal: 3 }, alcan: { dt: 10 }, sust: { dt: 10, goal: 3 }, pers: { marks: '0, 5, 15, 25', dt: 10, sk: 'atletismo', role: 'pre', vei: false, dano: true, corta: true, esc: 0, oa: 8, os: 6 }, ...extra.DEF };
   function newForm() {
     const defOf = (t) => JSON.parse(JSON.stringify(DEF[t]));
-    const f = (S.o2cf ||= { ty: 'furt', n: '', cids: null, p: defOf('furt') });
+    const f = (S.o2cf ||= { ty: 'esc', n: '', cids: null, p: defOf('esc') });
     const pcs = T.chars().filter((c) => !T.isGmUid(c.uid));
     const npcs = T.chars().filter((c) => T.isGmUid(c.uid));
     if (!f.cids) f.cids = pcs.filter((c) => c.d.on).map((c) => c.id);
     const num = (k, label, lo, hi, title) => h('label', 'rt-f', h('span', null, label), T.stepper(f.p[k], (v) => { f.p[k] = O.clamp(v, lo, hi); T.renderTab(); }, title));
     const dsel = (k, label, opts) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => (f.p[k] = +e.target.value) }, opts.map((v) => h('option', { value: v, selected: f.p[k] === v }, 'd' + v))));
-    const P = {
+    const dtSel = (k, label, opts = O.DTS) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => (f.p[k] = +e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: f.p[k] === v }, `${l} (${v})`))));
+    const pick = (k, label, opts, on) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => { f.p[k] = e.target.value; on?.(); T.renderTab(); } }, opts.map(([v, l]) => h('option', { value: v, selected: String(f.p[k]) === String(v) }, l))));
+    const chk = (k, label) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.p[k], onchange: (e) => { f.p[k] = e.target.checked; T.renderTab(); } }), label);
+    const P = extra.DEF[f.ty] ? extra.form(f, { num, dsel, dtSel }) : {
       furt: [num('n', 'Dados de atenção do Mestre', 1, 6), dsel('d', 'Tamanho do dado', [4, 6, 8, 10, 12]), num('goal', 'Avanços para passar', 1, 8)],
       tranca: [num('n', 'Dados da senha', 2, 5), num('max', 'Tentativas até quebrar (0 = sem limite)', 0, 30)],
-      arromb: [num('dt', 'DT', 4, 20), num('pa', 'Pontuação alvo (PA)', 4, 60)],
-      escalar: [num('goal', 'Pontos até o topo', 4, 40)],
+      arromb: [dtSel('dt', 'DT do objeto'), num('pa', 'Meta de pontos', 4, 100)],
+      escalar: [dtSel('dt', 'DT da superfície'), num('goal', 'Pontos até o topo', 4, 60), chk('down', 'Descer em vez de subir')],
       equil: [num('goal', 'Passos da travessia', 1, 8)],
-      alcan: [num('dt', 'DT do ambiente', 4, 20)],
-      sust: [num('dt', 'DT', 4, 20), num('goal', 'Rodadas que precisa aguentar', 1, 10)],
-      pers: [num('goal', 'PA para escapar', 10, 60), num('dt', 'DT de avançar', 4, 20)],
+      alcan: [dtSel('dt', 'DT do ambiente')],
+      sust: [dtSel('dt', 'DT do objeto'), num('goal', 'Rodadas que precisa aguentar', 1, 10)],
+      pers: [
+        pick('role', 'Os personagens são', [['pre', 'A presa (fogem)'], ['cac', 'Os caçadores (perseguem)']]),
+        pick('sk', 'Como se movem', [['atletismo', 'A pé (Atletismo)'], ['acrobacia', 'Skate, patins (Acrobacia)'], ...(setOf() === 'vig' ? [['animais', 'Montados (Animais)']] : [['maquinas', 'Dirigindo (Máquinas)']])], () => { f.p.vei = ['maquinas', 'animais'].includes(f.p.sk); }),
+        dtSel('dt', 'Terreno', [[7, 'Propício'], [10, 'Comum'], [13, 'Adverso'], [16, 'Muito adverso']]),
+        h('label', 'rt-f', h('span', null, 'Meta de PA no fim de cada rodada'), h('input', { class: 'rt-in', value: f.p.marks, maxLength: 60, title: 'Uma por rodada, separadas por vírgula. A última é a distância para terminar', oninput: (e) => (f.p.marks = e.target.value) })),
+        pick('esc', 'Velocidade', [[0, 'Igual à dos adversários'], [2, 'Bem mais rápidos (+2 passos)'], [-2, 'Bem mais lentos (−2 passos)']]),
+        dsel('oa', 'Físico do adversário', O.STEPS), dsel('os', 'Acrobacia ou Atletismo dele', O.STEPS),
+        chk('corta', 'Dá para cortar caminho'), f.p.role === 'pre' ? chk('dano', 'Quem fica para trás sofre d6 por rodada') : null],
     }[f.ty];
     // fechadura: o tamanho de cada dado e, se quiser, a ordem em que eles têm que ser abertos
     const lockForm = () => {
@@ -606,7 +709,12 @@ export function installMec(T, hooks, ctx) {
       h('div', 'rt-fld', h('label', null, 'Quem participa'), h('div', 'o2-who', pcs.map(who), npcs.map(who), !pcs.length && !npcs.length ? note('Ninguém tem ficha ainda.') : null)),
       h('div', 'rt-row', btn('rt-btn primary', 'play', 'Começar e mostrar para todos', () => {
         if (!f.cids.length) return api.toast('Escolha quem participa');
-        const ch = { id: O.rid(8), ty: f.ty, nm: (f.n.trim() || TYPE_BY[f.ty].n).slice(0, 60), cids: f.cids.slice(0, 12), v: 0, rd: 1, on: true, done: false, ts: Date.now(), ...f.p };
+        const th = f.ty === 'pers' ? parseMarks(f.p.marks) : null;
+        if (f.ty === 'pers' && !th) return api.toast('Escreva pelo menos duas metas, como 0, 5, 15, 25');
+        let ch = { id: O.rid(8), ty: f.ty, nm: (f.n.trim() || TYPE_BY[f.ty].n).slice(0, 60), cids: f.cids.slice(0, 12), v: 0, rd: 1, on: true, done: false, ts: Date.now(), ...f.p };
+        if (th) { ch.th = th; ch.esc = O.int(ch.esc); delete ch.marks; }
+        ch = extra.prepare(ch);
+        if (!ch) return;
         if (ch.ty === 'tranca') setCode(ch, newCode(ch));
         putList([...chList(), ch]);
         S.o2chCur = ch.id;
@@ -628,35 +736,63 @@ export function installMec(T, hooks, ctx) {
     const t = TYPE_BY[ch.ty];
     const head = h('div', 'o2-chhead',
       h('div', 'o2-seal sm', ic(t.ic)),
-      h('div', 'o2-chtitle', h('b', null, ch.nm), h('small', null, t.n + (ch.done ? ' · encerrado' : ''))),
+      h('div', 'o2-chtitle', h('b', null, ch.nm), h('small', null, [ch.nm !== t.n && t.n, ch.done && 'encerrado'].filter(Boolean).join(' · '))),
+      V.button(),
       gm() && acts(
         btn('rt-btn ghost sm', ch.on ? 'eye' : 'eye-off', ch.on ? 'Visível' : 'Escondido', () => updCh(ch.id, { on: !ch.on }), 'Mostrar ou esconder dos jogadores'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { if (!ch.on) updCh(ch.id, { on: true }); api.send?.({ t: 'goto', tab: 'desafio' }); api.toast('Os jogadores foram levados para os desafios'); }),
         btn('rt-btn ghost sm', 'rotate-ccw', 'Recomeçar', () => { const v = O.int(ch.v) + 1; if (ch.ty === 'tranca') setCode({ ...ch, v }, newCode(ch)); updCh(ch.id, { v, rd: 1, done: false }); }, 'Zera o desafio (as rolagens ficam no registro)'),
         btn('rt-btn ghost sm', 'check', ch.done ? 'Reabrir' : 'Encerrar', () => updCh(ch.id, { done: !ch.done })),
         btn('rt-btn ghost sm danger', 'x', 'Apagar', async () => { if (!(await window.askConfirm(`Apagar o desafio "${ch.nm}"?`, { ok: 'Apagar', danger: true }))) return; putList(chList().filter((x) => x.id !== ch.id)); S.o2chCur = ''; setTimeout(() => T.renderTab(), 40); })));
-    const parts = ch.ty === 'furt' ? boardFurt(ch) : ch.ty === 'tranca' ? boardLock(ch) : ch.ty === 'equil' ? boardBal(ch) : ch.ty === 'pers' ? boardPers(ch) : boardSteps(ch);
-    fill(body, h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts));
+    const parts = extra.BOARDS[ch.ty] ? extra.BOARDS[ch.ty](ch) : ch.ty === 'furt' ? boardFurt(ch) : ch.ty === 'tranca' ? boardLock(ch) : ch.ty === 'equil' ? boardBal(ch) : ch.ty === 'pers' ? boardPers(ch) : boardSteps(ch);
+    const root = h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts);
+    V.desafio(root, ch);
+    fill(body, root);
   };
 
   // ------------------------------------------------ investigação: pontos de interesse
   const inv = () => T.state().o2inv || { k: '', title: '' };
   const pois = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'o2poi').sort((a, b) => O.int(a.num) - O.int(b.num) || (a.ts || 0) - (b.ts || 0));
+  // examinar rendeu algo novo? Cuida do PD perdido ou recuperado, também quando um poder troca um dado depois
+  // (rec: a rolagem já registrada; was: o que valia antes da troca)
+  hooks.exaResult = (c, d, others, was = null) => {
+    const poi = pois().find((p) => p.id === d.i.poi);
+    if (!poi) return;
+    const R = calcFound(pois(), others);
+    const got = rowsFor(poi, d.i.sk, d.r.total).some((k) => !R.all.has(k) && !R.found[c.id]?.has(k));
+    const d0 = cur(c).d;
+    const gain = P.hasPw(d0, 'descoberta') ? 1 + (P.hasPw(d0, 'curandeiro') ? 4 : 0) : 0;
+    const eff = (x) => (x == null ? 0 : x ? gain : -1);
+    d.i.novo = got;
+    const diff = eff(got) - eff(was);
+    if (!diff) return;
+    T.putChar(c, { ...d0, pd: O.clamp(d0.pd + diff, 0, d0.pdMax) });
+    T.note(`${d0.name || 'Alguém'} ${got ? 'examina e descobre algo novo' : 'examina e não acha nada novo'}: ${diff > 0 ? 'recupera' : 'perde'} ${Math.abs(diff)} PD.`, 'sys');
+  };
+  hooks.iRecs = () => iRecs();
+  // quem joga: o personagem marcado de cada jogador (ou o primeiro dele)
+  const invPcs = () => {
+    const by = new Map();
+    for (const c of T.chars()) if (!T.isGmUid(c.uid) && (!by.has(c.uid) || (c.d.on && !by.get(c.uid).d.on))) by.set(c.uid, c);
+    return [...by.values()];
+  };
+  const roundNow = (recs = iRecs()) => invRound(recs, inv(), invPcs().map((c) => ({ id: c.id, vig: c.d.perfil === 'vigilante' })));
   const visPois = () => pois().filter((p) => gm() || !p.hid);
   const iRecs = () => T.recs('rpgr').filter((r) => !r.del && r.d?.i);
   hooks.investVisible = () => gm() || visPois().length > 0;
   const myC = () => T.myChar();
-  const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', ...more } });
+  const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...more } });
   const iTest = (c, key, dt, i, label) => {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((x) => x.char?.id === c.id);
-    const d = test({ label, sub: `${O.AT_BY[at].n} d${d0.at[at]} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: d0.at[at], sk: O.skDie(d0, key), inf, c: cur(c), dt });
-    d.i = { cid: c.id, k: inv().k || '', ...i };
+    const d = test({ label, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, exa: i.act === 'exa' });
+    d.i = { cid: c.id, k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...i };
+    if (i.act === 'exa') hooks.exaResult(cur(c), d, iRecs());
     T.log(d);
     return d;
   };
-  const shareSkill = () => (setOf() === 'vig' ? 'inspecionar' : 'pesquisa');
+  const shareSkill = () => 'inspecionar';
 
   function poiForm() {
     const f = S.o2pf;
@@ -687,32 +823,72 @@ export function installMec(T, hooks, ctx) {
 
   hooks.renderInvest = (body) => {
     const list = visPois();
-    const R = calcFound(pois(), iRecs());
+    const recs = iRecs();
+    const Q = roundNow(recs);
+    const R = calcFound(pois(), recs.filter((r) => !Q.held(r)));
     const scene = inv();
     const okS = R.okScene[scene.k || ''] || {};
     const c = gm() ? null : myC();
     const mine = c ? R.found[c.id] || new Set() : null;
+    const mySt = c ? Q.st[c.id] || 'livre' : '';
+    const myPick = c ? Q.pick(c.id) : null;
+    const nms = (ids) => ids.map((id) => T.charById(id)?.d.name || 'Sem nome').join(', ');
     const has = (key) => R.all.has(key) || !!mine?.has(key);
     const pcs = T.chars().filter((x) => !T.isGmUid(x.uid));
     const top = h('div', 'o2-invhead',
       h('div', 'o2-seal sm', ic('search')),
       gm() ? h('input', { class: 'rt-in o2-invtitle', value: scene.title || '', placeholder: 'Nome da cena de investigação', maxLength: 80, onchange: (e) => T.putState({ o2inv: { ...inv(), title: e.target.value } }) }) : h('b', 'o2-invtitle', scene.title || 'Investigação'),
+      V.button(),
       gm() && acts(
         btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }] }; T.renderTab(); }),
-        btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6) } }), 'Libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
+        btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1, rel: 0 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
+        btn('rt-btn ghost sm', 'book', 'Compêndio', () => T.go('compendio'), 'Manifestações, ferramentas e sinais'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'invest' }); api.toast('Os jogadores foram levados para a investigação'); })));
+    // sobrecarga mental: cada rodada de investigação cansa mais, conforme o ambiente
+    const amb = O.OVERLOAD.find((o) => o.id === scene.amb);
+    const ird = Q.rd;
+    const dmgNow = amb ? O.overloadAt(amb.id, ird) : '';
+    const ready = !Q.busy.length;
+    const endRound = async () => {
+      if (!ready && !(await window.askConfirm(`Ainda não terminaram: ${nms(Q.busy)}. Encerrar a rodada mesmo assim?`, { ok: 'Encerrar a rodada' }))) return;
+      const got = [];
+      if (dmgNow) for (const x of pcs.filter((y) => y.d.on)) { const n = O.rollStr(dmgNow); hurt(x, n, '', 'pd'); got.push(`${x.d.name || 'Sem nome'} −${O.pdLoss(x.d, n)} PD`); }
+      T.note(`Investigação, fim da rodada ${ird}${got.length ? `: sobrecarga mental (${dmgNow}). ${got.join(', ')}.` : '.'}`, 'sys');
+      T.putState({ o2inv: { ...inv(), rd: ird + 1, rel: 0 } });
+    };
+    const load = h('div', 'o2-overload' + (dmgNow ? ' hot' : ''),
+      h('b', null, `Rodada ${ird}`),
+      gm() ? h('select', { class: 'rt-sel', title: 'Ambiente da investigação', onchange: (e) => T.putState({ o2inv: { ...inv(), amb: e.target.value } }) }, h('option', { value: '' }, 'Sem sobrecarga'), O.OVERLOAD.map((o) => h('option', { value: o.id, selected: o.id === scene.amb }, `${o.n} (${o.x})`))) : amb ? h('span', 'muted', `Ambiente ${amb.n.toLowerCase()}`) : null,
+      amb ? h('span', null, dmgNow ? `no fim desta rodada: ${dmgNow} de dano emocional` : 'nesta rodada, sem dano emocional') : null,
+      gm() && !Q.open && invPcs().some((x) => Q.st[x.id] === 'pronto') ? btn('rt-btn ghost sm', 'eye', 'Soltar as pistas já', () => T.putState({ o2inv: { ...inv(), rel: ird } }), 'Não espera quem ainda não escolheu') : null,
+      gm() ? btn('rt-btn sm ' + (ready ? 'primary' : 'ghost'), 'arrow-right', 'Fim da rodada', endRound, 'Depois da sua vez: aplica a sobrecarga mental, se houver, e abre a próxima rodada') : null,
+      h('div', 'o2-round', invPcs().map((x) => {
+        const v = x.d.perfil === 'vigilante';
+        const st = Q.st[x.id];
+        return h('span', { class: 'o2-rst ' + st, title: v ? 'Vigilante: escolhe quando agir' : '' }, h('b', null, x.d.name || 'Sem nome'), st === 'livre' ? (v ? 'age quando quiser' : 'escolhendo') : { pronto: 'escolheu', aprof: 'aprofundando', fim: 'já agiu' }[st]);
+      })),
+      h('small', 'o2-roundx', ready && pcs.length ? (gm() ? 'Todos agiram: é a sua vez. Conte o que acontece e encerre a rodada.' : 'Todos agiram: é a vez do Mestre.')
+        : Q.open ? 'Pistas liberadas. Falta cada um observar, examinar ou terminar.' : 'Cada um escolhe um ponto e uma perícia. As pistas saem para todos juntos.'));
     const help = h('details', 'o2-invhelp', h('summary', null, 'Como investigar'),
-      h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Você recebe, sem rolar, toda linha daquela perícia com DT até o seu dado nela. Depois escolha: ',
-        h('b', null, 'observar'), ' (outra perícia da lista, também sem rolar) ou ', h('b', null, 'examinar'), ' (rola a mesma perícia; recebe as linhas com DT até o resultado — se não vier nada novo, perde 1 PD).'),
+      h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Quando todos tiverem escolhido, você recebe, sem rolar, toda linha daquela perícia com DT até o seu dado nela. Depois escolha: ',
+        h('b', null, 'observar'), ' (outra perícia da lista, também sem rolar) ou ', h('b', null, 'examinar'), ' (rola a mesma perícia; recebe as linhas com DT até o resultado; se não vier nada novo, perde 1 PD).'),
+      h('p', null, h('b', null, 'Rodada: '), 'cada um tem uma ação. Todos agem juntos e o Mestre age por último. O Vigilante é a exceção: escolhe quando agir e recebe as pistas na hora.'),
       h('p', null, h('b', null, 'Interagir: '), 'descreva uma ação simples no ponto; o Mestre responde ou pede um teste. ', h('b', null, 'Recapitular: '), 'interprete o que o grupo já sabe e teste Intuição (DT 10). ',
         h('b', null, 'Compartilhar: '), `conte uma pista a um aliado, que testa ${O.skillName(shareSkill())} (DT 10). Recapitular e compartilhar valem uma vez por cena.`));
+    const pickSks = (poi, l) => {
+      S.o2iSel = null;
+      for (const sk of l) { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); }
+      T.renderTab();
+    };
     const cards = list.map((poi) => {
       const sks = [...new Set((poi.rows || []).map((r) => r.sk))];
-      const sel = S.o2iSel?.poi === poi.id ? S.o2iSel : null;
+      // o que já foi escolhido nesta rodada vale mais que o clique local
+      const sel = mySt === 'pronto' || mySt === 'aprof' ? (myPick.poi === poi.id ? { poi: poi.id, step: mySt === 'pronto' ? 'wait' : 3, sks: myPick.sks } : null) : mySt === 'livre' && S.o2iSel?.poi === poi.id ? S.o2iSel : null;
       const foundRows = (poi.rows || []).map((row, ri) => [row, ri, `${poi.id}#${ri}`]).filter(([, , key]) => gm() || has(key));
-      const card = h('article', 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : ''),
+      const got = foundRows.length;
+      const card = h('article', { 'data-n': gm() ? (poi.rows || []).filter((_, ri) => { const key = `${poi.id}#${ri}`; return R.by[key]?.length || R.all.has(key); }).length : got, 'data-of': gm() ? (poi.rows || []).length : '', class: 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : '') },
         h('header', null, h('span', 'o2-poinum', poi.num || '•'), h('div', null, h('b', null, poi.title), poi.x ? h('p', null, poi.x) : null)),
-        h('div', 'o2-poisks', sks.map((sk) => h('span', 'o2-skchip', O.skillName(sk), c ? h('em', null, 'd' + O.skDie(cur(c).d, sk)) : null))),
+        h('div', 'o2-poisks', sks.map((sk) => h('span', 'o2-skchip', O.skillName(sk), c ? [dieSvg(O.skDie(cur(c).d, sk), null, 'mini'), h('em', null, 'd' + O.skDie(cur(c).d, sk))] : null))),
         foundRows.length ? h('div', 'o2-poirows', foundRows.map(([row, , key]) => h('div', 'o2-info' + (gm() && !(R.by[key]?.length || R.all.has(key)) ? ' hidden' : ''),
           h('span', 'o2-info-k', O.skillName(row.sk), h('b', null, row.dt)),
           h('span', 'o2-info-x', row.x),
@@ -724,20 +900,26 @@ export function installMec(T, hooks, ctx) {
         btn('rt-chip', 'pencil', 'Editar', () => { S.o2pf = { id: poi.id, num: poi.num || '', title: poi.title, x: poi.x || '', gx: poi.gx || '', hid: !!poi.hid, rows: (poi.rows || []).map((r) => ({ ...r })) }; T.renderTab(); }),
         btn('rt-chip danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar o ponto "${poi.title}"?`, { ok: 'Apagar', danger: true })) api.put({ k: 'rpgd', id: poi.id, cp: S.cp, del: true }); })));
       else if (c) {
-        if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
-        else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', 'Você recebe as linhas com DT até o seu dado, sem rolar.'),
-          acts(...sks.map((sk) => btn('rt-btn primary sm', null, `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = { poi: poi.id, step: 3, sk }; T.renderTab(); })), btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
+        if (!sel && mySt !== 'livre') { /* a ação da rodada já foi usada */ }
+        else if (sel?.step === 'wait') card.append(h('div', 'o2-istep', h('b', null, `Você escolheu ${sel.sks.map((x) => O.skillName(x)).join(' e ')}`), h('small', 'muted', `A pista sai quando todos escolherem.${Q.wait.length ? ` Falta: ${nms(Q.wait)}.` : ''}`),
+          acts(btn('rt-btn ghost sm', 'rotate-ccw', 'Trocar a escolha', () => { for (const x of myPick.recs) api.put({ k: 'rpgr', id: x.id, cp: S.cp, uid: x.uid, ts: x.ts, del: true }); S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }))));
+        else if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
+        else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', c.d.perfil === 'vigilante' ? 'Vigilante: você age quando quiser e recebe as pistas na hora.' : 'Sem rolar. As pistas saem quando todos tiverem escolhido.'),
+          sel.sks?.length ? h('small', null, `Observador: escolha mais uma perícia. Você já escolheu ${O.skillName(sel.sks[0])}.`) : null,
+          acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => dieBtn('rt-btn primary sm', O.skDie(cur(c).d, sk), `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => {
+              // Observador: duas perícias na mesma ação de investigar
+              const done = [...(sel.sks || []), sk];
+              if (P.hasPw(cur(c).d, 'observador') && done.length < 2 && sks.length > 1) { S.o2iSel = { poi: poi.id, step: 2, sks: done }; T.renderTab(); } else pickSks(poi, done);
+            })),
+            sel.sks?.length ? btn('rt-btn ghost sm', 'arrow-right', 'Só esta', () => pickSks(poi, sel.sks)) : btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 3) card.append(h('div', 'o2-istep', h('b', null, 'Aprofundar'), h('small', 'muted', 'Observar: outra perícia, sem rolar. Examinar: rola a mesma; nada novo custa 1 PD.'),
-          acts(...sks.filter((sk) => sk !== sel.sk).map((sk) => btn('rt-btn ghost sm', 'eye', `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
-            btn('rt-btn primary sm', 'dices', `Examinar: rolar ${O.skillName(sel.sk)}`, () => {
-              const before = new Set(mine);
-              const d = iTest(c, sel.sk, 0, { poi: poi.id, act: 'exa', sk: sel.sk }, `Examinar ${poi.title}: ${O.skillName(sel.sk)}`);
-              const got = rowsFor(poi, sel.sk, d.r.total).filter((k) => !before.has(k) && !R.all.has(k));
-              if (!got.length) { const d0 = cur(c).d; T.putChar(c, { ...d0, pd: Math.max(0, d0.pd - 1) }); T.note(`${d0.name || 'Alguém'} examina e não acha nada novo: perde 1 PD.`, 'sys'); }
+          acts(...sks.filter((sk) => !(sel.sks || [sel.sk]).includes(sk)).map((sk) => dieBtn('rt-btn ghost sm', O.skDie(cur(c).d, sk), `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
+            (sel.sks || [sel.sk]).map((sk) => btn('rt-btn primary sm', 'dices', `Examinar: rolar ${O.skillName(sk)}`, () => {
+              iTest(c, sk, 0, { poi: poi.id, act: 'exa', sk }, `Examinar ${poi.title}: ${O.skillName(sk)}`);
               S.o2iSel = null;
               T.renderTab();
-            }),
-            btn('rt-btn ghost sm', 'x', 'Terminar', () => { S.o2iSel = null; T.renderTab(); }))));
+            })),
+            btn('rt-btn ghost sm', 'x', 'Terminar', () => { iLog(c, poi, 'fim', `termina de olhar ${poi.title}`); S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 'int') {
           const i = h('input', { class: 'rt-in', placeholder: 'Ex.: abro a tampa do pote e olho dentro', maxLength: 200 });
           card.append(h('div', 'o2-istep', h('b', null, 'O que você faz?'), h('div', 'rt-row', i, btn('rt-btn primary sm', 'check', 'Fazer', () => { if (!i.value.trim()) return; iLog(c, poi, 'int', `interage com ${poi.title}: ${i.value.trim()}`); S.o2iSel = null; T.renderTab(); }), btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
@@ -759,14 +941,14 @@ export function installMec(T, hooks, ctx) {
       const S2 = (S.o2sh ||= { key: '', to: '' });
       const allies = pcs.filter((x) => x.id !== c.id);
       addTo(side, h('section', 'o2-card', h('h3', null, 'Minhas pistas ', h('small', 'muted', `${clues.length}`)),
-        clues.length ? h('div', 'o2-clues', clues.map((x) => h('div', 'o2-clue', h('small', null, `${x.poi.num ? x.poi.num + ' · ' : ''}${x.poi.title}`), x.row.x))) : note('Investigue os pontos de interesse para juntar pistas.')),
+        clues.length ? h('div', 'o2-clues', clues.map((x) => h('div', { class: 'o2-clue', 'data-key': x.key }, h('small', null, `${x.poi.num ? x.poi.num + ' · ' : ''}${x.poi.title}`), x.row.x))) : note('Investigue os pontos de interesse para juntar pistas.')),
         pend.length ? h('section', 'o2-card hot', h('h3', null, 'Contaram uma pista para você'), pend.map((r) => h('div', 'o2-istep', h('span', null, `${r.d.who} explicou: `, h('i', null, clues.find((x) => x.key === r.d.i.key)?.row.x || 'uma pista')),
           okS.sha ? note('Alguém já deduziu algo com isso nesta cena.') : btn('rt-btn primary sm', 'dices', `Testar ${O.skillName(shareSkill())} (DT 10)`, () => { iTest(c, shareSkill(), 10, { act: 'shr', sid: r.id }, 'Compartilhar: deduzir'); T.renderTab(); })))) : null,
         h('section', 'o2-card', h('h3', null, 'Ações de investigação'),
           h('div', 'o2-istep', h('b', null, 'Recapitular'), h('small', 'muted', 'Interprete tudo o que o grupo sabe e teste Intuição (DT 10). Passou: o Mestre dá uma nova pista.'),
-            okS.rec ? stTag('Já deu certo nesta cena', 'ok') : btn('rt-btn primary sm', 'brain', 'Recapitular (Intuição DT 10)', () => iTest(c, 'intuicao', 10, { act: 'rec' }, 'Recapitular'))),
+            okS.rec ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : btn('rt-btn primary sm', 'brain', 'Recapitular (Intuição DT 10)', () => iTest(c, 'intuicao', 10, { act: 'rec' }, 'Recapitular'))),
           h('div', 'o2-istep', h('b', null, 'Compartilhar'), h('small', 'muted', `Explique uma pista a um aliado; ele testa ${O.skillName(shareSkill())} (DT 10) para deduzir algo novo.`),
-            okS.sha ? stTag('Já deu certo nesta cena', 'ok') : clues.length && allies.length ? h('div', 'o2-acts',
+            okS.sha ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : clues.length && allies.length ? h('div', 'o2-acts',
               h('select', { class: 'rt-sel', onchange: (e) => (S2.key = e.target.value) }, h('option', { value: '' }, 'Pista…'), clues.map((x) => h('option', { value: x.key, selected: S2.key === x.key }, `${x.poi.title}: ${x.row.x.slice(0, 50)}`))),
               h('select', { class: 'rt-sel', onchange: (e) => (S2.to = e.target.value) }, h('option', { value: '' }, 'Para…'), allies.map((x) => h('option', { value: x.id, selected: S2.to === x.id }, x.d.name || 'Sem nome'))),
               btn('rt-btn ghost sm', 'users', 'Contar', () => { if (!S2.key || !S2.to) return api.toast('Escolha a pista e o aliado'); const x = clues.find((y) => y.key === S2.key); iLog(c, x.poi, 'sha', `conta para ${T.charById(S2.to)?.d.name || 'um aliado'}: ${x.row.x.slice(0, 80)}`, { key: S2.key, to: S2.to }); S.o2sh = null; T.renderTab(); })) : note('Precisa de uma pista e de um aliado.'))));
@@ -775,8 +957,10 @@ export function installMec(T, hooks, ctx) {
         pcs.length ? pcs.map((x) => { const cl = clueList(x.id); return h('details', 'o2-pcclues', h('summary', null, h('b', null, x.d.name || 'Sem nome'), h('small', 'muted', ` ${cl.length} pista${cl.length === 1 ? '' : 's'}`)), cl.map((y) => h('div', 'o2-clue', h('small', null, y.poi.title), y.row.x))); }) : note('Ninguém tem ficha ainda.'),
         h('div', 'o2-istep', h('small', 'muted', `Recapitular: ${okS.rec ? 'já usado nesta cena' : 'livre'} · Compartilhar: ${okS.sha ? 'já usado nesta cena' : 'livre'}`))));
     } else side.append(note('Crie seu personagem na aba Ficha para investigar.'));
-    fill(body, h('div', 'o2-invest', top, help, gm() && S.o2pf ? poiForm() : null,
-      h('div', 'o2-invgrid', h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side)));
+    const root = h('div', 'o2-invest', top, load, help, gm() && S.o2pf ? poiForm() : null,
+      h('div', 'o2-invgrid', h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side));
+    V.invest(root, { ird: amb ? ird : 0, hot: !!dmgNow, step: { pronto: 'wait', aprof: 3, fim: 'fim' }[mySt] || S.o2iSel?.step, mine: !!c });
+    fill(body, root);
   };
 
   // registro: cartões curtos das ações
@@ -784,7 +968,7 @@ export function installMec(T, hooks, ctx) {
     const d = rec.d;
     if (d.t !== 'o2x' && d.t !== 'o2i') return null;
     const card = h('div', 'rt-roll o2-roll o2x', h('div', 'o2-rh', h('b', null, d.who), h('span', null, d.text || '')));
-    if (Array.isArray(d.dice) && d.dice.length) card.append(h('div', 'o2-dice', d.dice.map((x) => h('span', 'o2-d' + (d.ch?.act === 'gm' ? ' gm' : ''), h('small', null, 'd' + x.s), h('b', null, x.v)))));
+    if (Array.isArray(d.dice) && d.dice.length) card.append(h('div', 'o2-dice', d.dice.map((x) => h('span', 'o2-d' + (['gm', 'alg'].includes(d.ch?.act) ? ' gm' : ''), dieSvg(x.s, x.v), h('small', null, 'd' + x.s)))));
     const ch = d.ch && chList().find((x) => x.id === d.ch.id);
     if (ch) card.append(btn('rt-chip', TYPE_BY[ch.ty].ic, ch.nm, () => { S.o2chCur = ch.id; T.go('desafio'); }));
     return card;

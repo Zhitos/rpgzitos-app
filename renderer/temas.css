@@ -144,3 +144,56 @@ body.no-anim .mk-gota, body.no-anim .mk-energia { animation: none; }
 .mk-tab-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; margin-top: 8px; }
 .mk-tab-g span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; background: #fff6; border: 1px solid var(--line); }
 .mk-tab-g .mk { font-size: 34px; line-height: 1; } .mk-tab-g small { font: 400 13px var(--f-lbl, sans-serif); }
+
+/* ---------------------------------------------------------------- Ordem 2 com os temas do Ordem 1
+   Fundo, símbolo, cor e letra dos títulos são os mesmos; os cartões ficam escuros, no tom do elemento, porque a ficha,
+   os dados e os desafios do Ordem 2 foram desenhados para fundo escuro. O que já é papel usa o papel do tema. */
+[data-el="papel"] { --el: #b5121b; --esc: #6e0a0f; --pap: #ece6d8; --luz: #ff5a50; --f-el: 'Permanent Marker', 'Segoe Print', cursive; --simb: none; --fundo-img: url(rpg-op/tex/sangue_bg.jpg); --t-sombra: none; }
+.op-tema[data-el="papel"]::after { display: none; }
+.rt[data-sys="op2"][data-el], .rt-ov[data-sys="op2"][data-el], .rt-cpcard.sys-op2[data-el] {
+  --bg: color-mix(in srgb, var(--esc) 20%, #050505); --panel: color-mix(in srgb, var(--esc) 20%, #0f0e10); --panel-2: color-mix(in srgb, var(--esc) 30%, #171618); --panel-3: color-mix(in srgb, var(--esc) 42%, #232124); --line: color-mix(in srgb, var(--luz) 24%, #29262a);
+  --text: #efeae0; --muted: #b9b0a6; --faint: #8f877e; --input: color-mix(in srgb, var(--esc) 14%, #0a090b); --code: var(--panel-2);
+  --accent: var(--luz); --accent-2: color-mix(in srgb, var(--luz) 70%, #000); --accent-soft: color-mix(in srgb, var(--luz) 16%, transparent); --on-accent: #120d0e;
+  --f-tit: var(--f-el); --o2-bone: #f3ecdc; color: var(--text);
+}
+.rt[data-sys="op2"][data-el] { background: linear-gradient(180deg, #000a 0, #0006 30%, #000a 100%), var(--fundo) var(--fundo-img) center / cover no-repeat; position: relative; }
+.rt[data-sys="op2"][data-el]:not([data-el="papel"])::after { content: ''; position: absolute; right: 2vw; bottom: 2vh; width: min(44vw, 440px); aspect-ratio: 1; z-index: 0; pointer-events: none; opacity: .2; background: var(--luz); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; }
+.rt[data-sys="op2"][data-el] > :is(.rt-top, .rt-body) { position: relative; z-index: 1; }
+.rt[data-sys="op2"][data-el] .rt-tab.on { background: var(--accent); color: var(--on-accent); }
+.rt[data-sys="op2"][data-el] :is(.o2-poi, .o2-sh-hab) { background: linear-gradient(170deg, var(--pap), color-mix(in srgb, var(--pap) 86%, var(--esc))); }
+.rt[data-sys="op2"][data-el] :is(.o2-chrule, .o2-turn:not(.go)) { color: var(--text); }
+.rt[data-sys="op2"][data-el] .o2-sheet { background: radial-gradient(ellipse 46% 62% at 50% 64%, color-mix(in srgb, var(--pc) 36%, transparent) 0, transparent 70%), linear-gradient(180deg, var(--panel-2) 0, var(--panel) 70%, var(--bg) 100%); }
+.rt-ov[data-sys="op2"] .op-tema:not([data-el]) { --fundo-img: none; --luz: #d9b44a; --el: #d9b44a; background: radial-gradient(ellipse at 80% 20%, #d9b44a55, transparent 60%), linear-gradient(160deg, #1a2026, #0b0e11); border-color: #d9b44a66; }
+
+/* ---------------------------------------------------------------- Ordem 1 com o visual do Ordem 2
+   O papel vira cartão escuro e a tinta vira osso. As cores fixas do visual de papel (style.css) leem estas variáveis
+   (claro, cartao, tinta-bg, traco, no-el...) e só mudam aqui; sem elas vale o valor de sempre. */
+[data-el="ordem2"] { --el: #d9b44a; --esc: #b8932c; --pap: #151a1f; --luz: #d9b44a; --f-el: 'Special Elite', 'Courier New', monospace; --simb: none; --fundo-img: none; --t-sombra: none; }
+.rt[data-sys="op"][data-el="ordem2"], .rt-ov[data-sys="op"][data-el="ordem2"], .rt-cpcard.sys-op[data-el="ordem2"] {
+  --claro: #ffffff0d; --cartao: #1c232a; --borda: #4a5763; --tinta-bg: #2f3a45; --traco: #56636f; --traco-t: #e9e4d8; --c-pct: 60%; --no-el: #17140c; --esc-t: #d9b44a; --mistura: #fff; --verde: #7fd09a; --tex: none;
+  --tinta: #e9e4d8; --tinta2: #b3ab9b; --fundo: #0c0f12; --sangue: #d9b44a; --sangue-esc: #7a5f18; --papel: #151a1f;
+  --bg: #0c0f12; --panel: #151a1f; --panel-2: #1c232a; --panel-3: #26303a; --line: #3a4651; --text: #e9e4d8; --muted: #b3ab9b; --faint: #8f8878; --input: #10151a; --code: #1c232a;
+  --accent: #d9b44a; --accent-2: #b8932c; --accent-soft: #d9b44a24; --on-accent: #17140c; --green: #3f8f58; --red: #ff7a6e; --danger: #c4302b;
+  --rt-pv: #d0453c; --rt-pm: #d9b44a; --rt-gold: #d9b44a; --op-ink: #e9e4d8; --op-blood: #d9b44a; --op-blood-2: #7a5f18; --op-paper: #151a1f; --op-paper-2: #1c232a; --op-line: #3a4651; --op-gold: #d9b44a;
+  color-scheme: dark;
+}
+.rt[data-sys="op"][data-el="ordem2"] :is(.op-ficha, .op-wiz, .op-livro, .op-mestre, .op-entry, .op-level), .rt-ov[data-sys="op"][data-el="ordem2"] :is(.op-wiz, .op-entry) { --op-ink: #e9e4d8; --op-blood-2: #7a5f18; }
+.rt[data-sys="op"][data-el="ordem2"] { background: radial-gradient(ellipse at 50% -10%, #1d2630 0, #0c0f12 60%); }
+.rt[data-sys="op"][data-el="ordem2"]::before, .rt[data-sys="op"][data-el="ordem2"]:is([data-tab="ficha"], [data-tab="diario"])::before { background: none; }
+.rt[data-sys="op"][data-el="ordem2"]::after, .op-tema[data-el="ordem2"]::after, [data-el="ordem2"] .op-prev::after, .rt-cpcard[data-el="ordem2"]::after, .rt[data-el="ordem2"] .op-inv-h::before, .rt[data-sys="op"][data-el="ordem2"] .rt-cpchip::before { display: none; }
+.rt[data-sys="op"][data-el="ordem2"] .rt-cpchip > .lucide { display: inline-block; }
+.rt[data-sys="op"][data-el="ordem2"] :is(.rt-top, .rt-init) { --line: #2f3a45; --panel-2: #1c232a; --panel-3: #26303a; --input: #10151a; }
+.rt[data-sys="op"][data-el="ordem2"] .rt-top .rt-btn { background: #1c232a; }
+.rt[data-sys="op"][data-el="ordem2"] .rt-tab.on { box-shadow: none; }
+.op-tema[data-el="ordem2"], [data-el="ordem2"] .op-prev { background: radial-gradient(ellipse at 80% 20%, #d9b44a55, transparent 60%), linear-gradient(160deg, #1a2026, #0b0e11); }
+/* continuam papel, com tinta escura: pistas do quadro, bilhetes e dados */
+.rt[data-sys="op"][data-el="ordem2"] :is(.op-clue, .op-d20, .rt-die.d20) { --borda: initial; --claro: initial; --cartao: initial; --tinta-bg: initial; --traco: initial; --traco-t: initial; --panel-2: #e1d9c6; --panel-3: #d3c9b1; --line: #b6aa90; --input: #f7f3ea; --verde: initial; --esc-t: initial; --mistura: initial; --no-el: initial; --tex: initial; --tinta: #1a1414; --tinta2: #4a3b36; --text: #1a1414; --muted: #4a3b36; --sangue: #8f0e15; --sangue-esc: #6e0a0f; }
+/* aviso e perigo: vermelho legível no escuro */
+.rt[data-sys="op"][data-el="ordem2"] :is(.op-stat, .op-points, .op-lim).bad b, .rt[data-sys="op"][data-el="ordem2"] :is(.op-lim.bad, .op-cond, .op-cast-bad, .op-err), .rt[data-sys="op"][data-el="ordem2"] .op-adv-b.dis:not(.on) :is(i, small) { color: #ff8a7e; }
+.rt[data-sys="op"][data-el="ordem2"] .op-stampbox { mix-blend-mode: normal; }
+.rt[data-sys="op"][data-el="ordem2"] .op-stampbox.bad { --st: #ff8a7e; } .rt[data-sys="op"][data-el="ordem2"] .op-stampbox.ok { --st: #7fd09a; }
+.rt[data-sys="op"][data-el="ordem2"] :is(.rt-tag.bad, .rt-init-act .rt-btn.danger) { color: #fff; }
+.rt[data-sys="op"][data-el="ordem2"] :is(.op-kind.on, .op-bd.on, .rt-quick .rt-chip.on) , .rt[data-sys="op"][data-el="ordem2"] .op-kind.on * { color: #17140c; }
+:is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] :is(.op-class-v, .op-vit) .pv { color: #ff8a7e; } :is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] :is(.op-class-v, .op-vit) .pe { color: #8cc3ee; } :is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] :is(.op-class-v, .op-vit) .san { color: #c3a2f2; }
+:is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] .rt-in::placeholder { color: #9a9282; }
+.rt[data-sys="op"][data-el="ordem2"] .op-vc-num span { color: var(--muted); }

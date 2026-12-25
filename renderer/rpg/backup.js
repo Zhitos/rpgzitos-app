@@ -2,7 +2,8 @@
 // novos. Contas puras (sem tela nem rede). Tudo o que vem de fora é tratado como não confiável: campo a campo,
 // com limites, e a importação sempre cria registros NOVOS (nunca sobrescreve nada que já existe).
 
-import { temaId } from './op/temas.js';
+import { temaDoSistema } from './op/temas.js';
+import { cleanEnt } from './op2/compendio.js';
 
 export const APP = 'rpgzitos';
 export const BACKUP_V = 1;
@@ -47,7 +48,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     v: BACKUP_V,
     exported: new Date().toISOString(),
     sys,
-    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaId(cp?.el) || undefined },
+    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined },
     state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined } })),
@@ -77,6 +78,10 @@ const cleanMist = (m) => ({
 const cleanFog = (f) => ({ on: !!f?.on, area: f?.area === 'paint' ? 'paint' : 'all', vis: num(f?.vis, 0, 12, 0), mem: !!f?.mem, c: num(f?.c, 1, 200, 30), b: b64(f?.b), m: b64(f?.m), k: b64(f?.k) });
 const cleanDark = (d) => ({ on: !!d?.on, area: d?.area === 'paint' ? 'paint' : 'all', light: num(d?.light, 0, 20, 0), c: num(d?.c, 1, 200, 30), b: b64(d?.b), k: b64(d?.k) });
 const cleanBlk = (b) => ({ c: num(b?.c, 1, 200, 30), w: b64(b?.w), o: b64(b?.o) });
+const cleanO2 = (e) => (e.t === 'o2ent' ? { ...cleanEnt(e), title: str(e.title, 60) || 'Sem título' } : {
+  title: str(e.title, 60) || 'Sem título', num: str(e.num, 6), x: str(e.x, 600), gx: str(e.gx, 3000), hid: e.hid !== false,
+  rows: (Array.isArray(e.rows) ? e.rows : []).slice(0, 12).map((r) => ({ sk: /^[a-z]+(:[a-z]+)?$/.test(r?.sk) ? r.sk : 'percepcao', dt: num(r?.dt, 1, 30, 6), x: str(r?.x, 800) })).filter((r) => r.x),
+});
 const cleanNpc = (n) => ({
   n: str(n?.n, 60) || 'Criatura',
   src: str(n?.src, 60),
@@ -185,6 +190,10 @@ export function buildImport(data, ctx) {
   const diaryIn = (Array.isArray(data.diary) ? data.diary : []).slice(0, 300);
   const dIds = new Map(diaryIn.map((e) => [String(e?.id), 'rpgd:' + rid(10)]));
   diaryIn.forEach((e, i) => {
+    if (e?.t === 'o2poi' || e?.t === 'o2ent') { // Ordem 2: pontos de interesse e manifestações continuam o que são (e escondidos)
+      recs.push({ k: 'rpgd', id: dIds.get(String(e.id)), cp: cpId, t: e.t, text: '', ...cleanO2(e), ts: num(e.ts, 0, 8.64e15, now + i) });
+      return;
+    }
     const t = ['handout', 'pista'].includes(e?.t) ? e.t : 'sessao';
     const rec = { k: 'rpgd', id: dIds.get(String(e?.id)) || 'rpgd:' + rid(10), cp: cpId, t, n: num(e?.n, 0, 9999), title: str(e?.title, 80) || 'Sem título', text: str(e?.text, 6000), rev: !!e?.rev, to: okUids(e?.to), ts: num(e?.ts, 0, 8.64e15, now + i) };
     if (t === 'pista') {
@@ -248,7 +257,7 @@ export function buildImport(data, ctx) {
   });
 
   const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };
-  if (data.sys === 'op' && temaId(data.campaign?.el)) cp.el = data.campaign.el;
+  if (temaDoSistema(data.sys, data.campaign?.el)) cp.el = data.campaign.el;
   return { cp, recs: [cp, ...recs], counts: { scenes: scenes.length, chars: charIds.size, tokens: recs.filter((r) => r.k === 'rpgk').length, diary: recs.filter((r) => r.k === 'rpgd').length } };
 }
 
