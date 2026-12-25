@@ -121,7 +121,7 @@ const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app
 async function pedidoArte(o, d, n) {
   const referencias = [];
   for (const [k, r] of (Array.isArray(o.referencias) ? o.referencias.slice(0, 4) : []).entries()) { if (r?.de) { referencias.push({ de: String(r.de).slice(0, 40) }); continue; } const f = path.join(d, `${n}-${k}.img`); await fsp.writeFile(f, Buffer.from(r)); referencias.push(f); }
-  return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), estilo: String(o.estilo || '').slice(0, 400), guia: o.guia === true, exemplos: Math.min(referencias.length, 2, Math.max(0, +o.exemplos || 0)), referencias };
+  return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), estilo: String(o.estilo || '').slice(0, 600), ...(typeof o.cenario === 'string' ? { cenario: o.cenario.slice(0, 200) } : {}), guia: o.guia === true, exemplos: Math.min(referencias.length, 2, Math.max(0, +o.exemplos || 0)), referencias };
 }
 const API = {
   async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion(), uso, voz: temVoz() }; },

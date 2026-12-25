@@ -12,6 +12,7 @@ import math
 import os
 import queue
 import random
+import re
 import sys
 import threading
 import time
@@ -302,8 +303,12 @@ class Motor:
         refs, exemplos, sis = q.get("referencias") or [], int(q.get("exemplos") or 0), "d2t" if q.get("sis") == "d2t" else "op"
         repete, tipo = len(refs) - exemplos, q["tipo"]
         quadro = QUADRO[tipo].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[tipo]
-        if "fundo" in (q.get("estilo") or "").lower():  # o estilo da pessoa já diz como é o fundo
+        if "fundo" in (q.get("estilo") or "").lower() and not isinstance(q.get("cenario"), str):  # o estilo da pessoa já diz como é o fundo
             quadro = quadro.replace(", fundo liso cinza-escuro", "").replace(", fundo simples e escuro", "").replace(", fundo branco liso", "")
+        # criatura com fundo: "cenario" diz onde ela está; vazio, o lugar sai do elemento
+        cena = tipo == "criatura" and isinstance(q.get("cenario"), str)
+        if cena:
+            quadro = quadro.replace(", com espaço em volta", ", dentro de um cenário pintado com o mesmo cuidado").replace(", fundo liso cinza-escuro", ", a arte ocupa a imagem inteira, de borda a borda")
         qual = "da primeira imagem" if exemplos else "da imagem de referência"
         rosto = ""
         if repete and tipo == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
@@ -314,6 +319,9 @@ class Motor:
             rosto = f"A mesma pessoa {qual}, com exatamente o mesmo rosto, cabelo, idade e tom de pele{' e a mesma roupa' if tipo == 'busto' else ''}." if repete == 1 else f"As mesmas pessoas das {'duas primeiras imagens' if exemplos else 'imagens de referência'}, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele."
         if exemplos:
             rosto += f" {'As últimas imagens servem' if repete and exemplos > 1 else 'A última imagem serve' if repete else 'As imagens de referência servem' if exemplos > 1 else 'A imagem de referência serve'} só como exemplo da técnica: mesmo traço, mesma pintura, mesmas sombras. Não copie o que está desenhado ali, nem a pose. Desenhe o que está descrito a seguir."
+        # um estilo que pede fundo liso não pode apagar o cenário
+        if cena and q.get("estilo"):
+            q = {**q, "estilo": re.sub(r",?\s*(isolad[ao]s?\s+)?\b(sobre|em|com|no|num)?\s*(um\s+)?fundo\s+(branco|liso|simples|preto|cinza|neutro|transparente|escuro|claro)[^,.;:]*", "", q["estilo"], flags=re.I)}
         estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
         if sis == "d2t" and (estilo != [ESTILO[sis]]):
             estilo.append("Mundo de fantasia medieval.")
@@ -324,6 +332,9 @@ class Motor:
             marca = OBJETO.get(el, "")
         elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo
             marca = CORPO.get(el, "")
+        if cena:
+            onde = q["cenario"].strip().rstrip(".")
+            quadro += f" O cenário atrás dela: {onde}." if onde else f" O cenário atrás dela: {LUGAR.get(el) or 'um lugar abandonado, à noite.'}"
         # no busto, só a primeira frase: idade e feições se perdem sem ela, e a roupa inteira faz a IA voltar ao corpo inteiro
         texto = q["texto"].strip()
         if tipo == "busto" and repete:

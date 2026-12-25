@@ -394,14 +394,14 @@ async function abrirCopia(f) {
   let v; try { v = JSON.parse(await f.text()); } catch { v = null; }
   if (v?.app !== 'rpgzitos-estudio') return avisar('Esse arquivo não é uma cópia do RPGzitos Studio.');
   const tem = new Set(imagens.map((i) => i.id)), novas = [];
-  for (const i of Array.isArray(v.imagens) ? v.imagens : []) { if (tem.has(i?.id) || typeof i?.id !== 'string' || !CLASSES.some((c) => c[0] === i.c) || !/^image\/(png|jpeg|webp)$/.test(i.tipo)) continue; try { novas.push({ id: i.id, c: i.c, n: String(i.n || '').slice(0, 80), alfa: !!i.alfa, b: abre(i.data, i.tipo), ...(i.corte ? { rec: abre(i.corte, 'image/png') } : {}), ...(i.rosto ? { busto: abre(i.rosto, 'image/png') } : {}) }); } catch { /* imagem estragada: fica de fora */ } }
+  for (const i of Array.isArray(v.imagens) ? v.imagens : []) { if (tem.has(i?.id) || typeof i?.id !== 'string' || !CLASSES.some((c) => c[0] === i.c) || !/^image\/(png|jpeg|webp)$/.test(i.tipo)) continue; try { novas.push({ id: i.id, c: i.c, n: String(i.n || '').slice(0, 80), alfa: !!i.alfa, ...(i.cena === true ? { cena: true } : {}), b: abre(i.data, i.tipo), ...(i.corte ? { rec: abre(i.corte, 'image/png') } : {}), ...(i.rosto ? { busto: abre(i.rosto, 'image/png') } : {}) }); } catch { /* imagem estragada: fica de fora */ } }
   imagens.push(...novas); await guardarImagens(novas); mostrarImagens();
   const ms = (Array.isArray(v.missoes) ? v.missoes : []).filter((m) => m?.id && Array.isArray(m.cenas) && Array.isArray(m.pessoas) && !guardadas.some((g) => g.id === m.id)); guardadas.push(...ms.map(atualizarMissao)); gravar(); listar();
   const am = (Array.isArray(v.ameacas) ? v.ameacas : []).filter((a) => typeof a?.n === 'string' && ['op', 'd2t'].includes(a.sis) && Array.isArray(a.atk) && !(D.minhas || []).some((q) => q.n === a.n && q.sis === a.sis)); if (am.length) await guardarMinhas([...(D.minhas || []), ...am]);
   const it = (Array.isArray(v.itens) ? v.itens : []).filter((i) => typeof i?.n === 'string' && typeof i.x === 'string' && ['op', 'd2t'].includes(i.sis) && !(D.meusItens || []).some((q) => q.n === i.n && q.sis === i.sis)); if (it.length) await guardarItens([...(D.meusItens || []), ...it]);
   const j = juntar(banco?.ideias || [], (Array.isArray(v.ideias) ? v.ideias : []).filter((i) => typeof i?.x === 'string' && typeof i?.n === 'string')); if (j.novas) await trocarBanco(j.ideias);
   const deB64 = (q) => new Blob([Uint8Array.from(atob(q.data), (x) => x.charCodeAt(0))], { type: q.tipo });
-  try { await juntarEstilos((Array.isArray(v.estilos) ? v.estilos : []).filter((m) => typeof m?.id === 'string' && typeof m.n === 'string').map((m) => ({ id: m.id, n: m.n.slice(0, 40), x: String(m.x || '').slice(0, 400), fotos: (Array.isArray(m.fotos) ? m.fotos : []).filter((q) => /^image\/(png|jpeg|webp)$/.test(q?.tipo)).slice(0, 2).map(deB64) }))); } catch { /* estilo estragado: fica de fora */ }
+  try { await juntarEstilos((Array.isArray(v.estilos) ? v.estilos : []).filter((m) => typeof m?.id === 'string' && typeof m.n === 'string').map((m) => ({ id: m.id, n: m.n.slice(0, 40), x: String(m.x || '').slice(0, 600), fotos: (Array.isArray(m.fotos) ? m.fotos : []).filter((q) => /^image\/(png|jpeg|webp)$/.test(q?.tipo)).slice(0, 2).map(deB64) }))); } catch { /* estilo estragado: fica de fora */ }
   avisar(`Cópia aberta: ${ms.length} missões, ${conta(j.novas)} e ${novas.length} imagens novas.`);
 }
 const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirCopia(f); } });
@@ -409,10 +409,10 @@ const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hi
 const ABAS = [['missao', 'Missão', 'M3 2.5h7l3 3v8H3zM5 8h6M5 10.5h6'], ['criar', 'Criar arte', 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 1.5-1.5 3 3M10 6h.01'], ['treinar', 'Treinar IA', 'M8 2.2v2M8 11.8v2M2.2 8h2M11.8 8h2M4.7 4.7h6.6v6.6H4.7zM7 7h2v2H7z'], ['musicas', 'Músicas', 'M6 12V3.5l7-1.3v8.3M6 12a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 0 1 6 12zM13 10.5a1.7 1.7 0 1 1-3.4 0 1.7 1.7 0 0 1 3.4 0z'], ['biblioteca', 'Biblioteca', 'M3 2.5v11M6 2.5v11M8.5 3l3.8 10.2']];
 // uma arte da criação automática entra na missão, mesmo que o Mestre tenha aberto outra
 const ONDE = { item: ['item', 'itens', 'foto'], ameaca: ['criatura', 'ameacas', 'foto'], rosto: ['npc', 'pessoas', 'foto'], fundo: ['fundo', 'cenas', 'foto'], mapa: ['mapa', 'cenas', 'fotoMapa'], momento: ['momento', 'cenas', 'momento'] };
-async function entrou(dona, chave, nome, blob, comPlanta) {
+async function entrou(dona, chave, nome, blob, comPlanta, cena) {
   // o busto não é uma imagem à parte: fica guardado junto do corpo inteiro da mesma pessoa
   if (chave.startsWith('busto:')) { const i = imagem(dona.pessoas.find((p) => 'busto:' + p.id === chave)?.foto); if (i) { i.bruto = blob; delete i.busto; await guardarImagens([i]); } return; }
-  const i = await CTX.guardar(ONDE[chave.split(':')[0]][0], nome, blob); if (porNaMissao(dona, chave, i, comPlanta)) gravar();
+  const i = await CTX.guardar(ONDE[chave.split(':')[0]][0], nome, blob); if (cena) { i.cena = true; await guardarImagens([i]); } if (porNaMissao(dona, chave, i, comPlanta)) gravar();
 }
 function porNaMissao(dona, chave, i, comPlanta) {
   const [t, id] = chave.split(':'), [, lista, campo] = ONDE[t], o = dona[lista].find((x) => x.id === id); if (!o) return false;
