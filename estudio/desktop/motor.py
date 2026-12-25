@@ -278,12 +278,15 @@ class Motor:
 
         p = self.pasta(RAPIDO)
         te = self.abrir_leitor(p)
-        pipe = Flux2KleinPipeline(scheduler=None, vae=None, transformer=None, text_encoder=te, tokenizer=AutoTokenizer.from_pretrained(p / "tokenizer"))
+        fichas = AutoTokenizer.from_pretrained(p / "tokenizer")
+        pipe = Flux2KleinPipeline(scheduler=None, vae=None, transformer=None, text_encoder=te, tokenizer=fichas)
         out = []
         with torch.no_grad():
             for t in textos:
                 conferir()
-                e, _ = pipe.encode_prompt(prompt=t, device=self.dev(), max_sequence_length=256, text_encoder_out_layers=self.camadas)
+                # o que passa do limite é cortado sem aviso, e a descrição vem depois do estilo; as 20 a mais são do formato de conversa
+                tamanho = 256 if len(fichas(t)["input_ids"]) + 20 <= 256 else 512
+                e, _ = pipe.encode_prompt(prompt=t, device=self.dev(), max_sequence_length=tamanho, text_encoder_out_layers=self.camadas)
                 out.append(e.cpu())
         import psutil
 
@@ -299,6 +302,8 @@ class Motor:
         refs, exemplos, sis = q.get("referencias") or [], int(q.get("exemplos") or 0), "d2t" if q.get("sis") == "d2t" else "op"
         repete, tipo = len(refs) - exemplos, q["tipo"]
         quadro = QUADRO[tipo].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[tipo]
+        if "fundo" in (q.get("estilo") or "").lower():  # o estilo da pessoa já diz como é o fundo
+            quadro = quadro.replace(", fundo liso cinza-escuro", "").replace(", fundo simples e escuro", "").replace(", fundo branco liso", "")
         qual = "da primeira imagem" if exemplos else "da imagem de referência"
         rosto = ""
         if repete and tipo == "mapa":  # a referência é a planta desenhada: as paredes marcadas na mesa precisam cair em cima do desenho
