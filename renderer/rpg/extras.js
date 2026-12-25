@@ -4,7 +4,7 @@ import * as R from './rules.js';
 import * as B from './backup.js';
 import * as G from './gen.js';
 import { MEMB } from './fog.js';
-import { TEMAS, temaId, temaDe } from './op/temas.js';
+import { temasDoSistema, temaDoSistema, temaDe } from './op/temas.js';
 import { SYSTEMS, DEFAULT_SYSTEM, systemList, systemOf, systemTitle } from './systems.js';
 
 const MAX_IMG = 8 * 1024 * 1024;
@@ -182,7 +182,7 @@ export function installExtras(T) {
     const gms = T.gmUids(c).map(userName);
     const ac = T.access(c);
     const only = T.sheetsOnly(c);
-    return h('div', { class: 'rt-cpcard sys-' + sys.id, 'data-el': (sys.id === 'op' && temaId(c.el)) || null },
+    return h('div', { class: 'rt-cpcard sys-' + sys.id, 'data-el': temaDoSistema(sys.id, c.el) || null },
       h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
       c.desc && h('p', 'muted', c.desc),
       h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
@@ -256,11 +256,11 @@ export function installExtras(T) {
     draw();
   };
   // os cartões de tema (na edição da campanha e no botão "Tema" da mesa)
-  const temaCards = (on, disabled, pick) =>
-    h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (on === id ? ' on' : ''), 'data-el': id || null, disabled, 'aria-pressed': String(on === id), title: TEMAS[id]?.d || 'O visual de sempre: papel, tinta e sangue', onclick: () => pick(id) },
-      h('b', null, TEMAS[id]?.n || 'Padrão'), h('small', null, id ? temaDe(id) : 'Papel e sangue'))));
+  const temaCards = (sys, on, disabled, pick, TEMAS = temasDoSistema(sys)) =>
+    h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (on === id ? ' on' : ''), 'data-el': id || null, disabled, 'aria-pressed': String(on === id), title: TEMAS[id]?.d || (sys === 'op2' ? 'O visual próprio do Ordem 2: escuro, com dourado' : 'O visual de sempre: papel, tinta e sangue'), onclick: () => pick(id) },
+      h('b', null, TEMAS[id]?.n || (sys === 'op2' ? 'Ordem 2' : 'Padrão')), h('small', null, id ? (id === 'papel' ? 'Papel e sangue' : temaDe(id)) : sys === 'op2' ? 'Escuro e dourado' : 'Papel e sangue'))));
   // troca o tema sem sair da mesa: vale na hora para todos, e a janela fica aberta para comparar
-  T.canTema = (cp) => cp?.sys === 'op' && T.isGm(cp) && T.coCan(cp, 'ed') && (!cp.synthetic || api.isGm());
+  T.canTema = (cp) => !!temasDoSistema(cp?.sys) && T.isGm(cp) && T.coCan(cp, 'ed') && (!cp.synthetic || api.isGm());
   T.temaDialog = () => {
     const id = T.cp()?.id;
     if (!T.canTema(T.cp())) return;
@@ -268,14 +268,14 @@ export function installExtras(T) {
     const m = T.modal('Tema da campanha', box);
     const draw = () => {
       const cp = T.campaigns().find((c) => c.id === id);
-      const on = temaId(cp?.el);
-      m.el.dataset.sys = 'op';
+      const on = temaDoSistema(cp?.sys, cp?.el);
+      m.el.dataset.sys = cp?.sys || 'op';
       if (on) m.el.dataset.el = on; else delete m.el.dataset.el;
       box.replaceChildren(
-        temaCards(on, false, (el) => {
+        temaCards(cp?.sys, on, false, (el) => {
           const now = T.campaigns().find((c) => c.id === id); // o registro de agora: outra pessoa pode ter mudado algo
           if (!T.canTema(now)) return m.close();
-          if (temaId(now.el) !== el) api.put(T.cpRec(now, { el }));
+          if (temaDoSistema(now.sys, now.el) !== el) api.put(T.cpRec(now, { el }));
           T.renderTop();
           draw();
           [...box.querySelectorAll('.op-tema')].find((b) => (b.dataset.el || '') === el)?.focus();
@@ -287,7 +287,7 @@ export function installExtras(T) {
   };
   T.campaignDialog = (cp) => {
     if (cp ? !T.isGm(cp) : !T.canCreate()) return;
-    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, el: temaId(cp?.el), all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []), perm: { ...(cp?.perm || {}) } };
+    const st = { name: cp?.name || '', desc: cp?.desc || '', sys: cp?.sys || DEFAULT_SYSTEM, el: temaDoSistema(cp?.sys, cp?.el), all: !cp?.pl?.length, pl: new Set(cp?.pl || []), co: new Set(cp?.co || []), perm: { ...(cp?.perm || {}) } };
     const users = api.users().filter((u) => u.id !== me.id && u.id !== api.gm());
     const cos = api.users().filter((u) => u.id !== me.id && api.isCo(u.id)); // co-mestres que o Mestre declarou
     const mayInvite = !cp || api.isGm() || cp.gm === me.id || T.coCan(cp, 'co'); // quem criou (ou o Mestre, ou quem ele liberou) escolhe quem mais mestra
@@ -299,17 +299,19 @@ export function installExtras(T) {
     const draw = () => {
       const sys = systemOf(st.sys);
       m.el.dataset.sys = sys.id; // a janela já mostra o visual da mesa do sistema escolhido
-      if (sys.id === 'op' && st.el) m.el.dataset.el = st.el; else delete m.el.dataset.el;
+      const TEMAS = temasDoSistema(sys.id);
+      if (!temaDoSistema(sys.id, st.el)) st.el = '';
+      if (st.el) m.el.dataset.el = st.el; else delete m.el.dataset.el;
       box.replaceChildren(
-        sys.id === 'op' ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
+        TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
         !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : document.createDocumentFragment(),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
           ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
           : h('select', { class: 'rt-sel', onchange: (e) => { st.sys = e.target.value; draw(); } }, systemList().map((x) => h('option', { value: x.id, selected: x.id === st.sys }, systemTitle(x))))),
         h('p', 'muted', sys.desc),
-        sys.id === 'op' ? h('div', 'rt-f', h('span', null, 'Tema da campanha'),
-          temaCards(st.el, !mayEdit, (id) => { st.el = id; draw(); }),
+        TEMAS ? h('div', 'rt-f', h('span', null, 'Tema da campanha'),
+          temaCards(sys.id, st.el, !mayEdit, (id) => { st.el = id; draw(); }),
           note('Muda o fundo, as cores, o símbolo e a letra dos títulos para todos da campanha. Dá para trocar quando quiser.')) : document.createDocumentFragment(),
         field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, disabled: !mayEdit, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
         h('div', 'rt-f', h('span', null, 'Quem joga'),

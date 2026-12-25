@@ -7,6 +7,8 @@
 // nossas. A "furtividade simples" (furt) é a adaptação antiga do RPGzitos; a oficial é a 'esc', em desafios.js.
 import * as O from './rules.js';
 import * as P from './poderes.js';
+import { dieSvg } from './dados.js';
+import { installVisual } from './visual.js';
 import { TYPES2, gainOf, installDesafios } from './desafios.js';
 
 export const TYPES = [
@@ -360,15 +362,18 @@ export function installMec(T, hooks, ctx) {
   };
 
   // ------------------------------------------------ peças visuais
-  const bigDie = (v, s, cls = '', title = '') => h('span', { class: 'o2-bd ' + cls, title }, h('small', null, s ? 'd' + s : ''), h('b', null, v ?? '?'));
+  const bigDie = (v, s, cls = '', title = '') => h('span', { class: 'o2-bd ' + cls, title: title || (s ? 'd' + s : '') }, dieSvg(s, v ?? '?'), s ? h('small', null, 'd' + s) : null);
+  // botão com o dado que vai ser rolado (ou usado) desenhado no lugar do ícone
+  const dieBtn = (cls, s, text, on, title) => { const b = btn(cls, null, text, on, title); b.prepend(dieSvg(s, null, 'mini')); return b; };
   const pips = (n, of, cls = '') => h('span', 'o2-pips ' + cls, Array.from({ length: of }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
   const bar = (v, of, cls = '') => h('div', 'o2-bar ' + cls, h('i', { style: { width: `${Math.min(100, (100 * v) / Math.max(1, of))}%` } }), h('span', null, `${Math.min(v, of)} / ${of}`));
   const stTag = (txt, cls) => h('span', 'rt-tag ' + cls, txt);
-  const lane = (c, status, ...kids) => h('div', 'o2-lane' + (c.uid === me.id ? ' me' : ''), h('div', 'o2-lane-h', T.portrait(c, 'sm'), h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', T.isGmUid(c.uid) ? 'NPC' : T.userName(c.uid)), status || null), ...kids);
+  const lane = (c, status, ...kids) => h('div', { class: 'o2-lane' + (c.uid === me.id ? ' me' : ''), 'data-cid': c.id }, h('div', 'o2-lane-h', T.portrait(c, 'sm'), h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', T.isGmUid(c.uid) ? 'NPC' : T.userName(c.uid)), status || null), ...kids);
   const acts = (...b) => h('div', 'o2-acts', ...b.filter(Boolean));
 
+  const V = installVisual(T, { gm, btn, acts });
   const roundBtn = (ch) => btn('rt-btn ghost sm', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: (O.int(ch.rd, 1) || 1) + 1 }));
-  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, pips, bar, stTag, lane, acts, roundBtn });
+  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn });
 
   // ------------------------------------------------ cada desafio
   function boardFurt(ch) {
@@ -713,7 +718,8 @@ export function installMec(T, hooks, ctx) {
     const t = TYPE_BY[ch.ty];
     const head = h('div', 'o2-chhead',
       h('div', 'o2-seal sm', ic(t.ic)),
-      h('div', 'o2-chtitle', h('b', null, ch.nm), h('small', null, t.n + (ch.done ? ' · encerrado' : ''))),
+      h('div', 'o2-chtitle', h('b', null, ch.nm), h('small', null, [ch.nm !== t.n && t.n, ch.done && 'encerrado'].filter(Boolean).join(' · '))),
+      V.button(),
       gm() && acts(
         btn('rt-btn ghost sm', ch.on ? 'eye' : 'eye-off', ch.on ? 'Visível' : 'Escondido', () => updCh(ch.id, { on: !ch.on }), 'Mostrar ou esconder dos jogadores'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { if (!ch.on) updCh(ch.id, { on: true }); api.send?.({ t: 'goto', tab: 'desafio' }); api.toast('Os jogadores foram levados para os desafios'); }),
@@ -721,7 +727,9 @@ export function installMec(T, hooks, ctx) {
         btn('rt-btn ghost sm', 'check', ch.done ? 'Reabrir' : 'Encerrar', () => updCh(ch.id, { done: !ch.done })),
         btn('rt-btn ghost sm danger', 'x', 'Apagar', async () => { if (!(await window.askConfirm(`Apagar o desafio "${ch.nm}"?`, { ok: 'Apagar', danger: true }))) return; putList(chList().filter((x) => x.id !== ch.id)); S.o2chCur = ''; setTimeout(() => T.renderTab(), 40); })));
     const parts = extra.BOARDS[ch.ty] ? extra.BOARDS[ch.ty](ch) : ch.ty === 'furt' ? boardFurt(ch) : ch.ty === 'tranca' ? boardLock(ch) : ch.ty === 'equil' ? boardBal(ch) : ch.ty === 'pers' ? boardPers(ch) : boardSteps(ch);
-    fill(body, h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts));
+    const root = h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts);
+    V.desafio(root, ch);
+    fill(body, root);
   };
 
   // ------------------------------------------------ investigação: pontos de interesse
@@ -800,6 +808,7 @@ export function installMec(T, hooks, ctx) {
     const top = h('div', 'o2-invhead',
       h('div', 'o2-seal sm', ic('search')),
       gm() ? h('input', { class: 'rt-in o2-invtitle', value: scene.title || '', placeholder: 'Nome da cena de investigação', maxLength: 80, onchange: (e) => T.putState({ o2inv: { ...inv(), title: e.target.value } }) }) : h('b', 'o2-invtitle', scene.title || 'Investigação'),
+      V.button(),
       gm() && acts(
         btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }] }; T.renderTab(); }),
         btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
@@ -828,9 +837,10 @@ export function installMec(T, hooks, ctx) {
       const sks = [...new Set((poi.rows || []).map((r) => r.sk))];
       const sel = S.o2iSel?.poi === poi.id ? S.o2iSel : null;
       const foundRows = (poi.rows || []).map((row, ri) => [row, ri, `${poi.id}#${ri}`]).filter(([, , key]) => gm() || has(key));
-      const card = h('article', 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : ''),
+      const got = foundRows.length;
+      const card = h('article', { 'data-n': gm() ? (poi.rows || []).filter((_, ri) => { const key = `${poi.id}#${ri}`; return R.by[key]?.length || R.all.has(key); }).length : got, 'data-of': gm() ? (poi.rows || []).length : '', class: 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : '') },
         h('header', null, h('span', 'o2-poinum', poi.num || '•'), h('div', null, h('b', null, poi.title), poi.x ? h('p', null, poi.x) : null)),
-        h('div', 'o2-poisks', sks.map((sk) => h('span', 'o2-skchip', O.skillName(sk), c ? h('em', null, 'd' + O.skDie(cur(c).d, sk)) : null))),
+        h('div', 'o2-poisks', sks.map((sk) => h('span', 'o2-skchip', O.skillName(sk), c ? [dieSvg(O.skDie(cur(c).d, sk), null, 'mini'), h('em', null, 'd' + O.skDie(cur(c).d, sk))] : null))),
         foundRows.length ? h('div', 'o2-poirows', foundRows.map(([row, , key]) => h('div', 'o2-info' + (gm() && !(R.by[key]?.length || R.all.has(key)) ? ' hidden' : ''),
           h('span', 'o2-info-k', O.skillName(row.sk), h('b', null, row.dt)),
           h('span', 'o2-info-x', row.x),
@@ -845,14 +855,14 @@ export function installMec(T, hooks, ctx) {
         if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
         else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', 'Você recebe as linhas com DT até o seu dado, sem rolar.'),
           sel.sks?.length ? h('small', null, `Observador: escolha mais uma perícia. Já usou ${O.skillName(sel.sks[0])}.`) : null,
-          acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => btn('rt-btn primary sm', null, `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v });
+          acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => dieBtn('rt-btn primary sm', O.skDie(cur(c).d, sk), `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v });
             // Observador: duas perícias na mesma ação de investigar
             const done = [...(sel.sks || []), sk];
             S.o2iSel = { poi: poi.id, step: P.hasPw(cur(c).d, 'observador') && done.length < 2 && sks.length > 1 ? 2 : 3, sk, sks: done };
             T.renderTab(); })),
             sel.sks?.length ? btn('rt-btn ghost sm', 'arrow-right', 'Só esta', () => { S.o2iSel = { ...sel, step: 3 }; T.renderTab(); }) : btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 3) card.append(h('div', 'o2-istep', h('b', null, 'Aprofundar'), h('small', 'muted', 'Observar: outra perícia, sem rolar. Examinar: rola a mesma; nada novo custa 1 PD.'),
-          acts(...sks.filter((sk) => !(sel.sks || [sel.sk]).includes(sk)).map((sk) => btn('rt-btn ghost sm', 'eye', `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
+          acts(...sks.filter((sk) => !(sel.sks || [sel.sk]).includes(sk)).map((sk) => dieBtn('rt-btn ghost sm', O.skDie(cur(c).d, sk), `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
             (sel.sks || [sel.sk]).map((sk) => btn('rt-btn primary sm', 'dices', `Examinar: rolar ${O.skillName(sk)}`, () => {
               iTest(c, sk, 0, { poi: poi.id, act: 'exa', sk }, `Examinar ${poi.title}: ${O.skillName(sk)}`);
               S.o2iSel = null;
@@ -880,7 +890,7 @@ export function installMec(T, hooks, ctx) {
       const S2 = (S.o2sh ||= { key: '', to: '' });
       const allies = pcs.filter((x) => x.id !== c.id);
       addTo(side, h('section', 'o2-card', h('h3', null, 'Minhas pistas ', h('small', 'muted', `${clues.length}`)),
-        clues.length ? h('div', 'o2-clues', clues.map((x) => h('div', 'o2-clue', h('small', null, `${x.poi.num ? x.poi.num + ' · ' : ''}${x.poi.title}`), x.row.x))) : note('Investigue os pontos de interesse para juntar pistas.')),
+        clues.length ? h('div', 'o2-clues', clues.map((x) => h('div', { class: 'o2-clue', 'data-key': x.key }, h('small', null, `${x.poi.num ? x.poi.num + ' · ' : ''}${x.poi.title}`), x.row.x))) : note('Investigue os pontos de interesse para juntar pistas.')),
         pend.length ? h('section', 'o2-card hot', h('h3', null, 'Contaram uma pista para você'), pend.map((r) => h('div', 'o2-istep', h('span', null, `${r.d.who} explicou: `, h('i', null, clues.find((x) => x.key === r.d.i.key)?.row.x || 'uma pista')),
           okS.sha ? note('Alguém já deduziu algo com isso nesta cena.') : btn('rt-btn primary sm', 'dices', `Testar ${O.skillName(shareSkill())} (DT 10)`, () => { iTest(c, shareSkill(), 10, { act: 'shr', sid: r.id }, 'Compartilhar: deduzir'); T.renderTab(); })))) : null,
         h('section', 'o2-card', h('h3', null, 'Ações de investigação'),
@@ -896,8 +906,10 @@ export function installMec(T, hooks, ctx) {
         pcs.length ? pcs.map((x) => { const cl = clueList(x.id); return h('details', 'o2-pcclues', h('summary', null, h('b', null, x.d.name || 'Sem nome'), h('small', 'muted', ` ${cl.length} pista${cl.length === 1 ? '' : 's'}`)), cl.map((y) => h('div', 'o2-clue', h('small', null, y.poi.title), y.row.x))); }) : note('Ninguém tem ficha ainda.'),
         h('div', 'o2-istep', h('small', 'muted', `Recapitular: ${okS.rec ? 'já usado nesta cena' : 'livre'} · Compartilhar: ${okS.sha ? 'já usado nesta cena' : 'livre'}`))));
     } else side.append(note('Crie seu personagem na aba Ficha para investigar.'));
-    fill(body, h('div', 'o2-invest', top, load, help, gm() && S.o2pf ? poiForm() : null,
-      h('div', 'o2-invgrid', h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side)));
+    const root = h('div', 'o2-invest', top, load, help, gm() && S.o2pf ? poiForm() : null,
+      h('div', 'o2-invgrid', h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side));
+    V.invest(root, { ird: amb ? ird : 0, hot: !!dmgNow, step: S.o2iSel?.step, mine: !!c });
+    fill(body, root);
   };
 
   // registro: cartões curtos das ações
@@ -905,7 +917,7 @@ export function installMec(T, hooks, ctx) {
     const d = rec.d;
     if (d.t !== 'o2x' && d.t !== 'o2i') return null;
     const card = h('div', 'rt-roll o2-roll o2x', h('div', 'o2-rh', h('b', null, d.who), h('span', null, d.text || '')));
-    if (Array.isArray(d.dice) && d.dice.length) card.append(h('div', 'o2-dice', d.dice.map((x) => h('span', 'o2-d' + (d.ch?.act === 'gm' ? ' gm' : ''), h('small', null, 'd' + x.s), h('b', null, x.v)))));
+    if (Array.isArray(d.dice) && d.dice.length) card.append(h('div', 'o2-dice', d.dice.map((x) => h('span', 'o2-d' + (['gm', 'alg'].includes(d.ch?.act) ? ' gm' : ''), dieSvg(x.s, x.v), h('small', null, 'd' + x.s)))));
     const ch = d.ch && chList().find((x) => x.id === d.ch.id);
     if (ch) card.append(btn('rt-chip', TYPE_BY[ch.ty].ic, ch.nm, () => { S.o2chCur = ch.id; T.go('desafio'); }));
     return card;

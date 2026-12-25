@@ -205,7 +205,7 @@ export const cutSets = (sec, total) => shuffle([...sec.sets, ...shuffle(sec.fake
 // ---------------------------------------------------------- tela
 export function installDesafios(T, kit) {
   const { h, api, S, ic, btn } = T;
-  const { gm, note, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, pips, bar, stTag, lane, acts, roundBtn } = kit;
+  const { gm, note, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn } = kit;
   const nm = (cid) => T.charById(cid)?.d.name || 'Sem nome';
   const sel = (title, val, opts, on) => h('select', { class: 'rt-sel', title, onchange: (e) => on(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(val) === String(v) }, l)));
 
@@ -366,8 +366,8 @@ export function installDesafios(T, kit) {
           h('div', 'o2-dicerow o2-seq', Array.from({ length: n }, (_, i) => (seq[i] ? bigDie(seq[i].v, seq[i].s) : i === seq.length && p.bad && !again ? bigDie(p.bad.v, p.bad.s, 'out', 'menor que o anterior') : bigDie('?', lab ? labDie(i, max) : 0, 'wait')))),
           h('small', 'muted', `Pode rolar de novo: ${again ? rerollsOf(ch.ty, lab ? O.atDie(d0, 'men') : O.skDie(d0, 'tecnologia')) : p.left} · dado máximo d${max}`)),
         can && acts(
-          (!p.bad || again) && sizes.map((s, i) => btn('rt-btn sm ' + (i ? 'ghost' : 'primary'), 'dices', `Rolar d${s}${last && !again ? ` (${last.v} ou mais)` : ''}`, () => roll(s))),
-          !again && p.left > 0 && p.bad ? btn('rt-btn primary sm', 'rotate-ccw', `Rolar de novo o d${p.bad.s}`, () => roll(p.bad.s, true)) : null,
+          (!p.bad || again) && sizes.map((s, i) => dieBtn('rt-btn sm ' + (i ? 'ghost' : 'primary'), s, `Rolar d${s}${last && !again ? ` (${last.v} ou mais)` : ''}`, () => roll(s))),
+          !again && p.left > 0 && p.bad ? dieBtn('rt-btn primary sm', p.bad.s, `Rolar de novo o d${p.bad.s}`, () => roll(p.bad.s, true)) : null,
           !again && p.left > 0 && !p.bad && last ? btn('rt-btn ghost sm', 'rotate-ccw', `Trocar o ${last.v}`, () => roll(last.s, true), 'Gasta uma nova rolagem para trocar o último dado') : null),
         p.st === 'fail' && !again && !ch.done && !open ? note('Dá para tentar de novo na próxima rodada.') : null);
     });

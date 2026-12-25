@@ -17,7 +17,7 @@ import { systemOf } from './systems.js';
 import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
 import { installExtras } from './extras.js';
 import { installOp } from './op/index.js';
-import { temaId } from './op/temas.js';
+import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
@@ -606,7 +606,7 @@ function mount(root, api) {
     const r = { k: 'rpgm', id: o.id, name: o.name, sys: o.sys, desc: o.desc || '', pl: o.pl || [], ts: o.ts || Date.now(), ac: T.access(o) };
     if (o.lk === true) r.lk = true;
     if (o.gm) r.gm = o.gm;
-    if (o.sys === 'op' && temaId(o.el)) r.el = o.el; // tema de elemento (temas.css)
+    if (temaDoSistema(o.sys, o.el)) r.el = o.el; // tema de elemento (temas.css)
     if (o.co?.length) r.co = o.co;
     if (o.perm && typeof o.perm === 'object') {
       const p = {};
@@ -711,10 +711,10 @@ function mount(root, api) {
   root.replaceChildren(top, body);
   root.classList.add('rt');
 
-  // o tema de elemento da campanha (só Ordem Paranormal) pinta a mesa inteira
+  // o tema de elemento da campanha (Ordem Paranormal e Ordem 2) pinta a mesa inteira
   const syncTema = () => {
     const cp = S.lobby || !S.cp ? null : T.cp();
-    const el = cp?.sys === 'op' ? temaId(cp.el) : '';
+    const el = temaDoSistema(cp?.sys, cp?.el);
     if (el) root.dataset.el = el; else delete root.dataset.el;
   };
   function renderTop() {

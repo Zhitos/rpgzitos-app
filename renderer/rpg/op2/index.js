@@ -3,6 +3,7 @@
 // Os textos das regras aqui são resumos com palavras nossas: as regras completas estão nos playtests da Jambô.
 import * as O from './rules.js';
 import * as P from './poderes.js';
+import { dieSvg } from './dados.js';
 import { installMec } from './mec.js';
 import { installPoderes } from './poderes-tela.js';
 import { installCompendio } from './compendio-tela.js';
@@ -340,8 +341,8 @@ export function installOp2(T) {
     card.append(
       h('div', 'o2-rh', h('b', null, d.who), h('span', null, d.label)),
       d.sub && h('div', 'muted o2-sub', d.sub + (r.steps ? ` · ${r.steps > 0 ? '+' : ''}${r.steps} passo${Math.abs(r.steps) > 1 ? 's' : ''}` : '')),
-      h('div', 'o2-dice', r.dice.map((dd) => h('span', { class: DIE_CLS(dd), title: dd.cancel ? 'anulado pelo pavor' : dd.keep ? '' : 'menor: fica de fora (só 3 somam)' }, h('small', null, 'd' + dd.s), h('b', null, dd.v))),
-        r.pavor ? h('span', { class: 'o2-d pavor', title: 'dado de pavor: anula, na soma, os dados menores que ele' }, h('small', null, 'pavor d' + r.pavorS), h('b', null, r.pavor)) : null,
+      h('div', 'o2-dice', r.dice.map((dd) => h('span', { class: DIE_CLS(dd), title: dd.cancel ? 'anulado pelo pavor' : dd.keep ? '' : 'menor: fica de fora (só 3 somam)' }, dieSvg(dd.s, dd.v), h('small', null, 'd' + dd.s))),
+        r.pavor ? h('span', { class: 'o2-d pavor', title: 'dado de pavor: anula, na soma, os dados menores que ele' }, dieSvg(r.pavorS, r.pavor), h('small', null, 'pavor d' + r.pavorS)) : null,
         r.mod ? h('span', 'o2-total', (r.mod > 0 ? '+' : '−') + Math.abs(r.mod)) : null,
         h('span', 'o2-total', '= ', h('b', null, r.total))),
       h('div', 'o2-res',
