@@ -258,7 +258,7 @@ export function installExtras(T) {
   // os cartões de tema (na edição da campanha e no botão "Tema" da mesa)
   const temaCards = (sys, on, disabled, pick, TEMAS = temasDoSistema(sys)) =>
     h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (on === id ? ' on' : ''), 'data-el': id || null, disabled, 'aria-pressed': String(on === id), title: TEMAS[id]?.d || (sys === 'op2' ? 'O visual próprio do Ordem 2: escuro, com dourado' : 'O visual de sempre: papel, tinta e sangue'), onclick: () => pick(id) },
-      h('b', null, TEMAS[id]?.n || (sys === 'op2' ? 'Ordem 2' : 'Padrão')), h('small', null, id ? (id === 'papel' ? 'Papel e sangue' : temaDe(id)) : sys === 'op2' ? 'Escuro e dourado' : 'Papel e sangue'))));
+      h('b', null, TEMAS[id]?.n || (sys === 'op2' ? 'Ordem 2' : 'Padrão')), h('small', null, id ? (id === 'papel' ? 'Papel e sangue' : id === 'ordem2' ? 'Escuro e dourado' : temaDe(id)) : sys === 'op2' ? 'Escuro e dourado' : 'Papel e sangue'))));
   // troca o tema sem sair da mesa: vale na hora para todos, e a janela fica aberta para comparar
   T.canTema = (cp) => !!temasDoSistema(cp?.sys) && T.isGm(cp) && T.coCan(cp, 'ed') && (!cp.synthetic || api.isGm());
   T.temaDialog = () => {

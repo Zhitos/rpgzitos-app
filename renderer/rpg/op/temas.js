@@ -15,7 +15,9 @@ export const TEMAS = {
 export const temaId = (v) => (typeof v === 'string' && Object.hasOwn(TEMAS, v) ? v : '');
 // O Ordem 2 usa os mesmos temas e mais o visual padrão do Ordem 1 ("papel"); sem tema, vale o visual próprio dele.
 export const TEMAS_OP2 = { papel: { n: 'Ordem 1', d: 'O visual padrão do Ordem 1: sangue, tinta e letra de pincel.' }, ...TEMAS };
-export const temasDoSistema = (sys) => (sys === 'op' ? TEMAS : sys === 'op2' ? TEMAS_OP2 : null);
+// e o Ordem 1 aceita o visual escuro e dourado do Ordem 2 ("ordem2"); sem tema, vale o papel dele
+export const TEMAS_OP = { ordem2: { n: 'Ordem 2', d: 'O visual do Ordem 2: escuro, com dourado e letra de máquina.' }, ...TEMAS };
+export const temasDoSistema = (sys) => (sys === 'op' ? TEMAS_OP : sys === 'op2' ? TEMAS_OP2 : null);
 // o tema de uma campanha, válido para o sistema dela
 export const temaDoSistema = (sys, v) => { const l = temasDoSistema(sys); return l && typeof v === 'string' && Object.hasOwn(l, v) ? v : ''; };
 export const temaDe = (id) => (TEMAS[id]?.de || []).map((x) => TEMAS[x].n).join(' + ');

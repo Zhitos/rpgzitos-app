@@ -300,7 +300,8 @@ Escolha **Ordem Paranormal** ao criar a campanha. Tudo muda junto com o sistema:
 - **Tema de elemento**: no botão **Tema**, ao lado do nome da campanha na mesa, ou em **Editar campanha**, o Mestre escolhe um dos nove (Sangue, Morte, Conhecimento, Energia, Medo,
   Transmissão, Intenção, Assombração, Contemplação) ou o visual padrão. Mudam o fundo, o papel, a cor, o símbolo e a letra dos
   títulos, na hora, para todos da mesa. O tema vai junto no backup. O Ordem 2 tem os mesmos
-  temas, mais o visual do Ordem 1, e sem tema fica com o visual próprio dele. (`renderer/temas.css`, `renderer/rpg/op/temas.js`;
+  temas, mais o visual do Ordem 1, e sem tema fica com o visual próprio dele. O Ordem 1 também
+  tem o tema "Ordem 2", escuro e dourado. (`renderer/temas.css`, `renderer/rpg/op/temas.js`;
   fundos e símbolos: `tools/temas_elementos.py`)
 - **Sigilos e estilos de texto**: nas pistas, notas, anotações dos jogadores e textos do Diário, selecione um trecho e toque em
   **Sigilos** (A a Z e `. , ? ! : ;`), **Estrangeiro** (A a Z e 0 a 9) ou num estilo de elemento. O texto fica guardado como foi
@@ -321,6 +322,10 @@ atualizações).
 No Ordem 2, o botão **Aparência** (em Desafios e em Investigação) liga e desliga, em cada aparelho, as melhorias visuais:
 dados desenhados, cores e giro dos dados, ilustração dos desafios, aviso de quem falta agir, regra recolhida, o próprio
 cartão primeiro, mural, passo a passo, contador de pistas e medidor de sobrecarga. (`renderer/rpg/op2/visual.js`, `dados.js`)
+
+A investigação do Ordem 2 anda por rodadas: cada um escolhe um ponto e uma perícia, as pistas sem teste saem juntas quando
+todos escolheram (ou quando o Mestre solta), cada um observa ou examina, e o Mestre age por último. O Vigilante age quando
+quiser e recebe as pistas na hora. (`invRound` em `renderer/rpg/op2/mec.js`)
 
 Testes: `npm run test:op` e `npm run test:temas`.
 

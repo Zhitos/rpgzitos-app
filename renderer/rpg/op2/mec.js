@@ -262,6 +262,24 @@ export function calcPers(ch, recs, poolOf = () => 2) {
 }
 
 // investigação: o que cada personagem já descobriu. found: cid → Set('poi#linha'); by: 'poi#linha' → [cid]
+// Rodada da investigação. Cada um tem uma ação por rodada: escolhe ponto e perícia, e as pistas sem teste só saem quando
+// todos escolheram (ou o Mestre soltou). O Vigilante age quando quiser: não espera nem segura ninguém. O Mestre age por último.
+// scene = { k, rd, rel }; pcs = [{ id, vig }]. st: livre (não agiu), pronto (escolheu, espera), aprof (falta o passo 2), fim
+export function invRound(recs, scene, pcs) {
+  const k = scene?.k || '';
+  const rd = O.int(scene?.rd, 1) || 1;
+  const now = recs.filter((r) => r.d?.i && (r.d.i.k || '') === k && r.d.i.rd === rd && r.d.i.cid);
+  const vig = new Set(pcs.filter((p) => p.vig).map((p) => p.id));
+  const did = (cid, acts) => now.some((r) => r.d.i.cid === cid && acts.includes(r.d.i.act));
+  const LAST = ['obs', 'exa', 'fim', 'int', 'rec', 'sha'];
+  const normal = pcs.filter((p) => !p.vig);
+  const open = scene?.rel === rd || (normal.length > 0 && normal.every((p) => did(p.id, ['inv', ...LAST]))) || now.some((r) => !vig.has(r.d.i.cid) && ['obs', 'exa', 'fim'].includes(r.d.i.act));
+  const st = {};
+  for (const p of pcs) st[p.id] = did(p.id, LAST) ? 'fim' : !did(p.id, ['inv']) ? 'livre' : open || p.vig ? 'aprof' : 'pronto';
+  const held = (r) => !open && now.includes(r) && r.d.i.act === 'inv' && !vig.has(r.d.i.cid);
+  const pick = (cid) => { const l = now.filter((r) => r.d.i.cid === cid && r.d.i.act === 'inv'); return l.length ? { poi: l[0].d.i.poi, sks: [...new Set(l.map((r) => r.d.i.sk))], recs: l } : null; };
+  return { rd, open, st, held, pick, wait: normal.filter((p) => st[p.id] === 'livre').map((p) => p.id), busy: normal.filter((p) => st[p.id] !== 'fim').map((p) => p.id) };
+}
 export function calcFound(pois, recs) {
   const byId = new Map(pois.map((p) => [p.id, p]));
   const found = {};
@@ -752,17 +770,24 @@ export function installMec(T, hooks, ctx) {
     T.note(`${d0.name || 'Alguém'} ${got ? 'examina e descobre algo novo' : 'examina e não acha nada novo'}: ${diff > 0 ? 'recupera' : 'perde'} ${Math.abs(diff)} PD.`, 'sys');
   };
   hooks.iRecs = () => iRecs();
+  // quem joga: o personagem marcado de cada jogador (ou o primeiro dele)
+  const invPcs = () => {
+    const by = new Map();
+    for (const c of T.chars()) if (!T.isGmUid(c.uid) && (!by.has(c.uid) || (c.d.on && !by.get(c.uid).d.on))) by.set(c.uid, c);
+    return [...by.values()];
+  };
+  const roundNow = (recs = iRecs()) => invRound(recs, inv(), invPcs().map((c) => ({ id: c.id, vig: c.d.perfil === 'vigilante' })));
   const visPois = () => pois().filter((p) => gm() || !p.hid);
   const iRecs = () => T.recs('rpgr').filter((r) => !r.del && r.d?.i);
   hooks.investVisible = () => gm() || visPois().length > 0;
   const myC = () => T.myChar();
-  const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', ...more } });
+  const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...more } });
   const iTest = (c, key, dt, i, label) => {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((x) => x.char?.id === c.id);
     const d = test({ label, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, exa: i.act === 'exa' });
-    d.i = { cid: c.id, k: inv().k || '', ...i };
+    d.i = { cid: c.id, k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...i };
     if (i.act === 'exa') hooks.exaResult(cur(c), d, iRecs());
     T.log(d);
     return d;
@@ -798,11 +823,16 @@ export function installMec(T, hooks, ctx) {
 
   hooks.renderInvest = (body) => {
     const list = visPois();
-    const R = calcFound(pois(), iRecs());
+    const recs = iRecs();
+    const Q = roundNow(recs);
+    const R = calcFound(pois(), recs.filter((r) => !Q.held(r)));
     const scene = inv();
     const okS = R.okScene[scene.k || ''] || {};
     const c = gm() ? null : myC();
     const mine = c ? R.found[c.id] || new Set() : null;
+    const mySt = c ? Q.st[c.id] || 'livre' : '';
+    const myPick = c ? Q.pick(c.id) : null;
+    const nms = (ids) => ids.map((id) => T.charById(id)?.d.name || 'Sem nome').join(', ');
     const has = (key) => R.all.has(key) || !!mine?.has(key);
     const pcs = T.chars().filter((x) => !T.isGmUid(x.uid));
     const top = h('div', 'o2-invhead',
@@ -811,31 +841,49 @@ export function installMec(T, hooks, ctx) {
       V.button(),
       gm() && acts(
         btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }] }; T.renderTab(); }),
-        btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
+        btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1, rel: 0 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
         btn('rt-btn ghost sm', 'book', 'Compêndio', () => T.go('compendio'), 'Manifestações, ferramentas e sinais'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'invest' }); api.toast('Os jogadores foram levados para a investigação'); })));
     // sobrecarga mental: cada rodada de investigação cansa mais, conforme o ambiente
     const amb = O.OVERLOAD.find((o) => o.id === scene.amb);
-    const ird = O.int(scene.rd, 1) || 1;
+    const ird = Q.rd;
     const dmgNow = amb ? O.overloadAt(amb.id, ird) : '';
-    const load = !gm() && !amb ? null : h('div', 'o2-overload' + (dmgNow ? ' hot' : ''),
-      h('b', null, amb ? `Rodada ${ird}` : 'Sobrecarga mental'),
-      gm() ? h('select', { class: 'rt-sel', title: 'Ambiente da investigação', onchange: (e) => T.putState({ o2inv: { ...inv(), amb: e.target.value, rd: 1 } }) }, h('option', { value: '' }, 'Sem sobrecarga'), O.OVERLOAD.map((o) => h('option', { value: o.id, selected: o.id === scene.amb }, `${o.n} (${o.x})`))) : h('span', 'muted', `Ambiente ${amb.n.toLowerCase()}`),
+    const ready = !Q.busy.length;
+    const endRound = async () => {
+      if (!ready && !(await window.askConfirm(`Ainda não terminaram: ${nms(Q.busy)}. Encerrar a rodada mesmo assim?`, { ok: 'Encerrar a rodada' }))) return;
+      const got = [];
+      if (dmgNow) for (const x of pcs.filter((y) => y.d.on)) { const n = O.rollStr(dmgNow); hurt(x, n, '', 'pd'); got.push(`${x.d.name || 'Sem nome'} −${O.pdLoss(x.d, n)} PD`); }
+      T.note(`Investigação, fim da rodada ${ird}${got.length ? `: sobrecarga mental (${dmgNow}). ${got.join(', ')}.` : '.'}`, 'sys');
+      T.putState({ o2inv: { ...inv(), rd: ird + 1, rel: 0 } });
+    };
+    const load = h('div', 'o2-overload' + (dmgNow ? ' hot' : ''),
+      h('b', null, `Rodada ${ird}`),
+      gm() ? h('select', { class: 'rt-sel', title: 'Ambiente da investigação', onchange: (e) => T.putState({ o2inv: { ...inv(), amb: e.target.value } }) }, h('option', { value: '' }, 'Sem sobrecarga'), O.OVERLOAD.map((o) => h('option', { value: o.id, selected: o.id === scene.amb }, `${o.n} (${o.x})`))) : amb ? h('span', 'muted', `Ambiente ${amb.n.toLowerCase()}`) : null,
       amb ? h('span', null, dmgNow ? `no fim desta rodada: ${dmgNow} de dano emocional` : 'nesta rodada, sem dano emocional') : null,
-      gm() && amb ? btn('rt-btn ghost sm', 'arrow-right', 'Fim da rodada', () => {
-        const got = [];
-        if (dmgNow) for (const x of pcs.filter((y) => y.d.on)) { const n = O.rollStr(dmgNow); hurt(x, n, '', 'pd'); got.push(`${x.d.name || 'Sem nome'} −${O.pdLoss(x.d, n)} PD`); }
-        T.note(`Investigação, fim da rodada ${ird}${got.length ? `: sobrecarga mental (${dmgNow}). ${got.join(', ')}.` : ': ninguém sofre sobrecarga ainda.'}`, 'sys');
-        T.putState({ o2inv: { ...inv(), rd: ird + 1 } });
-      }, 'Aplica o dano emocional em cada personagem em jogo e passa a rodada') : null);
+      gm() && !Q.open && invPcs().some((x) => Q.st[x.id] === 'pronto') ? btn('rt-btn ghost sm', 'eye', 'Soltar as pistas já', () => T.putState({ o2inv: { ...inv(), rel: ird } }), 'Não espera quem ainda não escolheu') : null,
+      gm() ? btn('rt-btn sm ' + (ready ? 'primary' : 'ghost'), 'arrow-right', 'Fim da rodada', endRound, 'Depois da sua vez: aplica a sobrecarga mental, se houver, e abre a próxima rodada') : null,
+      h('div', 'o2-round', invPcs().map((x) => {
+        const v = x.d.perfil === 'vigilante';
+        const st = Q.st[x.id];
+        return h('span', { class: 'o2-rst ' + st, title: v ? 'Vigilante: escolhe quando agir' : '' }, h('b', null, x.d.name || 'Sem nome'), st === 'livre' ? (v ? 'age quando quiser' : 'escolhendo') : { pronto: 'escolheu', aprof: 'aprofundando', fim: 'já agiu' }[st]);
+      })),
+      h('small', 'o2-roundx', ready && pcs.length ? (gm() ? 'Todos agiram: é a sua vez. Conte o que acontece e encerre a rodada.' : 'Todos agiram: é a vez do Mestre.')
+        : Q.open ? 'Pistas liberadas. Falta cada um observar, examinar ou terminar.' : 'Cada um escolhe um ponto e uma perícia. As pistas saem para todos juntos.'));
     const help = h('details', 'o2-invhelp', h('summary', null, 'Como investigar'),
-      h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Você recebe, sem rolar, toda linha daquela perícia com DT até o seu dado nela. Depois escolha: ',
+      h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Quando todos tiverem escolhido, você recebe, sem rolar, toda linha daquela perícia com DT até o seu dado nela. Depois escolha: ',
         h('b', null, 'observar'), ' (outra perícia da lista, também sem rolar) ou ', h('b', null, 'examinar'), ' (rola a mesma perícia; recebe as linhas com DT até o resultado; se não vier nada novo, perde 1 PD).'),
+      h('p', null, h('b', null, 'Rodada: '), 'cada um tem uma ação. Todos agem juntos e o Mestre age por último. O Vigilante é a exceção: escolhe quando agir e recebe as pistas na hora.'),
       h('p', null, h('b', null, 'Interagir: '), 'descreva uma ação simples no ponto; o Mestre responde ou pede um teste. ', h('b', null, 'Recapitular: '), 'interprete o que o grupo já sabe e teste Intuição (DT 10). ',
         h('b', null, 'Compartilhar: '), `conte uma pista a um aliado, que testa ${O.skillName(shareSkill())} (DT 10). Recapitular e compartilhar valem uma vez por cena.`));
+    const pickSks = (poi, l) => {
+      S.o2iSel = null;
+      for (const sk of l) { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); }
+      T.renderTab();
+    };
     const cards = list.map((poi) => {
       const sks = [...new Set((poi.rows || []).map((r) => r.sk))];
-      const sel = S.o2iSel?.poi === poi.id ? S.o2iSel : null;
+      // o que já foi escolhido nesta rodada vale mais que o clique local
+      const sel = mySt === 'pronto' || mySt === 'aprof' ? (myPick.poi === poi.id ? { poi: poi.id, step: mySt === 'pronto' ? 'wait' : 3, sks: myPick.sks } : null) : mySt === 'livre' && S.o2iSel?.poi === poi.id ? S.o2iSel : null;
       const foundRows = (poi.rows || []).map((row, ri) => [row, ri, `${poi.id}#${ri}`]).filter(([, , key]) => gm() || has(key));
       const got = foundRows.length;
       const card = h('article', { 'data-n': gm() ? (poi.rows || []).filter((_, ri) => { const key = `${poi.id}#${ri}`; return R.by[key]?.length || R.all.has(key); }).length : got, 'data-of': gm() ? (poi.rows || []).length : '', class: 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : '') },
@@ -852,15 +900,18 @@ export function installMec(T, hooks, ctx) {
         btn('rt-chip', 'pencil', 'Editar', () => { S.o2pf = { id: poi.id, num: poi.num || '', title: poi.title, x: poi.x || '', gx: poi.gx || '', hid: !!poi.hid, rows: (poi.rows || []).map((r) => ({ ...r })) }; T.renderTab(); }),
         btn('rt-chip danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar o ponto "${poi.title}"?`, { ok: 'Apagar', danger: true })) api.put({ k: 'rpgd', id: poi.id, cp: S.cp, del: true }); })));
       else if (c) {
-        if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
-        else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', 'Você recebe as linhas com DT até o seu dado, sem rolar.'),
-          sel.sks?.length ? h('small', null, `Observador: escolha mais uma perícia. Já usou ${O.skillName(sel.sks[0])}.`) : null,
-          acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => dieBtn('rt-btn primary sm', O.skDie(cur(c).d, sk), `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v });
-            // Observador: duas perícias na mesma ação de investigar
-            const done = [...(sel.sks || []), sk];
-            S.o2iSel = { poi: poi.id, step: P.hasPw(cur(c).d, 'observador') && done.length < 2 && sks.length > 1 ? 2 : 3, sk, sks: done };
-            T.renderTab(); })),
-            sel.sks?.length ? btn('rt-btn ghost sm', 'arrow-right', 'Só esta', () => { S.o2iSel = { ...sel, step: 3 }; T.renderTab(); }) : btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
+        if (!sel && mySt !== 'livre') { /* a ação da rodada já foi usada */ }
+        else if (sel?.step === 'wait') card.append(h('div', 'o2-istep', h('b', null, `Você escolheu ${sel.sks.map((x) => O.skillName(x)).join(' e ')}`), h('small', 'muted', `A pista sai quando todos escolherem.${Q.wait.length ? ` Falta: ${nms(Q.wait)}.` : ''}`),
+          acts(btn('rt-btn ghost sm', 'rotate-ccw', 'Trocar a escolha', () => { for (const x of myPick.recs) api.put({ k: 'rpgr', id: x.id, cp: S.cp, uid: x.uid, ts: x.ts, del: true }); S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }))));
+        else if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
+        else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', c.d.perfil === 'vigilante' ? 'Vigilante: você age quando quiser e recebe as pistas na hora.' : 'Sem rolar. As pistas saem quando todos tiverem escolhido.'),
+          sel.sks?.length ? h('small', null, `Observador: escolha mais uma perícia. Você já escolheu ${O.skillName(sel.sks[0])}.`) : null,
+          acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => dieBtn('rt-btn primary sm', O.skDie(cur(c).d, sk), `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => {
+              // Observador: duas perícias na mesma ação de investigar
+              const done = [...(sel.sks || []), sk];
+              if (P.hasPw(cur(c).d, 'observador') && done.length < 2 && sks.length > 1) { S.o2iSel = { poi: poi.id, step: 2, sks: done }; T.renderTab(); } else pickSks(poi, done);
+            })),
+            sel.sks?.length ? btn('rt-btn ghost sm', 'arrow-right', 'Só esta', () => pickSks(poi, sel.sks)) : btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 3) card.append(h('div', 'o2-istep', h('b', null, 'Aprofundar'), h('small', 'muted', 'Observar: outra perícia, sem rolar. Examinar: rola a mesma; nada novo custa 1 PD.'),
           acts(...sks.filter((sk) => !(sel.sks || [sel.sk]).includes(sk)).map((sk) => dieBtn('rt-btn ghost sm', O.skDie(cur(c).d, sk), `Observar: ${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'obs', `observa ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); S.o2iSel = null; T.renderTab(); })),
             (sel.sks || [sel.sk]).map((sk) => btn('rt-btn primary sm', 'dices', `Examinar: rolar ${O.skillName(sk)}`, () => {
@@ -868,7 +919,7 @@ export function installMec(T, hooks, ctx) {
               S.o2iSel = null;
               T.renderTab();
             })),
-            btn('rt-btn ghost sm', 'x', 'Terminar', () => { S.o2iSel = null; T.renderTab(); }))));
+            btn('rt-btn ghost sm', 'x', 'Terminar', () => { iLog(c, poi, 'fim', `termina de olhar ${poi.title}`); S.o2iSel = null; T.renderTab(); }))));
         else if (sel.step === 'int') {
           const i = h('input', { class: 'rt-in', placeholder: 'Ex.: abro a tampa do pote e olho dentro', maxLength: 200 });
           card.append(h('div', 'o2-istep', h('b', null, 'O que você faz?'), h('div', 'rt-row', i, btn('rt-btn primary sm', 'check', 'Fazer', () => { if (!i.value.trim()) return; iLog(c, poi, 'int', `interage com ${poi.title}: ${i.value.trim()}`); S.o2iSel = null; T.renderTab(); }), btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
@@ -895,9 +946,9 @@ export function installMec(T, hooks, ctx) {
           okS.sha ? note('Alguém já deduziu algo com isso nesta cena.') : btn('rt-btn primary sm', 'dices', `Testar ${O.skillName(shareSkill())} (DT 10)`, () => { iTest(c, shareSkill(), 10, { act: 'shr', sid: r.id }, 'Compartilhar: deduzir'); T.renderTab(); })))) : null,
         h('section', 'o2-card', h('h3', null, 'Ações de investigação'),
           h('div', 'o2-istep', h('b', null, 'Recapitular'), h('small', 'muted', 'Interprete tudo o que o grupo sabe e teste Intuição (DT 10). Passou: o Mestre dá uma nova pista.'),
-            okS.rec ? stTag('Já deu certo nesta cena', 'ok') : btn('rt-btn primary sm', 'brain', 'Recapitular (Intuição DT 10)', () => iTest(c, 'intuicao', 10, { act: 'rec' }, 'Recapitular'))),
+            okS.rec ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : btn('rt-btn primary sm', 'brain', 'Recapitular (Intuição DT 10)', () => iTest(c, 'intuicao', 10, { act: 'rec' }, 'Recapitular'))),
           h('div', 'o2-istep', h('b', null, 'Compartilhar'), h('small', 'muted', `Explique uma pista a um aliado; ele testa ${O.skillName(shareSkill())} (DT 10) para deduzir algo novo.`),
-            okS.sha ? stTag('Já deu certo nesta cena', 'ok') : clues.length && allies.length ? h('div', 'o2-acts',
+            okS.sha ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : clues.length && allies.length ? h('div', 'o2-acts',
               h('select', { class: 'rt-sel', onchange: (e) => (S2.key = e.target.value) }, h('option', { value: '' }, 'Pista…'), clues.map((x) => h('option', { value: x.key, selected: S2.key === x.key }, `${x.poi.title}: ${x.row.x.slice(0, 50)}`))),
               h('select', { class: 'rt-sel', onchange: (e) => (S2.to = e.target.value) }, h('option', { value: '' }, 'Para…'), allies.map((x) => h('option', { value: x.id, selected: S2.to === x.id }, x.d.name || 'Sem nome'))),
               btn('rt-btn ghost sm', 'users', 'Contar', () => { if (!S2.key || !S2.to) return api.toast('Escolha a pista e o aliado'); const x = clues.find((y) => y.key === S2.key); iLog(c, x.poi, 'sha', `conta para ${T.charById(S2.to)?.d.name || 'um aliado'}: ${x.row.x.slice(0, 80)}`, { key: S2.key, to: S2.to }); S.o2sh = null; T.renderTab(); })) : note('Precisa de uma pista e de um aliado.'))));
@@ -908,7 +959,7 @@ export function installMec(T, hooks, ctx) {
     } else side.append(note('Crie seu personagem na aba Ficha para investigar.'));
     const root = h('div', 'o2-invest', top, load, help, gm() && S.o2pf ? poiForm() : null,
       h('div', 'o2-invgrid', h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side));
-    V.invest(root, { ird: amb ? ird : 0, hot: !!dmgNow, step: S.o2iSel?.step, mine: !!c });
+    V.invest(root, { ird: amb ? ird : 0, hot: !!dmgNow, step: { pronto: 'wait', aprof: 3, fim: 'fim' }[mySt] || S.o2iSel?.step, mine: !!c });
     fill(body, root);
   };
 

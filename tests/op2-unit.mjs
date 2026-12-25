@@ -186,5 +186,16 @@ So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id 
 const cut = (t) => D.cutSets({ sets: ['a', 'b'], fake: ['1', '2', '3', '4'] }, t).length; ok(cut(6) === 6 && cut(7) === 4 && cut(12) === 3 && cut(13) === 2, 'rádio: pedaços falsos por resultado');
 ok([4, 6, 8, 10, 12, 20].every((s) => DD.DICE[s].f.filter((x) => x[1] === 1).length === 1), 'cada dado tem o seu desenho, com uma face para o número');
 ok(new Set(V.VIS.map((v) => v.id)).size === V.VIS.length && [...M.TYPES.map((t) => t.id)].every((id) => V.ART[id]), 'cada desafio tem a sua ilustração');
-ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') === 'papel' && !temaDoSistema('op', 'papel') && !temaDoSistema('d2', 'sangue') && !temaDoSistema('op2', 'toString'), 'temas do Ordem 1 valem no Ordem 2');
+ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') === 'papel' && !temaDoSistema('op', 'papel') && temaDoSistema('op', 'ordem2') === 'ordem2' && !temaDoSistema('op2', 'ordem2') && !temaDoSistema('d2', 'sangue') && !temaDoSistema('op2', 'toString'), 'temas do Ordem 1 valem no Ordem 2');
+{
+  const q = (cid, act, rd = 1, more = {}) => R({ i: { poi: 'p', act, cid, rd, k: '', sk: 'percepcao', v: 6, ...more } });
+  const pcs = [{ id: 'a' }, { id: 'b' }, { id: 'v', vig: true }];
+  const l = [q('a', 'inv'), q('v', 'inv')];
+  let z = M.invRound(l, { rd: 1 }, pcs);
+  ok(!z.open && z.st.a === 'pronto' && z.st.b === 'livre' && z.st.v === 'aprof' && z.held(l[0]) && !z.held(l[1]) && z.wait.join() === 'b', 'investigação: a pista espera o grupo, menos a do Vigilante');
+  z = M.invRound([...l, q('b', 'int')], { rd: 1 }, pcs); ok(z.open && z.st.a === 'aprof' && z.st.b === 'fim' && !z.held(l[0]) && z.busy.join() === 'a', 'investigação: todos agiram, a pista sai');
+  z = M.invRound([l[0], q('b', 'fim')], { rd: 1 }, pcs); ok(z.st.v === 'livre' && z.wait.length === 0, 'investigação: o Vigilante não segura o grupo');
+  z = M.invRound(l, { rd: 1, rel: 1 }, pcs); ok(z.open && !z.held(l[0]), 'investigação: o Mestre pode soltar antes');
+  z = M.invRound(l, { rd: 2, rel: 1 }, pcs); ok(!z.open && z.st.a === 'livre' && !z.held(l[0]), 'investigação: rodada nova, ação nova');
+}
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');

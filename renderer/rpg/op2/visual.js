@@ -119,8 +119,8 @@ export function installVisual(T, { gm, btn, acts }) {
     classes(root);
     if (on('mural')) root.querySelector('.o2-pois')?.classList.toggle('vazio', !root.querySelector('.o2-poi'));
     if (on('passos') && mine) {
-      const at = step == null ? 0 : step === 2 || step === 'int' ? 1 : 2;
-      root.querySelector('.o2-invgrid')?.before(h('ol', 'o2-steps', ['Escolha um ponto', step === 'int' ? 'Diga o que faz' : 'Use uma perícia', 'Observe ou examine'].map((t, i) => h('li', { class: i === at ? 'on' : i < at ? 'ok' : '' }, h('b', null, i + 1), t))));
+      const at = step == null ? 0 : step === 2 || step === 'int' ? 1 : step === 'wait' ? 2 : step === 'fim' ? 4 : 3;
+      root.querySelector('.o2-invgrid')?.before(h('ol', 'o2-steps', ['Escolha um ponto', step === 'int' ? 'Diga o que faz' : 'Use uma perícia', 'Espere o grupo', 'Observe ou examine'].map((t, i) => h('li', { class: i === at ? 'on' : i < at ? 'ok' : '' }, h('b', null, i + 1), t))));
     }
     if (on('pistas')) {
       for (const p of root.querySelectorAll('.o2-poi')) {
