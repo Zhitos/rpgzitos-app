@@ -265,7 +265,7 @@ export function cleanChar(raw) {
     pavor: [0, 4, 6, 8, 10, 12].includes(+r.pavor) ? +r.pavor : 0,
     les: clamp(int(r.les, 0), 0, 20), // testes de lesão já feitos nesta cena
     tra: clamp(int(r.tra, 0), 0, 20), // testes de trauma já feitos nesta cena
-    hab: list(r.hab, 30, (x) => x && x.n ? { n: str(x.n, 60), x: str(x.x, 800) } : null),
+    hab: list(r.hab, 30, (x) => x && x.n ? { n: str(x.n, 60), x: str(x.x, 800), sp: clamp(int(x.sp, 0), 0, 10), u: clamp(int(x.u, 0), 0, clamp(int(x.sp, 0), 0, 10)) } : null), // sp: espaços para marcar (ex.: Ímpeto), u: quantos marcados
     rel: list(r.rel, 12, (x) => x && x.n ? { n: str(x.n, 60), g: clamp(int(x.g, 1), 1, 3), x: str(x.x, 300), used: !!x.used } : null),
     inv: list(r.inv, 40, (x) => x && x.n ? { n: str(x.n, 60), m: clamp(int(x.m, 0), -5, 30), x: str(x.x, 300), w: !!x.w, rg: x.rg === 'dist' ? 'dist' : 'cac' } : null),
     marks: list(r.marks, 20, (x) => (typeof x === 'string' && x ? str(x, 200) : null)), // lesões e traumas permanentes

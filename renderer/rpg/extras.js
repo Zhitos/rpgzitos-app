@@ -963,7 +963,7 @@ export function installExtras(T) {
   // ------------------------------------------------------------ diário e handouts
   const myEntries = () =>
     T.recs('rpgd')
-      .filter((e) => e.t !== 'pn' && (gm() || (e.rev && (!e.to?.length || e.to.includes(me.id)))))
+      .filter((e) => e.t !== 'pn' && e.t !== 'o2poi' && (gm() || (e.rev && (!e.to?.length || e.to.includes(me.id)))))
       .sort((a, b) => (b.t === 'sessao' ? (b.n || 0) - (a.n || 0) : 0) || (b.ts || 0) - (a.ts || 0));
   function viewEntry(e) {
     const img = h('img', { class: 'rt-handimg', hidden: true, alt: '' });

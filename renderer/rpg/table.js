@@ -702,6 +702,7 @@ function mount(root, api) {
     ['homebrew', 'puzzle', 'Homebrew'],
     ['diario', 'pencil', 'Diário'],
     ['invest', 'search', 'Investigação'],
+    ['desafio', 'dices', 'Desafios'],
     ['mestre', 'crown', 'Mestre'],
   ];
   const top = h('div', 'rt-top');
@@ -723,7 +724,7 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null)))
+        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.isGm() && h('span', 'rt-badge gm', ic('crown'), api.isGm() ? 'Mestre' : 'Co-mestre'),
@@ -764,6 +765,7 @@ function mount(root, api) {
     else if (S.tab === 'homebrew') T.sysx?.renderHomebrew?.(body);
     else if (S.tab === 'diario') T.renderDiario(body);
     else if (S.tab === 'invest') T.sysx?.renderInvest?.(body);
+    else if (S.tab === 'desafio') T.sysx?.renderDesafio?.(body);
     else if (S.tab === 'mestre') (T.sysx || T).renderMestre(body);
   }
   T.renderTab = renderTab;
@@ -2138,7 +2140,7 @@ function mount(root, api) {
         }
         return;
       }
-      if (S.tab === 'invest' && kinds.has('rpgr') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return renderTab();
+      if ((S.tab === 'invest' || S.tab === 'desafio') && kinds.has('rpgr') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return renderTab();
       if (S.selfPut) return T.refreshComputed?.();
       const a = document.activeElement;
       if (root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) S.dirty = true;
@@ -2153,6 +2155,7 @@ function mount(root, api) {
         const v = d.v, ok = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
         S.invFocus = v && ok(v.cx, -500, 4000) && ok(v.cy, -500, 9000) && ok(v.w, 60, 30000) && ok(v.h, 60, 30000) ? { bd: S.invBd || 'main', cx: v.cx, cy: v.cy, w: v.w, h: v.h } : null;
         T.go('invest'); }
+      else if (d?.t === 'goto' && d.tab === 'desafio' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('desafio')) { api.toast('O Mestre abriu um desafio'); T.go('desafio'); }
     },
     // botão voltar do Android: true se havia algo para fechar
     back: () => !!T.invFull?.(false),

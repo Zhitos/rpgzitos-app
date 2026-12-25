@@ -2,6 +2,7 @@
 // combate em três fases (geral, à distância, corpo a corpo), lesões e traumas, dado de pavor e relações.
 // Os textos das regras aqui são resumos com palavras nossas: as regras completas estão nos playtests da Jambô.
 import * as O from './rules.js';
+import { installMec } from './mec.js';
 
 export function installOp2(T) {
   const { h, api, S, ic, btn, me, fill } = T;
@@ -222,7 +223,7 @@ export function installOp2(T) {
   const DIE_CLS = (dd) => 'o2-d' + (dd.keep ? '' : ' out') + (dd.cancel ? ' cancel' : '');
   hooks.logCard = (rec) => {
     const d = rec.d;
-    if (d.t !== 'o2' || !d.r) return null;
+    if (d.t !== 'o2' || !d.r) return hooks.logMec?.(rec) || null;
     const r = d.r;
     const card = h('div', 'rt-roll o2-roll' + (r.crit ? ' ' + r.crit : '') + (r.ok === true ? ' ok' : r.ok === false ? ' bad' : ''));
     card.append(
@@ -253,6 +254,8 @@ export function installOp2(T) {
     }
     if (d.kind === 'atk' && r.ok === false) card.append(h('div', 'rt-eff', 'Errou.'));
     if (d.req) card.append(h('div', 'muted', 'pedido do Mestre'));
+    const ch = d.ch && mec.chList().find((x) => x.id === d.ch.id);
+    if (ch) card.append(btn('rt-chip', 'dices', ch.nm, () => { S.o2chCur = ch.id; T.go('desafio'); }, 'Abrir o desafio'));
     return card;
   };
 
@@ -454,7 +457,7 @@ export function installOp2(T) {
       h('div', 'o2-sks', rows.map((r) => h('div', 'o2-sk' + (O.skDie(c.d, r.key) > 4 ? ' tr' : ''),
         h('button', { class: 'o2-skn', title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) }, ic('dices'), h('span', null, r.sp || r.n), h('em', null, (r.sp ? r.base.n + ' · ' : '') + O.AT_BY[r.at].s)),
         dieSel(O.skDie(c.d, r.key), (v) => { if (!can) return; const sk = { ...cur().sk }; if (v === 4) delete sk[r.key]; else sk[r.key] = v; save({ sk }); }, [4, 6, 8, 10, 12, 20], O.SK_SCALE[O.skDie(c.d, r.key)])))),
-      h('div', 'o2-rollbar', modPanel(() => T.renderTab())));
+    );
 
     // itens e armas
     const items = cur().inv;
@@ -476,6 +479,7 @@ export function installOp2(T) {
       h('div', 'o2-list', habs.map((x, i) => h('div', 'o2-hab',
         h('input', { class: 'rt-in', value: x.n, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, n: e.target.value }; save({ hab: n }); } }),
         h('textarea', { class: 'rt-in', rows: 2, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, x: e.target.value }; save({ hab: n }); } }, x.x),
+        h('label', { class: 'rt-f inline', title: 'Espaços para marcar na ficha (ex.: Ímpeto tem 3). 0 = sem espaços' }, h('span', null, 'Espaços'), T.stepper(x.sp || 0, (v) => { const n = [...habs]; n[i] = { ...x, sp: O.clamp(v, 0, 10), u: Math.min(x.u || 0, O.clamp(v, 0, 10)) }; save({ hab: n }); })),
         can && btn('rt-ib', 'x', null, () => save({ hab: habs.filter((_, j) => j !== i) }), 'Tirar')))),
       can && btn('rt-btn ghost sm', 'plus', 'Adicionar habilidade', () => save({ hab: [...habs, { n: 'Habilidade', x: '' }] })));
 
@@ -512,7 +516,45 @@ export function installOp2(T) {
       h('label', 'rt-f', h('span', null, 'Aparência'), area('look', 'Como é, o que veste, marcas', 2)),
       h('label', 'rt-f', h('span', null, 'Histórico'), area('hist', 'De onde vem, o que perdeu, o que quer', 4)),
       h('label', 'rt-f', h('span', null, 'Anotações'), area('notes', 'Pistas, nomes, lugares', 4)));
-    fill(body, h('div', 'rt-ficha o2-ficha', head, h('div', 'o2-cols', h('div', 'o2-col', id, ats, vit, sks), h('div', 'o2-col', inv, hab, rel, marksBox, pess))));
+    // a ficha em si, no modelo das fichas prontas dos playtests: nome no alto, o retrato no meio,
+    // atributos e perícias à esquerda, perfil, PV, PD e habilidades à direita. Os ajustes ficam em "Editar a ficha".
+    const d = cur();
+    const pf = O.PERFIS.find((p) => p.id === d.perfil) || O.PERFIS[0];
+    const trained = rows.filter((r) => O.skDie(d, r.key) > 4);
+    const shown = S.o2allsk || !trained.length ? rows : trained;
+    const boxes = (key, max, val) => h('div', 'o2-boxes', Array.from({ length: max }, (_, i) => h('button', { class: 'o2-box' + (i < val ? ' on' : ' off'), title: `${key === 'pv' ? 'PV' : 'PD'} ${i + 1}`, onclick: () => save({ [key]: i < val ? i : i + 1 }) })));
+    const vbox = (key, label, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('span', null, h('em', null, val), ` / ${max}`)), boxes(key, max, val));
+    const habCard = (x, i) => h('div', 'o2-sh-hab',
+      h('b', null, x.n),
+      x.x ? h('p', null, x.x) : null,
+      x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
+    const sheet = h('section', { class: 'o2-sheet p-' + pf.id },
+      h('input', { class: 'o2-sh-name', value: d.name, placeholder: 'Nome do personagem', maxLength: 60, disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
+      h('div', 'o2-sh-grid',
+        h('div', 'o2-sh-left',
+          h('h4', null, 'Atributos'),
+          h('div', 'o2-sh-ats', O.AT.map((a) => h('button', { class: 'o2-sh-at', style: { '--c': a.c }, title: `Teste de ${a.n} (${O.AT_SCALE[d.at[a.id]]})`, onclick: () => hooks.testAttr(inf || null, a.id, T.charById(c.id)) }, h('span', null, a.n), h('b', null, 'd' + d.at[a.id])))),
+          h('h4', null, 'Perícias', trained.length ? h('button', { class: 'o2-sh-more', onclick: () => { S.o2allsk = !S.o2allsk; T.renderTab(); } }, S.o2allsk ? 'só as treinadas' : 'mostrar todas') : null),
+          h('div', 'o2-sh-sks', shown.map((r) => h('button', { class: 'o2-sh-sk' + (O.skDie(d, r.key) > 4 ? ' tr' : ''), title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) },
+            h('span', 'n', r.sp ? `${r.base.n} (${r.sp})` : r.n), h('span', 'd', `d${O.skDie(d, r.key)} + d${d.at[r.at]}`), h('span', 'a', O.AT_BY[r.at].n)))),
+          !trained.length ? note('Nenhuma perícia treinada ainda: ajuste os dados em "Editar a ficha".') : null),
+        h('div', 'o2-sh-mid',
+          h('button', { class: 'o2-sh-por', disabled: !(c.uid === me.id && can), title: c.uid === me.id && can ? 'Trocar a imagem' : '', onclick: () => T.charImageDialog(c) }, T.portrait(c, 'xl round')),
+          d.player ? h('small', 'muted', d.player) : null),
+        h('div', 'o2-sh-right',
+          h('div', 'o2-sh-tag', h('b', null, pf.n), d.voc ? h('span', null, d.voc) : null, h('span', null, `Nível ${d.lv}`)),
+          vbox('pv', 'PV', d.pv, d.pvMax),
+          vbox('pd', 'PD', d.pd, d.pdMax),
+          h('div', 'o2-sh-mini',
+            d.arm ? h('span', 'rt-tag', ic('shield'), `Armadura ${d.arm}`) : null,
+            d.pavor ? h('span', 'rt-tag bad', `Pavor d${d.pavor}`) : null,
+            btn('rt-chip', 'heart-crack', `Lesão DT ${7 + 3 * d.les}`, () => hooks.lesao(T.charById(c.id), inf, 'les'), 'Físico + Vigor'),
+            btn('rt-chip', 'brain', `Trauma DT ${7 + 3 * d.tra}`, () => hooks.lesao(T.charById(c.id), inf, 'tra'), 'Emoção + Disciplina')),
+          d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : note('Sem habilidades anotadas.'))),
+      h('div', 'o2-sh-roll', modPanel(() => T.renderTab())));
+    const edit = h('details', { class: 'o2-edit', open: !!S.o2edit, ontoggle: (e) => (S.o2edit = e.target.open) }, h('summary', null, ic('pencil'), 'Editar a ficha: perfil, dados, PV, PD, perícias'),
+      h('div', 'o2-col', id, h('div', 'o2-cols', ats, vit), sks));
+    fill(body, h('div', 'rt-ficha o2-ficha', head, sheet, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
   };
 
   // ------------------------------------------------------------ livro (resumo das regras)
@@ -542,6 +584,12 @@ export function installOp2(T) {
       'Escalar: acumule pontos (10 por padrão). Rápido: DT 8, soma a RA. Cauteloso: DT 6, soma a RB. Falhou, cai e sofre o que já tinha acumulado.',
       'Equilíbrio: role 2d10; diferença de 0 ou 1 mantém o equilíbrio. Seus dados de equilíbrio (d4, metade da Acrobacia) somam a um dos d10 para corrigir.',
       'Sustentar: gaste 1 PV e role Atletismo; a cada rodada que segurar, rola de novo com um passo a menos.',
+      'No RPGzitos, o Mestre abre cada um desses desafios na aba Desafios: os dados aparecem para todos e o app faz as contas.',
+    ]],
+    ['Furtividade e perseguição', [
+      'Furtividade (adaptação do RPGzitos): cada um rola Físico + Furtividade e o Mestre rola os dados de atenção. Todo dado de jogador com o mesmo número de um dado do Mestre sai. Ficou sem dados, foi notado; sobrou algum, avança. Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD para rolar mais um dado da perícia.',
+      'Perseguição: dura 4 rodadas. Avançar é um teste de Atletismo (DT 10): passou, ganha a RA em pontos de avanço; falhou, a RB. No fim das rodadas 2, 3 e 4, quem tiver menos de 5, 15 e 25 PA é alcançado e sofre d6 por rodada até o fim.',
+      'Fôlego: no começo você tem dados de fôlego (d6) iguais à metade do Vigor, para somar nos testes de avançar. Esforço extra: +1 passo, mas perde d4 PV (2d4 na segunda vez, e assim por diante). Carregar outro: −1 passo; quem é carregado fica com os seus pontos de avanço.',
     ]],
     ['Combate em fases', [
       'Não há iniciativa. Cada rodada tem três fases, e cada um age em uma só (uma ação por rodada):',
@@ -652,5 +700,6 @@ export function installOp2(T) {
     ));
   };
 
+  const mec = installMec(T, hooks, { test, gm, note, setOf });
   return hooks;
 }

@@ -1,4 +1,5 @@
 import * as O from '../renderer/rpg/op2/rules.js';
+import * as M from '../renderer/rpg/op2/mec.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
 r = O.rollTest({ at: 8, sk: 6, forced: { vals: [5, 5] } }); ok(!r.crit && r.ok && r.total === 10, '5/5 não é crítico');
@@ -14,4 +15,56 @@ r = O.rollTest({ at: 6, sk: 6, steps: -2, forced: { vals: [1, 2] } }); ok(r.sk =
 ok(O.damageOf({ ra: 7, second: 7, crit: 'crit' }, 2) === 16, 'dano crítico');
 const c = O.cleanChar({ name: 'x', at: { fis: 30 }, sk: { luta: 8, 'aptidao:artes': 10, 'bad key!': 8 }, pv: 99, pvMax: 10 }); ok(c.at.fis === 6 && c.sk.luta === 8 && c.sk['aptidao:artes'] === 10 && !c.sk['bad key!'] && c.pv === 10, 'cleanChar');
 ok(O.tableOf(O.LESOES, 20) .startsWith('Surto') && O.tableOf(O.LESOES, 3).startsWith('Morte súbita'), 'tabela');
+
+// mecânicas visuais (cálculos a partir dos registros)
+let ts = 0;
+const R = (d) => ({ id: 'r' + ++ts, ts, d });
+const ch = { id: 'f', ty: 'furt', n: 2, d: 6, goal: 2, cids: ['a', 'b', 'c'] };
+let F = M.calcFurt(ch, [
+  R({ r: { dice: [{ s: 8, v: 3 }, { s: 6, v: 5 }] }, ch: { rd: 1, act: 'roll', cid: 'a' } }),
+  R({ dice: [{ s: 6, v: 2 }], ch: { rd: 1, act: 'add', cid: 'a' } }),
+  R({ r: { dice: [{ s: 8, v: 3 }, { s: 6, v: 5 }] }, ch: { rd: 1, act: 'roll', cid: 'b' } }),
+  R({ ch: { rd: 1, act: 'att', cid: 'c' } }),
+  R({ dice: [{ s: 6, v: 3 }, { s: 6, v: 5 }], ch: { rd: 1, act: 'gm' } }),
+  R({ r: { dice: [{ s: 8, v: 1 }] }, ch: { rd: 1, act: 'roll', cid: 'c' } }), // depois do Mestre: não conta
+]);
+ok(F.P.a.p === 1 && F.P.a.log[1].dice.filter((d) => d.out).length === 2 && !F.P.a.st, 'furtividade: sobrou o dado adicionado, avança');
+ok(F.P.b.st === 'notado' && F.P.c.st === 'notado' && F.P.c.dist && F.att[1] === 1, 'furtividade: sem dados = notado; chamar atenção = notado e um dado a menos');
+ok(JSON.stringify(M.lockAnswer([3, 5, 2], [4, 5, 1])) === '[-1,0,1]', 'fechadura: baixo, exato, alto (exemplo do livro)');
+const lk = { id: 'l', ty: 'tranca', n: 3, d: 6, max: 2, cids: ['a'] };
+let L = M.calcLock(lk, [R({ g: [1, 1, 1], ch: { act: 'guess', cid: 'a', rd: 1 } }), R({ a: [1, 1, 1], ch: { act: 'ans', to: 'r' + ts } })]);
+ok(L.used === 1 && !L.open && !L.broken, 'fechadura: uma tentativa respondida');
+L = M.calcLock(lk, [R({ g: [1, 1, 1], ch: { act: 'guess', cid: 'a', rd: 1 } }), R({ a: [1, 1, 1], ch: { act: 'ans', to: 'r' + ts } }), R({ g: [2, 2, 2], ch: { act: 'guess', cid: 'a', rd: 1 } }), R({ a: [1, 0, 0], ch: { act: 'ans', to: 'r' + ts } })]);
+ok(L.broken && L.used === 2, 'fechadura: tentativas esgotadas = danificada');
+ok(M.triesPerRound(8) === 3 && M.balPool(6) === 3 && M.foPool(12) === 6, 'tabelas de crime, equilíbrio e fôlego');
+let P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: false, ra: 3, rb: 1 }, ch: { act: 'cau', cid: 'a' } })]);
+ok(P.P.a.p === 0 && P.P.a.hist[1].fall === 8, 'escalar: cai e sofre o que tinha juntado (8)');
+P = M.calcSteps({ ty: 'escalar', goal: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 8, rb: 4 }, ch: { act: 'rap', cid: 'a' } }), R({ r: { ok: true, ra: 5, rb: 3 }, ch: { act: 'cau', cid: 'a' } })]);
+ok(P.P.a.st === 'done' && P.P.a.p === 11, 'escalar: 8 (rápida, RA) + 3 (cautelosa, RB) chega ao topo');
+P = M.calcSteps({ ty: 'arromb', pa: 10, cids: ['a'] }, [R({ r: { ok: true, ra: 6 }, ch: { cid: 'a' } }), R({ r: { ok: false, ra: 9 }, ch: { cid: 'a' } }), R({ r: { ok: true, ra: 5 }, ch: { cid: 'a' } })]);
+ok(P.P.a.st === 'done' && P.P.a.p === 11, 'arrombar: soma RA dos sucessos');
+P = M.calcSteps({ ty: 'sust', goal: 3, cids: ['a'] }, [R({ r: { ok: true }, ch: { act: 'lift', cid: 'a' } }), R({ r: { ok: true }, ch: { act: 'hold', cid: 'a' } }), R({ r: { ok: false }, ch: { act: 'hold', cid: 'a' } })]);
+ok(P.P.a.st === 'drop', 'sustentar: soltou');
+let B = M.calcBal({ goal: 2, cids: ['a'] }, [R({ a: 9, b: 9, ch: { act: 'bal', cid: 'a' } }), R({ a: 6, b: 9, ch: { act: 'bal', cid: 'a' } }), R({ v: 2, ch: { act: 'bd', cid: 'a', side: 'a' } })], () => 3);
+ok(B.P.a.st === 'done' && B.P.a.spent === 1, 'equilíbrio: 6 e 9, +2 no esquerdo = 8 e 9, equilibra (exemplo do livro)');
+B = M.calcBal({ goal: 3, cids: ['a'] }, [R({ a: 5, b: 9, ch: { act: 'bal', cid: 'a' } }), R({ v: 1, ch: { act: 'bd', cid: 'a', side: 'a' } })], () => 1);
+ok(B.P.a.st === 'caiu', 'equilíbrio: sem dados de equilíbrio e ainda caindo = caiu');
+ok(JSON.stringify(M.persMarks(25)) === '[0,0,5,15,25]', 'marcas da perseguição 5, 15, 25');
+const pc = { goal: 25, cids: ['a', 'b'] };
+let Q = M.calcPers(pc, [
+  R({ r: { ok: true, ra: 6, rb: 2 }, ch: { rd: 1, act: 'adv', cid: 'a' } }),
+  R({ r: { ok: false, ra: 3, rb: 1 }, ch: { rd: 1, act: 'adv', cid: 'b' } }),
+  R({ ch: { rd: 1, act: 'end' } }),
+  R({ r: { ok: true, ra: 4, rb: 2 }, ch: { rd: 2, act: 'adv', cid: 'a', car: 'b' } }),
+  R({ ch: { rd: 2, act: 'end' } }),
+]);
+ok(Q.P.a.pa === 5 && Q.P.b.pa === 5 && !Q.P.a.st && !Q.P.b.st, 'perseguição: carregar outro (a cai para 1, +4, b fica igual) e ninguém abaixo de 5');
+Q = M.calcPers(pc, [R({ r: { ok: false, ra: 3, rb: 1 }, ch: { rd: 1, act: 'adv', cid: 'a' } }), R({ ch: { rd: 1, act: 'end' } }), R({ ch: { rd: 2, act: 'end' }, dm: { a: 4 } })]);
+ok(Q.P.a.st === 'pego' && Q.P.a.at === 2 && Q.P.a.dmg === 4, 'perseguição: com 1 PA no fim da rodada 2 é alcançado');
+const poi = { id: 'p', rows: [{ sk: 'percepcao', dt: 6, x: 'a' }, { sk: 'percepcao', dt: 8, x: 'b' }, { sk: 'pesquisa', dt: 6, x: 'c' }] };
+let I = M.calcFound([poi], [R({ i: { poi: 'p', act: 'inv', sk: 'percepcao', v: 6, cid: 'a' } }), R({ i: { poi: 'p', act: 'exa', sk: 'percepcao', cid: 'b' }, r: { total: 9 } }), R({ i: { act: 'sha', key: 'p#2', to: 'b' } })]);
+ok(I.found.a.size === 1 && I.found.a.has('p#0') && I.found.b.size === 3, 'investigação: investigar até o dado, examinar até o resultado, compartilhar');
+ok(M.rowsFor(poi, 'percepcao', 7).length === 1, 'linhas que um resultado revela');
+I = M.calcFound([poi], [R({ i: { act: 'rec', k: 'x' }, r: { ok: true } })]);
+ok(I.okScene.x.rec && !I.okScene.y, 'recapitular: uma vez por cena');
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
