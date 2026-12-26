@@ -151,6 +151,8 @@ function mount(root, api) {
     const l = id === 'main' ? r.mto : r.to;
     return Array.isArray(l) ? l.filter((u) => typeof u === 'string') : [];
   };
+  // "sem token": o Mestre deixa os jogadores verem a cena sem o personagem deles nela (rpgn.free; a cena inicial: state.mfree)
+  T.sceneFree = (id) => !!(id === 'main' ? T.sceneRaw(id).mfree : T.sceneRaw(id).free);
   T.canSeeScene = (id, uid) => T.isOpen(id) && (!T.sceneTo(id).length || T.sceneTo(id).includes(uid));
   T.visibleScenes = (uid) => ['main', ...T.scenes().map((x) => x.id)].filter((id) => T.canSeeScene(id, uid));
   T.scId = () => {
@@ -171,6 +173,14 @@ function mount(root, api) {
     S.pSc = id;
     S.pScHome = tok ? tok.sc || 'main' : '';
     T.refreshScene?.();
+  };
+  // o Mestre mostrou uma cena: a tela do jogador vai para ela (o aviso pode chegar antes da cena abrir, por isso tenta de novo)
+  T.lookScene = (id, n = 0) => {
+    if (!S.cp || S.lobby) return;
+    if (!T.visibleScenes(me.id).includes(id)) return void (n < 8 && setTimeout(() => T.lookScene(id, n + 1), 400));
+    if (S.tab !== 'mesa') T.go('mesa');
+    T.pickMyScene(id);
+    api.toast('O Mestre mostrou a cena: ' + T.sceneNameOf(id));
   };
   // jogador sem nenhuma cena aberta para ele
   T.noScene = () => !!S.cp && !T.isGm() && !T.visibleScenes(me.id).length;
@@ -281,6 +291,9 @@ function mount(root, api) {
     const v = sh ? '' : T.viewer();
     return T.tokRaw().filter((t) => t.cid && (!v || T.tokOwner(t) === v));
   };
+  // quem olha uma cena "sem token" e não tem personagem nela: vê o que os personagens de lá enxergam
+  const guest = () => { const v = T.viewer(); return !!v && T.sceneFree(T.scId()) && !eyesFor(false).length; };
+  T.isGuest = () => !T.isGm() && guest() && T.recs('rpgk').some((t) => t.cid && T.tokOwner(t) === me.id); // só olhando: o personagem está em outra cena
   const fogBase = (f, m) => {
     const cols = m.cols || 30, rows = m.rows || 20;
     return { on: !!f.on, area: f.area === 'paint' ? 'paint' : 'all', k: f.area === 'paint' ? fogLoad(f, cols, rows, 'k') : null, cols, rows, radius: R.clamp(R.int(f.vis), 0, 12), mem: !!f.mem, sh: f.sh === true, b: fogLoad(f, cols, rows, 'b'), m: fogLoad(f, cols, rows, 'm'), mp: fogMpLoad(f, cols, rows), vis: null };
@@ -292,10 +305,13 @@ function mount(root, api) {
   T.fogCtx = () => {
     if (fcCache) return fcCache;
     const fc = fogBase(T.fogRaw(), T.map());
-    fc.viewer = fc.sh ? '' : T.viewer();
+    const gu = guest();
+    fc.viewer = fc.sh || gu ? '' : T.viewer();
     fc.solo = !!fc.viewer;
+    // cena vazia e nada revelado à mão: a névoa cobriria tudo, então o visitante vê a cena inteira
+    if (gu && fc.area === 'all' && !eyesFor(true).length && !fc.b.some((v) => v)) fc.on = false;
     if (fc.solo) fc.mine = new Set(eyesFor(false).map((t) => t.id));
-    if (fc.on && fc.radius > 0) fc.vis = fogVisible(eyesFor(fc.sh), fc.cols, fc.rows, fc.radius, T.blkCtx().w); // a parede aparece mas esconde o que tem atrás
+    if (fc.on && fc.radius > 0) fc.vis = fogVisible(eyesFor(fc.sh || gu), fc.cols, fc.rows, fc.radius, T.blkCtx().w); // a parede aparece mas esconde o que tem atrás
     return (fcCache = fc);
   };
   T.darkCtx = () => {
@@ -305,7 +321,7 @@ function mount(root, api) {
     const cols = m.cols || 30, rows = m.rows || 20;
     const d = darkClean(raw);
     const dc = { ...d, cols, rows, b: fogLoad(raw, cols, rows, 'b'), k: d.area === 'paint' ? fogLoad(raw, cols, rows, 'k') : null, lit: null };
-    if (dc.on && dc.light > 0) dc.lit = fogVisible(eyesFor(dc.sh), cols, rows, dc.light, T.blkCtx().w);
+    if (dc.on && dc.light > 0) dc.lit = fogVisible(eyesFor(dc.sh || guest()), cols, rows, dc.light, T.blkCtx().w);
     return (dcCache = dc);
   };
   T.mistCtx = () => {
@@ -834,6 +850,7 @@ function mount(root, api) {
     if (S.lobby || !S.cp) delete root.dataset.sys; // a lista de mesas usa o fundo do próprio app, nunca o de um sistema
     syncTema();
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
+    if (S.scrollTab !== root.dataset.tab) { S.scrollTab = root.dataset.tab; body.scrollTop = 0; } // aba nova começa do alto; ao redesenhar a mesma, a rolagem fica
     T.syncAluc();
     T.syncAnuncio();
     T.syncTrilha();
@@ -1190,7 +1207,8 @@ function mount(root, api) {
         ['main', ...list.map((x) => x.id)].map((id) => h('option', { value: id, selected: id === cur }, T.sceneLabel(id))));
       fill(M.sceneTag, ic('image'), sel,
         T.isOpen(cur) ? btn('rt-link', null, 'Fechar para os jogadores', () => T.openScene(cur, false), 'Fechar esta cena: os jogadores deixam de vê-la (você continua vendo e editando)')
-          : btn('rt-link', null, 'Abrir para os jogadores', () => T.openScene(cur, true), 'A cena está fechada: os jogadores não a veem'));
+          : btn('rt-link', null, 'Abrir para os jogadores', () => T.openScene(cur, true), 'A cena está fechada: os jogadores não a veem'),
+        T.isOpen(cur) && T.sceneFree(cur) ? null : btn('rt-link', null, 'Só mostrar', () => T.showScene(cur), 'Os jogadores veem esta cena sem os tokens deles saírem de onde estão'));
     } else if (!gm) {
       const vis = T.visibleScenes(me.id);
       if (noScene) fill(M.sceneTag, ic('image'), h('span', null, 'Nenhuma cena aberta para você agora. Espere o Mestre.'));
@@ -1235,7 +1253,7 @@ function mount(root, api) {
   };
   T.sceneLabel = (id) => {
     const to = T.sceneTo(id);
-    return T.sceneNameOf(id) + (T.isOpen(id) ? ' · aberta' : ' · fechada') + (to.length && T.isOpen(id) ? (to[0] === '-' ? ' · ninguém' : ` · ${to.length} jogador${to.length > 1 ? 'es' : ''}`) : '');
+    return T.sceneNameOf(id) + (T.isOpen(id) ? ' · aberta' : ' · fechada') + (T.sceneFree(id) ? ' · sem token' : '') + (to.length && T.isOpen(id) ? (to[0] === '-' ? ' · ninguém' : ` · ${to.length} jogador${to.length > 1 ? 'es' : ''}`) : '');
   };
   // seletor da cena que recebe as mudanças do menu (vale para tudo o que se aplica à cena inteira)
   T.sceneSelect = () => {
@@ -2157,7 +2175,7 @@ function mount(root, api) {
       if (can) {
         col1.append(T.vital('PV', 'pv', st.pv, st.pvMax, (v) => T.setVital(actor || { char: c }, 'pv', v)));
         if (st.pmMax) col1.append(T.vital('PM', 'pm', st.pm, st.pmMax, (v) => T.setVital(actor || { char: c }, 'pm', v)));
-        if (!actor && c) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu personagem no mapa', () => T.placeChar(c)));
+        if (!actor && !T.isGuest() && c) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu personagem no mapa', () => T.placeChar(c)));
       } else col1.append(h('div', 'muted', 'Você não controla este token.'));
       const condNames = st.conds.map((id) => R.condList(T.D).find((x) => x.id === id)?.n || id);
       const cbtn = h('button', { class: 'rt-chip', onclick: () => { const open = col1.querySelector('.rt-pop'); open ? open.remove() : col1.append(condPicker(actor || { char: c, conds: c.d.conds })); } }, ic('flame'), condNames.length ? condNames.join(', ') : 'Condições');
@@ -2352,6 +2370,7 @@ function mount(root, api) {
         if (T.isGm() && d.cp === S.cp && !S.lobby && scOk(id) && (d.st === 0 || d.st === 1) && !portaOculta(id) && T.portaEm(d.x, d.y, id) && T.portaEm(d.x, d.y, id)[2] !== 2 && pertoDaPorta(uid, d.x, d.y, id)) T.setPorta(d.x, d.y, d.st, id);
       } else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
       else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
+      else if (d?.t === 'goto' && d.tab === 'mesa' && typeof d.sc === 'string' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby) T.lookScene(d.sc);
       else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd;
         // o Mestre também manda a região e o zoom que ele está vendo (cx, cy, w, h no "mundo" do quadro)
         const v = d.v, ok = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;

@@ -375,9 +375,10 @@ export function installExtras(T) {
   // o jogador não pode ficar com o personagem numa cena que ele não vê: vai para a primeira que ele vê
   T.fixTokens = (uid) => {
     const vis = T.visibleScenes(uid);
-    if (!vis.length) return;
+    const go = vis.filter((id) => !T.sceneFree(id)); // cena "sem token" mostra o mapa, mas não puxa ninguém para dentro
+    if (!go.length) return;
     const a = T.activeId();
-    const dest = vis.includes(a) ? a : vis[0];
+    const dest = go.includes(a) ? a : go[0];
     for (const t of T.recs('rpgk').filter((x) => x.uid === uid && x.cid && !vis.includes(x.sc || 'main'))) moveTok(t, dest);
   };
   // abrir ou fechar uma cena para os jogadores
@@ -387,18 +388,35 @@ export function installExtras(T) {
     else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, open: !!on }); }
     setTimeout(() => { for (const p of T.playerList()) T.fixTokens(p.uid); T.refreshScene?.(); T.renderTab?.(); }, 80);
   };
+  // deixar (ou não) que vejam a cena sem o token estar nela
+  T.setFree = (id, on) => {
+    if (!gm()) return;
+    if (id === 'main') T.putState({ mfree: !!on });
+    else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, free: !!on }); }
+    setTimeout(() => { for (const p of T.playerList()) T.fixTokens(p.uid); T.refreshScene?.(); T.renderTab?.(); }, 80);
+  };
+  // "Só mostrar": abre a cena sem mexer nos tokens e leva a tela de quem pode vê-la até ela
+  T.showScene = (id) => {
+    if (!gm()) return;
+    const to = T.sceneTo(id)[0] === '-' ? [] : T.sceneTo(id);
+    if (id === 'main') T.putState({ mopen: true, mfree: true, mto: to });
+    else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, open: true, free: true, to }); }
+    api.send?.({ t: 'goto', tab: 'mesa', sc: id });
+    api.toast('Os jogadores estão vendo: ' + T.sceneNameOf(id));
+    setTimeout(() => { T.refreshScene?.(); T.renderTab?.(); }, 80);
+  };
   // abre ou fecha e escolhe quem vê (uids; todos os jogadores marcados = todos, inclusive quem entrar depois)
-  T.setScene = (id, { open, uids }) => {
+  T.setScene = (id, { open, uids, free = T.sceneFree(id) }) => {
     if (!gm()) return;
     const pl = T.playerList().map((p) => p.uid);
     const all = pl.every((u) => uids.includes(u));
     const to = all ? [] : uids.length ? uids.filter((u) => pl.includes(u)) : ['-'];
     const before = new Set(T.isOpen(id) ? (T.sceneTo(id).length ? T.sceneTo(id) : pl) : []);
-    if (id === 'main') T.putState({ mopen: !!open, mto: to });
-    else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, open: !!open, to }); }
+    if (id === 'main') T.putState({ mopen: !!open, mto: to, mfree: !!free });
+    else { const sc = api.get(id); if (!sc) return; api.put({ ...sc, open: !!open, to, free: !!free }); }
     setTimeout(() => {
       // quem foi posto de propósito nesta cena (e antes não via) leva o personagem junto
-      if (open && !all && S.bring !== false) for (const u of uids) if (!before.has(u)) for (const t of T.recs('rpgk').filter((x) => x.uid === u && x.cid && (x.sc || 'main') !== id)) moveTok(t, id);
+      if (open && !all && !free && S.bring !== false) for (const u of uids) if (!before.has(u)) for (const t of T.recs('rpgk').filter((x) => x.uid === u && x.cid && (x.sc || 'main') !== id)) moveTok(t, id);
       for (const p of T.playerList()) T.fixTokens(p.uid);
       T.refreshScene?.();
       T.renderTab?.();
@@ -438,12 +456,13 @@ export function installExtras(T) {
     const pl = T.playerList();
     const cur = T.sceneTo(id);
     const pick = new Set(pl.filter((p) => !cur.length || cur.includes(p.uid)).map((p) => p.uid));
-    let open = T.isOpen(id);
+    let open = T.isOpen(id), free = T.sceneFree(id);
     const box = h('div', 'rt-wiz rt-viewers',
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: open, onchange: (e) => (open = e.target.checked) }), h('b', null, 'Cena aberta'), h('small', 'muted', ' (fechada, ninguém além de você a vê)')),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: free, onchange: (e) => (free = e.target.checked) }), h('b', null, 'Veem mesmo sem o token aqui'), h('small', 'muted', ' (os tokens ficam onde estão)')),
       note('Marque quais jogadores veem esta cena. Dá para deixar várias cenas abertas ao mesmo tempo, cada uma para um grupo. Quem foi posto nesta cena agora leva o personagem junto.'),
       pl.length ? h('div', 'rt-viewlist', pl.map((p) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: pick.has(p.uid), onchange: (e) => (e.target.checked ? pick.add(p.uid) : pick.delete(p.uid)) }), h('span', null, p.label)))) : h('div', 'muted', 'Ainda não há jogadores com personagem nesta campanha.'),
-      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => { T.setScene(id, { open, uids: [...pick] }); m.close(); }), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close())));
+      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => { T.setScene(id, { open, free, uids: [...pick] }); m.close(); }), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close())));
     const m = T.modal(`Quem vê: ${name}`, box);
   };
   async function deleteScene(sc) {
@@ -703,6 +722,8 @@ export function installExtras(T) {
         btn('rt-chip', open ? 'eye-off' : 'eye', open ? 'Fechar' : 'Abrir', () => T.openScene(id, !open), open ? 'Fechar a cena: os jogadores deixam de vê-la' : 'Abrir a cena para os jogadores que podem vê-la'),
         btn('rt-chip', 'users', 'Quem vê', () => T.viewersDialog(id), 'Abrir ou fechar e escolher quais jogadores veem esta cena'),
         id !== T.scId() && btn('rt-chip', 'eye', 'Ver', () => { T.viewScene(id); T.renderTab(); }, 'Olhar e editar esta cena sem mudar o que os jogadores veem'),
+        btn('rt-chip', 'screen-share', 'Só mostrar', () => T.showScene(id), 'Abre a cena e leva a tela dos jogadores até ela, sem mexer nos tokens'),
+        btn('rt-chip' + (T.sceneFree(id) ? ' on' : ''), T.sceneFree(id) ? 'check' : 'user-minus', 'Ver sem token', () => T.setFree(id, !T.sceneFree(id)), T.sceneFree(id) ? 'Ligado: os jogadores veem esta cena mesmo sem o token deles aqui. Clique para desligar' : 'Deixar os jogadores verem esta cena mesmo sem o token deles aqui'),
         btn('rt-chip', 'play', 'Só esta', () => T.switchScene(id), 'Abrir só esta cena para todos, fechar as outras e levar os personagens para cá'),
         btn('rt-chip', 'pencil', null, onRename, 'Renomear'),
         onDelete && btn('rt-chip danger', 'x', null, onDelete, 'Apagar a cena'));
@@ -722,7 +743,7 @@ export function installExtras(T) {
         h('input', { class: 'rt-in grow', placeholder: 'Nova cena (ex.: Taverna, Masmorra)', maxLength: 60, oninput: (e) => (newName = e.target.value), onkeydown: (e) => e.key === 'Enter' && create(true) }),
         btn('rt-btn primary', 'plus', 'Criar e ver', () => create(true)), btn('rt-btn ghost', 'plus', 'Só criar', () => create(false))),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: S.bring !== false, onchange: (e) => (S.bring = e.target.checked) }), 'Ao usar "Só esta" ou pôr jogadores numa cena, levar os personagens junto'),
-      note('Várias cenas podem ficar abertas ao mesmo tempo. Em "Quem vê" você escolhe os jogadores de cada uma (por exemplo, quando o grupo se divide); quem vê mais de uma troca entre elas no seletor da mesa. Cena fechada só você vê. "Ver" muda o que você olha e edita, sem mudar nada para os jogadores.'),
+      note('Várias cenas podem ficar abertas ao mesmo tempo. Em "Quem vê" você escolhe os jogadores de cada uma (por exemplo, quando o grupo se divide); quem vê mais de uma troca entre elas no seletor da mesa. Cena fechada só você vê. "Só mostrar" exibe a cena sem levar os tokens; com "Ver sem token" ligado, quem não tem personagem na cena vê o que os personagens de lá enxergam, ou o mapa todo se não houver ninguém nela. "Ver" muda o que você olha e edita, sem mudar nada para os jogadores.'),
       h('h4', null, 'Mapa da cena que você está vendo'),
       h('div', 'rt-row', btn('rt-btn primary', 'image', map.img ? 'Trocar imagem do mapa' : 'Escolher imagem do mapa', () => T.pickMapImage()), map.img && btn('rt-btn ghost', 'x', 'Tirar imagem', () => { T.putMap({ img: '' }); T.renderTab(); })),
       h('div', 'rt-row',
