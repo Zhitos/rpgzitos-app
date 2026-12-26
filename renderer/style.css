@@ -3261,6 +3261,8 @@ input[type=color].op-sw::-webkit-color-swatch { border: 0; border-radius: 50%; o
 .rt-blk { position: absolute; left: 0; top: 0; pointer-events: none; }
 .rt-bc { position: absolute; display: block; box-sizing: border-box; }
 .rt-bc.w { background: linear-gradient(#0000 47%, #0007 47% 53%, #0000 53%), linear-gradient(90deg, #0000 47%, #0006 47% 53%, #0000 53%), #4a4650; background-size: 100% 50%, 50% 100%, auto; border: 1px solid #1b1820; box-shadow: inset 0 0 0 2px #6a6572, inset 0 -6px 8px #0006; }
+/* escondido dos jogadores nesta cena: só o Mestre vê, transparente */
+.rt-bc.hid { opacity: .42; outline: 2px dashed #fffc; outline-offset: -3px; }
 .rt-bc.o { background: radial-gradient(circle at 35% 30%, #a27a4a, #6b4a26 70%); border: 2px solid #3b2812; border-radius: 6px; box-shadow: inset 0 0 0 3px #8a6638, 0 2px 4px #0008; }
 .rt-bc.o::after { content: ''; position: absolute; inset: 14%; border: 2px solid #3b281299; border-radius: 3px; }
 .rt-dark { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: auto; z-index: 4; }

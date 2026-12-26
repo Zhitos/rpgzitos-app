@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const P = ROOT + 'renderer/rpg/';
-const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, losClear, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } = await import(P + 'fog.js');
+const { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, losClear, blkLoad, blkPack, blkHid, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } = await import(P + 'fog.js');
 const G = await import(P + 'gen.js');
 const B = await import(P + 'backup.js');
 const R = await import(P + 'rules.js');
@@ -40,6 +40,8 @@ ok(fogVisible([{ x: 5, y: 3, sz: 1 }], cols, rows, 0).every((v) => !v), 'raio 0 
   const bc = blkLoad(bk, cols, rows);
   ok(blkCovers(bc, 5, 3) && blkCovers(bc, 5, 5) && !blkCovers(bc, 4, 3), 'parede e objeto ocupam o quadrado');
   ok(blkCovers(bc, 4, 2, 2) && !blkCovers(bc, 0, 0, 2), 'token grande também esbarra nelas');
+  ok(blkHid({ h: 'dw' }) === 'wd' && blkHid({}) === '' && blkHid({ h: 7 }) === '' && blkHid({ h: 'xo' }) === 'o', 'o que a cena esconde dos jogadores');
+  ok(blkPack({ h: 'w' }, cols, wl, new Uint8Array(cols * rows)).h === 'w', 'pintar mais paredes mantém o que estava escondido');
   ok(blkPathBlocked(bc, 3, 3, 8, 3) && !blkPathBlocked(bc, 3, 1, 8, 1) && blkPathBlocked(bc, 5, 8, 5, 2), 'o caminho reto cruzando parede ou objeto é barrado');
   const pair = new Uint8Array(cols * rows); pair[3 * cols + 4] = 1; pair[4 * cols + 3] = 1; // dois quadrados em diagonal
   ok(blkPathBlocked({ cols, rows, w: pair, o: new Uint8Array(cols * rows) }, 3, 3, 4, 4), 'não dá para passar espremido no canto entre dois bloqueios');

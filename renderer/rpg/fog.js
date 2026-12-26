@@ -234,6 +234,8 @@ export const blkPack = (base, cols, w, o) => ({ ...(base || {}), c: cols, w: fog
 // marcada como parede em "w": por isso a passagem, a visão, a luz e o som não precisam saber que portas existem.
 export const portas = (blk) => (Array.isArray(blk?.d) ? blk.d : []).filter((p) => Array.isArray(p) && p.slice(0, 3).every((n) => Number.isInteger(n) && n >= 0) && p[0] < 200 && p[1] < 200 && p[2] < 3).slice(0, 80).map((p) => p.slice(0, 3));
 // algum quadrado do retângulo (x, y, sz x sz) está ocupado por parede ou objeto? Fora do mapa não conta (isso é de quem pergunta)
+// cena.blk.h = o que os jogadores não veem desenhado nesta cena: 'w' paredes, 'o' objetos, 'd' portas. Continua valendo para tudo
+export const blkHid = (blk) => [...'wod'].filter((t) => typeof blk?.h === 'string' && blk.h.includes(t)).join('');
 export function blkCovers(bc, x, y, sz = 1) {
   if (!bc) return false;
   for (let dy = 0; dy < sz; dy++)
