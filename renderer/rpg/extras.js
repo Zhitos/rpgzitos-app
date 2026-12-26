@@ -742,6 +742,8 @@ export function installExtras(T) {
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.on, onchange: (e) => { if (compact) S.tool = e.target.checked ? 'fog' : S.tool === 'fog' ? '' : S.tool; set({ on: e.target.checked }); if (compact) T.renderFogPanel(); } }), 'Névoa ligada nesta cena'),
       f.on && h('div', 'rt-fld', h('label', null, 'Onde fica a névoa'), seg([['all', 'Mapa todo'], ['paint', 'Só onde eu pintar']], fc.area, (v) => { set({ area: v }); if (compact) { S.tool = 'fog'; if (v === 'paint') S.fogMode = 'cover'; } })),
       f.on && h('div', 'rt-row', h('label', null, 'Visão dos personagens (quadrados)'), T.stepper(fc.radius, (v) => set({ vis: R.clamp(v, 0, 12) }), '0 = só enxergam o que você revelar')),
+      f.on && h('label', 'rt-check', h('input', { type: 'checkbox', checked: !fc.sh, onchange: (e) => T.setFogShared(!e.target.checked) }), 'Visão individual: cada jogador vê só o que o personagem dele enxerga'),
+      f.on && fc.sh && note('Desligada: a visão dos personagens é somada, e todos veem o que qualquer um do grupo enxerga.'),
       f.on && h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.mem, onchange: (e) => set({ mem: e.target.checked }) }), 'Lembrar o que já foi visto (fica escurecido)'),
       f.on && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['fog', 'Pintar a névoa'], ['', 'Só mover o mapa']], S.tool === 'fog' ? 'fog' : '', (v) => T.setEnvTool(v))),
       f.on && compact && S.tool === 'fog' && h('div', 'rt-row', seg([['reveal', 'Revelar'], ['cover', 'Cobrir']], S.fogMode, (v) => { S.fogMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
@@ -749,8 +751,8 @@ export function installExtras(T) {
       f.on && compact && S.tool === 'fog' && fc.area === 'paint' && note('A névoa só existe onde você pintar com "Cobrir"; "Revelar" apaga o que pintou.'),
       f.on && h('div', 'rt-row',
         btn('rt-chip', 'eye', fc.area === 'paint' ? 'Limpar toda a névoa' : 'Revelar tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, fc.m, all(0)) : T.putMasks(all(1), fc.m))),
-        btn('rt-chip', 'eye-off', fc.area === 'paint' ? 'Cobrir o mapa todo' : 'Cobrir tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, all(0), all(1)) : T.putMasks(all(0), all(0)))),
-        f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0)))));
+        btn('rt-chip', 'eye-off', fc.area === 'paint' ? 'Cobrir o mapa todo' : 'Cobrir tudo', () => (fc.area === 'paint' ? T.putMasks(fc.b, all(0), all(1), {}) : T.putMasks(all(0), all(0), null, {}))),
+        f.mem && btn('rt-chip', 'refresh', 'Esquecer o visto', () => T.putMasks(fc.b, all(0), null, {}))));
   };
   // ------------------------------------------------------------ escuridão e luz
   T.darkControls = (compact) => {
@@ -763,6 +765,7 @@ export function installExtras(T) {
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!raw.on, onchange: (e) => { if (compact) S.tool = e.target.checked ? 'dark' : S.tool === 'dark' ? '' : S.tool; set({ on: e.target.checked }); if (compact) T.renderFogPanel(); } }), 'Escuridão ligada nesta cena'),
       raw.on && h('div', 'rt-fld', h('label', null, 'Onde fica escuro'), seg([['all', 'Mapa todo'], ['paint', 'Só onde eu pintar']], dc.area, (v) => { set({ area: v }); if (compact) { S.tool = 'dark'; if (v === 'paint') S.darkMode = 'cover'; } })),
       raw.on && h('div', 'rt-row', h('label', null, 'Luz em volta dos personagens (quadrados)'), T.stepper(dc.light, (v) => set({ light: R.clamp(v, 0, 20) }), '0 = os personagens não iluminam; só o que você iluminar')),
+      raw.on && dc.light > 0 && h('label', 'rt-check', h('input', { type: 'checkbox', checked: !dc.sh, onchange: (e) => set({ sh: !e.target.checked }) }), 'Luz individual: cada jogador vê só a luz do personagem dele'),
       raw.on && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['dark', 'Pintar a escuridão'], ['', 'Só mover o mapa']], S.tool === 'dark' ? 'dark' : '', (v) => T.setEnvTool(v))),
       raw.on && compact && S.tool === 'dark' && h('div', 'rt-row', seg([['reveal', 'Iluminar'], ['cover', 'Escurecer']], S.darkMode || 'reveal', (v) => { S.darkMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
       raw.on && compact && S.tool === 'dark' && note('Arraste no mapa: Escurecer põe escuridão, Iluminar tira. O pincel é em quadrados.'),

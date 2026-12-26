@@ -210,5 +210,51 @@ const FG = await import(P + 'fog.js');
   ok(inv.boards.length === 1 && inv.boards[0].id === 'mansao' && inv.title === 'Caso', 'quadros da cena: sem o principal e sem nomes vazios');
   ok(B.cleanInv({ boards: [{ id: 'a1', name: 'A', hid: 1 }], mainHid: 1 }).boards[0].hid === true && B.cleanInv({ mainHid: 1 }).mainHid === true, 'quadro escondido dos jogadores é guardado');
 }
+// --- visão individual na névoa e "Mostrar na tela"
+{
+  const F = await import(P + 'fog.js');
+  const X = await import(P + 'tela.js');
+  const c = 20, r = 6;
+  const z = () => new Uint8Array(c * r);
+  const ana = { id: 'ta', uid: 'ana', cid: 'a', x: 2, y: 3, sz: 1 }, bia = { id: 'tb', uid: 'bia', cid: 'b', x: 15, y: 3, sz: 1 };
+  const base = { on: true, mem: true, area: 'all', cols: c, rows: r, radius: 3, b: z(), m: z(), mp: {} };
+  const daAna = { ...base, viewer: 'ana', solo: true, mine: new Set(['ta']), vis: F.fogVisible([ana], c, r, 3) };
+  ok(F.fogHidesToken(daAna, bia) && !F.fogHidesToken(daAna, ana), 'visão individual: o outro jogador some na névoa, o próprio personagem não');
+  ok(!F.fogHidesToken(daAna, { ...bia, x: 4 }), 'perto o bastante para enxergar, o outro jogador aparece');
+  ok(F.fogHidesToken(daAna, { id: 'n', side: 'a', x: 15, y: 1 }), 'aliado longe também some');
+  ok(!F.fogHidesToken({ ...base, sh: true, vis: F.fogVisible([ana, bia], c, r, 3) }, bia), 'visão somada: o grupo nunca some');
+  const mem = F.fogRemember(base, [ana, bia]);
+  ok(mem.mp.ana[3 * c + 2] && !mem.mp.ana[3 * c + 15] && mem.mp.bia[3 * c + 15] && !mem.m.some((v) => v), 'cada jogador guarda só o que ele viu');
+  ok(F.fogRemember({ ...base, mp: mem.mp }, [ana, bia]) === null, 'sem novidade não grava de novo');
+  const f1 = F.fogPack({ on: true }, c, base.b, mem.m, null, mem.mp);
+  const f2 = F.fogPack(f1, c + 5, new Uint8Array((c + 5) * r), new Uint8Array((c + 5) * r));
+  ok(F.fogMpLoad(f2, c + 5, r).bia[3 * (c + 5) + 15] === 1, 'a memória de cada um se reencaixa quando o mapa muda de largura');
+  ok(F.fogSeen({ ...base, mp: mem.mp, viewer: 'ana' })[3 * c + 15] === 0 && F.fogSeen({ ...base, mp: mem.mp })[3 * c + 15] === 1, 'o Mestre vê a memória somada; o jogador, só a dele');
+  const somada = F.fogRemember({ ...base, sh: true }, [ana, bia]);
+  ok(somada.m[3 * c + 2] && somada.m[3 * c + 15] && !Object.keys(somada.mp).length, 'visão somada guarda na memória do grupo');
+  const dr = { cols: c, rows: r, area: 'all', b: z(), m: z(), mp: mem.mp };
+  F.fogPaint(dr, 2, 3, 1, false);
+  ok(!dr.mp.ana[3 * c + 2], 'cobrir apaga também o que o jogador lembrava dali');
+
+  const now = Date.now();
+  const img = (id, to, ts) => ({ id, k: 'img', f: 'f:abcdef12', to, ts, by: 'gm' });
+  let l = X.addShow([], img('aaaa', [], now - 50));
+  ok(X.showFor(l, 'ana')?.id === 'aaaa' && X.showFor(l, 'bia')?.id === 'aaaa', 'mostrar para todos chega a todos');
+  l = X.addShow(l, img('bbbb', ['ana'], now - 40));
+  ok(X.ytStart('https://youtu.be/dQw4w9WgXcQ?t=1m30s') === 90 && X.ytStart('https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=75') === 75 && X.ytStart('https://youtu.be/dQw4w9WgXcQ') === 0, 'tempo que já vem no link do YouTube');
+  ok(X.parseTempo('1:23,5') === 83.5 && X.parseTempo('83') === 83 && X.parseTempo('1:00:01') === 3601 && X.parseTempo('') === 0 && X.parseTempo('abc') === null, 'tempo escrito pelo Mestre');
+  ok(X.fmtTempo(83.5) === '1:23,5' && X.fmtTempo(3601) === '1:00:01' && X.fmtTempo(59.96) === '1:00', 'tempo mostrado');
+  {
+    const cut = (a, z) => X.cleanShow({ id: 'cccc', k: 'vid', f: 'f:0123456789ab', a, z, to: [], ts: 1, by: 'gm' });
+    ok(cut(5, 9).a === 5 && cut(5, 9).z === 9 && cut(5, 3).z === 0 && cut(-1, 'x').a === 0, 'trecho do vídeo: fim antes do começo é ignorado');
+  }
+  ok(X.showFor(l, 'ana').id === 'bbbb' && X.showFor(l, 'bia').id === 'aaaa', 'mostrar só para um não muda a tela do outro');
+  ok(X.showFor(l, 'ana', { after: now - 40 }) === null, 'o que o jogador já fechou não volta');
+  l = X.addShow(X.addShow([], img('cccc', ['ana', 'bia'], now - 30)), img('dddd', ['bia'], now - 20));
+  ok(l.length === 2 && l[0].to.join() === 'ana' && !('had' in l[0]), 'quem recebe algo novo sai da lista do anterior');
+  ok(X.showFor([img('eeee', [], now - 13 * 3600e3)], 'ana') === null, 'o que sobrou de outra sessão não aparece');
+  ok(!X.cleanShow({ id: 'aaaa', k: 'img', f: 'http://x' }) && !X.cleanShow({ id: 'aaaa', k: 'vid', yt: '"><x' }) && !X.cleanShow({ id: 'aaaa', k: 'item' }), 'registro estranho é recusado');
+  ok(X.ytId('https://www.youtube.com/watch?list=1&v=dQw4w9WgXcQ&t=3') === 'dQw4w9WgXcQ' && X.ytId('https://youtu.be/dQw4w9WgXcQ?si=a') === 'dQw4w9WgXcQ' && !X.ytId('https://exemplo.com/dQw4w9WgXcQ'), 'link do YouTube é reconhecido');
+}
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);

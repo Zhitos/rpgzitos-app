@@ -93,14 +93,14 @@ export function installOp2(T) {
       phase = 0;
       round++;
       // efeitos que duram uma rodada
-      for (const inf of T.infos()) {
+      for (const inf of T.infosAll()) {
         const keep = inf.conds.filter((x) => !['defendendo', 'atordoado'].includes(x));
         if (keep.length !== inf.conds.length) T.setConds(inf, keep);
       }
-      const dying = T.infos().filter((i) => i.char && i.conds.includes('moribundo'));
-      const burn = T.infos().filter((i) => i.conds.includes('fustigado'));
+      const dying = T.infosAll().filter((i) => i.char && i.conds.includes('moribundo'));
+      const burn = T.infosAll().filter((i) => i.conds.includes('fustigado'));
       if (burn.length) T.note(`Fim da rodada: ${burn.map((i) => i.name).join(', ')} sofre${burn.length > 1 ? 'm' : ''} dano de fustigado (d6: ${burn.map(() => O.die(6)).join(', ')}, ou o que o efeito disser).`, 'sys');
-      const mad = T.infos().filter((i) => i.conds.includes('confuso'));
+      const mad = T.infosAll().filter((i) => i.conds.includes('confuso'));
       if (mad.length) T.note(`Início da rodada, confuso: ${mad.map((i) => { const n = O.die(6); return `${i.name} tirou ${n}, ${O.CONFUSO[n - 1]}`; }).join('; ')}.`, 'sys');
       if (dying.length) T.note(`Fim da rodada: ${dying.map((i) => i.name).join(', ')} faz${dying.length > 1 ? 'em' : ''} teste de lesão (moribundo).`, 'sys');
     }
