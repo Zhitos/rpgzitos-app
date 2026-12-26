@@ -9,7 +9,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import electronUpdater from 'electron-updater';
-import { ia as IA, voz as VOZ } from './versao.json';
+import { ia as IA, voz as VOZ, video as VIDEO } from './versao.json';
 import { listarTreinos, conferirTreino, copiarTreino } from './treinos.js';
 
 const WIN = process.platform === 'win32';
@@ -41,6 +41,10 @@ const matar = (p) => { if (!p || p.exitCode != null) return; if (WIN) spawn('tas
 // a voz tem o próprio Python: a biblioteca dela pede outra versão das peças
 const pythonVoz = () => process.env.STUDIO_PYTHON_VOZ || path.join(pastaIA(), 'python-voz', WIN ? 'Scripts/python.exe' : 'bin/python'), marcaVoz = () => path.join(pastaIA(), 'voz.txt');
 const temVoz = () => { try { return !!process.env.STUDIO_PYTHON_VOZ || (fs.readFileSync(marcaVoz(), 'utf8') === VOZ.versao && fs.existsSync(pythonVoz())); } catch { return false; } };
+// quem monta o vídeo é um pacote pequeno, baixado na primeira animação
+const marcaVideo = () => path.join(pastaIA(), 'video.txt');
+const temVideo = () => { try { return !!process.env.STUDIO_PYTHON || fs.readFileSync(marcaVideo(), 'utf8') === VIDEO.versao; } catch { return false; } };
+const temAnimacao = () => ['Wan2.2-I2V-A14B-Diffusers', 'Wan2.2-Distill-Models'].every((m) => fs.existsSync(path.join(pastaIA(), 'modelos', m, 'completo')));
 let uso = null, ia = null, qualIA = '', pedido = null, descanso, instalador = null, numero = 0;
 
 function ligar(qual) {
@@ -94,7 +98,7 @@ function rodarUv(args, texto, de, ate) {
 async function instalar() {
   const raiz = pastaIA(); await fsp.mkdir(raiz, { recursive: true });
   if ((await livre(raiz)) < 45) throw ERRO('A IA precisa de 45 GB livres. Libere espaço ou escolha outra pasta.');
-  matar(ia); ia = null; await fsp.rm(marca(), { force: true });
+  matar(ia); ia = null; await fsp.rm(marca(), { force: true }); await fsp.rm(marcaVideo(), { force: true });
   const venv = path.join(raiz, 'python-ia');
   if (!(await rodarUv(['venv', '--clear', '--managed-python', '--python', '3.12', venv], 'Preparando a IA', 0.01, 0.08))) return false;
   if (!(await rodarUv(['pip', 'install', '--python', python(), '--torch-backend', 'auto', ...IA.pacotes], 'Baixando a IA. Leva alguns minutos', 0.08, 0.95))) return false;
@@ -121,10 +125,10 @@ const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app
 async function pedidoArte(o, d, n) {
   const referencias = [];
   for (const [k, r] of (Array.isArray(o.referencias) ? o.referencias.slice(0, 4) : []).entries()) { if (r?.de) { referencias.push({ de: String(r.de).slice(0, 40) }); continue; } const f = path.join(d, `${n}-${k}.img`); await fsp.writeFile(f, Buffer.from(r)); referencias.push(f); }
-  return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), estilo: String(o.estilo || '').slice(0, 600), ...(typeof o.cenario === 'string' ? { cenario: o.cenario.slice(0, 200) } : {}), guia: o.guia === true, exemplos: Math.min(referencias.length, 2, Math.max(0, +o.exemplos || 0)), referencias };
+  return { sis: sisBom(o.sis), tipo: TIPOS.includes(o.tipo) ? o.tipo : 'npc', elemento: String(o.elemento), texto: String(o.texto).slice(0, 1000), treino: o.treino && idBom(o.treino) ? o.treino : '', quantas: Math.min(4, Math.max(1, +o.quantas || 1)), estilo: String(o.estilo || '').slice(0, 600), ...(typeof o.cenario === 'string' ? { cenario: o.cenario.slice(0, 200) } : {}), guia: o.guia === true, bicho: o.bicho === true, exemplos: Math.min(referencias.length, 2, Math.max(0, +o.exemplos || 0)), referencias };
 }
 const API = {
-  async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion(), uso, voz: temVoz() }; },
+  async estado() { return { instalado: instalado(), pasta: pastaIA(), livre: Math.floor(await livre(pastaIA())), versao: app.getVersion(), uso, voz: temVoz(), animacao: temAnimacao() }; },
   async pasta() {
     if (ocupado) throw ERRO(`Espere terminar: ${ocupado}.`);
     const r = await dialog.showOpenDialog(janela, { title: 'Onde guardar a IA e os modelos', properties: ['openDirectory', 'createDirectory'] });
@@ -152,6 +156,20 @@ const API = {
     return comPasta('studio-recorte-', (d) => trabalhar('o recorte', async () => {
       const arquivos = []; for (const [i, b] of l.entries()) { const f = path.join(d, `${i}.img`); await fsp.writeFile(f, Buffer.from(b)); arquivos.push(f); }
       const r = await pedir('recortar', { arquivos }); return r ? Promise.all(r.imagens.map((f) => fsp.readFile(f))) : null;
+    }));
+  },
+  async animar(o) {
+    if (!instalado()) throw ERRO('Instale a IA primeiro, em Criar arte.');
+    if (!o?.imagem?.length) throw ERRO('Escolha a imagem que vai ganhar movimento.');
+    return comPasta('studio-video-', (d) => trabalhar('a animação', async () => {
+      if (!temAnimacao() && (await livre(pastaIA())) < 42) throw ERRO('O modelo de animação precisa de 42 GB livres. Libere espaço e tente de novo.');
+      if (!temVideo()) {
+        if (!(await rodarUv(['pip', 'install', '--python', python(), ...VIDEO.pacotes], 'Preparando o montador de vídeo. Só na primeira vez', 0, 0.02))) return null;
+        await fsp.writeFile(marcaVideo(), VIDEO.versao);
+      }
+      const arquivo = path.join(d, 'quadro.img'); await fsp.writeFile(arquivo, Buffer.from(o.imagem));
+      const r = await pedir('animar', { arquivo, texto: String(o.texto).slice(0, 1500), segundos: +o.segundos === 5 ? 5 : 3, qualidade: o.qualidade === 'caprichada' ? 'caprichada' : 'rapida' });
+      return r && fsp.readFile(r.video);
     }));
   },
   // cada voz nova e cada fala chegam à tela pelo aviso 'feita', como as artes do lote

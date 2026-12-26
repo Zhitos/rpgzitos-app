@@ -65,7 +65,7 @@ function mostrarMini() {
 // apagada: a missão não existe mais, então nem o que estava pela metade é guardado
 export function cancelarProducao(M) { if (rodando?.M.id === M.id) rodando.cancelar(true); }
 const seg = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`);
-export const textoUso = (u) => (!u ? '' : !u.placa?.gb ? 'A IA está no processador, sem placa de vídeo.' : `${u.placa.nome.replace('NVIDIA GeForce ', '')}: ${seg(u.segundos)} na última arte.`);
+export const textoUso = (u) => (!u ? '' : !u.placa?.gb ? 'A IA está no processador, sem placa de vídeo.' : `${u.placa.nome.replace('NVIDIA GeForce ', '')}: ${seg(u.segundos)} ${u.tipo ? 'na última animação' : 'na última arte'}.`);
 
 export function faixaProducao(M, ctx, motor) {
   if (rodando?.M.id === M.id) return rodando.e;

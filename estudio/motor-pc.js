@@ -28,6 +28,8 @@ export const motorPC = P ? {
     P.aoFazer((chave, b) => feitas.push(aoFazer(chave, new Blob([b], { type: 'audio/wav' }))));
     try { return await com(passo, () => P.falar({ falas: op.falas, vozes }), parou); } finally { await Promise.allSettled(feitas); P.aoFazer(null); }
   },
+  // uma imagem e o que acontece nela viram um vídeo curto, sem som; devolve null quando a pessoa para
+  animar: async ({ imagem, ...op }, passo, parou) => { const b = await com(passo, async () => P.animar({ ...op, imagem: new Uint8Array(await imagem.arrayBuffer()) }), parou); return b && new Blob([b], { type: 'video/mp4' }); },
   recortar: async (blobs, passo, parou) => { const r = await com(passo, async () => P.recortar(await abertas(blobs)), parou); return r && r.map((b) => new Blob([b], { type: 'image/png' })); },
   // devolve uma lista: quase sempre com uma música só
   musica: async ({ base, ...op }, passo, parou) => {

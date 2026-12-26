@@ -25,6 +25,7 @@ import { $, h, svg, IC, avisar, limpo, baixar } from './tela.js';
 import { abaMusicas, opMusica, comporIA } from './aba-musicas.js';
 import { ligarTemas } from './aba-temas.js';
 import { abaCriar, abaTreinar, motor } from './aba-ia.js';
+import { abaAnimar } from './aba-animar.js';
 import { ligarVisual, cabeca, tingir, criatura, cor } from './visual.js';
 
 const D = JSON.parse(document.getElementById('dados').textContent);
@@ -360,11 +361,12 @@ function usarEm(i, dlg) {
   const faz = async (v) => {
     dlg.close();
     if (v === 'base') { irAba('criar'); return feitas.get('criar').imagem(i); }
+    if (v === 'animar') return CTX.animar(i.b, i.n);
     if (v === 'estilo') { irAba('criar'); feitas.get('criar').tipo(i.c === 'momento' ? 'fundo' : i.c); return abrirEstilo(CTX, i.c, null, [i.b]); }
     if (v === 'item') { const n = novoItem(i, banco?.ideias); M.itens = [...(M.itens || []).filter((x) => x.id !== n.id), n]; } else porNaMissao(M, v, i, false);
     salvar(); remontar(); irAba('missao'); avisar(`${i.n || 'A imagem'} entrou na missão.`);
   };
-  return h('select', { 'aria-label': `Usar ${i.n || 'esta imagem'} em`, onchange: (e) => faz(e.target.value) }, h('option', { value: '' }, 'Usar em…'), h('optgroup', { label: 'Criar arte' }, i.c !== 'momento' && h('option', { value: 'base' }, 'Outra arte a partir desta'), h('option', { value: 'estilo' }, 'Um estilo de arte igual ao dela')), alvo.length && h('optgroup', { label: 'Missão aberta' }, alvo.map(([v, n]) => h('option', { value: v }, n))));
+  return h('select', { 'aria-label': `Usar ${i.n || 'esta imagem'} em`, onchange: (e) => faz(e.target.value) }, h('option', { value: '' }, 'Usar em…'), h('optgroup', { label: 'Criar arte' }, i.c !== 'momento' && h('option', { value: 'base' }, 'Outra arte a partir desta'), h('option', { value: 'estilo' }, 'Um estilo de arte igual ao dela'), i.c !== 'mapa' && h('option', { value: 'animar' }, 'Uma animação')), alvo.length && h('optgroup', { label: 'Missão aberta' }, alvo.map(([v, n]) => h('option', { value: v }, n))));
 }
 // escolha: { atual, pegar(id) } quando é para trocar uma imagem da missão; sem ela, só organiza
 function verImagens(c, escolha) {
@@ -406,7 +408,7 @@ async function abrirCopia(f) {
 }
 const arqCopia = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirCopia(f); } });
 // ------------------------------------------------------------ abas
-const ABAS = [['missao', 'Missão', 'M3 2.5h7l3 3v8H3zM5 8h6M5 10.5h6'], ['criar', 'Criar arte', 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 1.5-1.5 3 3M10 6h.01'], ['treinar', 'Treinar IA', 'M8 2.2v2M8 11.8v2M2.2 8h2M11.8 8h2M4.7 4.7h6.6v6.6H4.7zM7 7h2v2H7z'], ['musicas', 'Músicas', 'M6 12V3.5l7-1.3v8.3M6 12a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 0 1 6 12zM13 10.5a1.7 1.7 0 1 1-3.4 0 1.7 1.7 0 0 1 3.4 0z'], ['biblioteca', 'Biblioteca', 'M3 2.5v11M6 2.5v11M8.5 3l3.8 10.2']];
+const ABAS = [['missao', 'Missão', 'M3 2.5h7l3 3v8H3zM5 8h6M5 10.5h6'], ['criar', 'Criar arte', 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 1.5-1.5 3 3M10 6h.01'], ['animar', 'Animar', 'M2.5 3.5h11v9h-11zM5 3.5v9M11 3.5v9M2.5 6.5H5M2.5 9.5H5M11 6.5h2.5M11 9.5h2.5'], ['treinar', 'Treinar IA', 'M8 2.2v2M8 11.8v2M2.2 8h2M11.8 8h2M4.7 4.7h6.6v6.6H4.7zM7 7h2v2H7z'], ['musicas', 'Músicas', 'M6 12V3.5l7-1.3v8.3M6 12a1.7 1.7 0 1 1-3.4 0A1.7 1.7 0 0 1 6 12zM13 10.5a1.7 1.7 0 1 1-3.4 0 1.7 1.7 0 0 1 3.4 0z'], ['biblioteca', 'Biblioteca', 'M3 2.5v11M6 2.5v11M8.5 3l3.8 10.2']];
 // uma arte da criação automática entra na missão, mesmo que o Mestre tenha aberto outra
 const ONDE = { item: ['item', 'itens', 'foto'], ameaca: ['criatura', 'ameacas', 'foto'], rosto: ['npc', 'pessoas', 'foto'], fundo: ['fundo', 'cenas', 'foto'], mapa: ['mapa', 'cenas', 'fotoMapa'], momento: ['momento', 'cenas', 'momento'] };
 async function entrou(dona, chave, nome, blob, comPlanta, cena) {
@@ -421,7 +423,7 @@ function porNaMissao(dona, chave, i, comPlanta) {
   return true;
 }
 const CTX = {
-  irAba: (a) => irAba(a), arte: (ch) => arte(ch), imagem: (id) => imagem(id), guardarImagens: (l) => guardarImagens(l), entrou, recortadas: (m, ids) => { if (M === m) for (const id of ids) for (const x of ['rosto:' + id, 'token:' + id, 'ameaca:' + id, 'item:' + id]) { artes.delete(x); naTela.get(x)?.(); } }, ocupa, comporTrilha, pedidoTrilha,
+  irAba: (a) => irAba(a), animar: (b, n) => { irAba('animar'); feitas.get('animar').imagem(b, n); }, arte: (ch) => arte(ch), imagem: (id) => imagem(id), guardarImagens: (l) => guardarImagens(l), entrou, recortadas: (m, ids) => { if (M === m) for (const id of ids) for (const x of ['rosto:' + id, 'token:' + id, 'ameaca:' + id, 'item:' + id]) { artes.delete(x); naTela.get(x)?.(); } }, ocupa, comporTrilha, pedidoTrilha,
   // a planta limpa, para a IA pintar por cima sem mudar as paredes de lugar
   plantaDe: (m, c) => new Promise((ok) => desenharMapa(c, m).toBlob(ok, 'image/png')), remontar: (m) => { if (M === m) remontar(); },
   garantir: (m, t) => { if (!tocando.has('t:' + t.id)) tocar('t:' + t.id, 'musica', t.n, pedidoTrilha(t, m), true); },
@@ -434,7 +436,7 @@ const CTX = {
 ligarTemas(CTX);
 ligarEstilos({ ler: () => idb('readonly', (s) => s.get('estilos')), gravar: (l) => idb('readwrite', (s) => s.put(l, 'estilos')) });
 $('#abre').append(cabeca('Criar missão', 'Conte a ideia. O Studio devolve cenas, mapas, personagens, pistas e trilha.', $('#exemplo') && botaoExemplo())); tingir($('#abre'), 'sangue', 'aniquilacao');
-const feitas = new Map(), MONTA = { criar: (e) => abaCriar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };
+const feitas = new Map(), MONTA = { criar: (e) => abaCriar(e, CTX), animar: (e) => abaAnimar(e, CTX), treinar: (e) => abaTreinar(e, CTX), musicas: (e) => abaMusicas(e, CTX), biblioteca: abaBiblioteca };
 function irAba(id) {
   if (!ABAS.some((a) => a[0] === id)) id = 'missao';
   for (const [a] of ABAS) { $('#aba-' + a).hidden = a !== id; document.querySelector(`[data-aba=${a}]`).setAttribute('aria-current', a === id ? 'page' : 'false'); }

@@ -1,4 +1,4 @@
-"""Prova o motor de IA do Studio (estudio/desktop/motor.py) sem placa de vídeo: cria modelos FLUX.2 e ACE-Step minúsculos e aleatórios,
+"""Prova o motor de IA do Studio (estudio/desktop/motor.py) sem placa de vídeo: cria modelos FLUX.2, ACE-Step e Wan 2.2 minúsculos e aleatórios,
 treina, gera e cancela pela mesma conversa de linhas JSON que o aplicativo usa. Não mede qualidade nem velocidade.
 Com STUDIO_LEVE=1, prova os pesos em 8 bits das placas pequenas. Uso: python tests/studio-motor.py (no ambiente com os pacotes de estudio/desktop/versao.json)"""
 import json
@@ -11,16 +11,20 @@ import threading
 import wave
 from pathlib import Path
 
+import av
 import numpy as np
 import torch
-from diffusers import AceStepConditionEncoder, AceStepTransformer1DModel, AutoencoderKLFlux2, AutoencoderOobleck, FlowMatchEulerDiscreteScheduler, Flux2Transformer2DModel
+from diffusers import AceStepConditionEncoder, AceStepTransformer1DModel, AutoencoderKLFlux2, AutoencoderKLWan, AutoencoderOobleck, FlowMatchEulerDiscreteScheduler, Flux2Transformer2DModel, WanTransformer3DModel
 from diffusers.pipelines.ace_step.modeling_ace_step import AceStepAudioTokenDetokenizer, AceStepAudioTokenizer
 from PIL import Image, ImageDraw
 from safetensors.torch import save_file
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
-from transformers import PreTrainedTokenizerFast, Qwen3Config, Qwen3ForCausalLM, Qwen3Model
+from transformers import PreTrainedTokenizerFast, Qwen3Config, Qwen3ForCausalLM, Qwen3Model, UMT5Config, UMT5EncoderModel
 
 MOTOR = Path(__file__).parent.parent / "estudio/desktop/motor.py"
+# os nomes dos pesos nos arquivos do LightX2V (à direita) e no diffusers: escritos aqui de novo, para o teste não copiar um erro do motor
+WAN = [("condition_embedder.time_embedder.linear_1.", "time_embedding.0."), ("condition_embedder.time_embedder.linear_2.", "time_embedding.2."), ("condition_embedder.text_embedder.linear_1.", "text_embedding.0."), ("condition_embedder.text_embedder.linear_2.", "text_embedding.2."), ("condition_embedder.time_proj.", "time_projection.1."), ("proj_out.", "head.head."),
+       (".attn1.", ".self_attn."), (".attn2.", ".cross_attn."), (".to_q.", ".q."), (".to_k.", ".k."), (".to_v.", ".v."), (".to_out.0.", ".o."), ("ffn.net.0.proj.", "ffn.0."), ("ffn.net.2.", "ffn.2."), (".norm2.", ".norm3."), (".scale_shift_table", ".modulation")]
 
 
 def recortador(pasta):
@@ -76,6 +80,34 @@ def modelos(pasta):
     tk.save_pretrained(a / "Qwen3-Embedding-0.6B")
     Qwen3Model(Qwen3Config(intermediate_size=16, hidden_size=16, num_hidden_layers=2, num_attention_heads=2, num_key_value_heads=2, vocab_size=300, max_position_embeddings=4096)).save_pretrained(a / "Qwen3-Embedding-0.6B")
     (a / "completo").write_text("1")
+    modelos_video(pasta, tk)
+
+
+def modelos_video(pasta, tk):
+    w, d = pasta / "Wan2.2-I2V-A14B-Diffusers", pasta / "Wan2.2-Distill-Models"
+    tk.save_pretrained(w / "tokenizer")
+    UMT5EncoderModel(UMT5Config(vocab_size=300, d_model=16, d_kv=8, d_ff=32, num_layers=2, num_heads=2)).save_pretrained(w / "text_encoder")
+    AutoencoderKLWan(base_dim=4, z_dim=16, dim_mult=[1, 1, 1, 1], num_res_blocks=1).save_pretrained(w / "vae")
+    for modelo in ("wan2.2_i2v_A14b_high_noise_int8_lightx2v_4step_1030_split", "wan2.2_i2v_A14b_low_noise_int8_lightx2v_4step_split"):
+        tr = WanTransformer3DModel(num_attention_heads=2, attention_head_dim=12, in_channels=36, out_channels=16, text_dim=16, freq_dim=32, ffn_dim=48, num_layers=3, cross_attn_norm=True)
+        tr.save_config(w / "transformer")
+        arquivos = {}
+        for nome, t in tr.state_dict().items():
+            for novo, velho in WAN:
+                nome = nome.replace(novo, velho)
+            nome = "head.modulation" if nome == "scale_shift_table" else nome
+            bloco = nome.startswith("blocks.")
+            parte = arquivos.setdefault("block_" + nome.split(".")[1] if bloco else "non_block", {})
+            if bloco and nome.endswith(".weight") and t.dim() == 2:
+                escala = t.abs().amax(1, keepdim=True) / 127
+                parte[nome], parte[nome + "_scale"] = (t / escala).round().to(torch.int8), escala.to(torch.bfloat16)
+            else:
+                parte[nome] = t.contiguous().clone()
+        (d / modelo).mkdir(parents=True)
+        for arquivo, pesos in arquivos.items():
+            save_file(pesos, d / modelo / f"{arquivo}.safetensors")
+    for x in (w, d):
+        (x / "completo").write_text("1")
 
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -89,7 +121,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         fotos.append({"arquivo": str(tmp / f"{i}.png"), "legenda": "freira idosa, hábito preto"})
     p = subprocess.Popen([sys.executable, "-I", "-u", str(MOTOR), str(tmp / "ia")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", env={**os.environ, "STUDIO_DISPOSITIVO": "cpu", "PYTHONUTF8": "1", "HF_HUB_OFFLINE": "1"})
     # motor travado não pode segurar o teste
-    relogio = threading.Timer(300, p.kill)
+    relogio = threading.Timer(480, p.kill)
     relogio.daemon = True
     relogio.start()
     n, feitas = 0, []
@@ -164,7 +196,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             assert (w.getnchannels(), w.getframerate()) == (2, 48000) and 5 < w.getnframes() / 48000 <= 16, w.getparams()
     (tmp / "mudo.pcm").write_bytes(bytes(48000 * 4 * 5))
     assert "não serve de base" in pede(acao="criar_musica", texto="x", duracao=12, base={"arquivo": str(tmp / "mudo.pcm"), "modo": "tema"})["erro"]
+    cena = {"acao": "animar", "arquivo": fotos[1]["arquivo"], "texto": "O bicho anda.", "qualidade": "rapida", "segundos": 0.6, "area": 64 * 96}
+    assert pede(parar_em="passo 3 ", **cena).get("parado"), "a animação não parou"
+    r = pede(**cena)
+    with av.open(r["ok"]["video"]) as v:
+        q = [x.to_ndarray(format="rgb24") for x in v.decode(video=0)]
+        assert (len(q), v.streams.video[0].average_rate, v.streams.video[0].codec_context.name) == (9, 16, "h264") and q[0].shape == (r["ok"]["altura"], r["ok"]["largura"], 3), (r, len(q))
+    assert pede(**{**cena, "arquivo": str(tmp / "9.png")})["erro"]
     assert pede(acao="gerar", tipo="item", texto="adaga", quantas=1, tamanho=[96, 96])["ok"], "não voltou para as imagens"
     p.stdin.close()
     assert p.wait(20) == 0, "não fechou junto com o aplicativo"
-print("motor do Studio: treinar, parar, gerar com e sem treino, músicas e erros: ok")
+print("motor do Studio: treinar, parar, gerar com e sem treino, músicas, animação e erros: ok")

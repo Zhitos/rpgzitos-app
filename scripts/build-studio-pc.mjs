@@ -18,7 +18,7 @@ buildSync({ entryPoints: [path.join(D, 'main.js')], outfile: path.join(APP, 'mai
 fs.copyFileSync(path.join(D, 'preload.js'), path.join(APP, 'preload.js'));
 fs.copyFileSync(path.join(RAIZ, 'estudio/dist/RPGzitos-Studio.html'), path.join(APP, 'index.html'));
 fs.copyFileSync(path.join(RAIZ, 'renderer/icon.png'), path.join(APP, 'icon.png'));
-for (const f of ['motor.py', 'leve.py', 'motor_musica.py', 'motor_voz.py']) fs.copyFileSync(path.join(D, f), path.join(RES, f));
+for (const f of ['motor.py', 'leve.py', 'motor_musica.py', 'motor_voz.py', 'motor_video.py']) fs.copyFileSync(path.join(D, f), path.join(RES, f));
 fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({ name: 'rpgzitos-studio', productName: 'RPGzitos Studio', version: versao, description: 'Estúdio de arte, música e missões para RPG.', author: 'RPGzitos', main: 'main.js', private: true }, null, 2));
 
 // uv (https://github.com/astral-sh/uv, MIT/Apache 2.0) baixa o Python e as bibliotecas da IA no PC de quem usa
@@ -33,7 +33,7 @@ if (soma !== sha256) { fs.rmSync(guardado); throw new Error(`uv: arquivo diferen
 if (process.platform === 'win32') execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-xf', guardado, '-C', RES]);
 else if (arquivo.endsWith('.zip')) execFileSync('unzip', ['-oq', guardado, '-d', RES]);
 else execFileSync('tar', ['-xzf', guardado, '-C', RES, '--strip-components=1']);
-for (const f of fs.readdirSync(RES)) if (!['uv', 'uv.exe', 'motor.py', 'leve.py', 'motor_musica.py', 'motor_voz.py'].includes(f)) fs.rmSync(path.join(RES, f), { recursive: true });
+for (const f of fs.readdirSync(RES)) if (!['uv', 'uv.exe', 'motor.py', 'leve.py', 'motor_musica.py', 'motor_voz.py', 'motor_video.py'].includes(f)) fs.rmSync(path.join(RES, f), { recursive: true });
 
 if (instalador) {
   const electronVersion = JSON.parse(fs.readFileSync(path.join(RAIZ, 'node_modules/electron/package.json'), 'utf8')).version, cfg = path.join(D, 'dist/builder.json');
