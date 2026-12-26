@@ -116,6 +116,7 @@ import {
   Wand2,
   Trophy,
   CloudFog,
+  Tv,
 } from 'lucide';
 
 // ============================================================ utilidades
@@ -209,6 +210,7 @@ const ICONS = {
   'trash-2': Trash2,
   'user-plus': UserPlus,
   users: Users,
+  tv: Tv,
   'volume-2': Volume2,
   'badge-check': BadgeCheck,
   'brick-wall': BrickWall,

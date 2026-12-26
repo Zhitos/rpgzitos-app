@@ -5,7 +5,7 @@
 //   rpgm  campanha    { name, sys, desc, pl }            só o Mestre (sys = sistema; pl = quem joga, vazio = todos)
 //   rpgc  personagem  { cp, uid: dono, d: ficha }        dono ou Mestre alteram
 //   rpgk  token       { cp, sc, uid, cid | npc, x, y, sz, side, hid, cond }   Mestre; o dono só o seu
-//   rpgs  mesa        { cp, map, fog, sc, combat, req }  só o Mestre (uma por campanha; sc = cena ativa)
+//   rpgs  mesa        { cp, map, fog, sc, combat, req, tela }  só o Mestre (uma por campanha; sc = cena ativa; tela: ver tela.js)
 //   rpgn  cena        { cp, name, ord, map, fog }        só o Mestre
 //   rpgd  diário      { cp, t: sessao|handout, title, text, img, rev, to }   só o Mestre
 //   rpgr  rolagem     { cp, uid, ts, d }                 cada um as suas
@@ -14,8 +14,9 @@ import * as R from './rules.js';
 import { installPanels } from './panels.js';
 import { spriteUrl } from './sprites.js';
 import { systemOf } from './systems.js';
-import { fogLoad, fogEncode, fogPack, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
+import { fogLoad, fogPack, fogMpLoad, fogSeen, fogRemember, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
 import { installExtras } from './extras.js';
+import { installTela } from './tela.js';
 import { installOp } from './op/index.js';
 import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
@@ -188,11 +189,12 @@ function mount(root, api) {
     if (sc) api.put({ ...sc, mist });
     else T.putState({ mist });
   };
-  T.putFog = (fog) => {
-    const sc = T.scene();
+  const putFogOf = (id, fog) => {
+    if (id === 'main') return T.putState({ fog });
+    const sc = api.get(id);
     if (sc) api.put({ ...sc, fog });
-    else T.putState({ fog });
   };
+  T.putFog = (fog) => putFogOf(T.scId(), fog);
   // paredes e objetos da cena (máscaras): parede bloqueia passagem e visão, objeto só a passagem
   const bkCache = new Map();
   T.blkRawOf = (sc) => (sc === 'main' ? T.state().blk : api.get(sc)?.blk) || {};
@@ -223,17 +225,37 @@ function mount(root, api) {
   };
   T.tokRaw = () => T.recs('rpgk').filter((t) => (t.sc || 'main') === T.scId()); // tokens da cena ativa, sem filtro de visão
   // névoa de guerra da cena ativa: máscaras já em arrays, e o que cada personagem enxerga agora
+  // Visão individual: cada jogador só recebe na tela o que os personagens DELE enxergam. T.viewer() diz de quem é a tela:
+  // o uid do jogador, ou vazio para o Mestre (que soma todos). Vale para a névoa e para a luz, a não ser com "sh" ligado.
+  T.tokOwner = (t) => T.charById(t.cid)?.uid || t.uid || '';
+  T.viewer = () => {
+    if (!T.isGm()) return me.id;
+    if (!S.asPlayer) return '';
+    const pl = T.playerList();
+    if (pl.some((p) => p.uid === S.asUid)) return S.asUid;
+    const here = new Set(T.tokRaw().filter((t) => t.cid).map(T.tokOwner));
+    return (pl.find((p) => here.has(p.uid)) || pl[0])?.uid || '';
+  };
+  // de onde se enxerga (ou se ilumina) na tela de quem está olhando
+  const eyesFor = (sh) => {
+    const v = sh ? '' : T.viewer();
+    return T.tokRaw().filter((t) => t.cid && (!v || T.tokOwner(t) === v));
+  };
+  const fogBase = (f, m) => {
+    const cols = m.cols || 30, rows = m.rows || 20;
+    return { on: !!f.on, area: f.area === 'paint' ? 'paint' : 'all', k: f.area === 'paint' ? fogLoad(f, cols, rows, 'k') : null, cols, rows, radius: R.clamp(R.int(f.vis), 0, 12), mem: !!f.mem, sh: f.sh === true, b: fogLoad(f, cols, rows, 'b'), m: fogLoad(f, cols, rows, 'm'), mp: fogMpLoad(f, cols, rows), vis: null };
+  };
   let fcCache = null;
   let mcCache = null;
   let dcCache = null;
   T.fogDirty = () => ((fcCache = null), (mcCache = null), (dcCache = null));
   T.fogCtx = () => {
     if (fcCache) return fcCache;
-    const m = T.map();
-    const f = T.fogRaw();
-    const cols = m.cols || 30, rows = m.rows || 20;
-    const fc = { on: !!f.on, area: f.area === 'paint' ? 'paint' : 'all', k: f.area === 'paint' ? fogLoad(f, cols, rows, 'k') : null, cols, rows, radius: R.clamp(R.int(f.vis), 0, 12), mem: !!f.mem, b: fogLoad(f, cols, rows, 'b'), m: fogLoad(f, cols, rows, 'm'), vis: null };
-    if (fc.on && fc.radius > 0) fc.vis = fogVisible(T.tokRaw().filter((t) => t.cid), cols, rows, fc.radius, T.blkCtx().w); // a parede aparece mas esconde o que tem atrás
+    const fc = fogBase(T.fogRaw(), T.map());
+    fc.viewer = fc.sh ? '' : T.viewer();
+    fc.solo = !!fc.viewer;
+    if (fc.solo) fc.mine = new Set(eyesFor(false).map((t) => t.id));
+    if (fc.on && fc.radius > 0) fc.vis = fogVisible(eyesFor(fc.sh), fc.cols, fc.rows, fc.radius, T.blkCtx().w); // a parede aparece mas esconde o que tem atrás
     return (fcCache = fc);
   };
   T.darkCtx = () => {
@@ -243,7 +265,7 @@ function mount(root, api) {
     const cols = m.cols || 30, rows = m.rows || 20;
     const d = darkClean(raw);
     const dc = { ...d, cols, rows, b: fogLoad(raw, cols, rows, 'b'), k: d.area === 'paint' ? fogLoad(raw, cols, rows, 'k') : null, lit: null };
-    if (dc.on && dc.light > 0) dc.lit = fogVisible(T.tokRaw().filter((t) => t.cid), cols, rows, dc.light, T.blkCtx().w);
+    if (dc.on && dc.light > 0) dc.lit = fogVisible(eyesFor(dc.sh), cols, rows, dc.light, T.blkCtx().w);
     return (dcCache = dc);
   };
   T.mistCtx = () => {
@@ -266,7 +288,14 @@ function mount(root, api) {
     return { lvl: mc.lvl, ...MEMB[mc.lvl] };
   };
   T.mistIn = (tok) => T.mistCtx().on && T.mistCtx().lvl > 0 && mistCovers(T.mistCtx(), tok);
-  T.putMasks = (b, m, k) => { const fc = T.fogCtx(); T.putFog(fogPack(T.fogRaw(), fc.cols, b, m, k || (fc.area === 'paint' ? fc.k : null))); };
+  T.putMasks = (b, m, k, mp) => { const fc = T.fogCtx(); T.putFog(fogPack(T.fogRaw(), fc.cols, b, m, k || (fc.area === 'paint' ? fc.k : null), mp)); };
+  // troca entre visão individual e visão somada; ao somar, a memória do grupo ganha o que cada um já tinha visto
+  T.setFogShared = (sh) => {
+    const fc = T.fogCtx();
+    const m = Uint8Array.from(fc.m);
+    if (sh) for (const a of Object.values(fc.mp)) a.forEach((v, i) => v && (m[i] = 1));
+    T.putFog({ ...fogPack(T.fogRaw(), fc.cols, fc.b, m, fc.k), sh: !!sh });
+  };
   // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
   T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
   T.tokVisible = (t) => (T.isGm() && !T.viewAsPlayer()) || (!t.hid && !fogHidesToken(T.fogCtx(), t));
@@ -333,6 +362,7 @@ function mount(root, api) {
     return { ...base, name: n.n || 'Criatura', color: base.side === 'a' ? '#3c9d6b' : base.side === 'n' ? '#6b7280' : '#b8423f', conds: t.cond || [], pv: n.pv ?? 0, pvMax: n.pvMax || 1, pm: n.pm || 0, pmMax: n.pmMax || 0, npc: true, def: n.df ?? 8, rd: n.rd || 0, det: n.df ?? 8, at: n.at || {}, down: (n.pv ?? 0) <= 0, desl: n.ds || 6, mon: n };
   };
   T.infos = () => T.tokens().map(T.info);
+  T.infosAll = () => T.tokensIn().map(T.info); // sem filtro de visão: regras de rodada valem também para quem está na névoa
   T.setConds = (inf, conds) => {
     if (inf.char) T.putChar(inf.char, { ...inf.char.d, conds });
     else T.putTok(inf.tok, { cond: conds });
@@ -513,7 +543,7 @@ function mount(root, api) {
   T.startCombat = () => {
     if (T.sysx?.startCombat) return T.sysx.startCombat();
     const list = [];
-    for (const inf of T.infos()) {
+    for (const inf of T.infosAll()) {
       if (inf.char || inf.down) continue; // criaturas do Mestre: 2d6 + Agilidade
       if (T.sysx) {
         list.push({ t: inf.id, i: T.sysx.npcInit(inf) });
@@ -541,7 +571,7 @@ function mount(root, api) {
       round++;
       // surpresa só vale na primeira rodada
       const surp = T.sysx?.surprise || 'surpreso-desprevenido';
-      for (const inf of T.infos()) if (inf.conds.includes(surp)) T.setConds(inf, inf.conds.filter((x) => x !== surp));
+      for (const inf of T.infosAll()) if (inf.conds.includes(surp)) T.setConds(inf, inf.conds.filter((x) => x !== surp));
     }
     T.putState({ combat: { ...c, order: ord, turn, round } });
     const inf = T.info(api.get(ord[turn].t));
@@ -631,7 +661,7 @@ function mount(root, api) {
   T.cpName = () => T.cp()?.name || 'Campanha';
 
   function resetSession() {
-    Object.assign(S, { actor: '', target: '', cid: '', local: [], fitted: false, view: { x: 20, y: 20, z: 1 }, turnUsed: { tok: '', std: false, mov: false, moved: 0 }, livro: { cat: 'regras', q: '', src: '', sel: null }, gmQ: '', tool: '', secret: false, asPlayer: false, man: '', called: '', dirty: false });
+    Object.assign(S, { actor: '', target: '', cid: '', local: [], fitted: false, view: { x: 20, y: 20, z: 1 }, turnUsed: { tok: '', std: false, mov: false, moved: 0 }, livro: { cat: 'regras', q: '', src: '', sel: null }, gmQ: '', tool: '', secret: false, asPlayer: false, asUid: '', man: '', called: '', dirty: false });
     cache.clear();
     M = null;
     T.fogDirty();
@@ -753,6 +783,7 @@ function mount(root, api) {
     if (S.lobby || !S.cp) delete root.dataset.sys; // a lista de mesas usa o fundo do próprio app, nunca o de um sistema
     syncTema();
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
+    T.syncTela(); // imagem, vídeo ou item que o Mestre pôs na tela: aparece por cima de qualquer aba
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
     T.sysx?.sync?.(); // junta o que os jogadores criaram e o Mestre aprovou aos dados do sistema
@@ -930,7 +961,7 @@ function mount(root, api) {
     S.slotAct = S.slots.indexOf(sl);
     loadPane(sl);
     // as ferramentas e os menus passam para o painel que ficou ativo
-    sl.n.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req);
+    sl.n.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.tela, M.hint, M.req);
     layoutPanes();
     if (T.isGm()) T.viewScene(sl.sc);
     else T.pickMyScene(sl.sc);
@@ -1023,6 +1054,7 @@ function mount(root, api) {
       (M.rulerBtn = btn('rt-ib', 'ruler', null, () => { S.tool = S.tool === 'ruler' ? '' : 'ruler'; M.rulerBtn.classList.toggle('on', S.tool === 'ruler'); M.fogBtn?.classList.remove('on'); renderFogPanel(); }, 'Régua: arraste no mapa para medir em metros')),
       T.isGm() && (M.gridBtn = btn('rt-ib' + (T.map().nogrid ? '' : ' on'), 'square', null, () => T.putMap({ nogrid: !T.map().nogrid }), 'Mestre: mostrar ou esconder a grade desta cena (vale para todos que veem a cena)')),
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
+      T.isGm() && (M.telaBtn = btn('rt-ib', 'tv', null, () => T.telaDialog(), 'Mostrar na tela: uma imagem, um vídeo ou um item, para todos ou só para alguns jogadores')),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
       T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
       T.isGm() && (M.placeBtn = btn('rt-ib' + (S.gmPanel === 'place' ? ' on' : ''), 'user-plus', null, () => toggleGmPanel('place'), 'Mestre: pôr um jogador na cena, onde você clicar (se ele estava em outra cena, sai de lá)')),
@@ -1033,9 +1065,10 @@ function mount(root, api) {
     M.fogPanel = h('div', { class: 'rt-fogpanel', hidden: true });
     M.sceneTag = h('div', 'rt-scenetag');
     M.pv = h('div', { class: 'rt-viewtag', hidden: true });
+    M.tela = h('div', { class: 'rt-telatag', hidden: true });
     M.hint = h('div', 'rt-maphint');
     M.req = h('div', { class: 'rt-req', hidden: true });
-    M.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.hint, M.req);
+    M.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.tela, M.hint, M.req);
     M.log = h('div', 'rt-log');
     M.dice = h('form', { class: 'rt-dice', onsubmit: onDiceSubmit },
       (M.diceIn = h('input', { placeholder: T.isGm() ? '2d6+3, ou escreva uma narração' : '2d6+3, ou escreva uma mensagem', maxLength: 300 })),
@@ -1057,6 +1090,7 @@ function mount(root, api) {
     syncMap();
     renderScene();
     syncPlayerView();
+    T.syncTela();
     renderFogPanel();
     drawFog();
     drawMist();
@@ -1114,6 +1148,7 @@ function mount(root, api) {
     if (!M) return;
     syncMap();
     renderScene();
+    syncPlayerView();
     renderFogPanel();
     drawFog();
     drawMist();
@@ -1153,7 +1188,11 @@ function mount(root, api) {
     M.pvBtn?.classList.toggle('on', on);
     M.pv.hidden = !on;
     if (on) {
-      M.pv.replaceChildren(ic('users'), h('span', null, T.fogCtx().on ? 'Visão dos jogadores: é assim que eles veem o mapa agora' : 'Visão dos jogadores: a névoa está desligada nesta cena, eles veem tudo'), btn('rt-link', null, 'Voltar', togglePlayerView));
+      const pl = T.playerList(), v = T.viewer();
+      const solo = pl.length && ((T.fogCtx().on && !T.fogCtx().sh) || (T.darkCtx().on && !T.darkCtx().sh));
+      fill(M.pv, ic('users'), solo ? h('span', null, 'Tela de') : h('span', null, T.fogCtx().on ? 'Visão dos jogadores: é assim que eles veem o mapa agora' : 'Visão dos jogadores: a névoa está desligada nesta cena, eles veem tudo'),
+        solo && h('select', { class: 'rt-sel', title: 'Cada jogador vê só o que o personagem dele enxerga: escolha de quem é a tela', onchange: (e) => { S.asUid = e.target.value; T.refreshScene(); } }, pl.map((p) => h('option', { value: p.uid, selected: p.uid === v }, p.label))),
+        btn('rt-link', null, 'Voltar', togglePlayerView));
     }
   }
   function togglePlayerView() {
@@ -1165,12 +1204,14 @@ function mount(root, api) {
       M.rulerBtn?.classList.remove('on');
       M.fogBtn?.classList.remove('on');
     }
+    T.fogDirty();
     syncPlayerView();
     renderFogPanel();
     drawFog();
     drawMist();
     drawDark();
     syncTokens();
+    renderPanes();
   }
   // neblina paranormal: uma camada animada, recortada pela máscara pintada (ou inteira, se vale a cena toda)
   function drawMist(draft) {
@@ -1235,7 +1276,7 @@ function mount(root, api) {
   }
   function drawFog(draft) {
     if (!M) return;
-    const fc = draft ? { ...T.fogCtx(), b: draft.b, m: draft.m } : T.fogCtx();
+    const fc = draft ? { ...T.fogCtx(), b: draft.b, m: draft.m, k: draft.k, mp: draft.mp } : T.fogCtx();
     M.fog.hidden = !fc.on;
     if (!fc.on) return;
     const { cols, rows } = fc;
@@ -1247,11 +1288,12 @@ function mount(root, api) {
     M.fog.style.width = cols * CELL + 'px';
     M.fog.style.height = rows * CELL + 'px';
     const gm = T.isGm() && !T.viewAsPlayer();
+    const old = fc.mem ? fogSeen(fc) : null;
     const ctx = M.fog.getContext('2d');
     const img = ctx.createImageData(cols, rows);
     for (let i = 0; i < cols * rows; i++) {
       const clear = fogClear(fc, i);
-      const seen = !clear && fc.mem && fc.m[i];
+      const seen = !clear && old && old[i];
       img.data.set([8, 10, 14, clear ? 0 : seen ? (gm ? 90 : 150) : gm ? 125 : 255], i * 4);
     }
     ctx.putImageData(img, 0, 0);
@@ -1482,7 +1524,7 @@ function mount(root, api) {
   function fogDown(e) {
     const fc = T.fogCtx();
     if (!fc.on) return api.toast('Ligue a névoa no painel do mapa primeiro');
-    const draft = { cols: fc.cols, rows: fc.rows, area: fc.area, b: Uint8Array.from(fc.b), m: Uint8Array.from(fc.m), k: fc.k ? Uint8Array.from(fc.k) : null, vis: fc.vis };
+    const draft = { cols: fc.cols, rows: fc.rows, area: fc.area, b: Uint8Array.from(fc.b), m: Uint8Array.from(fc.m), k: fc.k ? Uint8Array.from(fc.k) : null, mp: Object.fromEntries(Object.entries(fc.mp).map(([u, a]) => [u, Uint8Array.from(a)])), vis: fc.vis };
     const reveal = S.fogMode !== 'cover';
     const brush = (ev) => {
       const p = toMap(ev);
@@ -1494,25 +1536,44 @@ function mount(root, api) {
     const up = () => {
       M.wrap.removeEventListener('pointermove', brush);
       M.wrap.removeEventListener('pointerup', up);
-      T.putMasks(draft.b, draft.m, draft.k);
+      T.putMasks(draft.b, draft.m, draft.k, draft.mp);
     };
     M.wrap.addEventListener('pointermove', brush);
     M.wrap.addEventListener('pointerup', up);
   }
-  // o Mestre guarda o que já foi visto (quando a opção "lembrar" está ligada)
+  // o Mestre guarda o que já foi visto (quando a opção "lembrar" está ligada), por jogador ou do grupo todo. Vale para
+  // todas as cenas abertas, não só para a que ele está olhando: o grupo pode estar dividido
   let memTimer = 0;
+  let memWarned = false;
+  function rememberScene(id) {
+    const f = T.sceneRaw(id).fog;
+    if (!f?.on || !f.mem || !(R.int(f.vis) > 0)) return null;
+    const fc = fogBase(f, T.mapOf(id));
+    const eyes = T.recs('rpgk').filter((t) => t.cid && (t.sc || 'main') === id).map((t) => {
+      const uid = T.tokOwner(t);
+      return { uid: T.isGmUid(uid) ? '' : uid, x: t.x, y: t.y, sz: t.sz };
+    });
+    const r = fogRemember(fc, eyes, T.blkCtx(id).w);
+    return r && fogPack(f, fc.cols, fc.b, r.m, fc.k, r.mp);
+  }
   function trackMemory() {
-    if (!T.isGm()) return;
-    const fc = T.fogCtx();
-    if (!fc.on || !fc.mem || !fc.vis) return;
-    if (!fc.vis.some((v, i) => v && !fc.m[i])) return;
+    if (!T.isGm() || !S.cp) return;
+    const ids = () => ['main', ...T.scenes().map((x) => x.id)].filter((id) => T.isOpen(id) || id === T.scId());
+    if (!ids().some(rememberScene)) return;
     clearTimeout(memTimer);
     memTimer = setTimeout(() => {
-      const f = T.fogCtx();
-      if (!f.on || !f.mem || !f.vis) return;
-      const m2 = Uint8Array.from(f.m);
-      f.vis.forEach((v, i) => v && (m2[i] = 1));
-      T.putMasks(f.b, m2);
+      if (!T.isGm() || !S.cp) return;
+      for (const id of ids()) {
+        const fog = rememberScene(id);
+        if (!fog) continue;
+        // o registro da cena tem limite de tamanho: num mapa enorme com muita gente, é melhor parar de lembrar do que perder a cena
+        if (JSON.stringify({ ...T.sceneRaw(id), fog }).length > 21000) {
+          if (!memWarned) api.toast('Este mapa é grande demais para lembrar o que cada jogador já viu');
+          memWarned = true;
+          continue;
+        }
+        putFogOf(id, fog);
+      }
     }, 1200);
   }
   T.trackMemory = trackMemory;
@@ -1835,7 +1896,7 @@ function mount(root, api) {
       kids.push(h('span', 'rt-init-t on', ic('swords'), `Rodada ${c.round}`));
       kids.push(h('div', 'rt-order', ord.map((o, idx) => {
         const inf = T.info(api.get(o.t));
-        if (!inf || !T.tokVisible(inf.tok)) return null;
+        if (!inf || !(T.tokVisible(inf.tok) || (inf.char && !inf.hid))) return null; // a ordem mostra o grupo todo, mesmo quem está fora da vista na névoa
         return h('button', { class: 'rt-oi' + (idx === c.turn ? ' cur' : '') + (inf.down ? ' down' : ''), title: `${inf.name}: iniciativa ${o.i}`, onclick: () => { S[T.canCtl(inf.tok) ? 'actor' : 'target'] = inf.id; refreshSel(); } },
           h('span', { class: 'rt-oi-av', style: { background: inf.color } }, inf.name[0]), h('span', 'rt-oi-n', inf.name), h('em', null, o.i));
       })));
@@ -2056,6 +2117,7 @@ function mount(root, api) {
     M.dock.replaceChildren(col1, col2, col3);
   }
   T.renderDock = renderDock;
+  T.telaTag = () => M; // a aba Mesa montada: o aviso "na tela agora" do Mestre mora nela
 
   // ficha da mesa antiga (2.9.1/2.9.2): vira um personagem, se a pessoa tinha mexido nela
   function migrateLegacy() {
@@ -2081,6 +2143,7 @@ function mount(root, api) {
   // ------------------------------------------------------------ ligações com o app
   installPanels(T);
   installExtras(T);
+  installTela(T);
   const opHooks = installOp(T);
   const op2Hooks = installOp2(T);
   const ctl = {
@@ -2089,6 +2152,7 @@ function mount(root, api) {
       T.fogDirty();
       T.sysx?.onRecs?.(kinds); // o sistema reage ao que chegou (o Mestre abre pistas que alguém desvendou)
       if (kinds.has('rpgm') || kinds.has('rpgx')) T.gmDirty();
+      if (kinds.has('rpgs')) T.syncTela();
       if (kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgn')) trackMemory(); // vale em qualquer aba: o Mestre guarda o que os personagens já viram
       if (kinds.has('rpgm') || kinds.has('rpgx')) {
         if (S.cp && !S.lobby) {
@@ -2161,15 +2225,17 @@ function mount(root, api) {
       else if (d?.t === 'goto' && d.tab === 'compendio' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('compendio')) { api.toast('O Mestre abriu o Compêndio'); T.go('compendio'); }
     },
     // botão voltar do Android: true se havia algo para fechar
-    back: () => !!T.invFull?.(false),
+    back: () => T.closeTela() || !!T.invFull?.(false),
     destroy() {
       T.invFull?.(false);
+      T.dropTela();
       clearTimeout(memTimer);
       clearInterval(presTimer);
       // o Mestre saiu da mesa: a campanha em que estava volta a ficar fechada
       if (T.isGm() && S.cp) {
         const c = T.cp();
         const others = c ? T.gmUids(c).filter((u) => u !== me.id && api.online(u)) : []; // se outro Mestre continua lá, a campanha segue aberta
+        if (!others.length) T.clearTela(); // nada fica preso na tela dos jogadores até a próxima sessão
         if (c && T.cpOpen(c) && !c.synthetic && !others.length) T.setOpen(c, false);
       }
       root.classList.remove('rt');

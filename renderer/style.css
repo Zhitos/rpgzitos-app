@@ -3973,3 +3973,35 @@ body.no-anim .v-anim .o2-bd.roll .o2-dsvg { animation: none; }
 .o2-rst:is(.pronto, .aprof) { border-color: var(--accent); color: var(--accent); }
 .o2-rst.fim { color: #7fe0a6; border-color: #7fe0a666; }
 .o2-roundx { flex-basis: 100%; color: var(--muted); }
+
+/* --- "Mostrar na tela": imagem, vídeo ou item que o Mestre põe por cima da mesa dos jogadores */
+.rt.rt > .rt-telaov { position: fixed; inset: 0; z-index: 58; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 60px 20px 22px; background: #000000ea; color: #f3f1ec; outline: none; animation: rt-tela-in .28s ease-out; }
+@keyframes rt-tela-in { from { opacity: 0; } }
+.rt-telaov .rt-tela-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
+.rt-tela-top > span { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #d8d4cb; }
+.rt-telaov .rt-tela-m { flex: 0 1 auto; min-height: 0; max-width: 100%; display: flex; align-items: center; justify-content: center; animation: rt-tela-up .34s ease-out; }
+@keyframes rt-tela-up { from { transform: scale(.94); } }
+.rt-tela-m img, .rt-tela-m video { display: block; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 6px; }
+.rt-telaov .rt-tela-m img, .rt-telaov .rt-tela-m video { max-height: calc(100vh - 210px); }
+.rt-telaov.k-item .rt-tela-m img { max-height: min(56vh, 560px); filter: drop-shadow(0 0 34px #fff3); }
+.rt-telaov .rt-tela-m.yt { width: min(1100px, 100%, calc((100vh - 210px) * 16 / 9)); aspect-ratio: 16 / 9; }
+.rt-tela-m.yt iframe { width: 100%; height: 100%; border: 0; border-radius: 6px; background: #000; }
+.rt-tela-wait { padding: 40px 28px; text-align: center; color: inherit; opacity: .85; }
+.rt-tela-none { width: 116px; height: 116px; display: grid; place-items: center; border-radius: 50%; border: 1px solid #fff4; }
+.rt-tela-none svg { width: 52px; height: 52px; }
+.rt-tela-txt { flex: none; max-width: min(720px, 100%); max-height: 30vh; overflow-y: auto; text-align: center; }
+.rt-tela-txt b { display: block; font-size: 24px; line-height: 1.2; font-family: var(--f-el, var(--f-tit, inherit)); font-weight: 600; }
+.rt-tela-txt p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-line; color: #ddd8ce; }
+.rt-telatag { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; display: flex; align-items: flex-start; gap: 8px; max-width: calc(100% - 24px); padding: 7px 12px; border-radius: 10px; background: #15110ef2; color: #f3ece0; border: 1px solid var(--accent); }
+.rt-telatag[hidden], .rt-tela-prev[hidden] { display: none; }
+.rt-telatag .rt-link { color: inherit; text-decoration: underline; }
+.rt-telarow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rt-telarow > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-teladlg { display: flex; flex-direction: column; gap: 11px; }
+.rt-telalist { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rt-telalist h4 { margin: 0; }
+.rt-tela-prev { flex: none; display: grid; place-items: center; padding: 10px; border-radius: 8px; background: #0c0c0e; color: #eee; }
+.rt-tela-prev img, .rt-tela-prev video { max-height: 220px; }
+.rt-tela-prev .rt-tela-m.yt { width: min(390px, 100%); aspect-ratio: 16 / 9; }
+.rt-viewtag .rt-sel { max-width: 210px; padding: 3px 6px; }
+@media (prefers-reduced-motion: reduce) { .rt.rt > .rt-telaov, .rt-telaov .rt-tela-m { animation: none; } }

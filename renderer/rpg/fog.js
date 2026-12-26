@@ -35,8 +35,49 @@ export function fogEncode(arr) {
   return btoa(s);
 }
 
-// monta o objeto "fog" da cena com as duas máscaras já no tamanho certo
-export const fogPack = (base, cols, b, m, k) => ({ ...(base || {}), c: cols, b: fogEncode(b), m: fogEncode(m), ...(k ? { k: fogEncode(k) } : {}) });
+// monta o objeto "fog" da cena com as duas máscaras já no tamanho certo. mp (opcional): memória de cada jogador; sem ela,
+// a que já existia é reencaixada na largura nova do mapa
+export const fogPack = (base, cols, b, m, k, mp) => {
+  const old = mp || (base?.mp && base.c !== cols ? fogMpLoad(base, cols, Math.round(b.length / cols)) : null);
+  return { ...(base || {}), c: cols, b: fogEncode(b), m: fogEncode(m), ...(k ? { k: fogEncode(k) } : {}), ...(old ? { mp: fogMpEncode(old) } : {}) };
+};
+
+// Visão individual (o normal; fog.sh = true volta à visão somada do grupo): cada jogador só tem na tela o que os
+// personagens dele enxergam. fog.mp = { uid: máscara } é o que cada um já viu (a "m" é a memória da visão somada).
+export function fogMpLoad(fog, cols, rows) {
+  const out = {};
+  for (const [uid, v] of Object.entries(fog?.mp && typeof fog.mp === 'object' ? fog.mp : {})) if (typeof v === 'string' && v) out[uid] = fogLoad({ c: fog.c, v }, cols, rows, 'v');
+  return out;
+}
+export function fogMpEncode(mp) {
+  const out = {};
+  for (const [uid, arr] of Object.entries(mp)) {
+    const v = fogEncode(arr);
+    if (v) out[uid] = v;
+  }
+  return out;
+}
+// o que está "já visto" na tela de quem olha: viewer = uid do jogador; vazio = o Mestre (soma de todos)
+export function fogSeen(fc) {
+  if (fc.sh || !fc.mp) return fc.m;
+  if (fc.viewer) return fc.mp[fc.viewer] || new Uint8Array(fc.cols * fc.rows);
+  const out = new Uint8Array(fc.cols * fc.rows);
+  for (const a of Object.values(fc.mp)) for (let i = 0; i < out.length; i++) if (a[i]) out[i] = 1;
+  return out;
+}
+// junta à memória o que se enxerga agora. eyes = [{ uid, x, y, sz }]. Devolve { m, mp } novos, ou null se nada mudou
+export function fogRemember(fc, eyes, opaque = null) {
+  if (!fc.on || !fc.mem || !(fc.radius > 0)) return null;
+  const m = Uint8Array.from(fc.m);
+  const mp = { ...fc.mp };
+  let changed = false;
+  for (const uid of fc.sh ? [''] : new Set(eyes.map((e) => e.uid).filter(Boolean))) {
+    const vis = fogVisible(uid ? eyes.filter((e) => e.uid === uid) : eyes, fc.cols, fc.rows, fc.radius, opaque);
+    const to = uid ? (mp[uid] = mp[uid] ? Uint8Array.from(mp[uid]) : new Uint8Array(vis.length)) : m;
+    for (let i = 0; i < vis.length; i++) if (vis[i] && !to[i]) { to[i] = 1; changed = true; }
+  }
+  return changed ? { m, mp } : null;
+}
 
 // este quadrado está limpo (sem névoa)? area "all": a névoa cobre o mapa todo e só b (revelado) ou a visão limpam;
 // area "paint": só os quadrados pintados em k têm névoa, e a visão dos personagens ainda limpa o que estiver pintado
@@ -111,6 +152,7 @@ export function fogPaint(draft, x, y, size, reveal) {
       const cy = y + dy;
       if (cx < 0 || cy < 0 || cx >= draft.cols || cy >= draft.rows) continue;
       const i = cy * draft.cols + cx;
+      if (!reveal) for (const a of Object.values(draft.mp || {})) a[i] = 0;
       if (draft.area === 'paint') {
         if (draft.k) draft.k[i] = reveal ? 0 : 1;
         if (!reveal) draft.m[i] = 0;
@@ -124,7 +166,9 @@ export function fogPaint(draft, x, y, size, reveal) {
 // o token está escondido para quem não é o Mestre? (visível = algum quadrado dele está limpo)
 export function fogHidesToken(fc, tok) {
   if (!fc.on) return false;
-  if (tok.cid || tok.side === 'a') return false; // o grupo e os aliados nunca somem
+  if (fc.solo) {
+    if (fc.mine?.has(tok.id)) return false; // visão individual: só o próprio personagem nunca some
+  } else if (tok.cid || tok.side === 'a') return false; // visão somada: o grupo e os aliados nunca somem
   const sz = tok.sz || 1;
   for (let dy = 0; dy < sz; dy++)
     for (let dx = 0; dx < sz; dx++) {
@@ -219,8 +263,9 @@ export function blkPathBlocked(bc, x0, y0, x1, y1, sz = 1) {
 // Uma cena guarda cena.dark = { on, area, light, c, b, k }. Mesmo molde da névoa de guerra:
 //   area "all": a cena toda fica escura e só b (iluminado pelo Mestre) ou a luz dos personagens clareiam
 //   area "paint": só os quadrados pintados em k ficam escuros
+//   sh: true = todos veem a luz do grupo inteiro; sem ela, cada jogador só vê a luz do próprio personagem
 //   light: raio de luz em volta de cada personagem (0 = sem luz). Não tem memória: a luz passa e o lugar volta a escurecer.
-export const darkClean = (d) => ({ on: !!d?.on, area: d?.area === 'paint' ? 'paint' : 'all', light: Math.max(0, Math.min(20, (d?.light | 0) || 0)), c: Math.max(1, Math.min(200, (d?.c | 0) || 30)) });
+export const darkClean = (d) => ({ on: !!d?.on, area: d?.area === 'paint' ? 'paint' : 'all', light: Math.max(0, Math.min(20, (d?.light | 0) || 0)), sh: d?.sh === true, c: Math.max(1, Math.min(200, (d?.c | 0) || 30)) });
 export const darkPack = (base, cols, b, k) => ({ ...(base || {}), c: cols, b: fogEncode(b), k: fogEncode(k) });
 // este quadrado está escuro agora? dc.lit: máscara do que a luz dos personagens alcança
 export const darkIs = (dc, i) => !!dc.on && (dc.area === 'paint' ? !!dc.k?.[i] : !dc.b[i]) && !(dc.lit && dc.lit[i]);

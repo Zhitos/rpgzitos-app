@@ -164,6 +164,7 @@ const GAIN_JS = `(() => {
 })()`;
 function injectMusicGain(frame) {
   if (!frame || !/^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//.test(frame.url)) return;
+  if (/[?&]rpgtela=1/.test(frame.url)) return; // vídeo que o Mestre mostrou na mesa: volume e qualidade normais
   frame.executeJavaScript(GAIN_JS.replace('__GAIN__', String(musicGain))).catch(() => {});
 }
 ipcMain.handle('music-gain', (e, g) => {
