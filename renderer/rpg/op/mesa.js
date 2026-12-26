@@ -318,7 +318,7 @@ export function installMesa(T) {
         if (st.pmMax) vit.append(Uu.vitalMini('pm', st.pm, st.pmMax, (v) => hooks.setVital(actor || { char: c }, 'pm', v), { edit: true }));
         if (st.sanMax) vit.append(Uu.vitalMini('san', st.san, st.sanMax, (v) => hooks.setVital(actor || { char: c }, 'san', v), { edit: true }));
         col1.append(vit);
-        if (!actor && c) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu agente no mapa', () => T.placeChar(c)));
+        if (!actor && !T.isGuest() && c) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu agente no mapa', () => T.placeChar(c)));
       } else col1.append(h('div', 'muted', 'Você não controla este token.'));
       const names = st.conds.map((id) => condById(id)?.n || id);
       const cbtn = h('button', { class: 'rt-chip', onclick: () => { const open = col1.querySelector('.rt-pop'); open ? open.remove() : col1.append(T.condPicker(actor || { char: c, conds: c.d.conds })); } }, ic('flame'), names.length ? names.join(', ') : 'Condições');

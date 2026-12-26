@@ -63,10 +63,12 @@ export function installQuadro(T, { gm, btn }) {
     return h('div', 'o2-qaud', a.n ? h('small', null, a.n) : null, p, gm() ? btn('rt-chip', 'tv', 'Tocar para todos', () => show('aud', a.f, a.n || 'Áudio')) : null);
   })() : h('div', 'o2-qimg', h('button', { type: 'button', title: 'Ver maior', onclick: () => open(a.f, a.n) }, thumb(a.f, a.n || 'Imagem da pista')), a.n ? h('small', null, a.n) : null, gm() ? btn('rt-chip', 'tv', 'Mostrar na tela', () => show('img', a.f, a.n)) : null)))) : null);
   // imagens presas no cartão
+  // imagem de cartão escondido também está escondida: mostrar a imagem mostra o cartão
+  const mostrarImg = (poi, i, put) => { const hid = !poi.imgs[i].hid && !poi.hid; put({ ...(hid ? {} : { hid: false }), imgs: poi.imgs.map((y, j) => (j === i ? { f: y.f, x: y.x, ...(hid ? { hid: 1 } : {}) } : y)) }); };
   const imgs = (poi, put) => {
     const l = (poi.imgs || []).map((x, i) => [x, i]).filter(([x]) => gm() || !x.hid);
-    return l.length ? h('div', 'o2-qimgs', l.map(([x, i]) => h('figure', { class: x.hid ? 'hid' : '' }, h('button', { type: 'button', title: 'Ver maior', onclick: () => open(x.f, x.x || poi.title) }, thumb(x.f, x.x || poi.title)), x.x ? h('figcaption', null, x.x) : null,
-      gm() ? h('div', 'o2-qacts', btn('rt-chip', x.hid ? 'eye-off' : 'eye', x.hid ? 'Só você vê' : 'Todos veem', () => put({ imgs: poi.imgs.map((y, j) => (j === i ? { f: y.f, x: y.x, ...(y.hid ? {} : { hid: 1 }) } : y)) }), 'Mostrar ou esconder esta imagem'), btn('rt-chip', 'tv', 'Na tela', () => show('img', x.f, x.x || poi.title), 'Abrir grande na tela de todos')) : null))) : null;
+    return l.length ? h('div', 'o2-qimgs', l.map(([x, i]) => h('figure', { class: x.hid || poi.hid ? 'hid' : '' }, h('button', { type: 'button', title: 'Ver maior', onclick: () => open(x.f, x.x || poi.title) }, thumb(x.f, x.x || poi.title)), x.x ? h('figcaption', null, x.x) : null,
+      gm() ? h('div', 'o2-qacts', btn('rt-chip' + (x.hid || poi.hid ? '' : ' on'), x.hid || poi.hid ? 'eye-off' : 'eye', x.hid || poi.hid ? 'Só você vê' : 'Todos veem', () => mostrarImg(poi, i, put), x.hid || poi.hid ? 'Clique para mostrar aos jogadores' : 'Clique para esconder dos jogadores'), btn('rt-chip', 'tv', 'Na tela', () => show('img', x.f, x.x || poi.title), 'Abrir grande na tela de todos')) : null))) : null;
   };
 
   // ---------- formulário

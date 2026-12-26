@@ -11,6 +11,7 @@ import { alucLoops } from './rpg/aluc.js';
 import {
   createElement,
   ArrowDown,
+  ArrowUp,
   Video,
   VideoOff,
   AudioLines,
@@ -176,6 +177,7 @@ function fmtTime(ms) {
 const ICONS = {
   trophy: Trophy,
   'arrow-down': ArrowDown,
+  'arrow-up': ArrowUp,
   video: Video,
   'video-off': VideoOff,
   'audio-lines': AudioLines,

@@ -10,7 +10,7 @@ const ok = (c, msg) => { if (!c) { fails++; console.log('FALHOU:', msg); } else 
 const campaign = {
   campaign: { name: 'O farol apagado', desc: 'Missão de teste.' },
   state: { map: { cols: 20, rows: 12, img: 'mapa' }, sceneName: 'Praia', sc: 'main' },
-  scenes: [{ id: 'torre', name: 'Torre', ord: 1, open: false, map: { cols: 10, rows: 10, img: 'mapa' } }],
+  scenes: [{ id: 'torre', name: 'Torre', ord: 1, open: false, free: true, map: { cols: 10, rows: 10, img: 'mapa' } }],
   chars: [{ id: 'lia', d: { sys: 'op2', name: 'Lia', img: 'mapa', tkf: true, at: { fis: 8, men: 8, emo: 6 }, inv: [{ n: 'Corda', esp: 0.5, img: 'mapa' }] } }],
   tokens: [
     { id: 'tk1', cid: 'lia', x: 2, y: 3, sz: 1, sc: 'main' },
@@ -72,6 +72,7 @@ ok(b2('rot')[0]?.bl.length === 5 && b2('rot')[0].bl[1].f === 'f:' + 'c'.repeat(2
 ok(b2('o2poi').every((p) => p.rows.length === 1 && p.gp === 'Farol') && b2('ars')[0]?.items[0].q === 1, 'pistas e arsenal sobrevivem a exportar e importar');
 
 // arquivos do quadro e dos itens
+ok(torre.free === true && back.recs.find((x) => x.k === 'rpgn')?.free === true && !back.recs.find((x) => x.k === 'rpgs').mfree, 'a permissão de ver a cena sem token sobrevive a importar e exportar');
 const F = (l, p) => { const e = l.find((x) => x.t === 'o2poi' && x.title === 'Lâmpada'); return [e?.imgs?.[0].f, e?.tools?.[0].fs?.[0].f, e?.rows[0].fs?.[0].f].join() === [p[0], p[0], p[1]].join(); };
 ok(F(out.recs, ['f:' + 'a'.repeat(24), 'f:' + 'b'.repeat(24)]) && by('rpgc')[0].d.inv[0].img === 'f:' + 'a'.repeat(24), 'imagens do quadro, das ferramentas e do item apontam para os arquivos novos');
 ok(F(back.recs, ['f:' + 'c'.repeat(24), 'f:' + 'd'.repeat(24)]) && back.recs.find((x) => x.k === 'rpgc').d.inv[0].img === 'f:' + 'c'.repeat(24), 'e sobrevivem a exportar e importar');
@@ -79,11 +80,15 @@ const pa = M.cleanArs({ title: 'X', items: [{ n: 'Chave', img: 'mapa' }, { n: 'P
 ok(pa.items[0].img === 'k-mapa' && !pa.items[1].img, 'item do arsenal com imagem');
 
 // campanha jogada vira missão pronta
-const played = { ...data, o2inv: { k: 'x', rd: 4, gp: 'Farol', title: 'Noite' }, chars: [{ id: 'z', uid: 'u1', d: { ...data.chars[0].d, name: 'Zeca', player: 'Fulano', on: true } }, ...data.chars.map((x) => ({ ...x, uid: 'gm' }))], diary: data.diary.filter((e) => e.t !== 'rot').map((e) => (e.t === 'o2poi' ? { ...e, hid: false, rows: e.rows.map((x) => ({ ...x, un: 1 })) } : e)) };
+const played = { ...data, o2inv: { off: 1, k: 'x', rd: 4, gp: 'Farol', title: 'Noite' }, chars: [{ id: 'z', uid: 'u1', d: { ...data.chars[0].d, name: 'Zeca', player: 'Fulano', on: true } }, ...data.chars.map((x) => ({ ...x, uid: 'gm' }))], diary: data.diary.filter((e) => e.t !== 'rot').map((e) => (e.t === 'o2poi' ? { ...e, hid: false, rows: e.rows.map((x) => ({ ...x, un: 1 })) } : e)) };
 const mi = M.toMission(played, { players: ['u1'] }), solo = M.toMission(played, { players: ['u1'], sheets: false });
 ok(mi.diary.filter((e) => e.t === 'o2poi').every((e) => e.hid && !e.rows[0].un) && mi.diary.filter((e) => e.t === 'rot').length >= 3, 'missão exportada: pistas escondidas e roteiro montado');
-ok(mi.o2inv.rd === 1 && !mi.o2inv.gp && !mi.o2inv.k, 'missão exportada: a investigação volta ao começo');
+ok(!mi.o2inv.off && mi.o2inv.rd === 1 && !mi.o2inv.gp && !mi.o2inv.k, 'missão exportada: a investigação volta ao começo');
 ok(mi.chars.length === 2 && !JSON.stringify(mi).includes('Fulano') && mi.chars.every((x) => !('uid' in x)) && solo.chars.length === 1, 'missão exportada: sem o nome de quem jogou, com ou sem as fichas');
+
+const auto = M.autoSteps({ state: { sceneName: 'Praia' }, scenes: [{ id: 'b', name: 'Torre', ord: 2 }], chars: [], diary: [{ t: 'o2poi', gp: 'Farol' }] });
+ok(auto.length === 4 && auto[1].bl[0].sc === 'main' && auto[2].bl[0].sc === 'b' && auto[3].bl[0].gp === 'Farol' && auto.every((e) => M.cleanStep(e).bl.length), 'roteiro montado a partir das cenas e dos locais da campanha');
+ok(!M.cleanStep({ title: 'P', bl: [{ t: 'ler', x: '' }, { t: 'inv', gp: '' }, { t: 'cnt', n: 5 }] }).bl.some((b) => b.t !== 'cnt'), 'bloco incompleto do editor não entra no roteiro');
 
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

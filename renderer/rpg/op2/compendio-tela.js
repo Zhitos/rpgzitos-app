@@ -49,7 +49,16 @@ export function installCompendio(T, hooks, { gm, note }) {
   function entForm() {
     const f = S.o2ef;
     const re = () => T.renderTab();
-    return h('section', 'o2-card', h('h3', null, f.id ? 'Editar a manifestação' : 'Nova manifestação'),
+    const fim = () => h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
+      if (!f.title.trim()) return api.toast('Dê um nome');
+      const id = f.id || 'rpgd:' + O.rid(10);
+      const old = api.get(id);
+      api.put({ k: 'rpgd', id, cp: S.cp, t: 'o2ent', text: '', ts: f.ts || Date.now(), ...C.cleanEnt({ ...f, title: f.title.trim() }), ...(old?.gp ? { gp: old.gp } : {}), ...(old?.so ? { so: 1 } : {}) });
+      S.o2ef = null;
+      S.o2ent = id;
+      redraw();
+    }), btn('rt-btn ghost', 'x', 'Fechar sem salvar', () => { S.o2ef = null; re(); }));
+    return h('section', 'o2-card', h('h3', null, f.id ? 'Editar a manifestação' : 'Nova manifestação'), fim(),
       h('div', 'o2-grid3', h('label', 'rt-f', h('span', null, 'Nome (os jogadores veem)'), h('input', { class: 'rt-in', value: f.title, maxLength: 60, placeholder: 'Ex.: A coisa no porão', oninput: (e) => (f.title = e.target.value) })),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: f.hid, onchange: (e) => (f.hid = e.target.checked) }), 'Escondida dos jogadores')),
       h('label', 'rt-f', h('span', null, 'O que se percebe sem ferramentas'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 600, oninput: (e) => (f.x = e.target.value) }, f.x)),
@@ -68,15 +77,7 @@ export function installCompendio(T, hooks, { gm, note }) {
         })))),
         h('div', 'rt-row', btn('rt-btn ghost sm', 'dices', 'Sortear de novo', () => { f.read = C.rollReads(f.el); re(); }))),
       h('label', 'rt-f', h('span', null, 'Notas do Mestre (só você vê)'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 2000, placeholder: 'O que é, o que faz, a vulnerabilidade', oninput: (e) => (f.gx = e.target.value) }, f.gx)),
-      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
-        if (!f.title.trim()) return api.toast('Dê um nome');
-        const id = f.id || 'rpgd:' + O.rid(10);
-        const old = api.get(id);
-        api.put({ k: 'rpgd', id, cp: S.cp, t: 'o2ent', text: '', ts: f.ts || Date.now(), ...C.cleanEnt({ ...f, title: f.title.trim() }), ...(old?.gp ? { gp: old.gp } : {}), ...(old?.so ? { so: 1 } : {}) });
-        S.o2ef = null;
-        S.o2ent = id;
-        redraw();
-      }), btn('rt-btn ghost', 'x', 'Cancelar', () => { S.o2ef = null; re(); })));
+      fim());
   }
 
   // ------------------------------------------------ ferramentas
@@ -97,6 +98,7 @@ export function installCompendio(T, hooks, { gm, note }) {
           h('small', 'muted', `${t.id === 'temp' && l.length > 1 ? `${l.length} medições; a última: ${C.SIGNS.get(last.keys[0])?.x}. ` : ''}Por ${[...new Set(l.map((r) => r.d.who))].join(', ')}`)) : null,
         gm() ? h('div', 'o2-tool-gm', h('small', null, has ? 'Mostra: ' + ent.read[t.id].map((x) => C.SIGNS.get(`${t.id}:${x}`).x).join('; ') : 'Não pode ser usada aqui')) : null,
         !has ? (gm() ? null : note('Não dá para usar aqui.')) : !l.length || t.id === 'temp' ? btn('rt-btn sm ' + (l.length ? 'ghost' : 'primary'), t.ic, l.length ? 'Medir de novo' : gm() ? 'Mostrar a todos' : 'Usar', () => {
+          if (gm() && ent.hid) api.put({ ...api.get(ent.id), hid: false }); // mostrar uma leitura também mostra a manifestação
           T.log({ t: 'o2i', who: gm() ? 'Mestre' : c?.d.name || me.name, text: `usa ${t.n} em ${ent.title}: ${C.readingAt(ent.read, t.id, l.length).map((x) => C.SIGNS.get(`${t.id}:${x}`).x).join('; ')}`, i: { act: 'med', ent: ent.id, tool: t.id, cid: c?.id || '' } });
           redraw();
         }) : null);
@@ -139,7 +141,7 @@ export function installCompendio(T, hooks, { gm, note }) {
     const top = h('div', 'o2-invhead', h('div', 'o2-seal sm', ic('book')),
       h('div', 'o2-chtitle', h('b', null, 'Compêndio da Ordem'), h('small', null, 'investigar, comparar, deduzir')),
       gm() && h('div', 'o2-acts',
-        btn('rt-btn ghost sm', 'plus', 'Manifestação', () => { S.o2ef = { id: '', title: '', x: '', gx: '', hid: true, el: [], read: C.cleanReads(null), ts: 0 }; T.renderTab(); }),
+        S.o2ef ? btn('rt-btn ghost sm', 'x', 'Fechar sem salvar', () => { S.o2ef = null; T.renderTab(); }) : btn('rt-btn ghost sm', 'plus', 'Manifestação', () => { S.o2ef = { id: '', title: '', x: '', gx: '', hid: true, el: [], read: C.cleanReads(null), ts: 0 }; T.renderTab(); }),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'compendio' }); api.toast('Os jogadores foram levados para o Compêndio'); })));
     const pills = list.length ? h('div', 'o2-chpills', list.map((e) => h('button', { class: 'o2-chpill' + (e === ent ? ' on' : '') + (e.hid ? ' hid' : ''), onclick: () => { S.o2ent = e.id; T.renderTab(); } }, ic('fingerprint'), e.title))) : null;
     const cmp = C.compare(union);
@@ -158,14 +160,16 @@ export function installCompendio(T, hooks, { gm, note }) {
       ent.rev ? h('div', 'o2-medo', h('b', null, 'Elemento confirmado: '), ent.el.map((x) => C.EL_BY[x].n).join(' e ') || 'nenhum') : null,
       gm() ? h('div', 'o2-poigx', h('small', null, 'Só o Mestre vê'), `Elemento: ${ent.el.map((x) => C.EL_BY[x].n).join(' e ') || 'não definido'}${ent.gx ? '. ' + ent.gx : ''}`) : null,
       gm() ? h('div', 'o2-acts',
-        btn('rt-chip', ent.hid ? 'eye-off' : 'eye', ent.hid ? 'Escondida' : 'Visível', () => { api.put({ ...api.get(ent.id), hid: !ent.hid }); redraw(); }),
+        btn('rt-chip' + (ent.hid ? '' : ' on'), ent.hid ? 'eye-off' : 'eye', ent.hid ? 'Escondida dos jogadores' : 'Os jogadores veem', () => { api.put({ ...api.get(ent.id), hid: !ent.hid }); redraw(); }),
         btn('rt-chip', 'badge-check', ent.rev ? 'Esconder o elemento' : 'Confirmar o elemento', () => { api.put({ ...api.get(ent.id), rev: !ent.rev }); redraw(); }, 'Mostra aos jogadores qual era o elemento'),
         btn('rt-chip', 'pencil', 'Editar', () => { S.o2ef = JSON.parse(JSON.stringify(ent)); T.renderTab(); }),
         btn('rt-chip danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar a manifestação "${ent.title}"?`, { ok: 'Apagar', danger: true })) { api.put({ k: 'rpgd', id: ent.id, cp: S.cp, del: true }); redraw(); } })) : null,
       toolGrid(ent, marked)) : note(gm() ? 'Crie uma manifestação para os agentes investigarem com as ferramentas. Sem ela, o Compêndio funciona como consulta e caderno.' : 'O Mestre ainda não abriu uma manifestação. Você já pode consultar os sinais e fazer anotações.');
+    const dob = (el, id) => T.o2dobras?.sec(el, 'comp-' + id) || el;
+    dob(compare, 'cmp'); dob(report, 'rel');
     fill(body, h('div', 'o2-invest o2-compendio', top,
       h('details', 'o2-invhelp', h('summary', null, 'Como usar o Compêndio'), h('p', null, 'Investigue o lugar com as ferramentas, leia o que elas mostram, compare com os sinais de cada elemento e deduza qual entidade está ali. Leituras estranhas são raras, mas acontecem, e podem ser pistas falsas.'), h('p', null, 'Os sinais que você marca aparecem para a equipe com o seu nome. O relatório é seu; os outros podem ler.')),
       gm() && S.o2ef ? entForm() : null, pills,
-      h('div', 'o2-invgrid', h('div', 'o2-pois', caseBox, pages(eid, marked, team)), h('aside', 'o2-invside', compare, report))));
+      h('div', 'o2-invgrid', h('div', 'o2-pois', ent ? dob(caseBox, 'caso') : caseBox, dob(pages(eid, marked, team), 'sinais')), h('aside', 'o2-invside', compare, report))));
   };
 }

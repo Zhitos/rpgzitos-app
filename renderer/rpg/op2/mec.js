@@ -9,6 +9,7 @@ import * as O from './rules.js';
 import * as P from './poderes.js';
 import { dieSvg } from './dados.js';
 import { installVisual } from './visual.js';
+import { installDobras } from './dobras.js';
 import { cleanPoi, clueOf, installQuadro, skillsOf, skLook } from './quadro.js';
 import { TOOLS } from './compendio.js';
 import { TYPES2, gainOf, installDesafios } from './desafios.js';
@@ -341,6 +342,7 @@ export function installMec(T, hooks, ctx) {
   const { h, api, S, ic, btn, me, fill } = T;
   const { test, gm, note, setOf } = ctx;
   const QD = installQuadro(T, { gm, btn });
+  const DB = (T.o2dobras = installDobras(T, { btn }));
   const cur = (c) => T.charById(c.id) || c;
   const addTo = (n, ...k) => n.append(...k.flat(Infinity).filter((x) => x != null && x !== false));
   const hurt = (c, n, why, k = 'pv') => {
@@ -735,20 +737,17 @@ export function installMec(T, hooks, ctx) {
     const cids = invPcs().map((c) => c.id);
     if (!cids.length) return api.toast('Nenhum jogador escolheu personagem ainda');
     const pp = { ...JSON.parse(JSON.stringify(DEF[ty])), ...p };
+    if (ty === 'tranca' && pp.ds?.length !== pp.n) { pp.ds = Array(pp.n).fill(pp.d || 6); pp.os = pp.ds.map((_, i) => i); }
     if (start({ ty, n, cids, p: pp }, ty === 'pers' ? parseMarks(pp.marks) : null)) T.go('desafio');
   };
-  function newForm() {
-    const defOf = (t) => JSON.parse(JSON.stringify(DEF[t]));
-    const f = (S.o2cf ||= { ty: 'esc', n: '', cids: null, p: defOf('esc') });
-    const pcs = T.chars().filter((c) => !T.isGmUid(c.uid));
-    const npcs = T.chars().filter((c) => T.isGmUid(c.uid));
-    if (!f.cids) f.cids = pcs.filter((c) => c.d.on).map((c) => c.id);
+  // as opções de cada tipo de desafio (o formulário daqui e o bloco "Desafio" da aba Missão)
+  function desafioFields(f) {
     const num = (k, label, lo, hi, title) => h('label', 'rt-f', h('span', null, label), T.stepper(f.p[k], (v) => { f.p[k] = O.clamp(v, lo, hi); T.renderTab(); }, title));
     const dsel = (k, label, opts) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => (f.p[k] = +e.target.value) }, opts.map((v) => h('option', { value: v, selected: f.p[k] === v }, 'd' + v))));
     const dtSel = (k, label, opts = O.DTS) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => (f.p[k] = +e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: f.p[k] === v }, `${l} (${v})`))));
     const pick = (k, label, opts, on) => h('label', 'rt-f', h('span', null, label), h('select', { class: 'rt-sel', onchange: (e) => { f.p[k] = e.target.value; on?.(); T.renderTab(); } }, opts.map(([v, l]) => h('option', { value: v, selected: String(f.p[k]) === String(v) }, l))));
     const chk = (k, label) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.p[k], onchange: (e) => { f.p[k] = e.target.checked; T.renderTab(); } }), label);
-    const P = extra.DEF[f.ty] ? extra.form(f, { num, dsel, dtSel }) : {
+    return extra.DEF[f.ty] ? extra.form(f, { num, dsel, dtSel }) : {
       furt: [num('n', 'Dados de atenção do Mestre', 1, 6), dsel('d', 'Tamanho do dado', [4, 6, 8, 10, 12]), num('goal', 'Avanços para passar', 1, 8)],
       tranca: [num('n', 'Dados da senha', 2, 5), num('max', 'Tentativas até quebrar (0 = sem limite)', 0, 30)],
       arromb: [dtSel('dt', 'DT do objeto'), num('pa', 'Meta de pontos', 4, 100)],
@@ -765,6 +764,16 @@ export function installMec(T, hooks, ctx) {
         dsel('oa', 'Físico do adversário', O.STEPS), dsel('os', 'Acrobacia ou Atletismo dele', O.STEPS),
         chk('corta', 'Dá para cortar caminho'), f.p.role === 'pre' ? chk('dano', 'Quem fica para trás sofre d6 por rodada') : null],
     }[f.ty];
+  }
+  hooks.desafioTipos = TYPES;
+  hooks.desafioCampos = (f) => { f.p = { ...JSON.parse(JSON.stringify(DEF[f.ty])), ...f.p }; return desafioFields(f); };
+  function newForm() {
+    const defOf = (t) => JSON.parse(JSON.stringify(DEF[t]));
+    const f = (S.o2cf ||= { ty: 'esc', n: '', cids: null, p: defOf('esc') });
+    const pcs = T.chars().filter((c) => !T.isGmUid(c.uid));
+    const npcs = T.chars().filter((c) => T.isGmUid(c.uid));
+    if (!f.cids) f.cids = pcs.filter((c) => c.d.on).map((c) => c.id);
+    const P = desafioFields(f);
     // fechadura: o tamanho de cada dado e, se quiser, a ordem em que eles têm que ser abertos
     const lockForm = () => {
       const p = f.p;
@@ -848,13 +857,24 @@ export function installMec(T, hooks, ctx) {
   };
   const roundNow = (recs = iRecs()) => invRound(recs, inv(), invPcs().map((c) => ({ id: c.id, vig: c.d.perfil === 'vigilante' })));
   // pontos de interesse por local (gp): só aparece o grupo aberto na cena; ponto sem grupo aparece sempre
-  const inGp = (p) => !inv().gp || !p.gp || p.gp === inv().gp;
-  const visPois = () => pois().filter((p) => inGp(p) && (gm() || !p.hid));
+  // o Mestre pode preparar um local só na tela dele (S.o2prep), sem mudar o que está aberto para os jogadores
+  const off = () => !!inv().off;
+  const prep = () => (gm() && S.o2prep?.cp === S.cp ? S.o2prep : null);
+  const viewGp = () => (prep() ? prep().gp : inv().gp || '');
+  const inGp = (p) => !viewGp() || !p.gp || p.gp === viewGp();
+  const visPois = () => pois().filter((p) => inGp(p) && (gm() || (!p.hid && !off())));
   const groups = () => [...new Set(pois().map((p) => p.gp).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
   // abre um grupo de pontos já pronto (missão pronta). Reabrir o mesmo não zera a rodada
   hooks.abrirInvest = ({ gp, title = '', amb = '' }) => {
     if (!gm()) return;
-    if (inv().gp !== gp || !inv().k) {
+    S.o2prep = null;
+    if (!title) { // aberto pelo seletor: o título e o ambiente vêm do roteiro da missão, se houver
+      const b = T.recs('rpgd').filter((e) => !e.del && e.t === 'rot').flatMap((e) => e.bl || []).find((x) => x.t === 'inv' && x.gp === gp);
+      title = b?.h || gp;
+      amb ||= b?.amb || '';
+    }
+    if (inv().gp === gp && inv().k) { if (off()) T.putState({ o2inv: { ...inv(), off: 0 } }); }
+    else {
       T.putState({ o2inv: { k: O.rid(6), title: String(title).slice(0, 80), amb, gp, rd: 1, rel: 0 } });
       // so: só aparece quando o Mestre mostrar (algo que precisa ser achado antes)
       for (const p of T.recs('rpgd')) if (!p.del && (p.t === 'o2poi' || p.t === 'o2ent') && p.gp === gp && p.hid && !p.so && !p.pin) api.put({ ...p, hid: false });
@@ -863,7 +883,20 @@ export function installMec(T, hooks, ctx) {
     T.go('invest');
   };
   const iRecs = () => T.recs('rpgr').filter((r) => !r.del && r.d?.i);
-  hooks.investVisible = () => gm() || visPois().length > 0;
+  // encerrada, a aba continua para o jogador que tem pistas, só com elas
+  const temPista = () => { const c = T.myChar(); const F = calcFound(pois(), iRecs()); return F.all.size > 0 || !!(c && F.found[c.id]?.size); };
+  hooks.investVisible = () => gm() || visPois().length > 0 || (off() && temPista());
+  hooks.investGrupos = groups;
+  hooks.sobrecargas = O.OVERLOAD;
+  hooks.prepararInvest = (gp) => { S.o2prep = { cp: S.cp, gp }; S.o2pf = null; T.go('invest'); };
+  const encerrar = () => {
+    S.o2prep = S.o2pf = S.o2iSel = null;
+    T.putState({ o2inv: { ...inv(), off: 1 } });
+    T.note('A investigação foi encerrada.', 'sys');
+    api.send?.({ t: 'goto', fim: 'invest' });
+    api.toast('Investigação encerrada: o quadro fechou para os jogadores');
+    T.renderTab();
+  };
   const myC = () => T.myChar();
   const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...(c ? { m: 1 } : {}), ...more } });
   const iTest = (c, key, dt, i, label) => {
@@ -883,11 +916,24 @@ export function installMec(T, hooks, ctx) {
     const f = S.o2pf;
     const rows = O.skillRows(setOf());
     const draw = () => T.renderTab();
-    return h('section', 'o2-card o2-poif', h('h3', null, f.pin ? 'Imagem no quadro' : f.id ? 'Editar ponto de interesse' : 'Novo ponto de interesse'),
+    f.gp ??= f.id ? api.get(f.id)?.gp || '' : viewGp();
+    const salvar = () => {
+    if (!f.title.trim()) return api.toast('Dê um nome');
+    if (f.pin && !f.imgs.length) return api.toast('Escolha a imagem');
+    const old = f.id ? api.get(f.id) : null;
+    const rec = { k: 'rpgd', id: f.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'o2poi', title: f.title.trim().slice(0, 60), text: '', num: String(f.num || '').slice(0, 6), x: String(f.x || '').slice(0, 600), gx: String(f.gx || '').slice(0, 3000), hid: !!f.hid, ...(f.gp.trim() ? { gp: f.gp.trim() } : {}), ...(old?.so ? { so: 1 } : {}), ...cleanPoi(f), ts: old?.ts || Date.now() };
+    if (JSON.stringify(rec).length > 11500) return api.toast('Texto demais para um ponto só: divida em dois');
+    api.put(rec);
+    S.o2pf = null;
+    setTimeout(() => T.renderTab(), 40);
+  };
+    const fim = () => h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', salvar), btn('rt-btn ghost', 'x', 'Fechar sem salvar', () => { S.o2pf = null; draw(); }));
+    return h('section', 'o2-card o2-poif', h('h3', null, f.pin ? 'Imagem no quadro' : f.id ? 'Editar ponto de interesse' : 'Novo ponto de interesse'), fim(),
       h('div', 'o2-grid3',
         f.pin ? null : h('label', 'rt-f', h('span', null, 'Número no mapa'), h('input', { class: 'rt-in', value: f.num, maxLength: 6, oninput: (e) => (f.num = e.target.value) })),
         h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', value: f.title, placeholder: f.pin ? 'Ex.: Foto da praça' : 'Ex.: Potes de argila', maxLength: 60, oninput: (e) => (f.title = e.target.value) })),
-        h('label', 'rt-check', h('input', { type: 'checkbox', checked: f.hid, onchange: (e) => (f.hid = e.target.checked) }), 'Escondido dos jogadores')),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: f.hid, onchange: (e) => (f.hid = e.target.checked) }), 'Escondido dos jogadores'),
+        h('label', 'rt-f', h('span', null, 'Local (vazio: aparece em todos)'), h('input', { class: 'rt-in', value: f.gp, maxLength: 60, list: 'o2-gps', placeholder: 'Ex.: Farol', oninput: (e) => (f.gp = e.target.value) })), h('datalist', { id: 'o2-gps' }, groups().map((g) => h('option', { value: g })))),
       QD.imgsForm(f, draw),
       f.pin ? null : h('label', 'rt-f', h('span', null, 'Descrição básica (o que todos veem)'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 600, oninput: (e) => (f.x = e.target.value) }, f.x)),
       f.pin ? null : h('div', 'rt-fld', h('label', null, 'Quadro de informações: perícia, DT (só você vê) e o que se descobre'),
@@ -900,16 +946,7 @@ export function installMec(T, hooks, ctx) {
         btn('rt-btn ghost sm', 'plus', 'Linha', () => { f.rows.push({ sk: f.rows.at(-1)?.sk || 'percepcao', dt: 6, x: '' }); draw(); })),
       f.pin ? null : QD.toolsForm(f, draw),
       h('label', 'rt-f', h('span', null, 'Descrição contextual (só o Mestre vê)'), h('textarea', { class: 'rt-in', rows: 3, maxLength: 3000, placeholder: 'O que é de verdade, perigos, itens, como interagir', oninput: (e) => (f.gx = e.target.value) }, f.gx)),
-      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
-        if (!f.title.trim()) return api.toast('Dê um nome');
-        if (f.pin && !f.imgs.length) return api.toast('Escolha a imagem');
-        const old = f.id ? api.get(f.id) : null;
-        const rec = { k: 'rpgd', id: f.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'o2poi', title: f.title.trim().slice(0, 60), text: '', num: String(f.num || '').slice(0, 6), x: String(f.x || '').slice(0, 600), gx: String(f.gx || '').slice(0, 3000), hid: !!f.hid, ...(old?.gp || (!old && inv().gp) ? { gp: old ? old.gp : inv().gp } : {}), ...(old?.so ? { so: 1 } : {}), ...cleanPoi(f), ts: old?.ts || Date.now() };
-        if (JSON.stringify(rec).length > 11500) return api.toast('Texto demais para um ponto só: divida em dois');
-        api.put(rec);
-        S.o2pf = null;
-        setTimeout(() => T.renderTab(), 40);
-      }), btn('rt-btn ghost', 'x', 'Cancelar', () => { S.o2pf = null; draw(); })));
+      fim());
   }
 
   hooks.renderInvest = (body) => {
@@ -920,7 +957,10 @@ export function installMec(T, hooks, ctx) {
     QD.preload(list);
     const byId = new Map(pois().map((p) => [p.id, p]));
     const nmOf = (cid) => T.charById(cid)?.d.name || '?';
-    const reveal = (key, to = '') => { const x = clueOf(byId, key); if (x) iLog(null, x.poi, 'rev', `mostra${to ? ` a ${nmOf(to)}` : ''}: ${x.poi.title}`, { key, ...(to ? { to } : {}) }); };
+    // mostrar uma pista ou imagem de um cartão escondido também põe o cartão no quadro dos jogadores
+    const showPoi = (poi) => { if (poi.hid) api.put({ ...api.get(poi.id), hid: false }); };
+    const reveal = (key, to = '') => { const x = clueOf(byId, key); if (!x) return; showPoi(x.poi); iLog(null, x.poi, 'rev', `mostra${to ? ` a ${nmOf(to)}` : ''}: ${x.poi.title}`, { key, ...(to ? { to } : {}) }); };
+    const oculto = list.filter((p) => p.hid && !p.so && !p.pin);
     const scene = inv();
     const okS = R.okScene[scene.k || ''] || {};
     const c = gm() ? null : myC();
@@ -930,17 +970,21 @@ export function installMec(T, hooks, ctx) {
     const nms = (ids) => ids.map((id) => T.charById(id)?.d.name || 'Sem nome').join(', ');
     const has = (key) => R.all.has(key) || !!mine?.has(key);
     const pcs = T.chars().filter((x) => !T.isGmUid(x.uid));
+    const soEu = () => { if (off() && !prep()) S.o2prep = { cp: S.cp, gp: inv().gp || '' }; }; // com a investigação encerrada, criar um ponto abre o quadro só para o Mestre
     const top = h('div', 'o2-invhead',
       h('div', 'o2-seal sm', ic('search')),
-      gm() ? h('input', { class: 'rt-in o2-invtitle', value: scene.title || '', placeholder: 'Nome da cena de investigação', maxLength: 80, onchange: (e) => T.putState({ o2inv: { ...inv(), title: e.target.value } }) }) : h('b', 'o2-invtitle', scene.title || 'Investigação'),
-      gm() && groups().length ? h('select', { class: 'rt-sel', title: 'Qual grupo de pontos de interesse está aberto (para você e para os jogadores)', onchange: (e) => T.putState({ o2inv: { ...inv(), gp: e.target.value } }) }, h('option', { value: '' }, 'Todos os locais'), groups().map((g) => h('option', { value: g, selected: scene.gp === g }, g))) : null,
+      prep() ? h('b', 'o2-invtitle', viewGp() || 'Investigação') : gm() ? h('input', { class: 'rt-in o2-invtitle', value: scene.title || '', placeholder: 'Nome da cena de investigação', maxLength: 80, onchange: (e) => T.putState({ o2inv: { ...inv(), title: e.target.value } }) }) : h('b', 'o2-invtitle', scene.title || 'Investigação'),
+      gm() && groups().length ? h('select', { class: 'rt-sel', title: prep() ? 'O local que você está preparando' : 'Escolher um local abre a investigação dele para todos', onchange: (e) => { const g = e.target.value; if (prep()) { S.o2prep = { cp: S.cp, gp: g }; T.renderTab(); } else if (g === '-') e.target.value = '-'; else if (g) hooks.abrirInvest({ gp: g }); else T.putState({ o2inv: { ...inv(), gp: '', off: 0 } }); } }, off() && !prep() ? h('option', { value: '-', selected: true }, 'Encerrada: escolha para abrir') : null, h('option', { value: '', selected: !viewGp() && !(off() && !prep()) }, 'Todos os locais'), groups().map((g) => h('option', { value: g, selected: viewGp() === g && !(off() && !prep()) }, g))) : null,
       V.button(),
+      off() && !prep() ? null : DB.all(list.map((p) => p.id)),
       gm() && acts(
-        btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().filter((p) => !p.pin).length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }], tools: [], imgs: [] }; T.renderTab(); }),
-        btn('rt-btn ghost sm', 'image', 'Imagem', () => T.o2pickImg((id) => { S.o2pf = { id: '', pin: 1, num: '', title: '', x: '', gx: '', hid: true, rows: [], tools: [], imgs: [{ f: id, x: '' }] }; T.renderTab(); }), 'Prende uma imagem no quadro. Você escolhe quando os jogadores veem'),
-        btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1, rel: 0 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
+        !off() && !prep() ? btn('rt-btn ghost sm', 'x', 'Encerrar investigação', encerrar, 'Fecha o quadro para os jogadores. O que foi descoberto fica, e dá para reabrir') : null,
+        oculto.length && !off() && !prep() ? btn('rt-btn primary sm', 'eye', oculto.length === 1 ? 'Mostrar o cartão escondido' : `Mostrar os ${oculto.length} cartões escondidos`, () => oculto.forEach(showPoi), 'Os jogadores passam a ver estes pontos. Imagens presas e pontos que precisam ser achados continuam escondidos') : null,
+        btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { soEu(); S.o2pf = { id: '', num: String(pois().filter((p) => !p.pin).length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }], tools: [], imgs: [] }; T.renderTab(); }),
+        btn('rt-btn ghost sm', 'image', 'Imagem', () => T.o2pickImg((id) => { soEu(); S.o2pf = { id: '', pin: 1, num: '', title: '', x: '', gx: '', hid: true, rows: [], tools: [], imgs: [{ f: id, x: '' }] }; T.renderTab(); }), 'Prende uma imagem no quadro. Você escolhe quando os jogadores veem'),
+        off() || prep() ? null : btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1, rel: 0 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
         btn('rt-btn ghost sm', 'book', 'Compêndio', () => T.go('compendio'), 'Manifestações, ferramentas e sinais'),
-        btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'invest' }); api.toast('Os jogadores foram levados para a investigação'); })));
+        off() || prep() ? null : btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'invest' }); api.toast('Os jogadores foram levados para a investigação'); })));
     // sobrecarga mental: cada rodada de investigação cansa mais, conforme o ambiente
     const amb = O.OVERLOAD.find((o) => o.id === scene.amb);
     const ird = Q.rd;
@@ -979,6 +1023,7 @@ export function installMec(T, hooks, ctx) {
     };
     const cards = list.map((poi) => {
       const sks = skillsOf(poi);
+      const naMesa = !off() && (!inv().gp || !poi.gp || poi.gp === inv().gp); // este local está aberto para os jogadores
       const put = (patch) => api.put({ ...api.get(poi.id), ...patch });
       // o que já foi escolhido nesta rodada vale mais que o clique local
       const sel = mySt === 'pronto' || mySt === 'aprof' ? (myPick.poi === poi.id ? { poi: poi.id, step: mySt === 'pronto' ? 'wait' : 3, sks: myPick.sks } : null) : mySt === 'livre' && S.o2iSel?.poi === poi.id ? S.o2iSel : null;
@@ -991,9 +1036,9 @@ export function installMec(T, hooks, ctx) {
         const pend = R.pend.filter((x) => x.key === key), by = R.by[key] || [];
         const rest = R.all.has(key) ? [] : pcs.filter((x) => !by.includes(x.id) && !pend.some((y) => y.cid === x.id));
         return h('div', 'o2-qctl',
-          R.all.has(key) ? stTag('Todos veem', 'ok') : by.map((cid) => h('span', 'rt-tag', `${nmOf(cid)} vê`)),
+          poi.hid && (R.all.has(key) || by.length) ? h('span', 'rt-tag', 'Escondida com o cartão') : R.all.has(key) ? stTag('Todos veem', 'ok') : by.map((cid) => h('span', 'rt-tag', `${nmOf(cid)} vê`)),
           pend.map((x) => h('span', 'o2-qpend', h('b', null, key.includes('#t:') ? `${nmOf(x.cid)} usou` : `${nmOf(x.cid)} alcançou`), btn('rt-chip on', 'eye', 'Mostrar', () => reveal(key, x.cid), `Só ${nmOf(x.cid)} passa a ver`), btn('rt-chip', 'eye-off', 'Segurar', () => iLog(null, poi, 'seg', `anota algo sobre ${poi.title}`, { key, who: x.cid, sec: 1 }), 'Não mostra. Você pode mostrar depois'))),
-          !R.all.has(key) ? btn('rt-chip', 'users', 'A todos', () => reveal(key), 'Mostra para todos, com ou sem teste') : null,
+          !R.all.has(key) || poi.hid ? btn('rt-chip', 'users', 'A todos', () => reveal(key), 'Mostra para todos, com ou sem teste') : null,
           rest.length > 1 || (rest.length && by.length + pend.length) ? h('select', { class: 'rt-sel', 'aria-label': 'Mostrar só para um jogador', onchange: (e) => e.target.value && reveal(key, e.target.value) }, h('option', { value: '' }, 'Só para…'), rest.map((x) => h('option', { value: x.id }, x.d.name || 'Sem nome'))) : null,
           seen(key) ? btn('rt-chip', 'eye-off', 'Esconder', () => iLog(null, poi, 'hid', `recolhe uma pista de ${poi.title}`, { key, sec: 1 }), 'Tira do quadro de quem via') : null);
       };
@@ -1003,7 +1048,7 @@ export function installMec(T, hooks, ctx) {
         const [color, icon] = x.tool ? ['', x.tool.ic] : skLook(x.row.sk);
         const ri = x.tool ? -1 : +key.slice(key.lastIndexOf('#') + 1);
         const same = !x.tool && prev && prev.sk === x.row.sk && !x.row.ctx && !prev.ctx;
-        return h('div', { class: 'o2-info' + (x.tool ? ' tool' : '') + (same ? ' same' : '') + (gm() && !seen(key) ? ' hidden' : '') + (gm() && R.pend.some((y) => y.key === key) ? ' pend' : ''), style: color ? { '--k': color } : null },
+        return h('div', { class: 'o2-info' + (x.tool ? ' tool' : '') + (same ? ' same' : '') + (gm() ? (!poi.hid && seen(key) ? ' shown' : ' hidden') : '') + (gm() && R.pend.some((y) => y.key === key) ? ' pend' : ''), style: color ? { '--k': color } : null },
           h('span', 'o2-info-k', h('span', null, ic(icon), x.tool ? x.tool.n : O.skillName(x.row.sk)),
             gm() && x.row.ctx ? h('button', { type: 'button', class: 'o2-qlock' + (x.row.un ? ' un' : ''), title: x.row.un ? 'Aberto: os jogadores podem usar esta perícia aqui. Clique para trancar' : 'Trancado: falta o contexto. Clique para abrir e a perícia aparecer para os jogadores', onclick: () => put({ rows: poi.rows.map((y, k) => { if (k !== ri) return y; const { un, ...z } = y; return un ? z : { ...z, un: 1 }; }) }) }, ic(x.row.un ? 'check' : 'lock'), x.row.ctx) : null),
           gm() && !x.tool ? h('b', { class: 'o2-info-dt', title: 'DT: só você vê' }, x.row.dt) : null,
@@ -1011,6 +1056,7 @@ export function installMec(T, hooks, ctx) {
       };
       const got = keys.length + (gm() ? 0 : toolKeys.length);
       const card = h('article', { 'data-n': gm() ? rowKeys.filter(seen).length : got, 'data-of': gm() ? rowKeys.length : '', class: 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : '') + (poi.pin ? ' pin' : '') },
+        gm() ? h('button', { type: 'button', class: 'o2-poivis' + (naMesa || poi.hid ? '' : ' espera'), title: poi.hid ? 'Clique para mostrar este cartão aos jogadores' : 'Clique para esconder este cartão dos jogadores', onclick: () => api.put({ ...api.get(poi.id), hid: !poi.hid }) }, ic(poi.hid ? 'eye-off' : 'eye'), h('b', null, poi.hid ? 'Escondido dos jogadores' : naMesa ? 'Os jogadores veem' : 'Aparece quando você abrir'), h('span', null, poi.hid ? 'Mostrar' : 'Esconder')) : null,
         h('header', null, h('span', 'o2-poinum', poi.pin ? ic('image') : poi.num || '•'), h('div', null, h('b', null, poi.title), poi.x ? h('p', null, poi.x) : null)),
         QD.imgs(poi, put),
         c && !poi.pin ? h('div', 'o2-poisks', sks.map((sk) => { const [color, icon] = skLook(sk); return h('span', { class: 'o2-skchip', style: { '--k': color } }, ic(icon), O.skillName(sk), dieSvg(O.skDie(cur(c).d, sk), null, 'mini'), h('em', null, 'd' + O.skDie(cur(c).d, sk))); })) : null,
@@ -1018,7 +1064,6 @@ export function installMec(T, hooks, ctx) {
         toolKeys.length ? h('div', 'o2-poirows tools', h('h4', null, 'Ferramentas'), toolKeys.map((k) => line(k))) : null,
         gm() && poi.gx ? h('div', 'o2-poigx', ic('book'), h('div', null, h('small', null, 'Só o Mestre vê'), poi.gx)) : null);
       if (gm()) card.append(acts(
-        btn('rt-chip', poi.hid ? 'eye-off' : 'eye', poi.hid ? 'Escondido' : 'Visível', () => api.put({ ...poi, hid: !poi.hid })),
         btn('rt-chip', 'pencil', 'Editar', () => { S.o2pf = { id: poi.id, num: poi.num || '', title: poi.title, x: poi.x || '', gx: poi.gx || '', hid: !!poi.hid, rows: clone(poi.rows), tools: clone(poi.tools), imgs: clone(poi.imgs), pin: poi.pin || 0 }; T.renderTab(); }),
         btn('rt-chip danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar o ponto "${poi.title}"?`, { ok: 'Apagar', danger: true })) api.put({ k: 'rpgd', id: poi.id, cp: S.cp, del: true }); })));
       else if (c && !poi.pin) {
@@ -1056,6 +1101,7 @@ export function installMec(T, hooks, ctx) {
           : acts(btn('rt-btn ghost sm o2-qtool', 'crosshair', 'Usar ferramenta', () => { S.o2tl = poi.id; T.renderTab(); })));
         if (wait.length) card.append(h('small', 'muted', `Com o Mestre: ${wait.map((t) => t.n).join(', ')}.`));
       }
+      DB.arm(card, card.querySelector('header'), poi.id, poi.title || 'o cartão');
       return card;
     });
     // quadro de informações de cada personagem
@@ -1093,9 +1139,20 @@ export function installMec(T, hooks, ctx) {
         pcs.length ? pcs.map((x) => { const cl = clueList(x.id); return h('details', 'o2-pcclues', h('summary', null, h('b', null, x.d.name || 'Sem nome'), h('small', 'muted', ` ${cl.length} pista${cl.length === 1 ? '' : 's'}`)), cl.map((y) => h('div', 'o2-clue', h('small', null, y.poi.title), y.row.x || 'Imagem ou áudio'))); }) : note('Ninguém tem ficha ainda.'),
         h('div', 'o2-istep', h('small', 'muted', `Recapitular: ${okS.rec ? 'já usado nesta cena' : 'livre'} · Compartilhar: ${okS.sha ? 'já usado nesta cena' : 'livre'}`))));
     } else side.append(note('Crie seu personagem na aba Ficha para investigar.'));
-    const root = h('div', 'o2-invest', top, load, help, gm() && S.o2pf ? poiForm() : null,
-      h('div', 'o2-invgrid', h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side));
-    V.invest(root, { ird: amb ? ird : 0, hot: !!dmgNow, step: { pronto: 'wait', aprof: 3, fim: 'fim' }[mySt] || S.o2iSel?.step, mine: !!c });
+    side.querySelectorAll(':scope > .o2-card:not(.hot)').forEach((el, i) => DB.sec(el, `lado${gm() ? 'm' : 'j'}${i}`));
+    // encerrada: o Mestre escolhe o que abrir ou preparar; o jogador fica só com as pistas que já tem
+    const fechada = off() && !prep();
+    if (fechada) { load.hidden = true; help.hidden = true; }
+    if (fechada && c) side.replaceChildren(...[...side.children].filter((x) => x.querySelector('.o2-clues')));
+    const aviso = prep() ? h('div', 'o2-prep', ic('pencil'), h('span', null, h('b', null, viewGp() ? `Preparando: ${viewGp()}. ` : 'Preparando. '), 'Só você está vendo este quadro.'), viewGp() ? btn('rt-btn primary sm', 'eye', 'Abrir para os jogadores', () => hooks.abrirInvest({ gp: viewGp() })) : null, btn('rt-btn ghost sm', 'x', 'Sair', () => { S.o2prep = S.o2pf = null; T.renderTab(); })) : null;
+    if (prep()) load.hidden = true;
+    const fim = () => h('section', 'o2-card o2-fim', h('h3', null, 'A investigação está encerrada'),
+      note(gm() ? 'Os jogadores não veem mais o quadro. Quem já tem pistas continua podendo ler.' : 'O quadro está fechado. As pistas que você já tem continuam aqui.'),
+      gm() ? [h('div', 'rt-row', btn('rt-btn primary sm', 'rotate-ccw', `Reabrir${inv().title ? `: ${inv().title}` : ''}`, () => T.putState({ o2inv: { ...inv(), off: 0 } }), 'Volta na mesma rodada'), btn('rt-btn ghost sm', 'pencil', 'Ver o quadro só eu', () => hooks.prepararInvest(inv().gp || ''))),
+        groups().map((g) => h('div', 'o2-local', h('b', null, g), btn('rt-btn ghost sm', 'eye', 'Abrir para todos', () => hooks.abrirInvest({ gp: g })), btn('rt-btn ghost sm', 'pencil', 'Preparar', () => hooks.prepararInvest(g), 'Só você vê')))] : null);
+    const root = h('div', 'o2-invest', top, aviso, load, help, gm() && S.o2pf ? poiForm() : null,
+      h('div', 'o2-invgrid', fechada ? h('div', null, fim()) : h('div', 'o2-pois', cards.length ? cards : h('div', 'o2-empty', h('div', 'o2-seal', ic('search', 'md')), h('b', null, gm() ? 'Monte a cena' : 'Nada para investigar ainda.'), h('span', null, gm() ? 'Crie os pontos de interesse: lugares, objetos ou pessoas, cada um com as linhas de informação por perícia e DT.' : 'Quando o Mestre mostrar os pontos de interesse, eles aparecem aqui.'))), side));
+    V.invest(root, { ird: amb ? ird : 0, hot: !!dmgNow, step: { pronto: 'wait', aprof: 3, fim: 'fim' }[mySt] || S.o2iSel?.step, mine: !!c && !fechada });
     fill(body, root);
   };
 
