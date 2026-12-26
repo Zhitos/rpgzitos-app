@@ -230,6 +230,9 @@ export function mistCovers(mc, tok) {
 //   objeto: ocupa o quadrado e ninguém passa, mas a visão e a luz passam por cima
 export const blkLoad = (blk, cols, rows) => ({ cols, rows, w: fogLoad(blk, cols, rows, 'w'), o: fogLoad(blk, cols, rows, 'o') });
 export const blkPack = (base, cols, w, o) => ({ ...(base || {}), c: cols, w: fogEncode(w), o: fogEncode(o) });
+// Portas: cena.blk.d = [[x, y, estado]], estado 0 fechada, 1 aberta, 2 trancada. Porta que não está aberta também está
+// marcada como parede em "w": por isso a passagem, a visão, a luz e o som não precisam saber que portas existem.
+export const portas = (blk) => (Array.isArray(blk?.d) ? blk.d : []).filter((p) => Array.isArray(p) && p.slice(0, 3).every((n) => Number.isInteger(n) && n >= 0) && p[0] < 200 && p[1] < 200 && p[2] < 3).slice(0, 80).map((p) => p.slice(0, 3));
 // algum quadrado do retângulo (x, y, sz x sz) está ocupado por parede ou objeto? Fora do mapa não conta (isso é de quem pergunta)
 export function blkCovers(bc, x, y, sz = 1) {
   if (!bc) return false;
