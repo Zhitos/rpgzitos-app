@@ -4278,3 +4278,20 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-item > .o2-itpic + .rt-in { flex: 1 1 160px; }
 .v-livro .o2-info:not(.tool) p { color: #1c1c1c; }
 .v-livro .o2-info.tool p, .v-livro .o2-info.tool small { color: #fff; }
+
+/* Ordem 2: arte do meio da ficha, sem a margem transparente do arquivo, com tamanho e posição ajustáveis (op2/arte.js) */
+.o2-sh-art { width: max(40%, 100% - 740px); }
+.o2-sh-fig { width: 100%; height: 100%; transform-origin: 50% 100%; }
+.o2-sh-fig svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 14px 18px #000a) drop-shadow(0 0 26px color-mix(in srgb, var(--pc) 35%, transparent)); }
+.o2-sh-art.token { padding-bottom: 60px; }
+.o2-sh-art.token .o2-sh-fig { max-width: 420px; max-height: 460px; transform-origin: 50% 50%; }
+.o2-artbtn { margin-top: auto; opacity: .75; }
+.o2-artbtn:hover, .o2-artbtn:focus-visible { opacity: 1; }
+.o2-sh-mid.adj { cursor: grab; touch-action: none; border-radius: 10px; outline: 1px dashed #ffffff40; }
+.o2-sh-mid.adj:active { cursor: grabbing; }
+.o2-artadj { position: sticky; bottom: 8px; margin-top: auto; width: min(340px, 100%); display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #0b0e11e6; border: 1px solid #ffffff24; cursor: default; }
+.o2-artrow { display: grid; grid-template-columns: 62px 1fr 44px; gap: 8px; align-items: center; font-size: 13px; }
+.o2-artrow input { width: 100%; min-height: 28px; accent-color: var(--pc2); }
+.o2-artrow small { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .o2-sh-mid { min-height: 580px; } .o2-sh-art { top: 90px; bottom: auto; height: 580px; width: 90%; } }
+@media (max-width: 700px) { .o2-sh-mid { min-height: 520px; } .o2-sh-art { height: 520px; width: 96%; } }

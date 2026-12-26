@@ -327,6 +327,9 @@ Os livros têm direitos reservados ("proibida a reprodução"): use só entre a 
 considere deixá-lo **privado** depois de publicar a versão (o app só precisa de repositório público para checar
 atualizações).
 
+Na ficha do Ordem 2, a arte do meio aparece sem a margem transparente do arquivo. **Ajustar a arte** muda o tamanho e a posição e
+escolhe entre o corpo inteiro e o token. (`renderer/rpg/op2/arte.js`)
+
 No Ordem 2, o botão **Aparência** (em Desafios e em Investigação) liga e desliga, em cada aparelho, as melhorias visuais:
 dados desenhados, cores e giro dos dados, ilustração dos desafios, aviso de quem falta agir, regra recolhida, o próprio
 cartão primeiro, mural, passo a passo, contador de pistas e medidor de sobrecarga. (`renderer/rpg/op2/visual.js`, `dados.js`)

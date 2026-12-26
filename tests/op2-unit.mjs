@@ -7,6 +7,7 @@ import { temaDoSistema } from '../renderer/rpg/op/temas.js';
 import * as BK from '../renderer/rpg/backup.js';
 import * as PW from '../renderer/rpg/op2/poderes.js';
 import * as K from '../renderer/rpg/op2/compendio.js';
+import * as AR from '../renderer/rpg/op2/arte.js';
 import * as QD from '../renderer/rpg/op2/quadro.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
@@ -230,5 +231,10 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
   z = M.calcFound([poi], [inv, q({ act: 'rev', key: 'p#0', to: 'a' }), q({ act: 'hid', key: 'p#0' })]); ok(!z.found.a?.size && !z.pend.length, 'quadro: esconder de novo');
   z = M.calcFound([poi], [q({ act: 'inv', cid: 'a', sk: 'percepcao', v: 8 })]); ok(z.found.a.has('p#0') && !z.pend.length, 'quadro: investigação antiga continua valendo');
   const m = new Map([['p', poi]]); ok(QD.clueOf(m, 'p#1').row.x === 'Sangue.' && QD.clueOf(m, 'p#t:uv').row.x === 'Sem reação.' && !QD.clueOf(m, 'p#9') && !QD.clueOf(m, 'x#0'), 'quadro: pista pela chave');
+}
+{ // arte da ficha
+  const px = new Uint8Array(10 * 20 * 4); for (let y = 5; y < 20; y++) for (let x = 4; x < 7; x++) px[(y * 10 + x) * 4 + 3] = 255; px[3] = 10;
+  ok(AR.boundsOf(px, 10, 20).join() === '0.4,0.25,0.3,0.75' && AR.boundsOf(new Uint8Array(16), 2, 2).join() === '0,0,1,1', 'arte: margem transparente fora da conta');
+  const c = O.cleanChar({ bz: 900, bx: -99, by: 12, bt: true }), v = O.cleanChar({}); ok(c.bz === 300 && c.bx === -60 && c.by === 12 && c.bt === 1 && v.bz === 100 && !v.bx && !('bt' in v), 'arte: ajuste guardado com limites');
 }
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');

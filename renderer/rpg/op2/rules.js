@@ -448,6 +448,11 @@ export function cleanChar(raw) {
     img: typeof r.img === 'string' ? r.img.slice(0, 80) : '', // token da mesa
     body: typeof r.body === 'string' ? r.body.slice(0, 80) : '', // arte de corpo inteiro (fundo da ficha)
     tkf: !!r.tkf, // o token já tem moldura própria (hexágono): a mesa não corta em círculo
+    // a arte no meio da ficha: tamanho (%), lado e altura (% do espaço); bt: usa o token em vez do corpo inteiro
+    bz: clamp(int(r.bz, 100), 50, 300),
+    bx: clamp(int(r.bx, 0), -60, 60),
+    by: clamp(int(r.by, 0), -60, 60),
+    ...(r.bt ? { bt: 1 } : {}),
     iz: clamp(int(r.iz, 100), 100, 300),
     ix: clamp(int(r.ix, 50), 0, 100),
     iy: clamp(int(r.iy, 50), 0, 100),
