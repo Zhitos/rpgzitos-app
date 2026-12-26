@@ -1,5 +1,5 @@
 // Ordem 2: a arte do personagem no meio da ficha. Muitos PNGs vêm com uma margem transparente grande, que deixava a
-// figura pequena: aqui a margem sai da conta, e quem edita a ficha ajusta o tamanho e a posição.
+// figura pequena: aqui a margem sai da conta.
 const NS = 'http://www.w3.org/2000/svg';
 const CUT = 32; // alfa mínimo para contar como desenho
 
@@ -9,7 +9,6 @@ export function boundsOf(data, w, h) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > CUT) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
   return r < 0 ? [0, 0, 1, 1] : [l / w, t / h, (r - l + 1) / w, (b - t + 1) / h];
 }
-export const figStyle = ({ bz = 100, bx = 0, by = 0 } = {}) => `translate(${bx}%, ${-by}%) scale(${bz / 100})`;
 
 const cache = new Map(); // endereço → { w, h, box }
 function measure(url) {
@@ -51,32 +50,4 @@ export async function drawFig(box, url, { name = '', token = false } = {}) {
   i.setAttribute('href', url);
   s.append(i);
   box.replaceChildren(s);
-}
-
-// painel de ajuste: tamanho, lado e altura. A arte também anda ao arrastar no meio da ficha
-export function artTools(T, { d, fig, mid, save, close }) {
-  const { h, btn } = T;
-  const v = { bz: d.bz ?? 100, bx: d.bx ?? 0, by: d.by ?? 0 };
-  const ins = {}, outs = {};
-  const show = () => { fig.style.transform = figStyle(v); for (const k in ins) { ins[k].value = v[k]; outs[k].textContent = v[k] + '%'; } };
-  const row = (k, label, min, max) => h('label', 'o2-artrow', h('span', null, label), (ins[k] = h('input', { type: 'range', min, max, step: 1, value: v[k], oninput: (e) => { v[k] = +e.target.value; show(); }, onchange: () => save({ ...v }) })), (outs[k] = h('small', null, v[k] + '%')));
-  let from = null;
-  const lim = (n) => Math.max(-60, Math.min(60, Math.round(n)));
-  mid.classList.add('adj');
-  mid.title = 'Arraste para mover a arte';
-  mid.addEventListener('pointerdown', (e) => {
-    if (e.target !== mid) return;
-    const r = fig.parentElement.getBoundingClientRect();
-    from = { x: e.clientX, y: e.clientY, bx: v.bx, by: v.by, w: r.width || 1, h: r.height || 1 };
-    mid.setPointerCapture(e.pointerId);
-  });
-  mid.addEventListener('pointermove', (e) => { if (from) { v.bx = lim(from.bx + ((e.clientX - from.x) / from.w) * 100); v.by = lim(from.by - ((e.clientY - from.y) / from.h) * 100); show(); } });
-  const drop = () => { if (from) { from = null; save({ ...v }); } };
-  mid.addEventListener('pointerup', drop);
-  mid.addEventListener('pointercancel', drop);
-  return h('div', 'o2-artadj', row('bz', 'Tamanho', 50, 300), row('bx', 'Lado', -60, 60), row('by', 'Altura', -60, 60),
-    h('div', 'rt-row',
-      d.body && d.img ? btn('rt-chip', 'image', d.bt ? 'Usar o corpo inteiro' : 'Usar o token', () => { save({ bt: d.bt ? 0 : 1 }); T.renderTab(); }, 'Qual imagem fica no meio da ficha') : null,
-      btn('rt-chip', 'rotate-ccw', 'Voltar ao padrão', () => { Object.assign(v, { bz: 100, bx: 0, by: 0 }); show(); save({ ...v }); }),
-      btn('rt-chip on', 'check', 'Pronto', close)));
 }

@@ -1,7 +1,7 @@
 // Ordem 2: o sistema na mesa (T.sysx). Testes de dado de atributo + dado de perícia contra a DT (10 por padrão, 7 para acertar ataques), PV e PD,
 // combate em três fases (geral, à distância, corpo a corpo), lesões e traumas, dado de pavor e relações.
 // Os textos das regras aqui são resumos com palavras nossas: as regras completas estão nos playtests da Jambô.
-import { drawFig, figStyle, artTools } from './arte.js';
+import { drawFig } from './arte.js';
 import * as O from './rules.js';
 import * as P from './poderes.js';
 import { dieSvg } from './dados.js';
@@ -713,15 +713,12 @@ export function installOp2(T) {
       x.p && can ? hooks.powerBtns(c, x, () => T.renderTab()) : null,
       x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
     // arte do meio: corpo inteiro; sem ela, o token grande; sem nada, a inicial
-    const asTok = !d.body || (d.bt && d.img), pic = asTok ? d.img : d.body;
+    const asTok = !d.body, pic = d.body || d.img;
     const art = h('div', 'o2-sh-art' + (!pic ? ' none' : asTok ? ' token' : ' body'));
-    const fig = h('div', { class: 'o2-sh-fig', style: { transform: figStyle(d) } });
-    const mid = h('div', 'o2-sh-mid');
+    const fig = h('div', 'o2-sh-fig');
     if (pic) {
       art.append(fig);
       api.fileUrl(pic, c.uid).then((u) => u && drawFig(fig, u, { name: d.name, token: asTok }));
-      if (can) mid.append(S.o2art === c.id ? artTools(T, { d, fig, mid, save, close: () => { S.o2art = ''; T.renderTab(); } })
-        : btn('rt-chip o2-artbtn', 'maximize-2', 'Ajustar a arte', () => { S.o2art = c.id; T.renderTab(); }, 'Tamanho e posição da arte na ficha'));
     } else art.append(h('span', null, (d.name || '?').trim().slice(0, 1).toUpperCase() || '?'));
     const pickBody = () => {
       const f = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg,image/gif' });
@@ -759,7 +756,7 @@ export function installOp2(T) {
             h('div', 'o2-sh-sks', shown.map((r) => h('button', { class: 'o2-sh-sk' + (O.skDie(d, r.key) > 4 ? ' tr' : ''), style: { '--c': O.AT_BY[r.at].c }, title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) },
               h('span', 'n', r.sp ? `${r.base.n} (${r.sp})` : r.n, h('small', null, O.AT_BY[r.at].n)), h('span', 'dd', dieB(O.skDie(d, r.key), 'sk'), h('i', null, '+'), dieB(O.atDie(d, r.at), 'at sm'))))),
             !trained.length ? note('Nenhuma perícia treinada ainda: ajuste os dados em "Editar a ficha".') : null)),
-        mid,
+        h('div', 'o2-sh-mid'),
         h('div', 'o2-sh-right',
           h('div', 'o2-sh-panel',
             vbox('pv', 'PV', 'Pontos de vida', d.pv, d.pvMax),

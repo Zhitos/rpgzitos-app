@@ -235,6 +235,5 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
 { // arte da ficha
   const px = new Uint8Array(10 * 20 * 4); for (let y = 5; y < 20; y++) for (let x = 4; x < 7; x++) px[(y * 10 + x) * 4 + 3] = 255; px[3] = 10;
   ok(AR.boundsOf(px, 10, 20).join() === '0.4,0.25,0.3,0.75' && AR.boundsOf(new Uint8Array(16), 2, 2).join() === '0,0,1,1', 'arte: margem transparente fora da conta');
-  const c = O.cleanChar({ bz: 900, bx: -99, by: 12, bt: true }), v = O.cleanChar({}); ok(c.bz === 300 && c.bx === -60 && c.by === 12 && c.bt === 1 && v.bz === 100 && !v.bx && !('bt' in v), 'arte: ajuste guardado com limites');
 }
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
