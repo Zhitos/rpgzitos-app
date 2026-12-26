@@ -4,6 +4,7 @@
 
 import { temaDoSistema } from './op/temas.js';
 import { cleanEnt } from './op2/compendio.js';
+import { portas } from './fog.js';
 
 export const APP = 'rpgzitos';
 export const BACKUP_V = 1;
@@ -77,7 +78,7 @@ const cleanMist = (m) => ({
 });
 const cleanFog = (f, uidOk = () => false) => ({ on: !!f?.on, ...(f?.sh === true ? { sh: true } : {}), mp: Object.fromEntries(Object.entries(f?.mp && typeof f.mp === 'object' ? f.mp : {}).filter(([u]) => uidOk(u)).slice(0, 12).map(([u, v]) => [u, b64(v)]).filter(([, v]) => v)), area: f?.area === 'paint' ? 'paint' : 'all', vis: num(f?.vis, 0, 12, 0), mem: !!f?.mem, c: num(f?.c, 1, 200, 30), b: b64(f?.b), m: b64(f?.m), k: b64(f?.k) });
 const cleanDark = (d) => ({ on: !!d?.on, ...(d?.sh === true ? { sh: true } : {}), area: d?.area === 'paint' ? 'paint' : 'all', light: num(d?.light, 0, 20, 0), c: num(d?.c, 1, 200, 30), b: b64(d?.b), k: b64(d?.k) });
-const cleanBlk = (b) => ({ c: num(b?.c, 1, 200, 30), w: b64(b?.w), o: b64(b?.o) });
+const cleanBlk = (b) => ({ c: num(b?.c, 1, 200, 30), w: b64(b?.w), o: b64(b?.o), ...(portas(b).length ? { d: portas(b) } : {}) });
 const cleanO2 = (e) => (e.t === 'o2ent' ? { ...cleanEnt(e), title: str(e.title, 60) || 'Sem título' } : {
   title: str(e.title, 60) || 'Sem título', num: str(e.num, 6), x: str(e.x, 600), gx: str(e.gx, 3000), hid: e.hid !== false,
   rows: (Array.isArray(e.rows) ? e.rows : []).slice(0, 12).map((r) => ({ sk: /^[a-z]+(:[a-z]+)?$/.test(r?.sk) ? r.sk : 'percepcao', dt: num(r?.dt, 1, 30, 6), x: str(r?.x, 800) })).filter((r) => r.x),

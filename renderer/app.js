@@ -6,6 +6,7 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
+import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
 import {
   createElement,
   ArrowDown,
@@ -568,7 +569,10 @@ const S = { view: null, unread: new Set(), callUnread: 0, firstRender: true };
 // ============================================================ sons
 let actx;
 function audioCtx() {
-  actx ||= new AudioContext();
+  if (!actx) {
+    actx = new AudioContext();
+    if (settings.out) actx.setSinkId?.(settings.out).catch(() => {}); // sai no mesmo aparelho das vozes
+  }
   if (actx.state === 'suspended') actx.resume();
   return actx;
 }
@@ -1177,6 +1181,8 @@ function ensurePeer(pid) {
 function myVoice() {
   if (!C.ch) return null;
   const v = { ch: C.ch, muted: C.muted || !C.mic, deafened: C.deafened, streaming: !!C.screen, cam: !!C.cam, watch: [...C.watching] };
+  if (VOZ.seat && VOZ.tom) v.tom = VOZ.tom;
+  if (VOZ.seat) v.mesa = VOZ.seat; // a campanha em que estou na mesa de RPG (voz por proximidade)
   if (SFU_URL && !SFU.viewBad) v.sfuOk = true; // sei assistir pelo servidor
   if (SFU.pub?.ready) v.sfu = { s: SFU.pub.session, v: SFU.pub.names.video, a: SFU.pub.names.audio }; // minha stream está no servidor
   return v;
@@ -1542,6 +1548,7 @@ function connectRoom() {
     if (C.ch && p.voice?.ch === C.ch && Date.now() > reconnectingNetUntil) sfx.leave();
     dropMedia(p);
     peers.delete(pid);
+    VOZ.sync();
     lastSum.delete(pid);
     C.sent.delete(pid);
     updateClock();
@@ -1659,6 +1666,8 @@ function onHi(pid, d) {
           deafened: !!v.deafened,
           streaming: !!v.streaming,
           cam: !!v.cam,
+          mesa: typeof v.mesa === 'string' ? v.mesa.slice(0, 80) : '',
+          tom: v.tom === 'sus' || v.tom === 'gri' ? v.tom : '',
           watch: Array.isArray(v.watch) ? v.watch.filter((x) => typeof x === 'string').slice(0, 12) : [],
           sfuOk: !!v.sfuOk,
           sfu: cleanSfu(v.sfu),
@@ -1689,6 +1698,7 @@ function onHi(pid, d) {
     detachAudio(p, 'screen');
   }
   syncMedia();
+  VOZ.sync();
   renderPresence();
 }
 function watchStream(pid) {
@@ -1845,6 +1855,9 @@ const C = {
   watching: new Set(), // peerIds cujas streams eu escolhi assistir
   focus: null,
 };
+// voz por proximidade na mesa de RPG (ver "voz por proximidade" mais abaixo)
+// lv: peerId -> { g: volume, lp: corte dos agudos em Hz, hp: corte dos graves (rádio) }; tom: '' | 'sus' (sussurro) | 'gri' (grito)
+const VOZ = { seat: '', tom: '', on: false, voz: null, lv: new Map(), loops: new Map(), sync() {} };
 
 // Modos de supressão de ruído (Configurações → Voz e áudio):
 //   'strong' RNNoise. Supressão do navegador desligada (não empilha dois removedores).
@@ -1939,6 +1952,7 @@ async function joinVoice(ch) {
   djHere = voiceMembers(ch).some((m) => m.key === 'dj'); // já estava lá: sem som
   applyMicEnabled();
   if (C.mic) meter('me', C.mic);
+  VOZ.sync();
   sfx.join();
   sendHi();
   syncMedia();
@@ -1975,6 +1989,8 @@ function leaveVoice(switching) {
   C.meters.clear();
   C.speaking.clear();
   for (const p of peers.values()) dropMedia(p);
+  if (!RPG.open) VOZ.seat = ''; // saiu da call sem estar com a mesa aberta: levantou da mesa
+  VOZ.sync();
   if (!switching) {
     sfx.leave();
     sendHi();
@@ -2509,6 +2525,25 @@ function dropMedia(p) {
   C.meters.delete(p.pid);
   C.speaking.delete(p.pid);
 }
+// filtro que abafa: aberto deixa passar tudo; atrás de uma parede corta os agudos
+const OPEN_HZ = 20000;
+function muffler(ctx) {
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 0.5;
+  f.frequency.value = OPEN_HZ;
+  return f;
+}
+const glide = (param, v) => {
+  const t = audioCtx().currentTime;
+  param.cancelScheduledValues(t);
+  param.setTargetAtTime(v, t, 0.12);
+};
+const setNow = (param, v) => {
+  const t = audioCtx().currentTime;
+  param.cancelScheduledValues(t);
+  param.setValueAtTime(v, t);
+};
 function applyVolumes() {
   for (const p of peers.values()) {
     for (const [kind, a] of p.audios) {
@@ -2517,24 +2552,39 @@ function applyVolumes() {
       const silenced = settings.localMute[uid] || (kind === 'screen' && settings.streamMute[uid]);
       const v = silenced ? 0 : clamp(base, 0, plug('volumeBoost') ? 3 : 2);
       const off = C.deafened || !C.ch;
-      // acima de 100% o som passa por um amplificador (Web Audio) e o <audio> fica mudo
-      if (v > 1 && a.srcObject) {
-        if (!a._boost) {
+      const near = (kind === 'mic' && VOZ.lv.get(p.pid)) || null; // voz por proximidade na mesa de RPG
+      // acima de 100%, ou com a voz por proximidade, o som passa pelo Web Audio (volume e abafado) e o <audio> fica mudo
+      if ((v > 1 || near) && a.srcObject) {
+        const fresh = !a._boost;
+        if (fresh) {
           const ctx = audioCtx();
           const src = ctx.createMediaStreamSource(a.srcObject);
           const gain = ctx.createGain();
-          src.connect(gain).connect(ctx.destination);
-          a._boost = { src, gain };
+          const lp = muffler(ctx);
+          const hp = ctx.createBiquadFilter(); // tira os graves: a voz fica fina, como num rádio
+          hp.type = 'highpass';
+          src.connect(hp).connect(lp).connect(gain).connect(ctx.destination);
+          a._boost = { src, gain, lp, hp };
         }
-        a._boost.gain.gain.value = off ? 0 : v;
+        const { gain, lp, hp } = a._boost;
+        setNow(hp.frequency, near?.hp || 10);
+        const g = off ? 0 : v * (near ? near.g : 1);
+        if (near && !fresh && !off) {
+          glide(gain.gain, g); // andou no mapa: muda sem estalo
+          if (near.g) glide(lp.frequency, near.lp || OPEN_HZ);
+        } else {
+          setNow(gain.gain, g);
+          setNow(lp.frequency, near?.lp || OPEN_HZ);
+        }
         a.muted = true;
       } else {
-        if (a._boost) a._boost.gain.gain.value = 0;
+        if (a._boost) setNow(a._boost.gain.gain, 0);
         a.volume = v;
         a.muted = off;
       }
     }
   }
+  if (VOZ.loops.size) sndOut(); // "parar de ouvir" vale também para o som das criaturas
   applyMusicVolume();
 }
 
@@ -2557,7 +2607,8 @@ setInterval(() => {
   if (!C.ch) return;
   let changed = false;
   for (const [key, m] of C.meters) {
-    const talking = level(m) > 4 && !(key === 'me' && (C.muted || C.deafened));
+    // quem está longe demais na mesa não acende: eu não estou ouvindo
+    const talking = level(m) > 4 && !(key === 'me' && (C.muted || C.deafened)) && VOZ.lv.get(key)?.g !== 0;
     if (talking !== C.speaking.has(key)) {
       talking ? C.speaking.add(key) : C.speaking.delete(key);
       changed = true;
@@ -10511,6 +10562,149 @@ $('#ctlCam').onclick = toggleCam;
 // O dono do servidor é o Mestre: é ele quem liga a mesa (grp.rpg). Fichas (rpgc), tokens (rpgk), a cena (rpgs) e
 // as rolagens (rpgr) são registros do grupo, assinados e replicados como o resto.
 const RPG = { ctl: null, loading: null, data: null, open: false, cp: '' };
+
+// ----- voz por proximidade e som de criatura (contas em rpg/voz.js) -----
+// Fica aqui, e não na mesa, porque quem abre o chat por um instante continua sentado à mesa: seat só muda ao entrar
+// noutra campanha, ao usar "Sair da mesa" ou ao sair da call com a mesa fechada. Vale enquanto um Mestre da campanha
+// estiver na mesma call e na mesa: assim a mecânica não sobra ligada para uma conversa de outro dia.
+VOZ.sync = () => {
+  if (VOZ.seat && !isRpgEnabled()) {
+    VOZ.seat = ''; // a mesa foi encerrada
+    if (C.ch) sendHi();
+  }
+  const cp = vozCp();
+  const mesa = cp ? vozMesa(cp, { get: rpgApi.get, all }) : null;
+  const gm = (uid) => campaignGm(uid, cp);
+  const eu = { uid: me.id, cp: VOZ.seat };
+  VOZ.on = !!mesa?.voz.on;
+  VOZ.voz = mesa?.voz || null;
+  VOZ.lv.clear();
+  if (VOZ.on)
+    for (const p of peers.values()) {
+      if (!p.user || p.user.bot || p.voice?.ch !== C.ch) continue;
+      const n = vozPessoa(mesa, cp, gm, eu, { uid: p.user.id, cp: p.voice.mesa, tom: p.voice.tom });
+      if (n) VOZ.lv.set(p.pid, n);
+    }
+  applyVolumes();
+  syncTokSounds(cp, mesa, gm, eu);
+  renderRpgCall();
+  RPG.ctl?.onVoz?.();
+};
+// a campanha que está sendo jogada nesta call (a minha, se eu estiver sentado numa com o Mestre)
+function vozCp() {
+  if (!C.ch || !isRpgEnabled()) return '';
+  const seats = [[me.id, VOZ.seat], ...[...peers.values()].filter((p) => p.user && p.voice?.ch === C.ch).map((p) => [p.user.id, p.voice.mesa])];
+  const live = seats.filter(([uid, cp]) => cp && campaignGm(uid, cp)).map(([, cp]) => cp);
+  return live.includes(VOZ.seat) ? VOZ.seat : live[0] || '';
+}
+function sitAt(cp) {
+  if (VOZ.seat === cp) return;
+  VOZ.seat = cp;
+  if (C.ch) sendHi();
+  VOZ.sync();
+}
+// a cena que esta pessoa está vendo (para quem ouve tudo por igual, só tocam as criaturas dela)
+const myScene = (cp) => {
+  const T = RPG.ctl?.T;
+  if (T && T.S.cp === cp && !T.S.lobby) return T.scId();
+  return recs.get(cp === 'rpgm:main' ? 'rpgs' : 'rpgs:' + cp)?.sc || 'main';
+};
+function tokLevel(cp, mesa, gm, eu, tok, som) {
+  const placed = mesa.voz.on && eu.cp === cp && !gm(eu.uid) && mesa.de(eu.uid).length;
+  if (!placed && (tok.sc || 'main') !== myScene(cp)) return { g: 0, lp: 0 };
+  const n = vozToken(mesa, cp, gm, eu, tok, som.a);
+  return { g: n.g * som.v, lp: n.lp };
+}
+function tokSource(buf, n, loop) {
+  const { ctx, out } = sndOut();
+  const src = ctx.createBufferSource(), lp = muffler(ctx), gain = ctx.createGain();
+  src.buffer = buf;
+  src.loop = loop;
+  lp.frequency.value = n.lp || OPEN_HZ;
+  gain.gain.value = n.g;
+  src.connect(lp).connect(gain).connect(out);
+  src.onended = () => gain.disconnect();
+  return { src, lp, gain };
+}
+// sons que repetem: ficam no token, então quem chega depois também ouve
+function syncTokSounds(cp, mesa, gm, eu) {
+  const want = new Map();
+  for (const t of mesa?.toks || []) {
+    const som = somClean(t.som);
+    if (som?.lp && recs.get(som.s)?.k === 'snd' && !recs.get(som.s).del) want.set(t.id, { som, n: tokLevel(cp, mesa, gm, eu, t, som) });
+  }
+  // som ambiente da cena em que estou; quem está fora da mesa não ouve
+  if (mesa && eu.cp === cp) {
+    const sc = (!gm(eu.uid) && mesa.de(eu.uid)[0]?.sc) || (!gm(eu.uid) && mesa.de(eu.uid).length ? 'main' : myScene(cp));
+    const amb = ambClean((sc === 'main' ? recs.get(cp === 'rpgm:main' ? 'rpgs' : 'rpgs:' + cp) : rpgApi.get(sc))?.amb);
+    if (amb && recs.get(amb.s)?.k === 'snd' && !recs.get(amb.s).del) want.set('amb:' + sc, { som: amb, n: { g: amb.v, lp: 0 } });
+  }
+  for (const [id, l] of VOZ.loops)
+    if (want.get(id)?.som.s !== l.s) {
+      l.node?.src.stop();
+      VOZ.loops.delete(id);
+    }
+  for (const [id, { som, n }] of want) {
+    const l = VOZ.loops.get(id);
+    if (l) {
+      l.n = n;
+      if (l.node) {
+        glide(l.node.gain.gain, n.g);
+        if (n.g) glide(l.node.lp.frequency, n.lp || OPEN_HZ);
+      }
+      continue;
+    }
+    const it = { s: som.s, n, node: null };
+    VOZ.loops.set(id, it);
+    soundBuffer(recs.get(som.s)).then((buf) => {
+      if (VOZ.loops.get(id) !== it) return; // parou enquanto carregava
+      if (!buf) return VOZ.loops.delete(id); // o arquivo não chegou: tenta de novo na próxima mudança
+      it.node = tokSource(buf, it.n, true);
+      it.node.src.start(0, (Date.now() / 1000) % buf.duration);
+    });
+  }
+}
+// criaturas que ouvem: só no app do Mestre, que recebe a voz de todos. Uma vez por segundo, enquanto alguém fala
+setInterval(() => {
+  if (!VOZ.on || !VOZ.voz.esc || !RPG.ctl?.onOuviu || !campaignGm(me.id, VOZ.seat)) return;
+  const falando = [...peers.values()].filter((p) => p.user && C.speaking.has(p.pid) && p.voice?.ch === C.ch && p.voice.mesa === VOZ.seat && !campaignGm(p.user.id, VOZ.seat));
+  if (!falando.length) return;
+  const mesa = vozMesa(VOZ.seat, { get: rpgApi.get, all });
+  const list = falando.flatMap((p) => vozOuvintes(mesa, { uid: p.user.id, tom: p.voice.tom }).map((x) => ({ id: x.t.id, who: p.user.name, lp: x.lp })));
+  if (list.length) RPG.ctl.onOuviu(list);
+}, 1000);
+async function playTokSound(tok, cp) {
+  const som = somClean(tok?.som), rec = som && recs.get(som.s);
+  if (rec?.k !== 'snd' || rec.del) return;
+  const buf = await soundBuffer(rec);
+  if (!buf || !C.ch) return;
+  const n = tokLevel(cp, vozMesa(cp, { get: rpgApi.get, all }), (uid) => campaignGm(uid, cp), { uid: me.id, cp: VOZ.seat }, tok, som);
+  if (n.g) tokSource(buf, n, false).src.start();
+}
+function tokSoundNow(id) {
+  const tok = rpgApi.get(id);
+  if (!tok || !campaignGm(me.id, tok.cp)) return;
+  if (!C.ch) return toast('Entre na call para o som tocar');
+  const target = [...peers.values()].filter((p) => p.voice?.ch === C.ch).map((p) => p.pid);
+  if (target.length) A.rpg.send({ t: 'som', tok: id }, { target });
+  playTokSound(tok, tok.cp || 'rpgm:main');
+}
+function onTokSound(d, pid) {
+  const p = peers.get(pid);
+  const tok = typeof d.tok === 'string' ? rpgApi.get(d.tok) : null;
+  if (!C.ch || p?.voice?.ch !== C.ch || tok?.k !== 'rpgk' || !p.user || !campaignGm(p.user.id, tok.cp)) return;
+  const now = Date.now();
+  if (now - (lastSoundFrom.get('tok:' + pid) || 0) < 250) return;
+  lastSoundFrom.set('tok:' + pid, now);
+  playTokSound(tok, tok.cp || 'rpgm:main');
+}
+// para o painel do Mestre: esta pessoa está dentro da mecânica?
+function vozEstado(uid) {
+  const p = [...peers.values()].find((x) => x.user?.id === uid && x.voice?.ch === C.ch);
+  if (!C.ch || !p) return 'call';
+  if (!VOZ.seat || p.voice.mesa !== VOZ.seat) return 'fora';
+  return vozMesa(VOZ.seat, { get: rpgApi.get, all }).de(uid).length ? 'ok' : 'mapa';
+}
 const isRpgEnabled = () => !!recs.get('grp')?.rpg && !recs.get('grp')?.rpgHide; // escondida pelo dono = desligada
 // o dono pode esconder a mesa do servidor inteiro (grp.rpgHide)
 const rpgHidden = () => !!grpRec()?.rpgHide;
@@ -10622,7 +10816,18 @@ const rpgApi = {
     store.set('rpgSheetMoved', true);
     return old;
   },
-  close: () => closeRpgSession(true),
+  voz: {
+    sentar: sitAt,
+    sync: () => VOZ.sync(),
+    inCall: () => !!C.ch,
+    estado: vozEstado,
+    sons: () => customSounds().map((s) => ({ id: s.id, name: s.name })),
+    tocar: tokSoundNow,
+  },
+  close: () => {
+    sitAt(''); // "Sair da mesa": volta a ouvir e falar normalmente
+    closeRpgSession(true);
+  },
   endSession: async () => (await askConfirm('Encerrar a sessão de RPG?\n\nAs fichas e o mapa ficam guardados.', { ok: 'Encerrar' })) && setServerRpg(false),
 };
 async function openRpgSession() {
@@ -10667,6 +10872,13 @@ async function openRpgSession() {
 }
 // ----- a call dentro da mesa de RPG: quem está na call (com câmera) e os botões principais -----
 let rpgCallSig = '';
+// posso sussurrar e gritar? (jogador sentado nesta mesa, e o Mestre deixou)
+const vozTons = () => VOZ.voz?.gr && !!VOZ.seat && !campaignGm(me.id, VOZ.seat);
+// como estou ouvindo esta pessoa: '' normal, 'longe' (não ouço) ou 'abafado' (tem parede no meio)
+const vozMark = (key) => {
+  const n = VOZ.lv.get(key);
+  return !n ? '' : n.rd ? 'radio' : !n.g ? 'longe' : n.lp ? 'abafado' : '';
+};
 function renderRpgCall(force) {
   const box = $('#rpgCall');
   if (!box) return;
@@ -10678,7 +10890,7 @@ function renderRpgCall(force) {
   box.hidden = false;
   const members = C.ch ? voiceMembers(C.ch).filter((m) => m.key !== 'dj') : [];
   const folded = !!store.get('rpgCallFold', false);
-  const sig = [C.ch || '', C.muted, C.deafened, !!C.cam, folded, members.map((m) => `${m.key}:${m.voice?.muted ? 1 : 0}${m.voice?.deafened ? 1 : 0}${camOf(m)?.id || ''}`).join(',')].join('|');
+  const sig = [C.ch || '', C.muted, C.deafened, !!C.cam, folded, members.map((m) => `${m.key}:${m.voice?.muted ? 1 : 0}${m.voice?.deafened ? 1 : 0}${camOf(m)?.id || ''}${vozMark(m.key)}`).join(','), VOZ.on ? VOZ.voz.r : '', VOZ.on && vozTons() ? 't' + VOZ.tom : ''].join('|');
   if (!force && sig === rpgCallSig) return;
   rpgCallSig = sig;
   const ib = (name, title, on, fn) => {
@@ -10691,6 +10903,12 @@ function renderRpgCall(force) {
   };
   const head = el('div', 'rc-head');
   head.append(icon('phone', 'sm'), el('b', '', C.ch ? `Call · ${members.length}` : 'Call'));
+  if (VOZ.on) {
+    const tag = el('span', 'rc-voz');
+    tag.append(icon('audio-lines', 'sm'), document.createTextNode(`${VOZ.voz.r.toLocaleString('pt-BR')} m`));
+    tag.title = 'Voz por proximidade ligada: quem está na mesa só se ouve a até esta distância';
+    head.append(tag);
+  }
   const fold = ib(folded ? 'maximize-2' : 'minimize-2', folded ? 'Mostrar quem está na call' : 'Esconder a call', false, () => {
     store.set('rpgCallFold', !folded);
     renderRpgCall(true);
@@ -10719,6 +10937,23 @@ function renderRpgCall(force) {
     ib('phone-off', 'Sair da call', false, () => leaveVoice()),
     fold,
   );
+  if (VOZ.on && vozTons()) {
+    // o tom de voz muda até onde os outros me ouvem
+    const tom = el('div', 'rt-seg rc-tom');
+    for (const [v, l, t] of [['sus', 'Sussurrar', 'Só ouve quem está bem perto'], ['', 'Normal', 'Alcance normal da voz'], ['gri', 'Gritar', 'A voz chega ao dobro da distância']]) {
+      const b = el('button', VOZ.tom === v ? 'on' : '', l);
+      b.type = 'button';
+      b.title = t;
+      b.setAttribute('aria-pressed', VOZ.tom === v);
+      b.onclick = () => {
+        VOZ.tom = v;
+        sendHi();
+        renderRpgCall(true);
+      };
+      tom.append(b);
+    }
+    ctl.prepend(tom);
+  }
   const strip = el('div', 'strip');
   if (!folded)
     for (const m of members) {
@@ -10730,6 +10965,14 @@ function renderRpgCall(force) {
         off.classList.add('rc-off-i');
         t.append(off);
       }
+      const mark = vozMark(m.key);
+      if (mark) {
+        t.classList.add('voz-' + mark);
+        const w = icon({ longe: 'volume-x', abafado: 'brick-wall', radio: 'audio-lines' }[mark], 'sm');
+        w.classList.add('rc-voz-i');
+        t.append(w);
+        t.title = { longe: `Você não ouve ${m.user.name}: longe demais ou sem passagem para o som`, abafado: `Você ouve ${m.user.name} abafado: tem uma parede no meio`, radio: `Você ouve ${m.user.name} pelo rádio` }[mark];
+      }
       strip.append(t);
     }
   box.replaceChildren(head, strip, ctl);
@@ -10739,6 +10982,7 @@ setInterval(() => RPG.open && renderRpgCall(), 1000);
 function closeRpgSession(back = true) {
   if (!RPG.open) return;
   RPG.open = false;
+  if (VOZ.on && VOZ.seat) toast('Você continua na mesa e a voz por proximidade segue valendo. Para sair dela, use "Sair da mesa".');
   RPG.ctl?.destroy();
   RPG.ctl = null;
   document.body.classList.remove('rpg-open');
@@ -10775,6 +11019,7 @@ function rpgOf(uid) {
 }
 function onRpgNet(d, pid) {
   const uid = peers.get(pid)?.user?.id;
+  if (d?.t === 'som') return onTokSound(d, pid);
   if (uid && d && typeof d === 'object') RPG.ctl?.onNet(d, uid);
 }
 function onRpgRecs(list) {
@@ -10786,6 +11031,7 @@ function onRpgRecs(list) {
     const p = [...peers.values()].find((x) => x.user?.id === r.uid);
   }
   RPG.ctl?.onRecs(kinds);
+  VOZ.sync();
   if (kinds.has('rpgc')) renderPresence();
 }
 for (const b of $$('[data-rpg-session], #ctlRpg')) b.addEventListener('click', () => (RPG.open ? closeRpgSession(true) : openRpgSession()));

@@ -782,12 +782,12 @@ export function installExtras(T) {
     return h('div', 'rt-fogctl rt-buildctl',
       h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['wall', 'Ligado'], ['', 'Desligado (só mover o mapa)']], S.tool === 'wall' ? 'wall' : '', (v) => { S.tool = v; T.renderFogPanel(); })),
       S.tool !== 'wall' && note('Pincel desligado: o mapa não recebe mais paredes nem objetos. Escolha "Parede", "Objeto" ou "Apagar" (ou "Ligado") para voltar a pôr.'),
-      h('div', 'rt-fld', h('label', null, 'O que pôr'), seg([['w', 'Parede'], ['o', 'Objeto'], ['erase', 'Apagar']], S.blkMode || 'w', (v) => { S.blkMode = v; S.tool = 'wall'; T.renderFogPanel(); })),
-      h('div', 'rt-row', h('label', null, 'Pincel (quadrados)'), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      S.tool === 'wall' && note('Arraste no mapa para pôr. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam nem param nele.'),
-      note({ w: 'Parede: bloqueia a passagem, a visão e a luz. Quando é revelada ou iluminada, ela aparece, mas não mostra o que tem atrás, mesmo dentro do raio de visão dos personagens.', o: 'Objeto: bloqueia a passagem, mas a visão e a luz passam por cima dele.', erase: 'Apagar: tira a parede ou o objeto dos quadrados que você pintar.' }[S.blkMode || 'w']),
-      h('div', 'rt-row', h('span', 'muted', `${count(bc.w)} parede(s) · ${count(bc.o)} objeto(s) nesta cena`),
-        (bc.any) && btn('rt-chip danger', 'trash-2', 'Apagar tudo', async () => { if (await window.askConfirm('Apagar todas as paredes e objetos desta cena?', { ok: 'Apagar tudo', danger: true })) T.putBlk(new Uint8Array(bc.cols * bc.rows), new Uint8Array(bc.cols * bc.rows)); })));
+      h('div', 'rt-fld', h('label', null, 'O que pôr'), seg([['w', 'Parede'], ['o', 'Objeto'], ['d', 'Porta'], ['erase', 'Apagar']], S.blkMode || 'w', (v) => { S.blkMode = v; S.tool = 'wall'; T.renderFogPanel(); })),
+      S.blkMode !== 'd' && h('div', 'rt-row', h('label', null, 'Pincel (quadrados)'), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
+      S.tool === 'wall' && S.blkMode !== 'd' && note('Arraste no mapa para pôr. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam nem param nele.'),
+      note({ w: 'Parede: bloqueia a passagem, a visão e a luz. Quando é revelada ou iluminada, ela aparece, mas não mostra o que tem atrás, mesmo dentro do raio de visão dos personagens.', d: 'Porta: clique num quadrado para pôr. Fechada, funciona como parede para a passagem, a visão, a luz e o som. Com o pincel desligado, clique na porta para abrir ou fechar e use o botão direito para trancar. O jogador ao lado dela também abre e fecha, se não estiver trancada.', o: 'Objeto: bloqueia a passagem, mas a visão e a luz passam por cima dele.', erase: 'Apagar: tira a parede ou o objeto dos quadrados que você pintar.' }[S.blkMode || 'w']),
+      h('div', 'rt-row', h('span', 'muted', `${count(bc.w) - bc.d.filter((p) => p[2] !== 1).length} parede(s) · ${count(bc.o)} objeto(s) · ${bc.d.length} porta(s) nesta cena`),
+        (bc.any || bc.d.length > 0) && btn('rt-chip danger', 'trash-2', 'Apagar tudo', async () => { if (await window.askConfirm('Apagar todas as paredes, portas e objetos desta cena?', { ok: 'Apagar tudo', danger: true })) T.putBlk(new Uint8Array(bc.cols * bc.rows), new Uint8Array(bc.cols * bc.rows), []); })));
   };
   // ------------------------------------------------------------ neblina paranormal = estado da membrana
   T.mistControls = (compact) => {

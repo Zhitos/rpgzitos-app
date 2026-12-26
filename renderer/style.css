@@ -4019,3 +4019,29 @@ body.no-anim .v-anim .o2-bd.roll .o2-dsvg { animation: none; }
 .rt-telaov.previa .rt-tela-top { background: #2a2113; color: #fff; }
 @media (max-width: 640px) { .rt.rt > .rt-telaov.previa { padding-top: 118px; } .rt-telaov.previa .rt-tela-top { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .rt.rt > .rt-telaov, .rt-telaov .rt-tela-m { animation: none; } }
+
+/* ---------- voz por proximidade e som de criatura ---------- */
+.rt-tok-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed #ffd27acc; background: #ffd27a14; pointer-events: none; }
+.rt-somctl .rt-range { width: 100%; }
+
+.rt-somctl .rt-telalist h4 { margin-top: 0; }
+.rt-somctl .rt-telarow .rt-tag { white-space: normal; text-align: right; }
+.rt-somctl .rt-telarow > span:first-child { flex: 1 1 40%; }
+.rt-somctl .rt-telarow > .rt-tag { flex: 0 1 auto; }
+.rt-somquick { margin-top: 6px; }
+#rpgCall .rc-voz { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--panel-3); color: var(--text); font-size: 12px; white-space: nowrap; }
+#rpgCall .thumb.voz-longe { opacity: .5; }
+.thumb .rc-voz-i { position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: #000b; color: #ffd27a; }
+.rt-falatag { left: auto; right: 10px; top: 50px; transform: none; }
+.rt-tok-ear { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; background: #ffd27a; color: #241a05; font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+#rpgCall .rc-tom { flex: none; margin-right: 6px; }
+#rpgCall .rc-tom button { padding: 5px 9px; white-space: nowrap; }
+html.mobile #rpgCall { flex-wrap: wrap; }
+
+/* ---------- portas ---------- */
+.rt-bc.d { display: grid; place-items: center; border: 2px solid #2b1a0a; border-radius: 3px; background: linear-gradient(90deg, #0000 48%, #0005 48% 52%, #0000 52%), #8a5a2b; box-shadow: inset 0 0 0 3px #b07a42; color: #ffe3a8; }
+.rt-bc.d::after { content: ''; position: absolute; right: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: #ffd27a; }
+.rt-bc.d1 { background: #8a5a2b2e; border-style: dashed; border-color: #b07a42; box-shadow: none; }
+.rt-bc.d1::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; background: #8a5a2b; border-right: 2px solid #2b1a0a; }
+.rt-bc.d1::after { display: none; }
+.rt-bc.d2 { background: #5c3a1a; }
