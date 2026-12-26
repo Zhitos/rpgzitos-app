@@ -238,10 +238,11 @@ export function installTela(T) {
   function syncTag() {
     const tag = T.telaTag()?.tela;
     if (!tag) return;
-    const l = gm() ? live() : [];
-    tag.hidden = !l.length;
-    if (l.length) fill(tag, ic('tv'), h('div', null, l.map((e) => h('div', 'rt-telarow', h('span', null, h('b', null, e.t || KIND[e.k][1]), ` na tela de ${whoText(e.to)}`), btn('rt-link', null, 'Tirar', () => take(e.id))))));
+    const l = gm() ? live() : [], al = T.alucRows();
+    tag.hidden = !l.length && !al.length;
+    if (!tag.hidden) fill(tag, h('div', null, al, l.map((e) => h('div', 'rt-telarow', ic('tv'), h('span', null, h('b', null, e.t || KIND[e.k][1]), ` na tela de ${whoText(e.to)}`), btn('rt-link', null, 'Tirar', () => take(e.id))))));
   }
+  T.syncTelaTag = syncTag;
   const kept = () => (read(keptKey(), []) || []).map(cleanShow).filter(Boolean);
   function setKept(l) {
     write(keptKey(), l.slice(0, 30));

@@ -7,6 +7,7 @@ import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
 import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
+import { alucLoops } from './rpg/aluc.js';
 import {
   createElement,
   ArrowDown,
@@ -50,6 +51,7 @@ import {
   Fingerprint,
   HeartCrack,
   Brain,
+  Timer,
   Crosshair,
   RotateCcw,
   Bookmark,
@@ -254,6 +256,7 @@ const ICONS = {
   fingerprint: Fingerprint,
   'heart-crack': HeartCrack,
   brain: Brain,
+  timer: Timer,
   crosshair: Crosshair,
   'rotate-ccw': RotateCcw,
   bookmark: Bookmark,
@@ -10639,6 +10642,10 @@ function syncTokSounds(cp, mesa, gm, eu) {
     const amb = ambClean((sc === 'main' ? recs.get(cp === 'rpgm:main' ? 'rpgs' : 'rpgs:' + cp) : rpgApi.get(sc))?.amb);
     if (amb && recs.get(amb.s)?.k === 'snd' && !recs.get(amb.s).del) want.set('amb:' + sc, { som: amb, n: { g: amb.v, lp: 0 } });
   }
+  // alucinação que repete: só para mim, e só enquanto estou na mesa
+  if (VOZ.seat && (C.ch || RPG.open) && !campaignGm(me.id, VOZ.seat))
+    for (const e of alucLoops(recs.get(VOZ.seat === 'rpgm:main' ? 'rpgs' : 'rpgs:' + VOZ.seat)?.aluc?.l, me.id))
+      if (recs.get(e.s)?.k === 'snd' && !recs.get(e.s).del) want.set('al:' + e.id, { som: e, n: { g: e.v, lp: 0 } });
   for (const [id, l] of VOZ.loops)
     if (want.get(id)?.som.s !== l.s) {
       l.node?.src.stop();
@@ -10673,6 +10680,13 @@ setInterval(() => {
   const list = falando.flatMap((p) => vozOuvintes(mesa, { uid: p.user.id, tom: p.voice.tom }).map((x) => ({ id: x.t.id, who: p.user.name, lp: x.lp })));
   if (list.length) RPG.ctl.onOuviu(list);
 }, 1000);
+// toca um som do soundboard só neste aparelho
+async function playLocalSound(id, v = 0.8) {
+  const rec = recs.get(id);
+  const buf = rec?.k === 'snd' && !rec.del ? await soundBuffer(rec) : null;
+  if (buf) tokSource(buf, { g: clamp(v, 0, 1), lp: 0 }, false).src.start();
+  return !!buf;
+}
 async function playTokSound(tok, cp) {
   const som = somClean(tok?.som), rec = som && recs.get(som.s);
   if (rec?.k !== 'snd' || rec.del) return;
@@ -10823,6 +10837,7 @@ const rpgApi = {
     estado: vozEstado,
     sons: () => customSounds().map((s) => ({ id: s.id, name: s.name })),
     tocar: tokSoundNow,
+    ouvir: playLocalSound,
   },
   close: () => {
     sitAt(''); // "Sair da mesa": volta a ouvir e falar normalmente
@@ -10990,6 +11005,7 @@ function closeRpgSession(back = true) {
   $('#rpgSessionView').hidden = true;
   $('#viewHead').hidden = false;
   for (const b of $$('[data-rpg-session], #ctlRpg')) b.classList.toggle('on', isRpgEnabled());
+  VOZ.sync(); // fora da call, o som de alucinação para junto com a mesa
   if (back) openView(S.view);
 }
 function syncRpgVisibility() {
@@ -11026,7 +11042,7 @@ function onRpgRecs(list) {
   const kinds = new Set(list.map((r) => r.k));
   // rolagem nova de um amigo: som (com a mesa aberta)
   for (const r of list) {
-    if (r.k !== 'rpgr' || r.del || r.by === me.id || !r.d || Date.now() - r.ts > 15_000 || r.d.ap) continue;
+    if (r.k !== 'rpgr' || r.del || r.by === me.id || !r.d || (r.to?.length && !r.to.includes(me.id)) || Date.now() - r.ts > 15_000 || r.d.ap) continue;
     if (RPG.open && r.d.total != null) sfx.dice(r.d.crit);
     const p = [...peers.values()].find((x) => x.user?.id === r.uid);
   }

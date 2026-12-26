@@ -11,6 +11,7 @@
 //   s   id do som do soundboard      v  volume 0..1      a  alcance: multiplica o da voz      lp  tocando sem parar
 import { blkLoad } from './fog.js';
 import { CELL_M } from './rules.js';
+import { alOf } from './aluc.js';
 
 export const VOZ_MIN = 3, VOZ_MAX = 60;
 export const SOM_ALC = [[0.5, 'Baixo'], [1, 'Igual à voz'], [2, 'Alto'], [4, 'Muito alto']];
@@ -100,15 +101,19 @@ export function vozMesa(cp, { get, all }) {
   const de = (uid) => toks.filter((t) => t.cid && get(t.cid) && (get(t.cid).uid || t.uid) === uid);
   return { voz: vozClean(st.voz), toks, mapa, de };
 }
+// uma alucinação só faz som para quem a vê
+const naoPercebe = (t, uid) => { const al = alOf(t); return !!al && !al.includes(uid); };
 const alcTom = (voz, tom) => (voz.gr && TONS[tom]) || 1;
 // como "eu" ouço uma pessoa: null = normal, fora da mecânica. p = { uid, cp: a mesa em que está sentada, tom }
 // Fora dela ficam: o Mestre (a não ser falando por uma criatura), quem não está na mesa e quem não tem personagem no mapa.
 export function vozPessoa(mesa, cp, gm, eu, p) {
   if (!mesa?.voz.on || eu.cp !== cp || p.cp !== cp || gm(eu.uid)) return null;
   const voz = mesa.voz, b = mesa.de(eu.uid);
+  const fala = gm(p.uid) && voz.fala?.u === p.uid && mesa.toks.find((x) => x.id === voz.fala.t);
+  if (fala && naoPercebe(fala, eu.uid)) return { g: 0, lp: 0 }; // fala por uma alucinação que só outra pessoa vê
   if (!b.length) return null;
   if (gm(p.uid)) {
-    const t = voz.fala?.u === p.uid && mesa.toks.find((x) => x.id === voz.fala.t);
+    const t = fala;
     return t ? best(b.map((y) => entre(mesa, t, y))) : null;
   }
   const a = mesa.de(p.uid);
@@ -121,12 +126,13 @@ export function vozPessoa(mesa, cp, gm, eu, p) {
 export function vozOuvintes(mesa, p) {
   const alc = alcTom(mesa.voz, p.tom), a = mesa.de(p.uid);
   return mesa.toks
-    .filter((t) => !t.cid && t.side !== 'a')
+    .filter((t) => !t.cid && t.side !== 'a' && !alOf(t))
     .map((t) => ({ t, ...(best(a.map((x) => entre(mesa, x, t, alc))) || { g: 0, lp: 0 }) }))
     .filter((x) => x.g > 0.05);
 }
 // como "eu" ouço um token que faz som
 export function vozToken(mesa, cp, gm, eu, tok, alc = 1) {
+  if (naoPercebe(tok, eu.uid) && !gm(eu.uid)) return { g: 0, lp: 0 };
   if (!mesa?.voz.on || eu.cp !== cp || gm(eu.uid)) return { g: 1, lp: 0 };
   const b = mesa.de(eu.uid);
   return b.length ? best(b.map((y) => entre(mesa, tok, y, alc))) : { g: 1, lp: 0 };

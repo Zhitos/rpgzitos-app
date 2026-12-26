@@ -5,6 +5,8 @@
 import { temaDoSistema } from './op/temas.js';
 import { cleanEnt } from './op2/compendio.js';
 import { blkHid, portas } from './fog.js';
+import { relogios } from './relogio.js';
+import { alOf } from './aluc.js';
 
 export const APP = 'rpgzitos';
 export const BACKUP_V = 1;
@@ -50,11 +52,11 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     exported: new Date().toISOString(),
     sys,
     campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined },
-    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv) },
+    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined } })),
     tokens: tokens.map((t) => ({
-      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid, cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, sc: t.sc || 'main',
+      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid || !!alOf(t), cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, sc: t.sc || 'main',
     })),
     hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined, ban: e.d?.ban ? key(e.d.ban) : undefined, ...(e.d?.imf ? { imf: key(e.d.imf), imu: undefined } : {}), ...(e.d?.nel && (e.d.nel.sym || e.d.nel.ban) ? { nel: { ...e.d.nel, sym: e.d.nel.sym ? key(e.d.nel.sym) : undefined, symu: undefined, ban: e.d.nel.ban ? key(e.d.nel.ban) : undefined, banu: undefined } } : {}) } })),
     diary: diary.map((e) => ({ id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
@@ -157,7 +159,7 @@ export function buildImport(data, ctx) {
   scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog, uidOk), mist: cleanMist(s?.mist), dark: cleanDark(s?.dark), blk: cleanBlk(s?.blk), ...(s?.open != null ? { open: !!s.open } : {}) }));
 
   const st = data.state || {};
-  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
 
   for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
     const id = 'rpgc:' + rid(12);
