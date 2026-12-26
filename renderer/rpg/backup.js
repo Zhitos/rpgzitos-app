@@ -57,8 +57,8 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     exported: new Date().toISOString(),
     sys,
     campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined },
-    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
-    scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
+    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
+    scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}), ...(s.free ? { free: true } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined, ...invPics(c.d, key) } })),
     tokens: tokens.map((t) => ({
       id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid || !!alOf(t), cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, tkf: t.tkf || undefined, sc: t.sc || 'main',
@@ -187,10 +187,10 @@ export function buildImport(data, ctx) {
 
   const scenes = (Array.isArray(data.scenes) ? data.scenes : []).slice(0, 40);
   for (const s of scenes) sceneIds.set(String(s?.id), 'rpgn:' + rid(10));
-  scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog, uidOk), mist: cleanMist(s?.mist), dark: cleanDark(s?.dark), blk: cleanBlk(s?.blk), ...(s?.open != null ? { open: !!s.open } : {}) }));
+  scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog, uidOk), mist: cleanMist(s?.mist), dark: cleanDark(s?.dark), blk: cleanBlk(s?.blk), ...(s?.open != null ? { open: !!s.open } : {}), ...(s?.free ? { free: true } : {}) }));
 
   const st = data.state || {};
-  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
 
   for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
     const id = 'rpgc:' + rid(12);

@@ -10,7 +10,7 @@ const ok = (c, msg) => { if (!c) { fails++; console.log('FALHOU:', msg); } else 
 const campaign = {
   campaign: { name: 'O farol apagado', desc: 'Missão de teste.' },
   state: { map: { cols: 20, rows: 12, img: 'mapa' }, sceneName: 'Praia', sc: 'main' },
-  scenes: [{ id: 'torre', name: 'Torre', ord: 1, open: false, map: { cols: 10, rows: 10, img: 'mapa' } }],
+  scenes: [{ id: 'torre', name: 'Torre', ord: 1, open: false, free: true, map: { cols: 10, rows: 10, img: 'mapa' } }],
   chars: [{ id: 'lia', d: { sys: 'op2', name: 'Lia', img: 'mapa', tkf: true, at: { fis: 8, men: 8, emo: 6 }, inv: [{ n: 'Corda', esp: 0.5, img: 'mapa' }] } }],
   tokens: [
     { id: 'tk1', cid: 'lia', x: 2, y: 3, sz: 1, sc: 'main' },
@@ -72,6 +72,7 @@ ok(b2('rot')[0]?.bl.length === 5 && b2('rot')[0].bl[1].f === 'f:' + 'c'.repeat(2
 ok(b2('o2poi').every((p) => p.rows.length === 1 && p.gp === 'Farol') && b2('ars')[0]?.items[0].q === 1, 'pistas e arsenal sobrevivem a exportar e importar');
 
 // arquivos do quadro e dos itens
+ok(torre.free === true && back.recs.find((x) => x.k === 'rpgn')?.free === true && !back.recs.find((x) => x.k === 'rpgs').mfree, 'a permissão de ver a cena sem token sobrevive a importar e exportar');
 const F = (l, p) => { const e = l.find((x) => x.t === 'o2poi' && x.title === 'Lâmpada'); return [e?.imgs?.[0].f, e?.tools?.[0].fs?.[0].f, e?.rows[0].fs?.[0].f].join() === [p[0], p[0], p[1]].join(); };
 ok(F(out.recs, ['f:' + 'a'.repeat(24), 'f:' + 'b'.repeat(24)]) && by('rpgc')[0].d.inv[0].img === 'f:' + 'a'.repeat(24), 'imagens do quadro, das ferramentas e do item apontam para os arquivos novos');
 ok(F(back.recs, ['f:' + 'c'.repeat(24), 'f:' + 'd'.repeat(24)]) && back.recs.find((x) => x.k === 'rpgc').d.inv[0].img === 'f:' + 'c'.repeat(24), 'e sobrevivem a exportar e importar');

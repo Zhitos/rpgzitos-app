@@ -1847,8 +1847,9 @@ html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !i
 .rt-scenetag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-scenetag .rt-sel { max-width: 200px; }
 .rt-sclist { display: flex; flex-direction: column; gap: 4px; }
-.rt-scrow { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 9px; background: var(--panel-2); }
+.rt-scrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 9px; background: var(--panel-2); }
 .rt-scrow.on { box-shadow: inset 2px 0 0 var(--accent); }
+.rt-scrow .rt-chip { flex: none; }
 .rt-scrow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-enc { display: flex; flex-direction: column; gap: 8px; padding: 9px; border-radius: 10px; background: var(--panel-2); }
 .rt-encrow { display: flex; align-items: center; gap: 8px; }
@@ -3654,7 +3655,7 @@ input.o2-invtitle { background: transparent; border: 0; border-bottom: 1px dashe
 .o2-pois { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 12px; align-items: start; }
 .o2-poi { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 4px; background: linear-gradient(170deg, #efe7d2, #d8ccb0); color: #1d1810; box-shadow: 0 8px 18px #0008; position: relative; }
 .o2-poi::before { content: ''; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--o2-blood); box-shadow: 0 2px 3px #0008; }
-.o2-poi.hid { opacity: .7; outline: 2px dashed #8a7a5a; }
+.o2-poi.hid { outline: 2px dashed #b9a679; outline-offset: 2px; }
 .o2-poi.sel { box-shadow: 0 0 0 3px var(--accent), 0 8px 18px #0008; }
 .o2-poi header { display: flex; gap: 10px; align-items: flex-start; }
 .o2-poi header b { font: 400 18px/1.15 var(--f-tit); text-transform: uppercase; letter-spacing: .02em; }
@@ -3665,7 +3666,6 @@ input.o2-invtitle { background: transparent; border: 0; border-bottom: 1px dashe
 .o2-skchip em { font: 700 11px var(--f-num); font-style: normal; color: #8d1f1a; }
 .o2-poirows { display: flex; flex-direction: column; gap: 6px; }
 .o2-info { display: grid; grid-template-columns: 92px 1fr; gap: 4px 8px; padding: 6px 8px; border-left: 3px solid #8d1f1a; background: #fff6; font-size: 13px; line-height: 1.4; }
-.o2-info.hidden { opacity: .55; border-left-color: #8a7a5a; }
 .o2-info-k { display: flex; flex-direction: column; font: 400 11px var(--f-lbl); text-transform: uppercase; letter-spacing: .04em; }
 .o2-info-k b { font: 700 16px var(--f-num); color: #8d1f1a; }
 .o2-info-by { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -4172,8 +4172,6 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-info-k svg, .o2-skchip svg:first-child { width: 14px; height: 14px; flex: none; }
 .o2-info-dt { font: 700 16px var(--f-num); color: #8d1f1a; text-align: center; }
 .o2-info.same .o2-info-k > span { opacity: .45; }
-.o2-info.hidden { opacity: 1; }
-.o2-info.hidden .o2-info-x > span { opacity: .72; }
 .o2-info-x { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .o2-info-x > span { white-space: pre-wrap; }
 .o2-qlock { display: flex; gap: 4px; align-items: flex-start; margin-top: 4px; padding: 3px 5px; border: 1px dashed #1d181080; border-radius: 4px; background: #1d181012; color: inherit; font: italic 400 11px/1.3 Inter, sans-serif; text-transform: none; letter-spacing: 0; text-align: left; cursor: pointer; }
@@ -4192,7 +4190,7 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-qimgs { display: flex; flex-wrap: wrap; gap: 8px; }
 .o2-qimgs figure { margin: 0; flex: 1 1 150px; max-width: 100%; padding: 6px 6px 8px; background: #fbf8f0; color: #1d1810; box-shadow: 0 3px 8px #0006; }
 .o2-qimgs figure.hid { outline: 2px dashed #8a7a5a; }
-.o2-qimgs figure.hid img { opacity: .6; }
+.o2-qimgs figure.hid img { filter: grayscale(.8) brightness(.75); }
 .o2-qimgs button:not(.rt-chip), .o2-qimg > button:not(.rt-chip) { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .o2-qimgs img { display: block; width: 100%; max-height: 210px; object-fit: cover; }
 .o2-poi.pin .o2-qimgs img { max-height: 420px; object-fit: contain; }
@@ -4274,3 +4272,31 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-sh-art.token .o2-sh-fig { max-width: 420px; max-height: 460px; }
 @media (max-width: 1100px) { .o2-sh-mid { min-height: 580px; } .o2-sh-art { top: 90px; bottom: auto; height: 580px; width: 90%; } }
 @media (max-width: 700px) { .o2-sh-mid { min-height: 520px; } .o2-sh-art { height: 520px; width: 96%; } }
+
+/* Ordem 2: Investigação, Compêndio e Desafios rolam a página inteira (a barra fica na beira da janela) */
+.rt[data-sys="op2"][data-tab="invest"] .rt-body, .rt[data-sys="op2"][data-tab="compendio"] .rt-body, .rt[data-sys="op2"][data-tab="desafio"] .rt-body { overflow-y: auto; }
+.rt-body > .o2-invest, .rt-body > .o2-desafio { flex: none; box-sizing: border-box; padding: 12px 12px 28px; max-width: 1224px; }
+/* recolher cartões e seções */
+.o2-dobra { cursor: pointer; }
+.o2-card > h3.o2-dobra { display: flex; align-items: center; gap: 6px; }
+.o2-dobrab { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: #8883; color: inherit; cursor: pointer; order: 9; }
+.o2-dobrab:hover { background: #8886; }
+.o2-dobrab svg { width: 18px; height: 18px; }
+.o2-dobrab:focus-visible, .o2-poivis:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.o2-poi.min > *:not(header):not(.o2-poivis), .o2-poi.min > header p, .o2-card.min > *:not(h3) { display: none !important; }
+.o2-card.min > h3 { border-bottom: 0; padding-bottom: 0; }
+.o2-poi.min, .v-livro .o2-poi.min { padding-bottom: 0; }
+/* quem vê cada cartão: faixa cheia, sem transparência */
+.o2-poivis { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 3px; background: #14693a; color: #fff; font: 600 12.5px Inter, sans-serif; text-align: left; cursor: pointer; }
+.o2-poivis svg { width: 16px; height: 16px; flex: none; }
+.o2-poivis > span:last-child { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+.o2-poi.hid .o2-poivis { background: #4a4438; }
+.v-livro .o2-poi > .o2-poivis.o2-poivis:not(header):not(.x) { margin: 0; border-radius: 0; }
+.o2-poi .o2-poivis.o2-poivis, .o2-poi .o2-poivis.o2-poivis > * { color: #fff; }
+/* pista que os jogadores já veem: cor cheia; a que só o Mestre vê: apagada e listrada, mas sem deixar o fundo aparecer */
+.o2-info.shown { box-shadow: inset 6px 0 0 #14693a; }
+.o2-info.shown > .o2-info-k { padding-left: 14px; }
+.o2-info.hidden:not(.pend) { background-color: color-mix(in srgb, var(--k, #ddd4bd) 45%, #b5afa3); background-image: repeating-linear-gradient(135deg, #0000 0 9px, #00000012 9px 18px); }
+.v-livro .o2-info.tool.hidden:not(.pend) { background-color: #5d7690; }
+.o2-poi .o2-qctl .rt-tag.ok { background: #14693a; color: #fff; border-color: #14693a; }
+.o2-poi .o2-qacts .rt-chip.on { background: #14693a; color: #fff; border-color: #14693a; }

@@ -412,7 +412,7 @@ export function installOp2(T) {
           col1.append(h('div', 'rt-row o2-mini',
             h('label', null, 'Armadura'), T.stepper(c.d.arm, (v) => T.putChar(c, { ...T.charById(c.id).d, arm: O.clamp(v, 0, 20) }), 'Pontos de armadura: gaste 1 para reduzir um dano em 10'),
             h('label', null, 'Pavor'), dieSel(c.d.pavor, (v) => T.putChar(c, { ...T.charById(c.id).d, pavor: v }), [0, 4, 6, 8, 10, 12], 'Dado de pavor: anula, na soma, os dados menores que ele. Some quando rolar 1.')));
-          if (!actor) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu personagem no mapa', () => T.placeChar(c)));
+          if (!actor && !T.isGuest()) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu personagem no mapa', () => T.placeChar(c)));
         }
         const condNames = st.conds.map((id) => O.CONDS.find((x) => x.id === id)?.n || id);
         const pop = h('div', 'rt-pop o2-conds', O.CONDS.map((x) => h('label', { class: 'rt-check', title: x.x }, h('input', { type: 'checkbox', checked: st.conds.includes(x.id), onchange: (e) => T.setConds(actor || { char: T.charById(c.id), conds: c.d.conds }, e.target.checked ? [...new Set([...st.conds, x.id])] : st.conds.filter((y) => y !== x.id)) }), x.n)));
