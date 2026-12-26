@@ -232,7 +232,7 @@ export function flankers(att, tgt, all) {
   const va = { x: a.x - c.x, y: a.y - c.y };
   const la = Math.hypot(va.x, va.y) || 1;
   return all.filter((o) => {
-    if (o === att || o === tgt || o.id === att.id || o.id === tgt.id || o.side !== att.side || o.down || cellDist(o, tgt) > 1) return false;
+    if (o === att || o === tgt || o.id === att.id || o.id === tgt.id || o.side !== att.side || o.down || o.tok?.al?.length || cellDist(o, tgt) > 1) return false;
     const b = center(o);
     const vb = { x: b.x - c.x, y: b.y - c.y };
     const lb = Math.hypot(vb.x, vb.y) || 1;

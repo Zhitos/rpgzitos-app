@@ -418,7 +418,7 @@ export function installOp2(T) {
         pop.hidden = !S.o2cond;
         col1.append(h('button', { class: 'rt-chip', onclick: () => { S.o2cond = !S.o2cond; pop.hidden = !S.o2cond; } }, ic('flame'), condNames.length ? condNames.join(', ') : 'Condições'), pop);
         if (gm() && actor && !actor.char) col1.append(h('div', 'rt-row',
-          btn('rt-chip', actor.hid ? 'eye-off' : 'eye', actor.hid ? 'Escondido' : 'Visível', () => T.putTok(actor.tok, { hid: !actor.hid })),
+          T.visBtn(actor),
           h('select', { class: 'rt-sel', onchange: (e) => T.putTok(actor.tok, { side: e.target.value }) }, [['e', 'Inimigo'], ['a', 'Aliado'], ['n', 'Neutro']].map(([v, l]) => h('option', { value: v, selected: actor.side === v }, l))),
           btn('rt-chip', 'image', 'Sprite', () => T.pickImage((id) => T.putTok(api.get(actor.id), { img: id }))),
           btn('rt-chip danger', 'x', 'Tirar', () => api.put({ k: 'rpgk', id: actor.id, del: true }))));

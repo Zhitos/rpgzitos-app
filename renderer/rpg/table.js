@@ -4,8 +4,8 @@
 // Registros replicados (assinados, como o resto do grupo):
 //   rpgm  campanha    { name, sys, desc, pl }            só o Mestre (sys = sistema; pl = quem joga, vazio = todos)
 //   rpgc  personagem  { cp, uid: dono, d: ficha }        dono ou Mestre alteram
-//   rpgk  token       { cp, sc, uid, cid | npc, x, y, sz, side, hid, cond, som }   Mestre; o dono só o seu (som: ver voz.js)
-//   rpgs  mesa        { cp, map, fog, sc, combat, req, tela, voz }  só o Mestre (uma por campanha; sc = cena ativa; tela: ver tela.js; voz: ver voz.js)
+//   rpgk  token       { cp, sc, uid, cid | npc, x, y, sz, side, hid, cond, som, al }   Mestre; o dono só o seu (som: ver voz.js; al: ver aluc.js)
+//   rpgs  mesa        { cp, map, fog, sc, combat, req, tela, voz, aluc, rel }  só o Mestre (uma por campanha; sc = cena ativa; ver tela.js, voz.js, aluc.js e relogio.js)
 //   rpgn  cena        { cp, name, ord, map, fog }        só o Mestre
 //   rpgd  diário      { cp, t: sessao|handout, title, text, img, rev, to }   só o Mestre
 //   rpgr  rolagem     { cp, uid, ts, d }                 cada um as suas
@@ -18,6 +18,8 @@ import { fogLoad, fogPack, fogMpLoad, fogSeen, fogRemember, fogVisible, fogPaint
 import { installExtras } from './extras.js';
 import { installTela } from './tela.js';
 import { installSom } from './som.js';
+import { installAluc, alOf } from './aluc.js';
+import { installRelogio } from './relogio.js';
 import { installOp } from './op/index.js';
 import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
@@ -231,7 +233,7 @@ function mount(root, api) {
   T.setPorta = (x, y, st, id = T.scId()) => {
     const bc = T.blkCtx(id), p = T.portaEm(x, y, id);
     if (!p || p[2] === st) return false;
-    if (st !== 1 && T.tokensIn(id).some((t) => x >= t.x && x < t.x + (t.sz || 1) && y >= t.y && y < t.y + (t.sz || 1))) return false;
+    if (st !== 1 && T.tokensIn(id).some((t) => !alOf(t) && x >= t.x && x < t.x + (t.sz || 1) && y >= t.y && y < t.y + (t.sz || 1))) return false;
     const w = Uint8Array.from(bc.w);
     w[y * bc.cols + x] = st === 1 ? 0 : 1;
     T.putBlk(w, bc.o, bc.d.map((q) => (q === p ? [x, y, st] : q)), id);
@@ -335,7 +337,12 @@ function mount(root, api) {
   };
   // o Mestre pode ver a mesa do jeito que os jogadores veem (névoa inteira, sem tokens escondidos)
   T.viewAsPlayer = () => T.isGm() && !!S.asPlayer;
-  T.tokVisible = (t) => (T.isGm() && !T.viewAsPlayer()) || (!t.hid && !fogHidesToken(T.fogCtx(), t));
+  // alucinação: só quem o Mestre escolheu vê (e a névoa continua valendo)
+  T.tokVisible = (t) => {
+    if (T.isGm() && !T.viewAsPlayer()) return true;
+    const al = alOf(t);
+    return (al ? al.includes(T.viewer()) : !t.hid) && !fogHidesToken(T.fogCtx(), t);
+  };
   // personagem sem ficha (a ficha foi apagada) não aparece nem ocupa quadrado
   const orphan = (t) => !!t.cid && !T.charById(t.cid);
   T.tokens = () => T.tokRaw().filter((t) => !orphan(t) && T.tokVisible(t));
@@ -346,7 +353,7 @@ function mount(root, api) {
     const m = T.mapOf(sc);
     if (x < 0 || y < 0 || x + sz > (m.cols || 30) || y + sz > (m.rows || 20)) return false;
     if (blkCovers(T.blkCtx(sc), x, y, sz)) return false; // parede e objeto ocupam o quadrado como uma criatura
-    return !T.tokensIn(sc).some((t) => t.id !== ignoreId && x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz);
+    return !T.tokensIn(sc).some((t) => t.id !== ignoreId && !alOf(t) && x < t.x + (t.sz || 1) && t.x < x + sz && y < t.y + (t.sz || 1) && t.y < y + sz);
   };
   // o quadrado livre mais perto de (x, y); null se o mapa estiver cheio
   T.findFree = (x, y, sz = 1, ignoreId = '', sc = T.scId()) => {
@@ -387,7 +394,7 @@ function mount(root, api) {
   // tudo o que a mesa precisa saber de um token (personagem ou criatura do Mestre)
   T.info = (t) => {
     if (!t) return null;
-    const base = { id: t.id, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || 'e', hid: !!t.hid, tok: t };
+    const base = { id: t.id, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || 'e', hid: !!t.hid && !alOf(t), tok: t };
     if (T.sysx) return T.sysx.info(t, base);
     if (t.cid) {
       const c = T.charById(t.cid);
@@ -416,6 +423,8 @@ function mount(root, api) {
   // ------------------------------------------------------------ registro de rolagens
   T.log = (d, secret) => {
     const rec = { k: 'rpgr', id: 'rpgr:' + R.rid(12), cp: S.cp, uid: me.id, ts: Date.now(), d };
+    const al = d.tok && alOf(api.get(d.tok)); // rolagem de uma alucinação: só quem a vê fica sabendo
+    if (al) rec.to = al;
     if (secret) {
       S.local.push({ ...rec, secret: true });
       renderLog();
@@ -424,7 +433,7 @@ function mount(root, api) {
     if (!secret && d.total != null) api.onRoll?.(d);
     return rec;
   };
-  T.note = (text, kind = 'note') => T.log({ t: kind, who: T.isGm() ? 'Mestre' : me.name, text });
+  T.note = (text, kind = 'note', tok = '') => T.log({ t: kind, who: T.isGm() ? 'Mestre' : me.name, text, ...(tok ? { tok } : {}) });
   const whoOf = (inf) => (inf ? inf.name : T.myChar()?.d.name || me.name);
 
   // Teste: n dados + partes fixas (atributo, bônus…). Usa e zera os modificadores do painel.
@@ -559,7 +568,7 @@ function mount(root, api) {
     T.setVital(inf, 'pv', inf.pv - entry.d.final);
     if (!entry.secret) api.put({ ...entry, d: { ...entry.d, ap: 1 } });
     else entry.d.ap = 1;
-    if (inf.pv - entry.d.final <= 0) T.note(inf.npc && !inf.char ? `${inf.name} caiu!` : `${inf.name} está Por um Fio!`, 'sys');
+    if (inf.pv - entry.d.final <= 0) T.note(inf.npc && !inf.char ? `${inf.name} caiu!` : `${inf.name} está Por um Fio!`, 'sys', inf.id);
   };
 
   // ------------------------------------------------------------ combate (iniciativa e turnos)
@@ -581,7 +590,7 @@ function mount(root, api) {
     if (T.sysx?.startCombat) return T.sysx.startCombat();
     const list = [];
     for (const inf of T.infosAll()) {
-      if (inf.char || inf.down) continue; // criaturas do Mestre: 2d6 + Agilidade
+      if (inf.char || inf.down || alOf(inf.tok)) continue; // criaturas do Mestre: 2d6 + Agilidade
       if (T.sysx) {
         list.push({ t: inf.id, i: T.sysx.npcInit(inf) });
         continue;
@@ -617,7 +626,7 @@ function mount(root, api) {
     if (!T.sysx && inf.conds.includes('flamejante')) warn.push('Flamejante: 1d6 de dano de fogo agora');
     if (!T.sysx && inf.conds.includes('sangrando')) warn.push('Sangrando: 1d6 de dano agora');
     if (inf.conds.includes('defesa-total')) T.setConds(inf, inf.conds.filter((x) => x !== 'defesa-total'));
-    if (warn.length) T.note(`${inf.name}: ${warn.join('; ')}.`, 'sys');
+    if (warn.length) T.note(`${inf.name}: ${warn.join('; ')}.`, 'sys', inf.id);
   };
   // o Mestre recolhe as iniciativas roladas pelos jogadores e põe na ordem
   function collectInits() {
@@ -822,6 +831,8 @@ function mount(root, api) {
     if (S.lobby || !S.cp) delete root.dataset.sys; // a lista de mesas usa o fundo do próprio app, nunca o de um sistema
     syncTema();
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
+    T.syncAluc();
+    T.syncAnuncio();
     T.syncTela(); // imagem, vídeo ou item que o Mestre pôs na tela: aparece por cima de qualquer aba
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
@@ -1000,7 +1011,7 @@ function mount(root, api) {
     S.slotAct = S.slots.indexOf(sl);
     loadPane(sl);
     // as ferramentas e os menus passam para o painel que ficou ativo
-    sl.n.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.tela, M.fala, M.hint, M.req);
+    sl.n.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.tela, M.fala, M.rel, M.hint, M.req);
     layoutPanes();
     if (T.isGm()) T.viewScene(sl.sc);
     else T.pickMyScene(sl.sc);
@@ -1094,6 +1105,8 @@ function mount(root, api) {
       T.isGm() && (M.gridBtn = btn('rt-ib' + (T.map().nogrid ? '' : ' on'), 'square', null, () => T.putMap({ nogrid: !T.map().nogrid }), 'Mestre: mostrar ou esconder a grade desta cena (vale para todos que veem a cena)')),
       T.isGm() && btn('rt-ib', 'image', null, () => T.pickMapImage(), 'Mestre: escolher a imagem de fundo (você vê uma prévia antes de mostrar aos jogadores)'),
       T.isGm() && (M.telaBtn = btn('rt-ib', 'tv', null, () => T.telaDialog(), 'Mostrar na tela: uma imagem, um vídeo ou um item, para todos ou só para alguns jogadores')),
+      T.isGm() && btn('rt-ib', 'brain', null, () => T.alucDialog(), 'Alucinação: só os jogadores que você escolher veem ou ouvem'),
+      T.isGm() && (M.relBtn = btn('rt-ib' + (S.gmPanel === 'rel' ? ' on' : ''), 'timer', null, () => toggleGmPanel('rel'), 'Relógio de tensão: você avança, e mostra aos jogadores se e quando quiser')),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
       T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
       T.isGm() && (M.placeBtn = btn('rt-ib' + (S.gmPanel === 'place' ? ' on' : ''), 'user-plus', null, () => toggleGmPanel('place'), 'Mestre: pôr um jogador na cena, onde você clicar (se ele estava em outra cena, sai de lá)')),
@@ -1107,9 +1120,10 @@ function mount(root, api) {
     M.pv = h('div', { class: 'rt-viewtag', hidden: true });
     M.tela = h('div', { class: 'rt-telatag', hidden: true });
     M.fala = h('div', { class: 'rt-viewtag rt-falatag', hidden: true });
+    M.rel = h('div', { class: 'rt-rels', hidden: true });
     M.hint = h('div', 'rt-maphint');
     M.req = h('div', { class: 'rt-req', hidden: true });
-    M.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.tela, M.fala, M.hint, M.req);
+    M.box.append(M.tools, M.fogPanel, M.sceneTag, M.pv, M.tela, M.fala, M.rel, M.hint, M.req);
     M.log = h('div', 'rt-log');
     M.dice = h('form', { class: 'rt-dice', onsubmit: onDiceSubmit },
       (M.diceIn = h('input', { placeholder: T.isGm() ? '2d6+3, ou escreva uma narração' : '2d6+3, ou escreva uma mensagem', maxLength: 300 })),
@@ -1132,6 +1146,7 @@ function mount(root, api) {
     renderScene();
     syncPlayerView();
     T.syncTela();
+    T.syncAluc();
     renderFogPanel();
     drawFog();
     drawMist();
@@ -1230,9 +1245,10 @@ function mount(root, api) {
     M.pvBtn?.classList.toggle('on', on);
     M.pv.hidden = !on;
     T.syncFala(M.fala);
+    T.syncRelogio(M.rel);
     if (on) {
       const pl = T.playerList(), v = T.viewer();
-      const solo = pl.length && ((T.fogCtx().on && !T.fogCtx().sh) || (T.darkCtx().on && !T.darkCtx().sh));
+      const solo = pl.length && ((T.fogCtx().on && !T.fogCtx().sh) || (T.darkCtx().on && !T.darkCtx().sh) || T.tokRaw().some(alOf));
       fill(M.pv, ic('users'), solo ? h('span', null, 'Tela de') : h('span', null, T.fogCtx().on ? 'Visão dos jogadores: é assim que eles veem o mapa agora' : 'Visão dos jogadores: a névoa está desligada nesta cena, eles veem tudo'),
         solo && h('select', { class: 'rt-sel', title: 'Cada jogador vê só o que o personagem dele enxerga: escolha de quem é a tela', onchange: (e) => { S.asUid = e.target.value; T.refreshScene(); } }, pl.map((p) => h('option', { value: p.uid, selected: p.uid === v }, p.label))),
         btn('rt-link', null, 'Voltar', togglePlayerView));
@@ -1395,7 +1411,7 @@ function mount(root, api) {
     const bc = T.blkCtx();
     const draft = { w: Uint8Array.from(bc.w), o: Uint8Array.from(bc.o), d: bc.d.slice() };
     const mode = S.blkMode || 'w';
-    const taken = (x, y) => T.tokensIn().some((t) => x >= t.x && x < t.x + (t.sz || 1) && y >= t.y && y < t.y + (t.sz || 1));
+    const taken = (x, y) => T.tokensIn().some((t) => !alOf(t) && x >= t.x && x < t.x + (t.sz || 1) && y >= t.y && y < t.y + (t.sz || 1));
     const brush = (ev) => {
       const p = toMap(ev);
       const size = mode === 'd' ? 1 : S.fogBrush; // porta: uma de cada vez
@@ -1473,6 +1489,7 @@ function mount(root, api) {
     M?.vozBtn?.classList.toggle('on', S.gmPanel === 'voz');
     M?.buildBtn?.classList.toggle('on', S.gmPanel === 'build');
     M?.placeBtn?.classList.toggle('on', S.gmPanel === 'place');
+    M?.relBtn?.classList.toggle('on', S.gmPanel === 'rel');
     M?.reqBtn?.classList.toggle('on', S.gmPanel === 'req');
     M?.sanBtn?.classList.toggle('on', S.gmPanel === 'san');
   }
@@ -1515,11 +1532,11 @@ function mount(root, api) {
     if (M.fogPanel.hidden) return;
     const keep = M.fogPanel.scrollTop;
     if (!S.env && S.gmPanel) {
-      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'place' ? [ic('user-plus'), 'Pôr jogador na cena'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : S.gmPanel === 'voz' ? [ic('audio-lines'), 'Som na mesa'] : [ic('moon'), 'Sanidade e interlúdio'];
+      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'place' ? [ic('user-plus'), 'Pôr jogador na cena'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : S.gmPanel === 'voz' ? [ic('audio-lines'), 'Som na mesa'] : S.gmPanel === 'rel' ? [ic('timer'), 'Relógio de tensão'] : [ic('moon'), 'Sanidade e interlúdio'];
       M.fogPanel.classList.remove('min');
       M.fogPanel.replaceChildren(
         h('div', 'rt-env-h', h('b', null, ...title), h('span', 'grow'), btn('rt-link', null, 'Fechar', () => toggleGmPanel(S.gmPanel))),
-        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'build' ? [T.sceneSelect(), T.buildControls(true)] : S.gmPanel === 'place' ? placeControls() : S.gmPanel === 'voz' ? T.somControls() : S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
+        h('section', 'rt-envcard on rt-gmpanel', S.gmPanel === 'build' ? [T.sceneSelect(), T.buildControls(true)] : S.gmPanel === 'place' ? placeControls() : S.gmPanel === 'voz' ? T.somControls() : S.gmPanel === 'rel' ? T.relControls() : S.gmPanel === 'req' ? T.reqControls(true) : T.sysx?.restControls?.(true)));
       M.fogPanel.scrollTop = keep;
       return;
     }
@@ -1917,13 +1934,16 @@ function mount(root, api) {
         M.layer.append(n.el);
         M.toks.set(inf.id, n);
       }
+      const alQuem = T.isGm() && !T.viewAsPlayer() ? T.alQuem(inf.tok) : ''; // o jogador nunca fica sabendo
+      if (alQuem) (n.al ||= n.el.appendChild(h('div', 'rt-tok-al'))).textContent = 'só ' + alQuem;
+      else if (n.al) n.al = void n.al.remove();
       const raio = T.somRaio(inf);
       if (raio) {
         if (!n.ring) n.el.prepend((n.ring = h('div', 'rt-tok-ring')));
         Object.assign(n.ring.style, { width: raio * 2 * CELL + 'px', height: raio * 2 * CELL + 'px' });
       } else if (n.ring) n.ring = void n.ring.remove();
       if (!n.el.classList.contains('drag')) Object.assign(n.el.style, { left: inf.x * CELL + 'px', top: inf.y * CELL + 'px', width: inf.sz * CELL + 'px', height: inf.sz * CELL + 'px' });
-      n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', T.mistIn(inf) && 'inmist', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canMove(inf.tok) && 'mine', (inf.char ? inf.char.d.img && inf.char.d.tkf : inf.tok.img && inf.tok.tkf) && 'framed'].filter(Boolean).join(' ');
+      n.el.className = ['rt-tok', 'side-' + inf.side, inf.id === S.actor && 'sel', inf.id === S.target && 'tgt', inf.id === cur && 'turn', inf.down && 'down', inf.hid && 'hid', alQuem && 'aluc', T.mistIn(inf) && 'inmist', fl.includes(inf.id) && 'flank', n.el.classList.contains('drag') && 'drag', T.canMove(inf.tok) && 'mine', (inf.char ? inf.char.d.img && inf.char.d.tkf : inf.tok.img && inf.tok.tkf) && 'framed'].filter(Boolean).join(' ');
       // sprite: a imagem enviada (ficha ou token) ou o desenho do tipo da criatura
       // imagem do pacote (ameaças do livro): caminho do próprio app, vira foto como as enviadas
       const asset = !inf.char && !inf.tok.img && typeof inf.tok.simg === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(inf.tok.simg) ? inf.tok.simg : '';
@@ -2084,7 +2104,7 @@ function mount(root, api) {
   function renderLog(force) {
     if (!M) return;
     const stick = force || M.log.scrollHeight - M.log.scrollTop - M.log.clientHeight < 80;
-    const list = [...T.recs('rpgr'), ...S.local].filter((r) => r.d).sort((a, b) => a.ts - b.ts).slice(-150);
+    const list = [...T.recs('rpgr'), ...S.local].filter((r) => r.d && (!r.to?.length || T.isGm() || r.to.includes(me.id))).sort((a, b) => a.ts - b.ts).slice(-150);
     M.log.replaceChildren(...(list.length ? list.map(logCard) : [h('div', 'rt-empty', 'Nenhuma rolagem ainda. Clique num atributo, perícia ou arma, ou digite 2d6+3 aqui embaixo.')]));
     if (stick) M.log.scrollTop = M.log.scrollHeight;
   }
@@ -2137,7 +2157,7 @@ function mount(root, api) {
       }
       if (gm && actor && !actor.char) {
         col1.append(h('div', 'rt-row',
-          btn('rt-chip', actor.hid ? 'eye-off' : 'eye', actor.hid ? 'Escondido' : 'Visível', () => T.putTok(actor.tok, { hid: !actor.hid }), 'Jogadores só veem tokens visíveis'),
+          T.visBtn(actor),
           h('select', { class: 'rt-sel', title: 'De que lado luta (conta para o flanco)', onchange: (e) => T.putTok(actor.tok, { side: e.target.value }) }, [['e', 'Inimigo'], ['a', 'Aliado'], ['n', 'Neutro']].map(([v, l]) => h('option', { value: v, selected: actor.side === v }, l))),
           h('select', { class: 'rt-sel', title: 'Tamanho no mapa', onchange: (e) => T.putTok(actor.tok, { sz: R.int(e.target.value, 1) }) }, [1, 2, 3, 4].map((v) => h('option', { value: v, selected: actor.sz === v }, v + 'x' + v))),
           btn('rt-chip', 'image', 'Sprite', () => T.pickImage((id) => T.putTok(api.get(actor.id), { img: id })), 'Trocar o desenho deste token por uma imagem sua'),
@@ -2232,6 +2252,8 @@ function mount(root, api) {
   installExtras(T);
   installTela(T);
   installSom(T);
+  installAluc(T);
+  installRelogio(T);
   const opHooks = installOp(T);
   const op2Hooks = installOp2(T);
   const ctl = {
@@ -2245,7 +2267,7 @@ function mount(root, api) {
       T.fogDirty();
       T.sysx?.onRecs?.(kinds); // o sistema reage ao que chegou (o Mestre abre pistas que alguém desvendou)
       if (kinds.has('rpgm') || kinds.has('rpgx')) T.gmDirty();
-      if (kinds.has('rpgs')) T.syncTela();
+      if (kinds.has('rpgs')) (T.syncTela(), T.syncAluc(), T.syncAnuncio());
       if (kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgn')) trackMemory(); // vale em qualquer aba: o Mestre guarda o que os personagens já viram
       if (kinds.has('rpgm') || kinds.has('rpgx')) {
         if (S.cp && !S.lobby) {
@@ -2279,7 +2301,9 @@ function mount(root, api) {
           syncMap();
           renderScene();
           T.syncFala(M.fala);
-          renderFogPanel();
+          T.syncRelogio(M.rel);
+          // quem está escrevendo no painel do relógio não perde o campo
+          if (!(S.gmPanel === 'rel' && M.fogPanel.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderFogPanel();
           renderInit();
           renderReq();
         }
@@ -2308,7 +2332,9 @@ function mount(root, api) {
     },
     onNet(d, uid) {
       if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
-      else if (d?.t === 'porta') {
+      else if (d?.t === 'aluc') {
+        if (d.cp === S.cp && !S.lobby && typeof d.id === 'string') T.onAluc(d.id, uid);
+      } else if (d?.t === 'porta') {
         // o jogador mexeu numa porta: confere se o personagem dele está ao lado e se não está trancada
         const id = String(d.sc || 'main');
         if (T.isGm() && d.cp === S.cp && !S.lobby && scOk(id) && (d.st === 0 || d.st === 1) && !portaOculta(id) && T.portaEm(d.x, d.y, id) && T.portaEm(d.x, d.y, id)[2] !== 2 && pertoDaPorta(uid, d.x, d.y, id)) T.setPorta(d.x, d.y, d.st, id);
@@ -2327,13 +2353,14 @@ function mount(root, api) {
     destroy() {
       T.invFull?.(false);
       T.dropTela();
+      T.dropAluc();
       clearTimeout(memTimer);
       clearInterval(presTimer);
       // o Mestre saiu da mesa: a campanha em que estava volta a ficar fechada
       if (T.isGm() && S.cp) {
         const c = T.cp();
         const others = c ? T.gmUids(c).filter((u) => u !== me.id && api.online(u)) : []; // se outro Mestre continua lá, a campanha segue aberta
-        if (!others.length) T.clearTela(); // nada fica preso na tela dos jogadores até a próxima sessão
+        if (!others.length) (T.clearTela(), T.clearAluc()); // nada fica preso na tela dos jogadores até a próxima sessão
         if (c && T.cpOpen(c) && !c.synthetic && !others.length) T.setOpen(c, false);
       }
       root.classList.remove('rt');

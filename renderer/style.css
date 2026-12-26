@@ -4047,3 +4047,53 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .rt-bc.d1::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; background: #8a5a2b; border-right: 2px solid #2b1a0a; }
 .rt-bc.d1::after { display: none; }
 .rt-bc.d2 { background: #5c3a1a; }
+
+/* ---------- alucinação individual ---------- */
+.rt-tok.aluc .rt-tok-body { outline: 2px dashed #c79bff; outline-offset: 2px; opacity: .72; }
+.rt-tok-al { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; background: #3b2358; color: #efe2ff; font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.rt.rt > .rt-aluc { position: fixed; inset: 0; z-index: 57; display: grid; grid-template: 100% / 100%; place-items: center; pointer-events: none; overflow: hidden; color: #f6f2ea; }
+.rt-aluc > * { grid-area: 1 / 1; }
+.rt-aluc img, .rt-aluc video { width: 100%; height: 100%; object-fit: contain; }
+.rt-aluc p { z-index: 1; margin: 0; padding: 0 24px; max-width: 22ch; text-align: center; font: 600 clamp(28px, 6vw, 68px)/1.15 var(--f-el, var(--f-tit, inherit)); text-shadow: 0 0 6px #000, 0 2px 22px #000; overflow-wrap: anywhere; }
+.rt-aluc:not(.so-texto) p { align-self: end; padding-bottom: 7vh; max-width: 30ch; font-size: clamp(22px, 4vw, 44px); }
+.rt-aluc.susto { background: #000; }
+.rt-aluc.susto > * { animation: rt-susto .16s ease-out; }
+@keyframes rt-susto { from { transform: scale(1.35); } }
+.rt-aluc.vulto { opacity: .5; animation: rt-vulto 1.4s ease-in; transition: opacity .85s; }
+.rt-aluc.vulto.so-texto { opacity: .85; }
+.rt-aluc.vulto img, .rt-aluc.vulto video { width: auto; max-width: 100%; -webkit-mask-image: radial-gradient(closest-side, #000 45%, #0000); mask-image: radial-gradient(closest-side, #000 45%, #0000); }
+.rt-aluc.vulto.sai { opacity: 0; }
+@keyframes rt-vulto { from { opacity: 0; } }
+.rt-aluc.aviso { background: radial-gradient(#000c, #0009 60%, #0003); animation: rt-vulto .5s ease-out; transition: opacity .85s; }
+.rt-aluc.aviso.sai { opacity: 0; }
+.rt-aluc.aviso p { max-width: 30ch; font-size: clamp(24px, 4.4vw, 50px); }
+.rt-aluc-como { display: flex; flex-direction: column; gap: 11px; }
+.rt-aluc-como[hidden] { display: none; }
+.rt-alucdlg .rt-range { min-width: 0; }
+
+/* ---------- relógio de tensão ---------- */
+.rt-rels { position: absolute; right: 10px; bottom: 38px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-height: calc(100% - 110px); overflow-y: auto; pointer-events: none; scrollbar-width: none; }
+.rt-rels[hidden] { display: none; }
+.rt-rel { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 12px; background: #15110ee6; color: #f3ece0; border: 1px solid #ffffff2a; }
+.rt-rels.gm .rt-rel { pointer-events: auto; }
+.rt-rel svg { width: 64px; height: 64px; flex: none; }
+.rt-rel path { fill: #ffffff12; stroke: #15110e; stroke-width: 3; }
+.rt-rel path.c { fill: #e2b340; }
+.rt-rel.meio path.c { fill: #ec7a34; }
+.rt-rel.cheio path.c { fill: #e0393e; }
+.rt-rel path.nova { animation: rt-fatia .7s ease-out; }
+@keyframes rt-fatia { from { fill: #fff; } }
+.rt-rel.cheio { border-color: #e0393e; animation: rt-cheio 1.6s ease-in-out 4; }
+@keyframes rt-cheio { 50% { box-shadow: 0 0 22px 3px #e0393ea0; } }
+.rt-rel-t { display: grid; gap: 2px; max-width: 170px; }
+.rt-rel-t b { font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.rt-rel-t small { color: #cfc6b6; font-size: 12px; }
+.rt-rel .rt-row { margin-top: 3px; flex-wrap: nowrap; gap: 5px; }
+.rt-rel .rt-ib { width: 26px; height: 26px; color: inherit; }
+.rt-rel .rt-chip { white-space: nowrap; }
+.rt-rel.so-gm { border-style: dashed; }
+.rt-rel.so-gm svg { opacity: .6; }
+.rt-relitem { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.rt-relctl h4 { margin: 0; }
+@media (max-width: 760px) { .rt-rel svg { width: 48px; height: 48px; } .rt-rel-t { max-width: 120px; } }
+@media (prefers-reduced-motion: reduce) { .rt-aluc.susto > *, .rt-aluc.vulto, .rt-aluc.aviso, .rt-rel path.nova, .rt-rel.cheio { animation: none; } }

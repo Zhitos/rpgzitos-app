@@ -329,7 +329,7 @@ export function installMesa(T) {
       }
       if (isGm && actor && !actor.char) {
         col1.append(h('div', 'rt-row',
-          btn('rt-chip', actor.hid ? 'eye-off' : 'eye', actor.hid ? 'Escondido' : 'Visível', () => T.putTok(actor.tok, { hid: !actor.hid }), 'Jogadores só veem tokens visíveis'),
+          T.visBtn(actor),
           h('select', { class: 'rt-sel', title: 'De que lado luta (conta para o flanco)', onchange: (e) => T.putTok(actor.tok, { side: e.target.value }) }, [['e', 'Inimigo'], ['a', 'Aliado'], ['n', 'Neutro']].map(([v, l]) => h('option', { value: v, selected: actor.side === v }, l))),
           h('select', { class: 'rt-sel', title: 'Tamanho no mapa', onchange: (e) => T.putTok(actor.tok, { sz: O.int(e.target.value, 1) }) }, [1, 2, 3, 4].map((v) => h('option', { value: v, selected: actor.sz === v }, v + 'x' + v))),
           btn('rt-chip', 'image', 'Sprite', () => T.pickImage((id) => T.putTok(api.get(actor.id), { img: id })), 'Trocar o desenho deste token por uma imagem sua'),
@@ -457,7 +457,7 @@ export function installMesa(T) {
       if (!cur) return close();
       hooks.setVital(cur, 'pv', cur.pv - sign * v);
       if (sign > 0) hooks.afterDamage(cur, v);
-      T.note(sign > 0 ? `${cur.name} sofreu ${v} de dano.` : `${cur.name} recuperou ${v} PV.`, 'sys');
+      T.note(sign > 0 ? `${cur.name} sofreu ${v} de dano.` : `${cur.name} recuperou ${v} PV.`, 'sys', cur.id);
       q.n = '';
     };
     num.onkeydown = (e) => { if (e.key === 'Enter') hit(1); };
