@@ -684,6 +684,34 @@ export function installMec(T, hooks, ctx) {
 
   // ------------------------------------------------ criar um desafio
   const DEF = { furt: { n: 2, d: 6, goal: 3 }, tranca: { n: 3, d: 6, max: 6, ds: [6, 6, 6], ord: false, os: [0, 1, 2] }, arromb: { dt: 10, pa: 20 }, escalar: { dt: 7, goal: 10, down: false }, equil: { goal: 3 }, alcan: { dt: 10 }, sust: { dt: 10, goal: 3 }, pers: { marks: '0, 5, 15, 25', dt: 10, sk: 'atletismo', role: 'pre', vei: false, dano: true, corta: true, esc: 0, oa: 8, os: 6 }, ...extra.DEF };
+  function start({ ty, n = '', cids, p }, th) {
+    let ch = { id: O.rid(8), ty, nm: (n.trim() || TYPE_BY[ty].n).slice(0, 60), cids: cids.slice(0, 12), v: 0, rd: 1, on: true, done: false, ts: Date.now(), ...p };
+    if (th) { ch.th = th; ch.esc = O.int(ch.esc); delete ch.marks; }
+    ch = extra.prepare(ch);
+    if (!ch) return null;
+    if (ch.ty === 'tranca') setCode(ch, newCode(ch));
+    putList([...chList(), ch]);
+    S.o2chCur = ch.id;
+    S.o2chNew = false;
+    S.o2cf = null;
+    api.send?.({ t: 'goto', tab: 'desafio' });
+    return ch;
+  }
+  // desafio já montado (missão pronta), com todos os jogadores. O mesmo desafio ainda aberto só é mostrado de novo
+  hooks.abrirDesafio = ({ ty, n, p }) => {
+    if (!gm() || !TYPE_BY[ty]) return;
+    const old = chList().find((x) => x.ty === ty && x.nm === n && !x.done);
+    if (old) {
+      if (!old.on) updCh(old.id, { on: true });
+      Object.assign(S, { o2chCur: old.id, o2chNew: false });
+      api.send?.({ t: 'goto', tab: 'desafio' });
+      return T.go('desafio');
+    }
+    const cids = invPcs().map((c) => c.id);
+    if (!cids.length) return api.toast('Nenhum jogador escolheu personagem ainda');
+    const pp = { ...JSON.parse(JSON.stringify(DEF[ty])), ...p };
+    if (start({ ty, n, cids, p: pp }, ty === 'pers' ? parseMarks(pp.marks) : null)) T.go('desafio');
+  };
   function newForm() {
     const defOf = (t) => JSON.parse(JSON.stringify(DEF[t]));
     const f = (S.o2cf ||= { ty: 'esc', n: '', cids: null, p: defOf('esc') });
@@ -738,17 +766,7 @@ export function installMec(T, hooks, ctx) {
         if (!f.cids.length) return api.toast('Escolha quem participa');
         const th = f.ty === 'pers' ? parseMarks(f.p.marks) : null;
         if (f.ty === 'pers' && !th) return api.toast('Escreva pelo menos duas metas, como 0, 5, 15, 25');
-        let ch = { id: O.rid(8), ty: f.ty, nm: (f.n.trim() || TYPE_BY[f.ty].n).slice(0, 60), cids: f.cids.slice(0, 12), v: 0, rd: 1, on: true, done: false, ts: Date.now(), ...f.p };
-        if (th) { ch.th = th; ch.esc = O.int(ch.esc); delete ch.marks; }
-        ch = extra.prepare(ch);
-        if (!ch) return;
-        if (ch.ty === 'tranca') setCode(ch, newCode(ch));
-        putList([...chList(), ch]);
-        S.o2chCur = ch.id;
-        S.o2chNew = false;
-        S.o2cf = null;
-        api.send?.({ t: 'goto', tab: 'desafio' });
-        setTimeout(() => T.renderTab(), 40);
+        if (start(f, th)) setTimeout(() => T.renderTab(), 40);
       }), chList().length ? btn('rt-btn ghost', 'x', 'Cancelar', () => { S.o2chNew = false; T.renderTab(); }) : null));
   }
 
@@ -779,7 +797,7 @@ export function installMec(T, hooks, ctx) {
 
   // ------------------------------------------------ investigação: pontos de interesse
   const inv = () => T.state().o2inv || { k: '', title: '' };
-  const pois = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'o2poi').sort((a, b) => O.int(a.num) - O.int(b.num) || (a.ts || 0) - (b.ts || 0));
+  const pois = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'o2poi').sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0) || String(a.num || '').length - String(b.num || '').length || (a.ts || 0) - (b.ts || 0));
   // examinar rendeu algo novo? Cuida do PD perdido ou recuperado, também quando um poder troca um dado depois
   // (rec: a rolagem já registrada; was: o que valia antes da troca)
   hooks.exaResult = (c, d, others, was = null) => {
@@ -804,7 +822,21 @@ export function installMec(T, hooks, ctx) {
     return [...by.values()];
   };
   const roundNow = (recs = iRecs()) => invRound(recs, inv(), invPcs().map((c) => ({ id: c.id, vig: c.d.perfil === 'vigilante' })));
-  const visPois = () => pois().filter((p) => gm() || !p.hid);
+  // pontos de interesse por local (gp): só aparece o grupo aberto na cena; ponto sem grupo aparece sempre
+  const inGp = (p) => !inv().gp || !p.gp || p.gp === inv().gp;
+  const visPois = () => pois().filter((p) => inGp(p) && (gm() || !p.hid));
+  const groups = () => [...new Set(pois().map((p) => p.gp).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
+  // abre um grupo de pontos já pronto (missão pronta). Reabrir o mesmo não zera a rodada
+  hooks.abrirInvest = ({ gp, title = '', amb = '' }) => {
+    if (!gm()) return;
+    if (inv().gp !== gp || !inv().k) {
+      T.putState({ o2inv: { k: O.rid(6), title: String(title).slice(0, 80), amb, gp, rd: 1, rel: 0 } });
+      // so: só aparece quando o Mestre mostrar (algo que precisa ser achado antes)
+      for (const p of T.recs('rpgd')) if (!p.del && (p.t === 'o2poi' || p.t === 'o2ent') && p.gp === gp && p.hid && !p.so) api.put({ ...p, hid: false });
+    }
+    api.send?.({ t: 'goto', tab: 'invest' });
+    T.go('invest');
+  };
   const iRecs = () => T.recs('rpgr').filter((r) => !r.del && r.d?.i);
   hooks.investVisible = () => gm() || visPois().length > 0;
   const myC = () => T.myChar();
@@ -842,7 +874,7 @@ export function installMec(T, hooks, ctx) {
       h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
         if (!f.title.trim()) return api.toast('Dê um nome');
         const old = f.id ? api.get(f.id) : null;
-        api.put({ k: 'rpgd', id: f.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'o2poi', title: f.title.trim().slice(0, 60), text: '', num: String(f.num || '').slice(0, 6), x: String(f.x || '').slice(0, 600), gx: String(f.gx || '').slice(0, 3000), hid: !!f.hid, rows: f.rows.filter((r) => r.x.trim()).slice(0, 12).map((r) => ({ sk: r.sk, dt: O.clamp(O.int(r.dt, 6), 1, 30), x: r.x.slice(0, 800) })), ts: old?.ts || Date.now() });
+        api.put({ k: 'rpgd', id: f.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'o2poi', title: f.title.trim().slice(0, 60), text: '', num: String(f.num || '').slice(0, 6), x: String(f.x || '').slice(0, 600), gx: String(f.gx || '').slice(0, 3000), hid: !!f.hid, ...(old?.gp || (!old && inv().gp) ? { gp: old ? old.gp : inv().gp } : {}), ...(old?.so ? { so: 1 } : {}), rows: f.rows.filter((r) => r.x.trim()).slice(0, 12).map((r) => ({ sk: r.sk, dt: O.clamp(O.int(r.dt, 6), 1, 30), x: r.x.slice(0, 800) })), ts: old?.ts || Date.now() });
         S.o2pf = null;
         setTimeout(() => T.renderTab(), 40);
       }), btn('rt-btn ghost', 'x', 'Cancelar', () => { S.o2pf = null; draw(); })));
@@ -865,6 +897,7 @@ export function installMec(T, hooks, ctx) {
     const top = h('div', 'o2-invhead',
       h('div', 'o2-seal sm', ic('search')),
       gm() ? h('input', { class: 'rt-in o2-invtitle', value: scene.title || '', placeholder: 'Nome da cena de investigação', maxLength: 80, onchange: (e) => T.putState({ o2inv: { ...inv(), title: e.target.value } }) }) : h('b', 'o2-invtitle', scene.title || 'Investigação'),
+      gm() && groups().length ? h('select', { class: 'rt-sel', title: 'Qual grupo de pontos de interesse está aberto (para você e para os jogadores)', onchange: (e) => T.putState({ o2inv: { ...inv(), gp: e.target.value } }) }, h('option', { value: '' }, 'Todos os locais'), groups().map((g) => h('option', { value: g, selected: scene.gp === g }, g))) : null,
       V.button(),
       gm() && acts(
         btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }] }; T.renderTab(); }),

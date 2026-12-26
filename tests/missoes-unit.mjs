@@ -1,0 +1,75 @@
+// Testes das missões prontas (pacote .rpgmissao, roteiro e arsenal) com uma missão inventada. Rode com: npm run test:missoes
+import { fileURLToPath } from 'node:url';
+const P = fileURLToPath(new URL('../renderer/rpg/', import.meta.url));
+const M = await import(P + 'missao-dados.js');
+const { packCampaign, buildImport } = await import(P + 'backup.js');
+const { SYSTEMS, systemOf } = await import(P + 'systems.js');
+let fails = 0;
+const ok = (c, msg) => { if (!c) { fails++; console.log('FALHOU:', msg); } else console.log('ok  ', msg); };
+
+const campaign = {
+  campaign: { name: 'O farol apagado', desc: 'Missão de teste.' },
+  state: { map: { cols: 20, rows: 12, img: 'mapa' }, sceneName: 'Praia', sc: 'main' },
+  scenes: [{ id: 'torre', name: 'Torre', ord: 1, open: false, map: { cols: 10, rows: 10, img: 'mapa' } }],
+  chars: [{ id: 'lia', d: { sys: 'op2', name: 'Lia', img: 'mapa', tkf: true, at: { fis: 8, men: 8, emo: 6 }, inv: [{ n: 'Corda', esp: 0.5 }] } }],
+  tokens: [
+    { id: 'tk1', cid: 'lia', x: 2, y: 3, sz: 1, sc: 'main' },
+    { id: 'tk2', x: 5, y: 5, sz: 2, sc: 'torre', side: 'e', hid: true, img: 'mapa', tkf: true, npc: { n: 'Vigia', src: 'Vigia', at: { fis: 8, men: 6, emo: 6 }, sk: { luta: 8 }, pv: 20, pvMax: 20, rd: 5, atk: [{ n: 'Remo', a: 8, s: 8, m: 2, rg: 'cac' }] } },
+  ],
+  diary: [
+    { id: 'p1', t: 'o2poi', num: '1', title: 'Lâmpada', x: 'Está fria.', gx: 'Só para o Mestre.', gp: 'Farol', hid: true, rows: [{ sk: 'percepcao', dt: 8, x: 'O vidro foi trocado.' }] },
+    { id: 'p2', t: 'o2poi', num: '1+', title: 'Fundo falso', gp: 'Farol', so: 1, hid: true, rows: [{ sk: 'crime', dt: 10, x: 'Há uma chave.' }] },
+    { id: 'r1', t: 'rot', ord: 1, ep: 'Começo', title: 'A praia', bl: [{ t: 'ler', x: 'O farol não acendeu.' }, { t: 'img', h: 'Farol', f: 'mapa', hd: 1 }, { t: 'tri', h: 'Mar', f: 'mar' }, { t: 'sc', h: 'Torre', sc: 'torre' }, { t: 'inv', h: 'Farol', gp: 'Farol', amb: 'tenso' }] },
+    { id: 'a1', t: 'ars', ord: 1, title: 'Barco', items: [{ n: 'Lanterna', esp: 1, pr: 1, q: 1 }, { n: 'Arpão', esp: 2, w: true, m: 3, rg: 'dist' }] },
+  ],
+};
+const man = { id: 'farol-teste', ver: 1, sys: 'op2', name: 'O farol apagado', desc: 'Teste', info: '2 jogadores', cover: 'mapa', campaign };
+const enc = (s) => new TextEncoder().encode(s);
+const pack = M.packMission(man, { mapa: { type: 'image/png', name: 'mapa.png', data: enc('IMAGEM') }, mar: { type: 'audio/mpeg', name: 'mar.mp3', data: enc('SOM-DO-MAR') } });
+
+// pacote
+const r = await M.readMission(pack);
+ok(!r.err && r.man.name === 'O farol apagado' && r.man.cover === 'mapa', 'abre o pacote que montou');
+ok((await M.missionFile(pack, r.base, r.man.files.mapa).text()) === 'IMAGEM' && (await M.missionFile(pack, r.base, r.man.files.mar).text()) === 'SOM-DO-MAR', 'cada arquivo volta inteiro');
+ok(M.missionFile(pack, r.base, r.man.files.mar).type === 'audio/mpeg', 'cada arquivo volta com o tipo certo');
+ok((await M.readMission(new Blob(['qualquer coisa comprida']))).err && (await M.readMission(new Blob([]))).err && (await M.readMission(null)).err, 'recusa outros arquivos');
+ok((await M.readMission(pack.slice(0, pack.size - 4))).err, 'recusa um pacote cortado no meio');
+ok((await M.readMission(M.packMission(man, { x: { type: 'text/html', name: 'x.html', data: enc('<b>') } }))).err, 'recusa tipo de arquivo que não é imagem, som ou vídeo');
+ok(M.cleanMission({ ...r.man, v: 99 }).err && M.cleanMission({ ...r.man, id: '../x' }).err && M.cleanMission({ ...r.man, campaign: null }).err, 'recusa versão mais nova, id estranho e pacote sem campanha');
+
+// roteiro
+const st = M.cleanStep({ title: 'X', bl: [{ t: 'ler', x: 'a' }, { t: 'xss', x: 'b' }, { t: 'des', ty: 'nada' }, { t: 'des', ty: 'ext', p: { dt: 7, open: true, __proto__: 1, ruim: { a: 1 } } }, { t: 'aba', tab: 'config' }, { t: 'cnt', n: 99 }, null, { t: 'gm' }] });
+ok(st.bl.map((b) => b.t).join() === 'ler,des,cnt' && st.bl[2].n === 12, 'só passam os blocos conhecidos, com limites');
+ok(JSON.stringify(st.bl[1].p) === '{"dt":7,"open":true}', 'opções do desafio só com valores simples');
+ok(M.cleanStep({ title: ' ' }) === null && M.cleanStep(null) === null, 'passo sem título não vale');
+ok(M.stepFiles({ bl: [{ f: 'a' }, { f: 'a' }, { f: 'b' }, {}] }).join() === 'a,b', 'arquivos do passo, sem repetir');
+ok(M.pvFor([50, 60, 70], 2) === 50 && M.pvFor([50, 60, 70], 3) === 50 && M.pvFor([50, 60, 70], 4) === 60 && M.pvFor([50, 60, 70], 6) === 70 && M.pvFor([40], 5) === 40, 'vida da criatura pelo número de jogadores');
+
+// arsenal
+const ars = M.cleanArs({ title: 'Armas', items: [{ n: 'Faca', esp: 0.5, w: true, m: 2 }, { n: '' }, { n: 'Kit', esp: 999, pr: 50, q: 1 }] });
+ok(ars.items.length === 2 && ars.items[0].esp === 0.5 && ars.items[1].esp === 20 && ars.items[1].pr === 6 && ars.items[1].q === 1 && ars.rev === true, 'itens do arsenal com limites');
+
+// vira campanha
+let n = 0;
+const ctx = (imgId) => ({ rid: (k = 10) => ('id' + (++n).toString(36)).padEnd(k, '0'), cleanChar: systemOf('op2').cleanChar, sysOk: (id) => Object.hasOwn(SYSTEMS, id), uidOk: () => false, me: 'gm', imgId });
+const out = buildImport({ app: 'rpgzitos', type: 'campaign', v: 1, sys: 'op2', ...r.man.campaign }, ctx((k) => ({ mapa: 'f:' + 'a'.repeat(24), mar: 'f:' + 'b'.repeat(24) })[k] || ''));
+ok(!out.err, 'a missão vira campanha: ' + (out.err || 'sem erro'));
+const by = (k, t) => out.recs.filter((x) => x.k === k && (!t || x.t === t));
+const rot = by('rpgd', 'rot')[0], torre = by('rpgn')[0], poi = by('rpgd', 'o2poi');
+ok(rot?.bl.length === 5 && rot.bl[1].f === 'f:' + 'a'.repeat(24) && rot.bl[2].f === 'f:' + 'b'.repeat(24) && rot.bl[3].sc === torre.id, 'roteiro aponta para os arquivos e a cena novos');
+ok(poi.length === 2 && poi.every((p) => p.gp === 'Farol' && p.hid && p.rows.length === 1) && poi.some((p) => p.so) && poi.some((p) => p.gx), 'pontos de interesse chegam escondidos, com pistas, grupo e notas');
+ok(by('rpgd', 'ars')[0]?.items.length === 2, 'arsenal chega inteiro');
+const vig = by('rpgk').find((t) => t.npc);
+ok(vig?.hid && vig.tkf && vig.npc.pvMax === 20 && vig.npc.rd === 5 && vig.npc.atk?.length === 1 && vig.npc.at?.fis === 8 && vig.sc === torre.id, 'criatura do Ordem 2 chega completa e escondida');
+ok(by('rpgk').some((t) => t.cid === by('rpgc')[0].id) && by('rpgc')[0].d.name === 'Lia', 'personagem pronto no mapa');
+
+// ida e volta pelo "Exportar campanha"
+const data = JSON.parse(JSON.stringify(packCampaign({ cp: out.cp, sys: 'op2', state: out.recs.find((x) => x.k === 'rpgs') || {}, scenes: by('rpgn'), chars: by('rpgc'), tokens: by('rpgk'), diary: by('rpgd') }, (id) => (id ? 'k' + id.slice(2, 4) : ''))));
+const back = buildImport(data, ctx((k) => (k === 'kaa' ? 'f:' + 'c'.repeat(24) : k === 'kbb' ? 'f:' + 'd'.repeat(24) : '')));
+ok(!back.err, 'a campanha exportada volta: ' + (back.err || 'sem erro'));
+const b2 = (t) => back.recs.filter((x) => x.k === 'rpgd' && x.t === t);
+ok(b2('rot')[0]?.bl.length === 5 && b2('rot')[0].bl[1].f === 'f:' + 'c'.repeat(24) && b2('rot')[0].bl[3].sc === back.recs.find((x) => x.k === 'rpgn').id, 'roteiro sobrevive a exportar e importar');
+ok(b2('o2poi').every((p) => p.rows.length === 1 && p.gp === 'Farol') && b2('ars')[0]?.items[0].q === 1, 'pistas e arsenal sobrevivem a exportar e importar');
+
+console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
+process.exit(fails ? 1 : 0);

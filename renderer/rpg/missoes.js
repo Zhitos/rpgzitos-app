@@ -1,0 +1,344 @@
+// Missões prontas: a estante de pacotes deste aparelho, a aba "Missão" (o roteiro do Mestre, com botões que põem cada
+// coisa na mesa), o arsenal da missão e a trilha que toca para todos. O formato e os limites ficam em missao-dados.js.
+//
+// Na mesa (rpgs):
+//   trilha = { f, by, t, v, at }        música em repetição para todos (v 0 a 1; at: quando começou)
+//   mis = { cur, ok: [ids], cnt: { 'passo:bloco': n }, pre: [arquivos do passo atual e do próximo, para já ir baixando] }
+import * as B from './backup.js';
+import * as M from './missao-dados.js';
+import { SYSTEMS, systemOf, systemTitle } from './systems.js';
+
+const FILE = /^f:[a-z0-9]{6,40}$/i;
+
+// ------------------------------------------------------------ estante (IndexedDB deste aparelho)
+const mem = new Map(); // sem armazenamento: vale até fechar
+let dbp;
+const db = () => (dbp ||= new Promise((ok, no) => {
+  const q = indexedDB.open('rpgz-missoes', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('m', { keyPath: 'id' });
+  q.onsuccess = () => ok(q.result);
+  q.onerror = () => no(q.error);
+}));
+const store = async (mode, fn) => {
+  const t = (await db()).transaction('m', mode), q = fn(t.objectStore('m'));
+  return new Promise((ok, no) => { t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); });
+};
+const shelf = {
+  all: () => store('readonly', (s) => s.getAll()).catch(() => [...mem.values()]),
+  put: (x) => store('readwrite', (s) => s.put(x)).then(() => true, () => { mem.set(x.id, x); return false; }),
+  del: (id) => store('readwrite', (s) => s.delete(id)).catch(() => mem.delete(id)),
+};
+
+export function installMissoes(T) {
+  const { h, R, api, S, ic, btn, me, fill } = T;
+  const gm = () => T.isGm();
+  const note = (t) => h('p', 'muted rt-note-s', t);
+  const mis = () => T.state().mis || {};
+  const putMis = (patch) => T.putState({ mis: { ...mis(), ...patch } });
+
+  // ------------------------------------------------------------ estante
+  async function addPackage(file) {
+    const res = await M.readMission(file);
+    if (res.err) return void api.toast(res.err);
+    const { man, base } = res;
+    if (!Object.hasOwn(SYSTEMS, man.sys)) return void api.toast('Esta missão é de um sistema que esta versão do app não tem.');
+    const dry = B.buildImport({ ...man.campaign, sys: man.sys }, importCtx(man, () => 'x'));
+    if (dry.err) return void api.toast(dry.err);
+    const kept = await shelf.put({ id: man.id, man, base, blob: file, ts: Date.now() });
+    api.toast(kept ? `"${man.name}" está nas suas missões prontas` : 'Sem espaço para guardar: a missão vale só até fechar o app');
+    return man.id;
+  }
+  const importCtx = (man, imgId) => ({ rid: R.rid, cleanChar: systemOf(man.sys).cleanChar, sysOk: (id) => Object.hasOwn(SYSTEMS, id), uidOk: () => false, me: me.id, imgId });
+
+  // cria a campanha com tudo no lugar e entra nela pelo roteiro
+  async function startMission(x, say) {
+    const { man, base, blob } = x;
+    const ids = { ...x.ids };
+    const keys = Object.keys(man.files);
+    let n = 0;
+    for (const k of keys) {
+      say(`Preparando os arquivos: ${++n} de ${keys.length}`);
+      if (ids[k] && (await api.getBlob(ids[k], me.id).catch(() => null))) continue; // já usados numa campanha anterior: não duplica
+      const f = man.files[k];
+      const data = await M.missionFile(blob, base, f).arrayBuffer();
+      ids[k] = await api.addFile(new File([data], f.name || k, { type: f.type }));
+    }
+    shelf.put({ ...x, ids });
+    const out = B.buildImport({ ...man.campaign, sys: man.sys, campaign: { name: man.name, desc: man.desc.slice(0, 400), ...man.campaign.campaign } }, importCtx(man, (k) => (Object.hasOwn(ids, k) ? ids[k] : '')));
+    if (out.err) return void api.toast(out.err);
+    for (const r of out.recs) api.put(r.k === 'rpgm' && !api.isGm() ? { ...r, gm: me.id } : r); // co-mestre: a campanha é dele
+    return out.cp.id;
+  }
+
+  T.missoesDialog = (sys = '') => {
+    if (!T.canCreate()) return;
+    const box = h('div', 'rt-wiz rt-mislib');
+    const m = T.modal('Missões prontas', box, { wide: true });
+    const urls = [];
+    let busy = false;
+    const pick = () => {
+      const inp = h('input', { type: 'file' }); // sem filtro: alguns celulares escondem extensões que não conhecem
+      inp.onchange = async () => { if (inp.files[0] && !busy) { busy = true; try { await addPackage(inp.files[0]); } catch { api.toast('Não consegui abrir este arquivo'); } finally { busy = false; } draw(); } };
+      inp.click();
+    };
+    const card = (x) => {
+      const cover = h('div', 'rt-miscover', ic('bookmark', ''));
+      const f = x.man.files[x.man.cover];
+      if (f) { const u = URL.createObjectURL(M.missionFile(x.blob, x.base, f)); urls.push(u); cover.replaceChildren(h('img', { src: u, alt: '' })); }
+      const st = h('small', 'muted');
+      const go = btn('rt-btn primary', 'crown', 'Mestrar esta missão', async () => {
+        if (busy) return;
+        busy = true;
+        go.disabled = true;
+        try {
+          const id = await startMission(x, (t) => (st.textContent = t));
+          if (id) { m.close(); urls.forEach((u) => URL.revokeObjectURL(u)); T.enter(id, 'missao'); }
+        } catch (err) {
+          console.warn('missão pronta', err);
+          api.toast('Não consegui montar a missão. Tente adicionar o pacote de novo.');
+        } finally { busy = false; go.disabled = false; st.textContent = ''; }
+      });
+      return h('article', 'rt-miscard', cover, h('div', 'rt-miscard-b',
+        h('h3', null, x.man.name), h('div', 'rt-row', h('span', 'rt-tag', systemOf(x.man.sys).name), x.man.info && h('small', 'muted', x.man.info)),
+        x.man.desc && h('p', null, x.man.desc), h('div', 'rt-row', go,
+          btn('rt-btn ghost danger', 'trash-2', 'Tirar', async () => { if (await window.askConfirm(`Tirar "${x.man.name}" das missões prontas deste aparelho?\n\nAs campanhas que você já começou com ela continuam como estão.`, { ok: 'Tirar', danger: true })) { await shelf.del(x.id); draw(); } })), st));
+    };
+    const draw = async () => {
+      const l = (await shelf.all()).filter((x) => x?.man && x.blob && Object.hasOwn(SYSTEMS, x.man.sys)).sort((a, b) => (b.man.sys === sys) - (a.man.sys === sys) || (b.ts || 0) - (a.ts || 0));
+      fill(box,
+        h('p', 'muted', 'Escolha uma missão e o RPGzitos cria a campanha com cenas, mapas, fichas, pistas, músicas e o roteiro do Mestre.'),
+        l.length ? h('div', 'rt-miscards', l.map(card)) : h('div', 'rt-empty big', h('b', null, 'Nenhuma missão neste aparelho ainda.'), h('span', null, 'As missões chegam em um arquivo .rpgmissao. Adicione o arquivo uma vez e ela fica guardada aqui.')),
+        h('div', 'rt-row', btn(l.length ? 'rt-btn ghost' : 'rt-btn primary', 'upload', 'Adicionar pacote de missão', pick)),
+        note('O pacote fica só neste aparelho. Para outro colega mestrar a mesma missão, mande o arquivo para ele.'));
+    };
+    draw();
+  };
+
+  // ------------------------------------------------------------ roteiro (aba Missão)
+  const steps = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'rot').map((e) => ({ ...M.cleanStep(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
+  T.missaoOn = () => !!S.cp && !S.lobby && gm() && T.recs('rpgd').some((e) => !e.del && e.t === 'rot');
+  const curStep = (l) => l.find((s) => s.id === mis().cur) || l[0];
+  // o passo aberto e o próximo já vão baixando nos aparelhos dos jogadores
+  function openStep(l, s) {
+    const i = l.indexOf(s);
+    S.misTop = true;
+    putMis({ cur: s.id, pre: [...new Set([s, l[i + 1]].flatMap((x) => M.stepFiles(x)))].slice(0, 24) });
+    T.renderTab();
+  }
+  const players = () => new Set(T.chars().filter((c) => c.uid && !T.isGmUid(c.uid)).map((c) => c.uid)).size;
+
+  // som que só o Mestre ouve (conferir antes, ou acompanhar o que está tocando para os jogadores)
+  let ear = null; // { f, a }
+  const earStop = () => { if (ear) { ear.a.pause(); ear = null; T.duckTrilha(false); } };
+  async function earPlay(f) {
+    earStop();
+    const url = await api.fileUrl(f, me.id);
+    if (!url) return api.toast('O arquivo não está neste aparelho');
+    const a = new Audio(url);
+    ear = { f, a };
+    T.duckTrilha(true);
+    a.onended = () => { if (ear?.a === a) { earStop(); redraw(); } };
+    a.play().catch(() => {});
+  }
+  const redraw = () => S.tab === 'missao' && !S.lobby && T.renderTab();
+
+  const paras = (x) => x.split(/\n{2,}/).map((p) => h('p', null, p));
+  const thumb = (f, cls = '') => { const i = h('img', { class: 'rt-misimg ' + cls, alt: '', loading: 'lazy', draggable: false }); api.fileUrl(f, me.id).then((u) => u && (i.src = u)); return i; };
+  // quem vê: todos ou um jogador
+  const who = (key) => {
+    const pl = T.playerList();
+    const v = (S.misTo ||= {});
+    if (v[key] && !pl.some((p) => p.uid === v[key])) v[key] = '';
+    return pl.length > 1 ? h('select', { class: 'rt-sel', title: 'Quem recebe', onchange: (e) => (v[key] = e.target.value) }, h('option', { value: '' }, 'Todos'), pl.map((p) => h('option', { value: p.uid, selected: v[key] === p.uid }, p.label))) : null;
+  };
+  const toOf = (key) => (S.misTo?.[key] ? [S.misTo[key]] : []);
+  // o handout que já foi mostrado fica no diário de quem viu
+  function keepHandout(s, i, b, to) {
+    const id = `${s.id}h${i}`, old = api.get(id);
+    api.put({ k: 'rpgd', id, cp: S.cp, t: 'handout', n: 0, title: b.h || 'Handout', text: b.x || '', img: b.f, rev: true, to: !to.length || (old && !old.to?.length) ? [] : [...new Set([...(old?.to || []), ...to])], ts: old?.ts || Date.now() });
+  }
+  const live = (f) => (T.state().tela?.l || []).filter((e) => e.f === f);
+
+  function block(s, b, i) {
+    const key = `${s.id}:${i}`;
+    const card = (cls, icon, title, ...kids) => h('section', 'rt-misb ' + cls, h('h4', null, ic(icon), title), ...kids);
+    if (b.t === 'ler') return card('ler', 'book', b.h || 'Leia em voz alta', paras(b.x), h('div', 'rt-row', btn('rt-btn ghost sm', 'message-square', 'Mandar no registro da mesa', () => { T.note(b.x, 'narr'); api.toast('Os jogadores já podem ler na aba Mesa'); }, 'Para quem quiser reler: aparece no registro da mesa, para todos')));
+    if (b.t === 'gm') return card('gm', 'eye-off', b.h || 'Só você vê', paras(b.x));
+    if (b.t === 'img' || b.t === 'vid' || b.t === 'aud') {
+      const on = b.f ? live(b.f) : [];
+      const aud = b.t === 'aud';
+      return card('mid', { img: 'image', vid: 'video', aud: 'volume-2' }[b.t], b.h || { img: 'Imagem', vid: 'Vídeo', aud: 'Áudio' }[b.t],
+        b.t === 'img' && b.f ? thumb(b.f) : null, b.x ? paras(b.x) : null,
+        b.f ? h('div', 'rt-row', who(key),
+          btn('rt-btn primary sm', 'tv', aud ? 'Tocar para eles' : 'Mostrar na tela', () => { const to = toOf(key); if (!T.telaShow({ k: b.t, t: b.h, x: aud ? '' : b.x, f: b.f, lp: !!b.lp, to })) return; if (b.hd) keepHandout(s, i, b, to); if (aud) earPlay(b.f); redraw(); }),
+          aud && btn('rt-btn ghost sm', ear?.f === b.f ? 'square' : 'headphones', ear?.f === b.f ? 'Parar' : 'Ouvir só eu', async () => { ear?.f === b.f ? earStop() : await earPlay(b.f); redraw(); }),
+          on.length ? btn('rt-btn ghost sm danger', 'x', 'Tirar da tela', () => { for (const e of on) T.telaTake(e.id); if (aud) earStop(); redraw(); }) : null) : note('Este arquivo não veio no pacote.'));
+    }
+    if (b.t === 'tri') {
+      const on = trilhaOf()?.f === b.f;
+      return card('tri', 'list-music', b.h || 'Trilha', b.f ? h('div', 'rt-row', on ? btn('rt-btn ghost sm', 'square', 'Parar a música', () => { T.clearTrilha(); redraw(); }) : btn('rt-btn primary sm', 'play', 'Tocar para todos', () => { T.putState({ trilha: { f: b.f, by: me.id, t: b.h, v: 0.5, at: Date.now() } }); redraw(); }), on && h('span', 'rt-tag ok', 'Tocando, sem parar')) : note('Esta música não veio no pacote.'));
+    }
+    const go = (icon, text, fn) => h('div', 'rt-row', btn('rt-btn primary sm', icon, text, fn));
+    if (b.t === 'inv') return card('go', 'search', b.h || 'Investigação', b.x ? paras(b.x) : null, T.sysx?.abrirInvest ? go('search', T.state().o2inv?.gp === b.gp ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest({ gp: b.gp, title: b.h, amb: b.amb })) : null);
+    if (b.t === 'des') return card('go', 'dices', b.h || 'Desafio', b.x ? paras(b.x) : null, T.sysx?.abrirDesafio ? go('dices', 'Abrir o desafio para todos', () => T.sysx.abrirDesafio({ ty: b.ty, n: b.h, p: b.p })) : null);
+    if (b.t === 'sc') { const here = T.activeId() === b.sc && T.isOpen(b.sc); return card('go', 'map', b.h || 'Cena', b.x ? paras(b.x) : null, h('div', 'rt-row', here ? h('span', 'rt-tag ok', 'Esta cena está aberta') : btn('rt-btn primary sm', 'map', 'Levar todos para esta cena', () => { T.switchScene(b.sc); setTimeout(redraw, 60); }), btn('rt-btn ghost sm', 'swords', 'Ver na mesa', () => T.go('mesa')))); }
+    if (b.t === 'aba') return card('go', 'arrow-right', b.h || 'Abrir', b.x ? paras(b.x) : null, go('arrow-right', b.h || 'Abrir', () => T.go(b.tab)));
+    if (b.t === 'cnt') { const v = Math.min(b.n, R.int(mis().cnt?.[key], b.n)); const set = (n) => { putMis({ cnt: { ...mis().cnt, [key]: Math.max(0, Math.min(b.n, n)) } }); redraw(); }; return card('cnt', 'timer', b.h || 'Contador', b.x ? paras(b.x) : null, h('div', 'rt-row', h('span', { class: 'rt-mispips', role: 'img', 'aria-label': `${v} de ${b.n}` }, Array.from({ length: b.n }, (_, j) => h('i', { class: j < v ? 'on' : '' }))), btn('rt-btn primary sm', 'minus', 'Tirar um', () => set(v - 1)), btn('rt-btn ghost sm', 'plus', 'Pôr um', () => set(v + 1)))); }
+    if (b.t === 'npc') {
+      const toks = T.recs('rpgk').filter((t) => !t.del && t.npc && (t.npc.src === b.n || t.npc.n === b.n));
+      const pv = b.pv.length ? M.pvFor(b.pv, players()) : 0;
+      const same = pv && toks.length && toks.every((t) => t.npc.pvMax === pv);
+      return card('go', 'crosshair', b.h || b.n, b.x ? paras(b.x) : null, toks.length ? h('div', 'rt-row',
+        pv ? btn('rt-btn primary sm', 'heart', same ? `Encher os PV (${pv})` : `Começar com ${pv} PV`, () => { for (const t of toks) T.putTok(t, { npc: { ...t.npc, pv, pvMax: pv } }); api.toast(`${b.n}: ${pv} PV`); redraw(); }, `Para ${players()} jogador(es) com personagem`) : null,
+        h('span', 'rt-tag', `PV ${toks[0].npc.pv}/${toks[0].npc.pvMax}`),
+        btn('rt-btn ghost sm', toks[0].hid ? 'eye' : 'eye-off', toks[0].hid ? 'Fazer aparecer no mapa' : 'Esconder do mapa', () => { const hid = !toks[0].hid; for (const t of toks) T.putTok(t, { hid }); redraw(); })) : note('A criatura não está em nenhuma cena.'));
+    }
+    if (b.t === 'fichas') return card('go', 'users', b.h || 'Personagens', b.x ? paras(b.x) : null, castList());
+    if (b.t === 'ars') { const on = arsAll().some((a) => a.rev); return card('go', 'shield', b.h || 'Arsenal', b.x ? paras(b.x) : null, h('div', 'rt-row', btn('rt-btn primary sm', 'eye', 'Ver o arsenal', () => T.arsenalDialog()), btn('rt-btn ghost sm', on ? 'lock' : 'eye', on ? 'Fechar para os jogadores' : 'Liberar para os jogadores', () => { for (const a of arsAll()) api.put({ ...api.get(a.id), rev: !on }); redraw(); }, 'O botão "Arsenal" fica na aba Ficha de cada um'))); }
+    return null;
+  }
+
+  // quem joga com quem; personagem de jogador sem token entra na cena aberta
+  function giveChar(c, uid) {
+    if (T.sysx?.setOwner) T.sysx.setOwner(c, uid);
+    else {
+      api.put({ k: 'rpgc', id: c.id, cp: S.cp, uid, d: T.sys.cleanChar({ ...c.d, player: T.isGmUid(uid) ? '' : T.userName(uid), on: !T.isGmUid(uid) && !T.chars().some((x) => x.uid === uid && x.id !== c.id && x.d.on) }) });
+      for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ ...t, uid });
+    }
+    const sc = T.activeId();
+    if (!T.isGmUid(uid) && !T.recs('rpgk').some((t) => t.cid === c.id)) {
+      const near = T.recs('rpgk').find((t) => t.cid && (t.sc || 'main') === sc) || { x: 2, y: 2 };
+      api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc, uid, cid: c.id, sz: 1, ...(T.findFree(near.x, near.y, 1, '', sc) || { x: 0, y: 0 }) });
+    }
+    redraw();
+  }
+  function castList() {
+    const users = api.users().filter((u) => !T.isGmUid(u.id));
+    const chars = T.chars();
+    const extra = T.recs('rpgk').filter((t) => t.cid && T.isGmUid(T.charById(t.cid)?.uid));
+    return [h('div', 'rt-miscast', chars.map((c) => h('label', 'rt-miscast-i', T.portrait(c, 'md'), h('span', null, h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', c.d.voc || '')),
+      h('select', { class: 'rt-sel', 'aria-label': `Quem joga com ${c.d.name}`, onchange: (e) => giveChar(c, e.target.value) }, h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Ninguém ainda'), users.map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))))),
+      !users.length ? note('Quando seus jogadores entrarem no servidor, os nomes deles aparecem aqui.') : null,
+      players() && extra.length ? h('div', 'rt-row', btn('rt-btn ghost sm', 'user-minus', `Tirar do mapa quem ficou sem jogador (${extra.length})`, () => { for (const t of extra) api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true }); redraw(); }, 'A ficha continua: se alguém escolher o personagem depois, ele volta para a cena aberta')) : null];
+  }
+
+  T.renderMissao = (body) => {
+    const l = steps();
+    if (!l.length) return fill(body, h('div', 'rt-empty', 'Esta campanha não tem roteiro.'));
+    const s = curStep(l), i = l.indexOf(s), ok = new Set(mis().ok || []);
+    const cp = T.cp();
+    let ep = '';
+    const nav = h('nav', { class: 'rt-misnav', 'aria-label': 'Passos da missão' }, l.map((x) => {
+      const head = x.ep !== ep && x.ep ? h('h5', null, (ep = x.ep)) : null;
+      return [head, h('button', { class: (x === s ? 'on ' : '') + (ok.has(x.id) ? 'ok' : ''), 'aria-current': x === s ? 'step' : null, onclick: () => openStep(l, x) }, ok.has(x.id) ? ic('check') : h('i', null, l.indexOf(x) + 1), h('span', null, x.title))];
+    }));
+    const pickStep = h('select', { class: 'rt-sel rt-mispick', 'aria-label': 'Passo da missão', onchange: (e) => openStep(l, l.find((x) => x.id === e.target.value)) }, l.map((x) => h('option', { value: x.id, selected: x === s }, `${ok.has(x.id) ? '✓ ' : ''}${x.title}`)));
+    const next = l[i + 1];
+    const main = h('div', 'rt-mismain',
+      cp && T.access(cp) !== 2 && !cp.synthetic ? h('div', 'rt-misopen', ic('eye-off'), h('span', null, 'A mesa está fechada: os jogadores ainda não conseguem entrar.'), btn('rt-btn primary sm', 'eye', 'Abrir a mesa', () => { T.setAccess(cp, 2); T.renderTab(); })) : null,
+      pickStep, h('header', 'rt-mishead', s.ep && h('small', null, s.ep), h('h2', null, s.title)),
+      s.bl.map((b, j) => block(s, b, j)),
+      h('div', 'rt-row rt-misend', i > 0 && btn('rt-btn ghost', 'corner-up-left', 'Voltar', () => openStep(l, l[i - 1])),
+        next ? btn('rt-btn primary', 'arrow-right', `Seguir: ${next.title}`, () => { putMis({ ok: [...ok, s.id].slice(-60) }); openStep(l, next); }) : btn('rt-btn primary', 'check', ok.has(s.id) ? 'Missão concluída' : 'Concluir a missão', () => { putMis({ ok: [...new Set([...ok, s.id])] }); T.renderTab(); })));
+    const top = body.querySelector('.rt-mismain')?.scrollTop || 0;
+    const navTop = body.querySelector('.rt-misnav')?.scrollTop || 0;
+    fill(body, h('div', 'rt-missao', nav, main));
+    main.scrollTop = S.misTop ? 0 : top;
+    nav.scrollTop = navTop;
+    if (S.misTop) nav.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+    S.misTop = false;
+  };
+
+  // ------------------------------------------------------------ arsenal da missão
+  const arsAll = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'ars').map((e) => ({ ...M.cleanArs(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
+  const arsSee = () => arsAll().filter((e) => gm() || e.rev);
+  T.arsenalBtn = (c) => (arsSee().length ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
+  const taken = (n) => T.chars().reduce((t, c) => t + (c.d.inv || []).filter((x) => R.norm(x.n) === R.norm(n)).length, 0);
+  T.arsenalDialog = (cid = '') => {
+    const box = h('div', 'rt-wiz rt-ars');
+    T.modal('Arsenal da missão', box, { wide: true });
+    const list = () => (gm() ? T.chars() : T.myChars()).filter((c) => T.canEditChar(c));
+    let who = list().some((c) => c.id === cid) ? cid : (gm() ? list().find((c) => !T.isGmUid(c.uid)) || list()[0] : T.myChar())?.id || '';
+    let q = '';
+    const cats = h('div', 'rt-arscats'), bag = h('div', 'rt-arsbag');
+    const price = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI'][n];
+    const num = (v) => String(v).replace('.', ',');
+    const load = (d) => { const used = (d.inv || []).reduce((t, i) => t + (i.esp || 0), 0), free = d.at?.fis || 0; return { used, free }; };
+    const take = (it) => {
+      const c = T.charById(who);
+      if (!c || !T.canEditChar(c)) return api.toast('Escolha um personagem');
+      if (it.q && taken(it.n) >= it.q) return api.toast('Alguém já pegou este item');
+      const { q: _, off, ...item } = it;
+      T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), { m: 0, w: false, rg: 'cac', ...item }] });
+      draw();
+    };
+    const drop = (i) => { const c = T.charById(who); if (c && T.canEditChar(c)) { T.putChar(c, { ...c.d, inv: c.d.inv.filter((_, j) => j !== i) }); draw(); } };
+    function draw() {
+      const c = T.charById(who);
+      const L = c ? load(c.d) : null;
+      fill(bag, c ? [h('div', 'rt-row', h('b', null, `${c.d.name || 'Personagem'} carrega`), h('span', 'rt-tag ' + (L.used > L.free * 2 ? 'bad' : L.used > L.free ? 'mid' : 'ok'), `${num(L.used)} de ${L.free} espaços`), L.used > L.free * 2 ? h('small', null, 'Peso demais: não consegue carregar tudo.') : L.used > L.free ? h('small', null, 'Vai ficar lento.') : null),
+        h('div', 'rt-chips', (c.d.inv || []).length ? c.d.inv.map((x, i) => h('button', { class: 'rt-chip', title: 'Devolver', onclick: () => drop(i) }, x.n, ic('x'))) : h('small', 'muted', 'Nada ainda.'))] : h('small', 'muted', 'Crie ou receba um personagem para pegar equipamentos.'));
+      const nq = R.norm(q);
+      fill(cats, arsSee().map((a) => {
+        const its = a.items.filter((x) => !nq || R.norm(`${x.n} ${x.x}`).includes(nq));
+        return its.length ? h('details', { class: 'rt-arscat', open: !!nq || S.arsOpen?.has(a.id), ontoggle: (e) => { (S.arsOpen ||= new Set())[e.target.open ? 'add' : 'delete'](a.id); } }, h('summary', null, a.title, h('small', 'muted', ` ${its.length}`)), a.x ? note(a.x) : null,
+          its.map((it) => {
+            const gone = it.off || (it.q && taken(it.n) >= it.q);
+            return h('div', 'rt-arsit' + (gone ? ' gone' : ''), h('div', null, h('b', null, it.n), it.pr ? h('span', 'rt-tag', `Preço ${price(it.pr)}`) : null, h('span', 'rt-tag', it.esp ? `${num(it.esp)} esp.` : 'sem espaço'), it.w ? h('span', 'rt-tag', it.m || it.tp ? `RA +${it.m}` : 'arma', it.rg === 'dist' ? ' à distância' : '') : null, it.x ? h('p', null, it.x) : null),
+              gone ? h('small', 'muted', it.off ? 'Não disponível' : 'Já pegaram') : c ? btn('rt-btn ghost sm', 'plus', 'Pegar', () => take(it)) : null);
+          })) : null;
+      }));
+    }
+    if (!S.arsOpen) S.arsOpen = new Set(arsSee().slice(0, 1).map((a) => a.id));
+    const l = list();
+    fill(box, l.length > 1 ? h('label', 'rt-f', h('span', null, 'Para quem'), h('select', { class: 'rt-sel', onchange: (e) => { who = e.target.value; draw(); } }, l.map((c) => h('option', { value: c.id, selected: c.id === who }, `${c.d.name || 'Sem nome'}${gm() && !T.isGmUid(c.uid) ? ' · ' + T.userName(c.uid) : ''}`)))) : null,
+      bag, h('input', { class: 'rt-in', type: 'search', placeholder: 'Procurar no arsenal', oninput: (e) => { q = e.target.value; draw(); } }), cats);
+    draw();
+  };
+
+  // ------------------------------------------------------------ trilha para todos
+  const trilhaOf = () => { const t = S.cp && !S.lobby ? T.state().trilha : null; return t && FILE.test(t.f || '') ? t : null; };
+  const pref = () => { try { return { v: 0.6, m: false, ...JSON.parse(localStorage.getItem('rpgz.trilha') || '{}') }; } catch { return { v: 0.6, m: false }; } };
+  const savePref = (p) => { try { localStorage.setItem('rpgz.trilha', JSON.stringify(p)); } catch { /* vale só agora */ } };
+  let tri = null; // { sig, a, vol, off }
+  let duck = false;
+  T.duckTrilha = (on) => { duck = on; tri?.vol(); };
+  const got = new Set();
+  let queue = Promise.resolve();
+  T.dropTrilha = () => { tri?.off(); tri = null; earStop(); };
+  T.trilhaBar = () => tri?.bar || null;
+  T.clearTrilha = () => gm() && T.state().trilha && T.putState({ trilha: null });
+  T.syncTrilha = () => {
+    if (!S.cp || S.lobby || T.sheetsOnly(T.cp())) return tri || ear ? T.dropTrilha() : undefined;
+    for (const f of (Array.isArray(mis().pre) ? mis().pre : []).slice(0, 24)) {
+      if (!FILE.test(f || '') || got.has(f)) continue;
+      got.add(f);
+      queue = queue.then(() => api.getBlob(f, api.gm())).then((b) => b || got.delete(f), () => got.delete(f));
+    }
+    const t = trilhaOf(), sig = t ? `${S.cp}|${t.f}|${t.at}` : '';
+    if (tri && tri.sig !== sig) { tri.off(); tri = null; }
+    if (!t || tri) return;
+    const p = pref();
+    const a = new Audio();
+    a.loop = true;
+    const vol = () => { a.volume = Math.min(1, Math.max(0, p.v * (duck ? 0.2 : 1))); a.muted = p.m; };
+    vol();
+    const mute = btn('rt-ib', p.m ? 'volume-x' : 'volume-2', null, () => { p.m = !p.m; savePref(p); vol(); mute.replaceChildren(ic(p.m ? 'volume-x' : 'volume-2')); mute.setAttribute('aria-pressed', p.m); }, 'Tirar ou pôr o som, só para você');
+    const st = h('small', 'muted', 'carregando…');
+    const bar = h('div', { class: 'rt-trilha', role: 'group', 'aria-label': 'Música da mesa' }, ic('list-music'), h('span', null, h('b', null, String(t.t || 'Música').slice(0, 80)), st), mute,
+      h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.v * 100), 'aria-label': 'Volume da música, só para você', oninput: (e) => { p.v = e.target.value / 100; savePref(p); vol(); } }),
+      gm() && btn('rt-ib', 'x', null, () => T.clearTrilha(), 'Parar a música para todos'));
+    T.root.querySelector('.rt-me')?.prepend(bar); // o topo é redesenhado e pede a barra de volta por T.trilhaBar
+    // o navegador pode pedir um toque antes de deixar tocar
+    const play = () => a.play().then(() => { st.textContent = ''; document.removeEventListener('pointerdown', play); }, (err) => { if (err?.name === 'NotAllowedError') { st.textContent = 'toque na tela para ouvir'; document.addEventListener('pointerdown', play, { once: true }); } });
+    tri = { sig, a, vol, bar, off() { a.pause(); a.removeAttribute('src'); bar.remove(); document.removeEventListener('pointerdown', play); } };
+    const mine = tri;
+    const load = (n) => api.fileUrl(t.f, t.by).then((u) => {
+      if (tri !== mine) return;
+      if (u) { a.src = u; return play(); }
+      st.textContent = 'a música ainda não chegou';
+      if (n) setTimeout(() => tri === mine && load(n - 1), 8000);
+    });
+    load(5);
+  };
+}

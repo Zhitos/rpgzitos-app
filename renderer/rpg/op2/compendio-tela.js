@@ -71,7 +71,8 @@ export function installCompendio(T, hooks, { gm, note }) {
       h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
         if (!f.title.trim()) return api.toast('Dê um nome');
         const id = f.id || 'rpgd:' + O.rid(10);
-        api.put({ k: 'rpgd', id, cp: S.cp, t: 'o2ent', text: '', ts: f.ts || Date.now(), ...C.cleanEnt({ ...f, title: f.title.trim() }) });
+        const old = api.get(id);
+        api.put({ k: 'rpgd', id, cp: S.cp, t: 'o2ent', text: '', ts: f.ts || Date.now(), ...C.cleanEnt({ ...f, title: f.title.trim() }), ...(old?.gp ? { gp: old.gp } : {}), ...(old?.so ? { so: 1 } : {}) });
         S.o2ef = null;
         S.o2ent = id;
         redraw();

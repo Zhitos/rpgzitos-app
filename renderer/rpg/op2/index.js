@@ -494,6 +494,7 @@ export function installOp2(T) {
     for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ ...t, uid });
     T.renderTab();
   }
+  hooks.setOwner = setOwner;
   function newChar(set, ready) {
     const d = ready ? O.cleanChar(P.readyChar(ready)) : O.newChar('', set || setOf());
     d.on = !T.myChars().some((x) => x.d.on);
@@ -520,6 +521,7 @@ export function installOp2(T) {
       c && T.portrait(c, 'md'),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm() ? ' — ' + (T.isGmUid(x.uid) ? 'NPC' : T.userName(x.uid)) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum personagem)')]),
       btn('rt-btn primary', 'plus', 'Novo personagem', () => newChar()),
+      T.arsenalBtn(c),
       btn('rt-btn ghost', 'users', 'Fichas prontas', () => { S.o2ready = !S.o2ready; T.renderTab(); }, 'Raven, Heitor, Amanda, Antônio e Val'),
       gm() && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', onchange: (e) => setOwner(c, e.target.value) },
         h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Mestre (NPC)'),
