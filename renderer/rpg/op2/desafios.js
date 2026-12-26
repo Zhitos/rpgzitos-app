@@ -41,7 +41,7 @@ const worstIdx = (held) => {
 };
 export function calcEsc(ch, recs) {
   const P = {};
-  for (const cid of ch.cids || []) P[cid] = { dice: [], on: false, found: false, uses: 0, near: 0, acted: {}, lost: [] };
+  for (const cid of ch.cids || []) P[cid] = { dice: [], on: false, found: false, uses: 0, near: 0, acted: {}, wait: {}, lost: [] };
   const alg = {};
   const clean = {};
   let dist = 0;
@@ -84,7 +84,9 @@ export function calcEsc(ch, recs) {
       if (r.d.xd) p.dice.push({ s: O.int(r.d.xd.s, 6), v: O.int(r.d.xd.v, 1) });
       continue;
     }
-    if (!p.on || p.acted[rd] || alg[rd]) continue;
+    if (c.act === 'wait') { p.wait[rd] = true; continue; }
+    // depois do algoz a rodada está fechada, menos para o Vigilante (late), que escolhe quando agir
+    if (!p.on || p.acted[rd] || p.near || (alg[rd] && !c.late)) continue;
     p.acted[rd] = c.act;
     if (c.act === 'hide' || c.act === 'dist') {
       if (c.act === 'hide') p.uses++; else dist++;
@@ -103,6 +105,7 @@ export function calcEsc(ch, recs) {
       }
     } else if (c.act === 'loud') drop(p);
     upd(p);
+    if (alg[rd] && p.found) clean[rd] = false; // agiu depois do algoz e ficou sem dados: a rodada deixa de contar
   }
   return { P, alg, dist, clean: Object.values(clean).filter(Boolean).length };
 }
@@ -205,7 +208,7 @@ export const cutSets = (sec, total) => shuffle([...sec.sets, ...shuffle(sec.fake
 // ---------------------------------------------------------- tela
 export function installDesafios(T, kit) {
   const { h, api, S, ic, btn } = T;
-  const { gm, note, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn } = kit;
+  const { gm, note, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn, isVig, waitBtn, markVig, nextRound } = kit;
   const nm = (cid) => T.charById(cid)?.d.name || 'Sem nome';
   const sel = (title, val, opts, on) => h('select', { class: 'rt-sel', title, onchange: (e) => on(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(val) === String(v) }, l)));
 
@@ -253,6 +256,8 @@ export function installDesafios(T, kit) {
     const hidden = list.filter((c) => R.P[c.id].on && !R.P[c.id].found);
     const waiting = list.filter((c) => R.P[c.id].near);
     const goal = ch.goal || 5;
+    // Vigilantes que ainda não usaram a ação e podem agir mesmo depois do algoz
+    const late = a && !ch.done ? list.filter((c) => isVig(c) && R.P[c.id].on && !R.P[c.id].near && !R.P[c.id].acted[rd]) : [];
     const pend = (S.o2al ||= {});
     const pickNear = (l) => l[O.die(l.length) - 1];
     const finish = (n, more, to, text) => logX(ch, null, 'alg', `Fase do algoz: ${n}. Ele ${text}`, { n, ...more }, to ? { to: to.id } : {});
@@ -275,19 +280,23 @@ export function installDesafios(T, kit) {
       gm() && !ch.done && acts(
         !a && !q && btn('rt-btn danger', 'dices', 'Fase do algoz (d10)', run, 'Rola na tabela de ações do algoz e aplica o resultado'),
         q && h('span', 'o2-acts', numIn('a'), numIn('b'), btn('rt-btn danger sm', 'check', 'Falar os números', () => { const nums = [O.int(q.a), O.int(q.b)]; delete pend[ch.id]; finish(1, { nums }, null, `fala dois números: ${nums.join(' e ')}`); })),
-        a && !waiting.length && btn('rt-btn primary', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: rd + 1 })),
+        a && !waiting.length && btn('rt-btn primary', 'arrow-right', 'Próxima rodada', () => nextRound(late, () => updCh(ch.id, { rd: rd + 1 }))),
         waiting.length ? h('small', 'muted', `Esperando ${waiting.map((c) => c.d.name).join(', ')} decidir.`) : null));
     const lanes = list.map((c) => {
       const p = R.P[c.id];
       const d0 = cur(c).d;
       const o = ((S.o2eo ||= {})[ch.id + c.id] ||= { to: '' });
       const free = canAct(c) && !ch.done;
-      const act = free && p.on && !a && !p.acted[rd];
+      const vig = isVig(c);
+      const now = p.on && !p.near && !p.acted[rd] && (!a || vig);
+      const act = free && now;
+      const lt = a ? { late: 1 } : {};
+      const waits = vig && now && !a && !!p.wait[rd];
       const dtH = (ch.dt || 10) + 3 * p.uses;
       const allies = list.filter((x) => x.id !== c.id && R.P[x.id].on);
       if (!allies.some((x) => x.id === o.to)) o.to = '';
-      const names = { hide: 'procurou outro esconderijo', dist: 'distraiu o algoz', give: 'chamou atenção', loud: 'ação chamativa', soft: 'ação discreta' };
-      return lane(c, p.found ? stTag('Encontrado!', 'bad') : p.near ? stTag('O algoz está ao lado', 'bad') : p.on ? stTag('Escondido', 'ok') : null,
+      const names = { hide: 'procurou outro esconderijo', dist: 'distraiu o algoz', give: 'chamou atenção', loud: 'ação chamativa', soft: 'ação discreta', pass: 'preferiu não agir' };
+      return markVig(lane(c, p.found ? stTag('Encontrado!', 'bad') : p.near ? stTag('O algoz está ao lado', 'bad') : waits ? stTag('Aguardando o Mestre', '') : p.on ? stTag('Escondido', 'ok') : null,
         h('div', 'o2-lane-b', h('div', 'o2-dicerow', p.dice.map((x) => bigDie(x.v, x.s)), a && !p.near ? p.lost.map((x) => bigDie(x.v, x.s, 'out', 'descartado')) : null, !p.dice.length && !(a && p.lost.length) ? h('span', 'muted', p.on ? 'sem dados de esconderijo' : 'ainda não se escondeu') : null),
           p.acted[rd] ? h('small', 'muted', `Nesta rodada: ${names[p.acted[rd]] || 'agiu'}.`) : null),
         free && !p.on && acts(btn('rt-btn primary sm', 'dices', `Teste de esconderijo (d${O.atDie(d0, 'fis')}+d${O.skDie(d0, 'furtividade')})`, () => chTest(ch, c, 'start', 'furtividade', 0, { label: `${ch.nm}: esconderijo`, after: (d) => {
@@ -300,15 +309,18 @@ export function installDesafios(T, kit) {
           btn('rt-btn danger sm', 'pause', 'Ficar parado (−2d6 PD)', () => { const n = O.die(6) + O.die(6); hurt(c, n, 'aflição ao lado do algoz', 'pd'); logX(ch, c, 'stay', `fica parado e perde ${n} PD`); }, 'Se a Presença Perturbadora da criatura for maior, o Mestre ajusta'),
           btn('rt-btn ghost sm', 'arrow-right', p.dice.length > 1 ? 'Sair de perto (fica com um dado)' : 'Sair de perto (será encontrado)', () => logX(ch, c, 'leave', 'sai de perto do algoz'))) : null,
         act && acts(
-          btn('rt-btn primary sm', 'eye-off', `Esconder-se (DT ${dtH})`, () => chTest(ch, c, 'hide', 'furtividade', dtH), 'Passou: ganha um dos dados rolados. Falhou: perde um dado. A DT sobe 3 a cada uso'),
+          btn('rt-btn primary sm', 'eye-off', `Esconder-se (DT ${dtH})`, () => chTest(ch, c, 'hide', 'furtividade', dtH, { chMore: lt }), 'Passou: ganha um dos dados rolados. Falhou: perde um dado. A DT sobe 3 a cada uso'),
           btn('rt-btn ghost sm', 'sparkles', `Distrair${R.dist ? ` (+${3 * R.dist} na DT)` : ''}`, () => {
             const op = O.rollTest({ at: ch.emo || 6, sk: ch.intu || 6, dt: 0 });
-            chTest(ch, c, 'dist', 'enganacao', op.total + 3 * R.dist, { label: `${ch.nm}: distrair`, chMore: { to: o.to || c.id }, after: (d) => { d.notes = [...(d.notes || []), `Intuição do algoz: ${op.total}${R.dist ? ` + ${3 * R.dist}` : ''}`]; } });
+            chTest(ch, c, 'dist', 'enganacao', op.total + 3 * R.dist, { label: `${ch.nm}: distrair`, chMore: { to: o.to || c.id, ...lt }, after: (d) => { d.notes = [...(d.notes || []), `Intuição do algoz: ${op.total}${R.dist ? ` + ${3 * R.dist}` : ''}`]; } });
           }, 'Enganação contra a Intuição do algoz. Venceu: um dado rolado vira esconderijo seu ou do aliado escolhido. Perdeu: descarta um dado'),
-          !p.found && allies.length ? btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => { if (!o.to) return api.toast('Escolha o aliado que recebe o dado'); logX(ch, c, 'give', `chama atenção para proteger ${nm(o.to)}`, {}, { to: o.to }); }, 'Um dado seu vai para o aliado escolhido e você descarta outro') : null,
+          !p.found && allies.length ? btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => { if (!o.to) return api.toast('Escolha o aliado que recebe o dado'); logX(ch, c, 'give', `chama atenção para proteger ${nm(o.to)}`, {}, { to: o.to, ...lt }); }, 'Um dado seu vai para o aliado escolhido e você descarta outro') : null,
           allies.length ? sel('Quem recebe o dado', o.to, [['', 'Aliado…'], ...allies.map((x) => [x.id, x.d.name || 'Sem nome'])], (v) => (o.to = v)) : null,
-          btn('rt-btn ghost sm', 'pause', 'Ação discreta', () => logX(ch, c, 'soft', 'faz uma ação discreta (um passo a menos nos testes desta rodada)'), 'Qualquer outra ação feita com cuidado: um passo a menos nos testes da rodada'),
-          !p.found && btn('rt-btn ghost sm', 'flame', 'Ação chamativa', () => logX(ch, c, 'loud', 'faz uma ação chamativa e perde um dado de esconderijo'), 'Correr, gritar, atacar: descarta um dado')));
+          btn('rt-btn ghost sm', 'pause', 'Ação discreta', () => logX(ch, c, 'soft', 'faz uma ação discreta (um passo a menos nos testes desta rodada)', {}, lt), 'Qualquer outra ação feita com cuidado: um passo a menos nos testes da rodada'),
+          !p.found && btn('rt-btn ghost sm', 'flame', 'Ação chamativa', () => logX(ch, c, 'loud', 'faz uma ação chamativa e perde um dado de esconderijo', {}, lt), 'Correr, gritar, atacar: descarta um dado'),
+          vig && !a && !waits && waitBtn(ch, c),
+          vig && a && btn('rt-btn ghost sm', 'x', 'Não agir', () => logX(ch, c, 'pass', 'prefere não agir nesta rodada', {}, lt), 'Encerra a sua vez nesta rodada'))),
+      waits ? 'wait' : vig && now && a && !ch.done ? 'late' : '');
     });
     return [eye, h('div', 'o2-lanes', lanes)];
   }

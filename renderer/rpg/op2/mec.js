@@ -73,7 +73,7 @@ const sorted = (recs) => [...recs].sort((a, b) => (a.ts || 0) - (b.ts || 0) || S
 export function calcFurt(ch, recs) {
   const goal = ch.goal || 3;
   const P = {};
-  for (const cid of ch.cids || []) P[cid] = { p: 0, st: '', log: {} };
+  for (const cid of ch.cids || []) P[cid] = { p: 0, st: '', log: {}, wait: {} };
   const gmd = {};
   const att = {};
   for (const r of sorted(recs)) {
@@ -83,7 +83,9 @@ export function calcFurt(ch, recs) {
       continue;
     }
     const p = P[c.cid];
-    if (!p || gmd[c.rd]) continue; // depois que o Mestre rolou, a rodada está fechada
+    if (p && c.act === 'wait') { p.wait[c.rd] = true; continue; }
+    // depois que o Mestre rolou, a rodada está fechada, menos para o Vigilante (late), que escolhe quando agir
+    if (!p || (gmd[c.rd] && !(c.late && c.act !== 'att'))) continue;
     const L = (p.log[c.rd] ||= { act: '', dice: [] });
     if (c.act === 'roll' && !L.act) {
       L.act = 'roll';
@@ -219,7 +221,7 @@ export function calcPers(ch, recs, poolOf = () => 2) {
   const th = ch.th || persMarks(ch.goal || 25);
   const goal = Math.max(...th);
   const P = {};
-  for (const cid of ch.cids || []) P[cid] = { pa: 0, st: '', ef: 0, fo: poolOf(cid), foUsed: 0, acted: {}, at: 0, dmg: 0, last: null, sab: {}, bad: 0 };
+  for (const cid of ch.cids || []) P[cid] = { pa: 0, st: '', ef: 0, fo: poolOf(cid), foUsed: 0, acted: {}, at: 0, dmg: 0, last: null, sab: {}, bad: 0, wait: {} };
   const ended = new Set();
   let red = 0, atr = false;
   const need = (rd) => Math.max(0, (th[rd] || 0) - red);
@@ -235,6 +237,7 @@ export function calcPers(ch, recs, poolOf = () => 2) {
       continue;
     }
     const p = P[c.cid];
+    if (p && c.act === 'wait') { p.wait[c.rd] = true; continue; }
     if (!p || p.st || ended.has(c.rd) || p.acted[c.rd]) continue;
     const t = r.d.r;
     if (['adv', 'cut', 'sab'].includes(c.act) && t) {
@@ -389,9 +392,25 @@ export function installMec(T, hooks, ctx) {
   const lane = (c, status, ...kids) => h('div', { class: 'o2-lane' + (c.uid === me.id ? ' me' : ''), 'data-cid': c.id }, h('div', 'o2-lane-h', T.portrait(c, 'sm'), h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', T.isGmUid(c.uid) ? 'NPC' : T.userName(c.uid)), status || null), ...kids);
   const acts = (...b) => h('div', 'o2-acts', ...b.filter(Boolean));
 
+  // Vigilante: escolhe quando agir. Pode aguardar o Mestre, ver o que acontece e só então usar a ação da rodada.
+  const isVig = (c) => cur(c).d.perfil === 'vigilante';
+  const waitBtn = (ch, c, text = 'Aguardar o Mestre') => btn('rt-btn ghost sm', 'eye', text, () => logX(ch, c, 'wait', 'aguarda o momento certo para agir'), 'Vigilante: você escolhe quando agir. Espere para ver o que acontece e aja depois, ou mude de ideia a qualquer momento');
+  const markVig = (el, v) => { if (v) el.dataset.vig = v; return el; }; // wait: aguardando; late: o Mestre já agiu e ele ainda pode agir
+  const nextRound = async (late, go) => {
+    const nm = late.map((c) => c.d.name || 'Sem nome').join(', ');
+    if (late.length && !(await window.askConfirm(`${nm} ainda pode${late.length > 1 ? 'm' : ''} agir nesta rodada (Vigilante). Seguir mesmo assim?`, { ok: 'Seguir' }))) return;
+    go();
+  };
+
+  const VIG_RULE = {
+    esc: ' O Vigilante escolhe quando agir: pode aguardar, ver o que o algoz faz e só então usar a ação da rodada.',
+    furt: ' O Vigilante escolhe quando agir: pode aguardar, ver os dados do Mestre e só então rolar ou ficar parado.',
+    pers: ' O Vigilante escolhe quando agir: pode aguardar os outros e agir por último, antes do fim da rodada.',
+  };
+
   const V = installVisual(T, { gm, btn, acts });
   const roundBtn = (ch) => btn('rt-btn ghost sm', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: (O.int(ch.rd, 1) || 1) + 1 }));
-  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn });
+  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn, isVig, waitBtn, markVig, nextRound });
 
   // ------------------------------------------------ cada desafio
   function boardFurt(ch) {
@@ -399,6 +418,7 @@ export function installMec(T, hooks, ctx) {
     const rd = O.int(ch.rd, 1) || 1;
     const g = R.gm[rd];
     const n = Math.max(0, (ch.n || 2) - (R.att[rd] || 0));
+    const late = g && !ch.done ? chars(ch).filter((c) => isVig(c) && !R.P[c.id]?.st && !R.P[c.id]?.log[rd]) : [];
     const eye = h('div', 'o2-eye',
       h('div', 'o2-eye-h', ic('eye'), h('b', null, 'Atenção do Mestre'), h('span', 'muted', `Rodada ${rd} · ${g ? g.length : n}d${ch.d || 6}${R.att[rd] ? ` (−${R.att[rd]} por quem chamou atenção)` : ''}`)),
       h('div', 'o2-eye-d', g ? (g.length ? g.map((v) => bigDie(v, ch.d || 6, 'gm')) : h('span', 'muted', 'Nenhum dado: ninguém está olhando.')) : Array.from({ length: n }, () => bigDie('?', ch.d || 6, 'gm wait'))),
@@ -407,26 +427,31 @@ export function installMec(T, hooks, ctx) {
           const dice = Array.from({ length: n }, () => ({ s: ch.d || 6, v: O.die(ch.d || 6) }));
           logX(ch, null, 'gm', `rola a atenção: ${dice.map((x) => x.v).join(', ') || 'nada'}`, { dice });
         }),
-        g && !ch.done && btn('rt-btn primary', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: rd + 1 }))));
+        g && !ch.done && btn('rt-btn primary', 'arrow-right', 'Próxima rodada', () => nextRound(late, () => updCh(ch.id, { rd: rd + 1 })))));
     const lanes = chars(ch).map((c) => {
       const p = R.P[c.id] || { p: 0, st: '', log: {} };
       const L = p.log[rd];
       const last = L || p.log[Math.max(0, ...Object.keys(p.log).map(Number))];
-      const status = p.st === 'passou' ? stTag('Passou', 'ok') : p.st === 'notado' ? stTag(p.dist ? 'Chamou atenção' : 'Notado!', 'bad') : L?.act === 'skip' ? stTag('Parado', '') : null;
+      const vig = isVig(c);
+      const lt = g ? { late: 1 } : {};
+      const waits = vig && !g && !L && !p.st && !ch.done && !!p.wait?.[rd];
+      const status = waits ? stTag('Aguardando o Mestre', '') : p.st === 'passou' ? stTag('Passou', 'ok') : p.st === 'notado' ? stTag(p.dist ? 'Chamou atenção' : 'Notado!', 'bad') : L?.act === 'skip' ? stTag('Parado', '') : null;
       const dice = last?.dice?.length ? last.dice.map((d) => bigDie(d.v, d.s, (d.out ? 'out' : '') + (d.add ? ' add' : ''), d.out ? 'tirado: o Mestre rolou o mesmo número' : '')) : [h('span', 'muted', last?.act === 'skip' ? 'pulou o teste' : last?.act === 'att' ? 'chamou atenção' : 'ainda não rolou')];
-      const mine = canAct(c) && !p.st && !g && !ch.done;
+      const mine = canAct(c) && !p.st && !ch.done && (!g || (vig && !L));
       const sk = O.skDie(cur(c).d, 'furtividade');
-      return lane(c, status,
+      return markVig(lane(c, status,
         h('div', 'o2-lane-b', h('div', 'o2-dicerow', dice), h('div', 'o2-prog', pips(p.p, ch.goal || 3), h('small', 'muted', `avanços ${p.p}/${ch.goal || 3}`))),
         mine && !L && acts(
-          btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${O.atDie(cur(c).d, 'fis')}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0)),
-          btn('rt-btn ghost sm', 'pause', 'Pular o teste', () => logX(ch, c, 'skip', 'fica parado, escondido (não avança)'), 'Fica parado: não corre risco nesta rodada, mas também não avança'),
-          btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => logX(ch, c, 'att', 'chama a atenção para si'), 'Faz barulho de propósito: o Mestre rola um dado de atenção a menos nesta rodada, mas você é notado')),
+          btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${O.atDie(cur(c).d, 'fis')}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0, { chMore: lt })),
+          btn('rt-btn ghost sm', 'pause', 'Pular o teste', () => logX(ch, c, 'skip', 'fica parado, escondido (não avança)', {}, lt), 'Fica parado: não corre risco nesta rodada, mas também não avança'),
+          !g && btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => logX(ch, c, 'att', 'chama a atenção para si'), 'Faz barulho de propósito: o Mestre rola um dado de atenção a menos nesta rodada, mas você é notado'),
+          vig && !g && !waits && waitBtn(ch, c)),
         mine && L?.act === 'roll' && !L.add && acts(btn('rt-btn ghost sm', 'plus', `Adicionar um dado (1 PD · d${sk})`, () => {
           if (!payPd(c, 1)) return;
           const v = O.die(sk);
           logX(ch, c, 'add', `gasta 1 PD e rola mais um dado: ${v}`, { dice: [{ s: sk, v }] });
-        }, 'Gaste 1 PD para rolar mais um dado da perícia: mais chances de sobrar um dado')));
+        }, 'Gaste 1 PD para rolar mais um dado da perícia: mais chances de sobrar um dado'))),
+      waits ? 'wait' : late.some((x) => x.id === c.id) ? 'late' : '');
     });
     return [eye, h('div', 'o2-lanes', lanes)];
   }
@@ -579,6 +604,7 @@ export function installMec(T, hooks, ctx) {
     const dt = ch.dt || 10;
     const pct = (v) => `${Math.min(100, (100 * v) / goal)}%`;
     const list = chars(ch);
+    const waits = (c) => { const p = R.P[c.id]; return isVig(c) && !ch.done && !p.st && !p.acted[rd] && !!p.wait[rd]; };
     const lostTxt = hunt ? 'perde a presa de vista' : 'é alcançado';
     const track = h('div', 'o2-track',
       h('div', 'o2-track-h', h('b', null, `Rodada ${Math.min(rd, rounds)} de ${rounds}`), mark ? h('span', 'muted', `no fim desta rodada, quem tiver menos de ${mark} PA ${lostTxt}`) : h('span', 'muted', 'nesta rodada não há meta'), R.red ? stTag(`Atrapalhados: metas −${R.red}`, 'ok') : null),
@@ -588,7 +614,7 @@ export function installMec(T, hooks, ctx) {
         h('div', 'o2-flag', ic('crown'), goal - R.red),
         list.map((c, i) => { const p = R.P[c.id]; return h('div', { class: 'o2-runner' + (p.st ? ' ' + p.st : ''), style: { left: pct(p.pa), top: `${12 + i * 36}px` }, title: `${c.d.name}: ${p.pa} PA` }, T.portrait(c, 'sm'), h('b', null, p.pa)); })),
       gm() && acts(
-        !ch.done && btn('rt-btn primary', 'arrow-right', `Fim da rodada ${rd}`, () => {
+        !ch.done && btn('rt-btn primary', 'arrow-right', `Fim da rodada ${rd}`, () => nextRound(list.filter((c) => waits(c)), () => {
           const swept = [];
           const dm = {};
           if (ch.dano !== false && !hunt) for (const c of list) {
@@ -599,7 +625,7 @@ export function installMec(T, hooks, ctx) {
           logX(ch, null, 'end', `fim da rodada ${rd}${swept.length ? ': ' + swept.map((c) => `${c.d.name} sofre ${dm[c.id]}`).join(', ') : ''}`, { dm });
           for (const c of swept) hurt(c, dm[c.id]);
           updCh(ch.id, rd >= rounds ? { done: true } : { rd: rd + 1 });
-        }, ch.dano !== false && !hunt ? 'Quem estiver atrás da meta é alcançado. Quem já foi alcançado sofre d6 por rodada até o fim' : 'Quem estiver atrás da meta fica para trás')));
+        }), ch.dano !== false && !hunt ? 'Quem estiver atrás da meta é alcançado. Quem já foi alcançado sofre d6 por rodada até o fim' : 'Quem estiver atrás da meta fica para trás')));
     const ACT = { adv: 'avançar', cut: 'cortar caminho', sab: 'sabotar', atr: 'atrapalhar', fol: 'recuperar fôlego', fix: 'recuperar o veículo', out: 'outra ação', car: 'carregado' };
     const lanes = list.map((c) => {
       const p = R.P[c.id];
@@ -636,7 +662,7 @@ export function installMec(T, hooks, ctx) {
       const chk = (k, l, t) => h('label', { class: 'rt-check', title: t }, h('input', { type: 'checkbox', checked: o[k], onchange: (e) => (o[k] = e.target.checked) }), l);
       const pick = (k, l, first, opts) => h('label', 'rt-f inline', h('span', null, l), h('select', { class: 'rt-sel', onchange: (e) => (o[k] = e.target.value) }, first ? h('option', { value: '' }, first) : null, opts.map(([v, n]) => h('option', { value: v, selected: o[k] === v }, n))));
       const names = (l) => l.map((x) => [x.id, x.d.name || 'Sem nome']);
-      return lane(c, p.st === 'salvo' ? stTag(hunt ? 'Alcançou!' : 'Escapou!', 'ok') : p.st === 'pego' ? stTag(hunt ? `Ficou para trás na rodada ${p.at}` : `Alcançado na rodada ${p.at}`, 'bad') : p.acted[rd] ? stTag(`Já agiu: ${ACT[p.acted[rd]]}`, '') : p.sab[rd] ? stTag('Sabotado: −2 passos', 'bad') : null,
+      return markVig(lane(c, p.st === 'salvo' ? stTag(hunt ? 'Alcançou!' : 'Escapou!', 'ok') : p.st === 'pego' ? stTag(hunt ? `Ficou para trás na rodada ${p.at}` : `Alcançado na rodada ${p.at}`, 'bad') : p.acted[rd] ? stTag(`Já agiu: ${ACT[p.acted[rd]]}`, '') : p.sab[rd] ? stTag('Sabotado: −2 passos', 'bad') : waits(c) ? stTag('Aguardando para agir', '') : null,
         h('div', 'o2-lane-b', bar(p.pa, goal - R.red, 'run'), h('div', 'o2-prog', vei ? null : pips(left, p.fo, 'd6'), h('small', 'muted', [vei ? '' : `fôlego: ${left}d6`, p.ef ? `esforço extra usado ${p.ef}×` : '', p.dmg ? `dano sofrido ${p.dmg}` : '', p.bad ? 'veículo ruim: −2 passos' : ''].filter(Boolean).join(' · ')))),
         can && h('div', 'o2-opts',
           chk('ef', vei ? 'Esforço extra (risco de estragar)' : `Esforço extra (−${p.ef + 1}d4 PV)`, vei ? '+1 passo; se um dado for 1 ou 2, dois passos a menos a partir da próxima rodada até recuperar o veículo' : `+1 passo, mas perde ${p.ef + 1}d4 PV`),
@@ -647,10 +673,11 @@ export function installMec(T, hooks, ctx) {
           ch.corta !== false && btn('rt-btn ghost sm', 'activity', 'Cortar caminho', () => run('cut', sk, dt, -2), 'Dois passos a menos; se passar, soma as duas rolagens mais altas'),
           !vei && p.foUsed > 0 && btn('rt-btn ghost sm', 'heart', 'Recuperar fôlego', () => logX(ch, c, 'fol', 'recupera dois dados de fôlego'), 'Usa a rodada para recuperar 2d6 de fôlego'),
           p.bad && btn('rt-btn ghost sm', 'rotate-ccw', 'Recuperar o veículo', () => logX(ch, c, 'fix', 'conserta o veículo (ou deixa a montaria descansar)')),
-          btn('rt-btn ghost sm', 'sparkles', 'Outra ação', () => logX(ch, c, 'out', 'faz outra coisa nesta rodada (não avança)'))),
+          btn('rt-btn ghost sm', 'sparkles', 'Outra ação', () => logX(ch, c, 'out', 'faz outra coisa nesta rodada (não avança)')),
+          isVig(c) && !waits(c) && waitBtn(ch, c, 'Aguardar os outros')),
         can && (!R.atr || (!hunt && alive.length)) ? h('details', 'o2-more', h('summary', null, 'Atrapalhar', !hunt && alive.length ? ' ou sabotar' : ''),
           !R.atr ? h('div', 'o2-acts', pick('ask', 'Com', '', [['atletismo', 'Atletismo'], ['pontaria', 'Pontaria'], ['enganacao', 'Enganação'], ['intimidar', 'Intimidar']]), btn('rt-btn ghost sm', 'brick-wall', 'Atrapalhar os adversários', atr, 'Oposto a Acrobacia ou Atletismo do adversário. Venceu: as metas desta rodada e das próximas baixam a sua rolagem baixa. Só dá certo uma vez na cena')) : null,
-          !hunt && alive.length ? h('div', 'o2-acts', pick('to', 'Vítima', 'escolha…', names(alive)), btn('rt-btn ghost sm danger', 'x', 'Sabotar outra presa', sab, 'Avança com um passo a menos e testa Luta contra a vítima. Venceu: ela tem dois passos a menos nesta rodada')) : null) : null);
+          !hunt && alive.length ? h('div', 'o2-acts', pick('to', 'Vítima', 'escolha…', names(alive)), btn('rt-btn ghost sm danger', 'x', 'Sabotar outra presa', sab, 'Avança com um passo a menos e testa Luta contra a vítima. Venceu: ela tem dois passos a menos nesta rodada')) : null) : null), waits(c) ? 'wait' : '');
     });
     return [track, h('div', 'o2-lanes', lanes)];
   }
@@ -745,7 +772,7 @@ export function installMec(T, hooks, ctx) {
         btn('rt-btn ghost sm', 'check', ch.done ? 'Reabrir' : 'Encerrar', () => updCh(ch.id, { done: !ch.done })),
         btn('rt-btn ghost sm danger', 'x', 'Apagar', async () => { if (!(await window.askConfirm(`Apagar o desafio "${ch.nm}"?`, { ok: 'Apagar', danger: true }))) return; putList(chList().filter((x) => x.id !== ch.id)); S.o2chCur = ''; setTimeout(() => T.renderTab(), 40); })));
     const parts = extra.BOARDS[ch.ty] ? extra.BOARDS[ch.ty](ch) : ch.ty === 'furt' ? boardFurt(ch) : ch.ty === 'tranca' ? boardLock(ch) : ch.ty === 'equil' ? boardBal(ch) : ch.ty === 'pers' ? boardPers(ch) : boardSteps(ch);
-    const root = h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts);
+    const root = h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, VIG_RULE[ch.ty] || '', ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts);
     V.desafio(root, ch);
     fill(body, root);
   };

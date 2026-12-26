@@ -164,6 +164,22 @@ const es = { cids: ['a', 'b'] };
 const st0 = (cid, l) => R({ r: { dice: l.map(([s, v]) => ({ s, v })) }, ch: { rd: 1, act: 'start', cid } });
 let E = D.calcEsc(es, [st0('a', [[8, 5], [6, 3]]), st0('b', [[8, 5], [6, 5]]), R({ n: 7, dice: [{ s: 8, v: 5 }, { s: 8, v: 1 }], ch: { rd: 1, act: 'alg' } })]);
 ok(E.P.a.dice.length === 1 && E.P.a.dice[0].v === 3 && !E.P.a.found && E.P.b.found && E.clean === 0, 'algoz tira os dados iguais; sem dados, encontrado');
+{ // Vigilante: age depois do Mestre (late); os outros não
+  const st1 = (cid, dice) => R({ r: { ok: true, dice: dice.map(([s, v]) => ({ s, v })) }, ch: { rd: 1, act: 'start', cid } });
+  const base = () => [st1('a', [[8, 5]]), st1('b', [[8, 2], [6, 4]]), R({ ch: { rd: 1, act: 'wait', cid: 'b' } }), R({ n: 7, dice: [{ s: 8, v: 5 }], ch: { rd: 1, act: 'alg' } })];
+  let v = D.calcEsc(es, base());
+  ok(v.P.a.found && v.P.b.wait[1] && !v.P.b.acted[1] && v.clean === 0, 'vigilante aguarda e vê quem foi encontrado');
+  const dist = (late) => R({ r: { ok: true, dice: [{ s: 8, v: 7 }] }, ch: { rd: 1, act: 'dist', cid: 'b', to: 'a', ...(late ? { late: 1 } : {}) } });
+  v = D.calcEsc(es, [...base(), dist(true)]); ok(!v.P.a.found && v.P.a.dice[0].v === 7 && v.P.b.acted[1] === 'dist' && v.clean === 0, 'vigilante salva o aliado depois do algoz');
+  v = D.calcEsc(es, [...base(), dist(true), dist(true)]); ok(v.P.a.dice.length === 1, 'vigilante age uma vez por rodada');
+  v = D.calcEsc(es, [...base(), dist(false)]); ok(v.P.a.found && !v.P.b.acted[1], 'quem não é vigilante não age depois do algoz');
+  v = D.calcEsc(es, [st1('b', [[8, 2]]), R({ n: 10, ch: { rd: 1, act: 'alg' } }), R({ ch: { rd: 1, act: 'loud', cid: 'b', late: 1 } })]); ok(v.P.b.found && v.clean === 0, 'ficou sem dados depois do algoz: rodada não conta');
+  const fu = { id: 'f', ty: 'furt', n: 1, d: 6, goal: 2, cids: ['a', 'b'] };
+  const ro = (cid, x, more) => R({ r: { dice: [{ s: 6, v: x }] }, ch: { rd: 1, act: 'roll', cid, ...more } });
+  v = M.calcFurt(fu, [ro('a', 3), R({ ch: { rd: 1, act: 'wait', cid: 'b' } }), R({ dice: [{ s: 6, v: 3 }], ch: { rd: 1, act: 'gm' } }), ro('b', 5, { late: 1 })]); ok(v.P.a.st === 'notado' && v.P.b.p === 1, 'furtividade simples: vigilante rola depois do Mestre');
+  v = M.calcFurt(fu, [R({ dice: [], ch: { rd: 1, act: 'gm' } }), R({ ch: { rd: 1, act: 'att', cid: 'b', late: 1 } }), ro('a', 5)]); ok(!v.P.b.st && !v.P.a.p, 'chamar atenção não vale depois do Mestre');
+  v = M.calcPers({ th: [0, 0, 5], cids: ['a'] }, [R({ ch: { rd: 1, act: 'wait', cid: 'a' } })]); ok(v.P.a.wait[1] && !v.P.a.acted[1], 'perseguição: aguardar não gasta a ação');
+}
 E = D.calcEsc(es, [st0('a', [[8, 5], [6, 3]]), st0('b', [[8, 2], [6, 4]]), R({ ch: { rd: 1, act: 'give', cid: 'a', to: 'b' } }), R({ n: 10, ch: { rd: 1, act: 'alg' } })]);
 ok(E.P.a.found && E.P.b.dice.length === 3, 'chamar atenção: um dado vai para o aliado e outro sai');
 E = D.calcEsc(es, [st0('a', [[8, 5], [6, 3]]), R({ r: { ok: true, dice: [{ s: 8, v: 5 }, { s: 6, v: 4 }] }, ch: { rd: 1, act: 'hide', cid: 'a' } }), R({ r: { ok: true, dice: [{ s: 8, v: 1 }] }, ch: { rd: 1, act: 'hide', cid: 'a' } }), R({ n: 2, ch: { rd: 1, act: 'alg', to: 'a' } })]);

@@ -327,6 +327,10 @@ A investigação do Ordem 2 anda por rodadas: cada um escolhe um ponto e uma per
 todos escolheram (ou quando o Mestre solta), cada um observa ou examina, e o Mestre age por último. O Vigilante age quando
 quiser e recebe as pistas na hora. (`invRound` em `renderer/rpg/op2/mec.js`)
 
+Nos desafios em que o Mestre também age (Furtividade, Furtividade simples e Perseguição), o Vigilante pode clicar em
+**Aguardar**, ver o que acontece e só então usar a ação da rodada, mesmo depois da fase do algoz. O Mestre vê quem está
+aguardando e recebe um aviso se seguir para a próxima rodada antes disso.
+
 Testes: `npm run test:op` e `npm run test:temas`.
 
 ### Acrescentar outro sistema de RPG

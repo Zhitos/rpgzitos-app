@@ -104,12 +104,16 @@ export function installVisual(T, { gm, btn, acts }) {
     }
     if (on('vez') && !ch.done && lanes.length) {
       const ready = lanes.filter((l) => l.querySelector('.o2-acts button:not(:disabled)'));
-      const names = ready.map((l) => l.querySelector('.o2-lane-h b')?.textContent);
+      const nameOf = (l) => l.querySelector('.o2-lane-h b')?.textContent;
+      const names = ready.filter((l) => !l.dataset.vig).map(nameOf);
+      const vig = (v) => lanes.filter((l) => l.dataset.vig === v).map(nameOf); // Vigilantes aguardando, ou com a vez depois do Mestre
+      const wait = vig('wait'), late = vig('late');
+      const extra = wait.length ? ` Vigilante aguardando para agir depois: ${wait.join(', ')}.` : '';
       const mine = lanes.find((l) => l.classList.contains('me'));
       const act = mine?.querySelector('.o2-acts button:not(:disabled)');
       const strip = gm()
-        ? h('div', 'o2-turn' + (names.length ? '' : ' go'), names.length ? `Podem agir: ${names.join(', ')}` : 'Ninguém tem ação pendente: a vez é sua.')
-        : mine ? h('div', 'o2-turn' + (act ? ' go' : ''), act ? 'Sua vez: escolha uma ação no seu cartão.' : 'Você já agiu ou não tem ação agora. Aguarde.') : null;
+        ? h('div', 'o2-turn' + (names.length || late.length ? '' : ' go'), late.length ? `O Vigilante ainda pode agir antes da próxima rodada: ${late.join(', ')}` : names.length ? `Podem agir: ${names.join(', ')}.${extra}` : `Ninguém mais tem ação pendente: a vez é sua.${extra}`)
+        : mine ? h('div', 'o2-turn' + (act && mine.dataset.vig !== 'wait' ? ' go' : ''), act && mine.dataset.vig === 'wait' ? 'Você está aguardando. Veja o que acontece e aja quando quiser.' : act && mine.dataset.vig === 'late' ? 'O Mestre já agiu. Vigilante, esta é a hora de usar a sua ação, se quiser.' : act ? 'Sua vez: escolha uma ação no seu cartão.' : 'Você já agiu ou não tem ação agora. Aguarde.') : null;
       if (strip) root.querySelector('.o2-lanes')?.before(strip);
     }
     spin(root, `${ch.id}:${ch.v}`);
