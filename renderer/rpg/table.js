@@ -2371,6 +2371,7 @@ function mount(root, api) {
       } else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
       else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
       else if (d?.t === 'goto' && d.tab === 'mesa' && typeof d.sc === 'string' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby) T.lookScene(d.sc);
+      else if (d?.t === 'goto' && d.fim === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby) { if (S.tab === 'invest') { api.toast('O Mestre encerrou a investigação'); T.go('mesa'); } }
       else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd;
         // o Mestre também manda a região e o zoom que ele está vendo (cx, cy, w, h no "mundo" do quadro)
         const v = d.v, ok = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;

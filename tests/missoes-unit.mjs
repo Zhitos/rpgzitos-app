@@ -80,11 +80,15 @@ const pa = M.cleanArs({ title: 'X', items: [{ n: 'Chave', img: 'mapa' }, { n: 'P
 ok(pa.items[0].img === 'k-mapa' && !pa.items[1].img, 'item do arsenal com imagem');
 
 // campanha jogada vira missão pronta
-const played = { ...data, o2inv: { k: 'x', rd: 4, gp: 'Farol', title: 'Noite' }, chars: [{ id: 'z', uid: 'u1', d: { ...data.chars[0].d, name: 'Zeca', player: 'Fulano', on: true } }, ...data.chars.map((x) => ({ ...x, uid: 'gm' }))], diary: data.diary.filter((e) => e.t !== 'rot').map((e) => (e.t === 'o2poi' ? { ...e, hid: false, rows: e.rows.map((x) => ({ ...x, un: 1 })) } : e)) };
+const played = { ...data, o2inv: { off: 1, k: 'x', rd: 4, gp: 'Farol', title: 'Noite' }, chars: [{ id: 'z', uid: 'u1', d: { ...data.chars[0].d, name: 'Zeca', player: 'Fulano', on: true } }, ...data.chars.map((x) => ({ ...x, uid: 'gm' }))], diary: data.diary.filter((e) => e.t !== 'rot').map((e) => (e.t === 'o2poi' ? { ...e, hid: false, rows: e.rows.map((x) => ({ ...x, un: 1 })) } : e)) };
 const mi = M.toMission(played, { players: ['u1'] }), solo = M.toMission(played, { players: ['u1'], sheets: false });
 ok(mi.diary.filter((e) => e.t === 'o2poi').every((e) => e.hid && !e.rows[0].un) && mi.diary.filter((e) => e.t === 'rot').length >= 3, 'missão exportada: pistas escondidas e roteiro montado');
-ok(mi.o2inv.rd === 1 && !mi.o2inv.gp && !mi.o2inv.k, 'missão exportada: a investigação volta ao começo');
+ok(!mi.o2inv.off && mi.o2inv.rd === 1 && !mi.o2inv.gp && !mi.o2inv.k, 'missão exportada: a investigação volta ao começo');
 ok(mi.chars.length === 2 && !JSON.stringify(mi).includes('Fulano') && mi.chars.every((x) => !('uid' in x)) && solo.chars.length === 1, 'missão exportada: sem o nome de quem jogou, com ou sem as fichas');
+
+const auto = M.autoSteps({ state: { sceneName: 'Praia' }, scenes: [{ id: 'b', name: 'Torre', ord: 2 }], chars: [], diary: [{ t: 'o2poi', gp: 'Farol' }] });
+ok(auto.length === 4 && auto[1].bl[0].sc === 'main' && auto[2].bl[0].sc === 'b' && auto[3].bl[0].gp === 'Farol' && auto.every((e) => M.cleanStep(e).bl.length), 'roteiro montado a partir das cenas e dos locais da campanha');
+ok(!M.cleanStep({ title: 'P', bl: [{ t: 'ler', x: '' }, { t: 'inv', gp: '' }, { t: 'cnt', n: 5 }] }).bl.some((b) => b.t !== 'cnt'), 'bloco incompleto do editor não entra no roteiro');
 
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

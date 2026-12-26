@@ -4291,6 +4291,7 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-poivis svg { width: 16px; height: 16px; flex: none; }
 .o2-poivis > span:last-child { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
 .o2-poi.hid .o2-poivis { background: #4a4438; }
+.o2-poi .o2-poivis.espera { background: #7a4d0b; }
 .v-livro .o2-poi > .o2-poivis.o2-poivis:not(header):not(.x) { margin: 0; border-radius: 0; }
 .o2-poi .o2-poivis.o2-poivis, .o2-poi .o2-poivis.o2-poivis > * { color: #fff; }
 /* pista que os jogadores já veem: cor cheia; a que só o Mestre vê: apagada e listrada, mas sem deixar o fundo aparecer */
@@ -4300,3 +4301,24 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .v-livro .o2-info.tool.hidden:not(.pend) { background-color: #5d7690; }
 .o2-poi .o2-qctl .rt-tag.ok { background: #14693a; color: #fff; border-color: #14693a; }
 .o2-poi .o2-qacts .rt-chip.on { background: #14693a; color: #fff; border-color: #14693a; }
+
+/* editar a missão */
+.rt-missao.so { grid-template-columns: 1fr; }
+.rt-mishead { display: flex; align-items: flex-end; gap: 12px; }
+.rt-mishead > div { flex: 1; min-width: 0; }
+.rt-misb.ed { border: 1px solid var(--line); }
+.rt-misb.ed .rt-f { width: 100%; }
+.rt-misb.ed textarea.rt-in { resize: vertical; line-height: 1.5; field-sizing: content; min-height: 60px; max-height: 60vh; }
+.rt-misbtns { margin-left: auto; display: flex; gap: 4px; }
+.rt-misfalta { align-self: flex-start; padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--rt-gold) 22%, var(--panel)); font-size: 13px; }
+.rt-mispv { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.rt-miskinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.rt-miskinds button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rt-miskinds button:hover, .rt-miskinds button:focus-visible { border-color: var(--rt-gold); }
+.rt-miskinds svg { width: 18px; height: 18px; flex: none; color: var(--rt-gold); }
+.rt-miskinds small { display: block; color: var(--muted); font-size: 12px; }
+/* investigação encerrada ou em preparação */
+.o2-prep { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.o2-prep > span { flex: 1; min-width: 200px; }
+.o2-local { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.o2-local b { flex: 1; min-width: 160px; }

@@ -111,6 +111,15 @@ export const missionFile = (blob, base, f) => blob.slice(base + f.off, base + f.
 // vida da criatura conforme o número de jogadores: [até 3, 4, 5 ou mais]
 export const pvFor = (pv, players) => pv?.[Math.min(pv.length - 1, players <= 3 ? 0 : players === 4 ? 1 : 2)] || 1;
 
+// roteiro simples a partir do que a campanha já tem: preparação e um passo por cena e por local de investigação
+export function autoSteps({ state, scenes = [], chars = [], diary = [], o2inv }) {
+  const step = (ord, ep, title, bl) => ({ id: 'roteiro' + ord, t: 'rot', ord, ep, title, bl });
+  const l = [step(1, 'Preparação', 'Antes de começar', [{ t: 'gm', h: 'Como usar', x: 'Escolha quem joga com cada personagem e abra a mesa. Depois siga pelas cenas da lista.' }, ...(chars.length ? [{ t: 'fichas', h: 'Quem joga com quem' }] : [])])];
+  for (const s of [{ id: 'main', name: state?.sceneName || 'Cena inicial' }, ...scenes.slice().sort((a, b) => (a.ord || 0) - (b.ord || 0))]) l.push(step(l.length + 1, 'Cenas', str(s.name, 80) || 'Cena', [{ t: 'sc', h: str(s.name, 80) || 'Cena', sc: s.id }]));
+  for (const g of [...new Set(diary.filter((e) => e.t === 'o2poi').map((e) => e.gp || ''))].sort()) l.push(step(l.length + 1, 'Investigação', g || o2inv?.title || 'Investigação', [g ? { t: 'inv', h: g, gp: g, amb: o2inv?.amb || '' } : { t: 'aba', h: 'Abrir a investigação', x: 'Mostre os pontos de interesse conforme o grupo encontrar cada um.', tab: 'invest' }]));
+  return l.slice(0, 60);
+}
+
 // Uma campanha exportada (backup.js) vira missão pronta: volta ao começo. Sai quem jogava com quem, o que já foi mostrado e
 // a rodada; pistas e imagens voltam a ficar escondidas. Sem roteiro, monta um simples: preparação e um passo por cena e
 // por grupo de investigação.
@@ -129,13 +138,9 @@ export function toMission(pack, { sheets = true, players = [] } = {}) {
   const shown = new Set(c.diary.filter((e) => e.t === 'rot').flatMap((e) => (e.bl || []).filter((b) => b.hd).map((b) => b.f)));
   c.diary = c.diary.filter((e) => e.t !== 'handout' || !e.img || !shown.has(e.img));
   const inv0 = c.o2inv; // o roteiro automático ainda usa o título e o ambiente
-  if (inv0) c.o2inv = { ...inv0, k: '', rd: 1, rel: 0, ...(inv0.gp ? { gp: '', title: '' } : {}) };
+  if (inv0) c.o2inv = { ...inv0, off: 0, k: '', rd: 1, rel: 0, ...(inv0.gp ? { gp: '', title: '' } : {}) };
   if (!c.diary.some((e) => e.t === 'rot')) {
-    const step = (ord, ep, title, bl) => ({ id: 'roteiro' + ord, t: 'rot', ord, ep, title, bl });
-    const l = [step(1, 'Preparação', 'Antes de começar', [{ t: 'gm', h: 'Como usar', x: 'Escolha quem joga com cada personagem e abra a mesa. Depois siga pelas cenas da lista.' }, ...(c.chars.length ? [{ t: 'fichas', h: 'Quem joga com quem' }] : [])])];
-    for (const s of [{ id: 'main', name: c.state?.sceneName || 'Cena inicial' }, ...(c.scenes || []).slice().sort((a, b) => (a.ord || 0) - (b.ord || 0))]) l.push(step(l.length + 1, 'Cenas', str(s.name, 80) || 'Cena', [{ t: 'sc', h: str(s.name, 80) || 'Cena', sc: s.id }]));
-    for (const g of [...new Set(c.diary.filter((e) => e.t === 'o2poi').map((e) => e.gp || ''))].sort()) l.push(step(l.length + 1, 'Investigação', g || inv0?.title || 'Investigação', [g ? { t: 'inv', h: g, gp: g, amb: inv0?.amb || '' } : { t: 'aba', h: 'Abrir a investigação', x: 'Mostre os pontos de interesse conforme o grupo encontrar cada um.', tab: 'invest' }]));
-    c.diary.push(...l.slice(0, 60));
+    c.diary.push(...autoSteps({ ...c, o2inv: inv0 }));
   }
   return c;
 }

@@ -1066,5 +1066,5 @@ export function installExtras(T) {
   T.backupSection = () =>
     h('section', 'rt-sec', h('h3', null, 'Backup'),
       note('Salva esta campanha inteira (fichas, cenas, mapas, tokens, névoa e diário) num arquivo. Para restaurar ou levar para outro servidor, use "Importar campanha" na lista de campanhas. Cada jogador também exporta a própria ficha na aba Ficha.'),
-      btn('rt-btn ghost', 'download', 'Exportar esta campanha', () => T.exportCampaignDialog(T.cp())));
+      h('div', 'rt-row', btn('rt-btn ghost', 'download', 'Exportar esta campanha', () => T.exportCampaignDialog(T.cp())), T.missaoBtn()));
 }

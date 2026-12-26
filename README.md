@@ -336,6 +336,13 @@ No Ordem 2, o botão **Aparência** (em Desafios e em Investigação) liga e des
 dados desenhados, cores e giro dos dados, ilustração dos desafios, aviso de quem falta agir, regra recolhida, o próprio
 cartão primeiro, mural, passo a passo, contador de pistas e medidor de sobrecarga. (`renderer/rpg/op2/visual.js`, `dados.js`)
 
+**Encerrar investigação** fecha o quadro para os jogadores; quem já tem pistas continua podendo ler. Dá para reabrir na mesma rodada, abrir
+outro local (o seletor de local faz o mesmo que o botão da aba Missão) ou **Preparar** um local só na tela do Mestre.
+
+A aba **Missão** é só do Mestre e se edita inteira em **Editar a missão**: passos, textos, imagens, áudios, músicas, cenas, investigações, desafios,
+criaturas, contadores e arsenal, salvos sozinhos. Para montar uma do zero, use **Missões prontas > Montar a minha missão**, ou o botão da
+aba Mestre em uma campanha que já existe. Depois, **Exportar como missão pronta** gera o arquivo. (`renderer/rpg/missao-editor.js`)
+
 No quadro da investigação, uma faixa no alto de cada cartão diz ao Mestre se os jogadores o veem (verde) ou não (cinza), e um clique
 troca. Mostrar uma pista ou imagem de um cartão escondido mostra o cartão também. O cabeçalho recolhe e abre cada cartão, e há
 **Recolher todos**; no Compêndio, as seções recolhem do mesmo jeito. Isso vale só para o aparelho de cada um. (`renderer/rpg/op2/dobras.js`)

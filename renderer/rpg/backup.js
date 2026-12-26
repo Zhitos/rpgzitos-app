@@ -88,7 +88,7 @@ const cleanFog = (f, uidOk = () => false) => ({ on: !!f?.on, ...(f?.sh === true 
 const cleanDark = (d) => ({ on: !!d?.on, ...(d?.sh === true ? { sh: true } : {}), area: d?.area === 'paint' ? 'paint' : 'all', light: num(d?.light, 0, 20, 0), c: num(d?.c, 1, 200, 30), b: b64(d?.b), k: b64(d?.k) });
 const cleanBlk = (b) => ({ c: num(b?.c, 1, 200, 30), w: b64(b?.w), o: b64(b?.o), ...(portas(b).length ? { d: portas(b) } : {}), ...(blkHid(b) ? { h: blkHid(b) } : {}) });
 // a cena de investigação do Ordem 2: título, ambiente, grupo de pontos de interesse e rodada
-const cleanO2inv = (v) => ({ k: str(v?.k, 12), title: str(v?.title, 80), amb: /^[a-z]{0,10}$/.test(v?.amb || '') ? v.amb || '' : '', gp: str(v?.gp, 60), rd: num(v?.rd, 1, 99, 1), rel: num(v?.rel, 0, 99) });
+const cleanO2inv = (v) => ({ k: str(v?.k, 12), title: str(v?.title, 80), amb: /^[a-z]{0,10}$/.test(v?.amb || '') ? v.amb || '' : '', gp: str(v?.gp, 60), rd: num(v?.rd, 1, 99, 1), rel: num(v?.rel, 0, 99), ...(v?.off ? { off: 1 } : {}) });
 // registros do diário que não são texto do diário: vão inteiros, com os arquivos trocados pelas chaves do backup
 const EXTRA = ['o2poi', 'o2ent', 'rot', 'ars'];
 function extraOut(e, key) {
