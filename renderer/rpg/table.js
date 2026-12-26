@@ -14,7 +14,7 @@ import * as R from './rules.js';
 import { installPanels } from './panels.js';
 import { spriteUrl } from './sprites.js';
 import { systemOf } from './systems.js';
-import { fogLoad, fogPack, fogMpLoad, fogSeen, fogRemember, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, portas, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
+import { fogLoad, fogPack, fogMpLoad, fogSeen, fogRemember, fogVisible, fogPaint, fogHidesToken, fogClear, mistPack, mistLoad, mistClean, mistCovers, MEMB, blkLoad, blkPack, blkHid, portas, blkCovers, blkPathBlocked, darkClean, darkPack, darkIs } from './fog.js';
 import { installExtras } from './extras.js';
 import { installTela } from './tela.js';
 import { installSom } from './som.js';
@@ -203,12 +203,20 @@ function mount(root, api) {
     const m = T.mapOf(sc);
     const cols = m.cols || 30, rows = m.rows || 20;
     const raw = T.blkRawOf(sc);
-    const key = `${cols}x${rows}|${raw.c}|${raw.w || ''}|${raw.o || ''}|${JSON.stringify(raw.d || 0)}`;
+    const key = `${cols}x${rows}|${raw.c}|${raw.w || ''}|${raw.o || ''}|${JSON.stringify(raw.d || 0)}|${raw.h || ''}`;
     const hit = bkCache.get(sc);
     if (hit && hit.key === key) return hit.ctx;
-    const ctx = { ...blkLoad(raw, cols, rows), any: !!(raw.w || raw.o), d: portas(raw).filter((p) => p[0] < cols && p[1] < rows) };
+    const ctx = { ...blkLoad(raw, cols, rows), any: !!(raw.w || raw.o), d: portas(raw).filter((p) => p[0] < cols && p[1] < rows), h: blkHid(raw) };
     bkCache.set(sc, { key, ctx });
     return ctx;
+  };
+  // mostra ou esconde dos jogadores o desenho das paredes ('w'), dos objetos ('o') ou das portas ('d') desta cena
+  T.setBlkHid = (t, hid, id = T.scId()) => {
+    const { h: was, ...rest } = T.blkRawOf(id);
+    const hs = blkHid({ h: (was || '').replace(t, '') + (hid ? t : '') });
+    const blk = hs ? { ...rest, h: hs } : rest;
+    if (id === 'main') T.putState({ blk });
+    else api.put({ ...api.get(id), blk });
   };
   T.putBlk = (w, o, d, id = T.scId()) => {
     const bc = T.blkCtx(id);
@@ -231,6 +239,8 @@ function mount(root, api) {
   };
   // o personagem deste jogador está encostado na porta?
   const pertoDaPorta = (uid, x, y, id) => T.tokensIn(id).some((t) => t.cid && T.tokOwner(t) === uid && x >= t.x - 1 && x <= t.x + (t.sz || 1) && y >= t.y - 1 && y <= t.y + (t.sz || 1));
+  // porta escondida nesta cena: o jogador não vê nem mexe, só o Mestre
+  const portaOculta = (id) => T.blkCtx(id).h.includes('d');
   function clickPorta(p, right) {
     const [x, y, st] = p;
     if (T.isGm()) {
@@ -1242,6 +1252,7 @@ function mount(root, api) {
     renderFogPanel();
     drawFog();
     drawMist();
+    drawBlk();
     drawDark();
     syncTokens();
     renderPanes();
@@ -1363,10 +1374,16 @@ function mount(root, api) {
     const want = new Map();
     for (let i = 0; i < bc.cols * bc.rows; i++) if (bc.w[i] || bc.o[i]) want.set(i, bc.w[i] ? 'w' : 'o');
     for (const [x, y, st] of bc.d) want.set(y * bc.cols + x, 'd' + st);
+    // o que a cena esconde dos jogadores: some para eles; para o Mestre fica transparente
+    if (bc.h) {
+      const gm = T.isGm() && !T.viewAsPlayer();
+      for (const [i, t] of want) if (bc.h.includes(t[0])) gm ? want.set(i, t + ' hid') : want.delete(i);
+    }
     for (const [i, el] of M.blkEls) if (want.get(i) !== el.dataset.t) { el.remove(); M.blkEls.delete(i); }
-    for (const [i, t] of want) {
+    for (const [i, key] of want) {
       if (M.blkEls.has(i)) continue;
-      const el = h('i', { class: 'rt-bc ' + (t[0] === 'd' ? 'd ' + t : t), dataset: { t }, title: { d0: 'Porta fechada', d1: 'Porta aberta', d2: 'Porta trancada' }[t] }, t === 'd2' && ic('lock'));
+      const [t, hid] = key.split(' ');
+      const el = h('i', { class: 'rt-bc ' + (t[0] === 'd' ? 'd ' + t : t) + (hid ? ' hid' : ''), dataset: { t: key }, title: { d0: 'Porta fechada', d1: 'Porta aberta', d2: 'Porta trancada' }[t] }, t === 'd2' && ic('lock'));
       Object.assign(el.style, { left: (i % bc.cols) * CELL + 'px', top: Math.floor(i / bc.cols) * CELL + 'px', width: CELL + 'px', height: CELL + 'px' });
       M.blk.append(el);
       M.blkEls.set(i, el);
@@ -1689,7 +1706,7 @@ function mount(root, api) {
       const painting = T.isGm() && [...PAINT, 'place'].includes(S.tool);
       if (!painting && S.tool !== 'ruler' && !e.shiftKey && (e.button === 0 || e.button === 2)) {
         const p = toMap(e), door = T.portaEm(Math.floor(p.x), Math.floor(p.y));
-        if (door && (T.isGm() || !T.fogCtx().on || fogClear(T.fogCtx(), door[1] * T.fogCtx().cols + door[0]))) return clickPorta(door, e.button === 2);
+        if (door && (T.isGm() || (!portaOculta() && (!T.fogCtx().on || fogClear(T.fogCtx(), door[1] * T.fogCtx().cols + door[0]))))) return clickPorta(door, e.button === 2);
       }
       if (e.button === 2) {
         S.target = '';
@@ -1722,7 +1739,7 @@ function mount(root, api) {
     wrap.addEventListener('dblclick', (e) => {
       if (e.target.closest('.rt-tok')) return;
       const p = toMap(e);
-      if (T.portaEm(Math.floor(p.x), Math.floor(p.y))) return; // abriu e fechou a porta, não quis sinalizar
+      if (T.portaEm(Math.floor(p.x), Math.floor(p.y)) && (T.isGm() || !portaOculta())) return; // abriu e fechou a porta, não quis sinalizar
       api.send({ t: 'ping', x: p.x, y: p.y, c: me.color });
       showPing(p.x, p.y, me.color);
     });
@@ -1797,7 +1814,7 @@ function mount(root, api) {
           api.toast('Esse quadrado já está ocupado');
           syncTokens();
         } else if ((c.x !== tok.x || c.y !== tok.y) && !T.isGm() && blkPathBlocked(T.blkCtx(), tok.x, tok.y, c.x, c.y, tok.sz || 1)) {
-          api.toast('Tem uma parede ou um objeto no caminho');
+          api.toast(T.blkCtx().h ? 'Não dá para passar por aí' : 'Tem uma parede ou um objeto no caminho');
           syncTokens();
         } else if (c.x !== tok.x || c.y !== tok.y) {
           markUsed(tok.id, 'mov', Math.max(Math.abs(c.x - tok.x), Math.abs(c.y - tok.y)) * R.CELL_M);
@@ -2294,7 +2311,7 @@ function mount(root, api) {
       else if (d?.t === 'porta') {
         // o jogador mexeu numa porta: confere se o personagem dele está ao lado e se não está trancada
         const id = String(d.sc || 'main');
-        if (T.isGm() && d.cp === S.cp && !S.lobby && scOk(id) && (d.st === 0 || d.st === 1) && T.portaEm(d.x, d.y, id) && T.portaEm(d.x, d.y, id)[2] !== 2 && pertoDaPorta(uid, d.x, d.y, id)) T.setPorta(d.x, d.y, d.st, id);
+        if (T.isGm() && d.cp === S.cp && !S.lobby && scOk(id) && (d.st === 0 || d.st === 1) && !portaOculta(id) && T.portaEm(d.x, d.y, id) && T.portaEm(d.x, d.y, id)[2] !== 2 && pertoDaPorta(uid, d.x, d.y, id)) T.setPorta(d.x, d.y, d.st, id);
       } else if (d?.t === 'endturn' && T.isGm() && d.tok === T.curTok() && api.get(d.tok)?.uid === uid) T.nextTurn();
       else if (d?.t === 'handout' && T.isGmUid(uid) && typeof d.id === 'string') T.showHandout?.(d.id, true); // o Mestre mostrou um handout para a mesa
       else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd;

@@ -140,7 +140,8 @@ Tirar alguém da lista de co-mestres tira o poder dele na hora. O dono continua 
   pincel de 1, 3 ou 5. Cada quadrado ocupa o espaço como uma criatura: os jogadores não passam por eles nem param em cima (o arraste
   do jogador é barrado se o caminho cruzar um deles). A **parede** também bloqueia a visão e a luz: quando é revelada ou iluminada
   ela aparece, mas não mostra o que tem atrás, mesmo dentro do raio de visão dos personagens. O **objeto** só bloqueia a passagem:
-  a visão e a luz passam por cima.
+  a visão e a luz passam por cima. Em **O que os jogadores veem nesta cena**, o Mestre esconde dos jogadores o desenho das paredes,
+  dos objetos ou das portas, cena por cena: eles continuam bloqueando, e o Mestre os vê transparentes.
 - **Escuridão e luz** (menu do ambiente, ao lado da névoa): o Mestre escurece a **cena toda** ou **só onde pintar** (pincel
   Iluminar/Escurecer). É um preto mais claro que a névoa: o mapa e os tokens continuam aparecendo, com dificuldade. A **luz em volta
   dos personagens** (raio em quadrados, como a visão da névoa) clareia por onde eles passam; quando se afastam, o lugar volta a escurecer
