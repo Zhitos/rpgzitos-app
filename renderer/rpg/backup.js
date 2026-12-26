@@ -5,6 +5,7 @@
 import { temaDoSistema } from './op/temas.js';
 import { cleanEnt } from './op2/compendio.js';
 import { cleanPoi } from './op2/quadro.js';
+import { cleanFicha } from './op2/criatura-dados.js';
 import { blkHid, portas } from './fog.js';
 import { relogios } from './relogio.js';
 import { alOf } from './aluc.js';
@@ -128,7 +129,7 @@ const cleanNpc2 = (n) => ({
   sk: Object.fromEntries(Object.entries(n?.sk && typeof n.sk === 'object' ? n.sk : {}).filter(([k, v]) => /^[a-z]+(:[a-z]+)?$/.test(k) && D2.includes(v)).slice(0, 40)),
   pv: num(n?.pv, 0, 9999), pvMax: num(n?.pvMax, 1, 9999, 1), pd: num(n?.pd, 0, 9999), pdMax: num(n?.pdMax, 0, 9999), rd: num(n?.rd, 0, 99),
   atk: (Array.isArray(n?.atk) ? n.atk : []).slice(0, 8).map((a) => ({ n: str(a?.n, 40), a: D2.includes(a?.a) ? a.a : 6, s: D2.includes(a?.s) ? a.s : 6, m: num(a?.m, -5, 60), rg: a?.rg === 'dist' ? 'dist' : 'cac' })),
-  ab: str(n?.ab, 3000),
+  ab: str(n?.ab, 3000), ...cleanFicha(n),
 });
 
 // o que uma pista de investigação guarda além do diário: estado, teste para destrancar, ligações com outras pistas
