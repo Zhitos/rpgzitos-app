@@ -9,6 +9,7 @@ import { SYSTEMS, DEFAULT_SYSTEM, systemList, systemOf, systemTitle } from './sy
 
 const MAX_IMG = 8 * 1024 * 1024;
 const IMG_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']; // SVG fica de fora de propósito
+const BAG_TYPES = [...IMG_TYPES, 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/mp4', 'audio/webm']; // áudios: do roteiro de uma missão
 
 export function installExtras(T) {
   const { h, api, S, ic, btn, me, add } = T;
@@ -53,7 +54,7 @@ export function installExtras(T) {
     const map = new Map();
     if (!images || typeof images !== 'object') return map;
     for (const [key, v] of Object.entries(images).slice(0, 200)) {
-      if (!v || typeof v.data !== 'string' || !IMG_TYPES.includes(v.type) || v.data.length > MAX_IMG * 1.4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.data)) continue;
+      if (!v || typeof v.data !== 'string' || !BAG_TYPES.includes(v.type) || v.data.length > MAX_IMG * 1.4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(v.data)) continue;
       try {
         const blob = b64ToBlob(v.data, v.type);
         if (blob.size > MAX_IMG) continue;
@@ -83,7 +84,7 @@ export function installExtras(T) {
           } catch {
             /* sem a imagem */
           }
-          if (!blob || !IMG_TYPES.includes(blob.type) || blob.size > MAX_IMG) {
+          if (!blob || !BAG_TYPES.includes(blob.type) || blob.size > MAX_IMG) {
             missing++;
             continue;
           }
@@ -204,10 +205,10 @@ export function installExtras(T) {
     body.replaceChildren(h('div', 'rt-lobby',
       h('div', 'rt-lobby-h',
         h('div', null, h('h2', null, 'Suas mesas'), h('p', 'muted', owner ? 'Cada campanha tem o próprio sistema, jogadores, mapas, fichas e diário. Você pode mestrar quantas quiser e declarar co-mestres para dividir o trabalho.' : make ? 'Você é co-mestre: pode criar campanhas suas e mestrar as que o Mestre colocou você. Nas outras, você joga.' : (list.some((c) => T.gmOnline(c)) ? 'Escolha a campanha em que você vai jogar. Só dá para entrar nas que o Mestre liberou.' : 'O Mestre não está online agora: ninguém entra nas campanhas até ele chegar e liberar a mesa.'))),
-        make && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Nova campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'upload', 'Importar campanha', importCampaignFile), api.studio && btn('rt-btn ghost', 'sparkles', 'Abrir Studio', api.studio, 'Criar missões, artes e músicas no RPGzitos Studio'), owner && btn('rt-btn ghost', 'crown', 'Co-mestres', () => T.coDialog(), 'Escolher quem pode ser co-mestre neste servidor'))),
+        make && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Nova campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'bookmark', 'Missões prontas', () => T.missoesDialog(), 'Aventuras já montadas: escolha uma e comece a mestrar'), btn('rt-btn ghost', 'upload', 'Importar campanha', importCampaignFile), api.studio && btn('rt-btn ghost', 'sparkles', 'Abrir Studio', api.studio, 'Criar missões, artes e músicas no RPGzitos Studio'), owner && btn('rt-btn ghost', 'crown', 'Co-mestres', () => T.coDialog(), 'Escolher quem pode ser co-mestre neste servidor'))),
       list.length
         ? h('div', 'rt-cards', list.map(campaignCard))
-        : h('div', 'rt-empty big', h('b', null, make ? 'Nenhuma campanha ainda.' : 'O Mestre ainda não te colocou em nenhuma campanha.'), h('span', null, make ? 'Crie a primeira: você escolhe o sistema de RPG, quem joga e a história do mundo.' : 'Quando ele criar uma campanha para você, ela aparece aqui.'), make && btn('rt-btn primary', 'plus', 'Criar campanha', () => T.campaignDialog()))));
+        : h('div', 'rt-empty big', h('b', null, make ? 'Nenhuma campanha ainda.' : 'O Mestre ainda não te colocou em nenhuma campanha.'), h('span', null, make ? 'Crie a primeira: você escolhe o sistema de RPG, quem joga e a história do mundo.' : 'Quando ele criar uma campanha para você, ela aparece aqui.'), make && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Criar campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'bookmark', 'Missões prontas', () => T.missoesDialog())))));
   };
   // ---- acesso dos jogadores a uma campanha
   T.accessDialog = (c) => {
@@ -305,6 +306,7 @@ export function installExtras(T) {
       box.replaceChildren(
         TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
         !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : document.createDocumentFragment(),
+        !cp && h('button', { type: 'button', class: 'rt-misopt', onclick: () => { m.close(); T.missoesDialog(st.sys); } }, ic('bookmark'), h('span', null, h('b', null, 'Usar uma missão pronta'), h('small', null, 'Cenas, mapas, fichas, pistas e músicas já no lugar: é só entrar e mestrar.')), ic('chevron-right')),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
           ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
@@ -971,7 +973,7 @@ export function installExtras(T) {
   // ------------------------------------------------------------ diário e handouts
   const myEntries = () =>
     T.recs('rpgd')
-      .filter((e) => e.t !== 'pn' && e.t !== 'o2poi' && e.t !== 'o2ent' && (gm() || (e.rev && (!e.to?.length || e.to.includes(me.id)))))
+      .filter((e) => e.t !== 'pn' && !['o2poi', 'o2ent', 'rot', 'ars'].includes(e.t) && (gm() || (e.rev && (!e.to?.length || e.to.includes(me.id)))))
       .sort((a, b) => (b.t === 'sessao' ? (b.n || 0) - (a.n || 0) : 0) || (b.ts || 0) - (a.ts || 0));
   function viewEntry(e) {
     const img = h('img', { class: 'rt-handimg', hidden: true, alt: '' });

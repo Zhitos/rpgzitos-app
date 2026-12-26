@@ -5,7 +5,7 @@
 //   rpgm  campanha    { name, sys, desc, pl }            só o Mestre (sys = sistema; pl = quem joga, vazio = todos)
 //   rpgc  personagem  { cp, uid: dono, d: ficha }        dono ou Mestre alteram
 //   rpgk  token       { cp, sc, uid, cid | npc, x, y, sz, side, hid, cond, som, al }   Mestre; o dono só o seu (som: ver voz.js; al: ver aluc.js)
-//   rpgs  mesa        { cp, map, fog, sc, combat, req, tela, voz, aluc, rel }  só o Mestre (uma por campanha; sc = cena ativa; ver tela.js, voz.js, aluc.js e relogio.js)
+//   rpgs  mesa        { cp, map, fog, sc, combat, req, tela, voz, aluc, rel, trilha, mis }  só o Mestre (uma por campanha; sc = cena ativa; ver tela.js, voz.js, aluc.js, relogio.js e missoes.js)
 //   rpgn  cena        { cp, name, ord, map, fog }        só o Mestre
 //   rpgd  diário      { cp, t: sessao|handout, title, text, img, rev, to }   só o Mestre
 //   rpgr  rolagem     { cp, uid, ts, d }                 cada um as suas
@@ -20,6 +20,7 @@ import { installTela } from './tela.js';
 import { installSom } from './som.js';
 import { installAluc, alOf } from './aluc.js';
 import { installRelogio } from './relogio.js';
+import { installMissoes } from './missoes.js';
 import { installOp } from './op/index.js';
 import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
@@ -712,7 +713,7 @@ function mount(root, api) {
     M = null;
     T.fogDirty();
   }
-  T.enter = (id) => {
+  T.enter = (id, tab = '') => {
     const cp = T.campaigns().find((c) => c.id === id);
     if (!cp || !T.canSeeCp(cp)) return api.toast('Você não está nesta campanha');
     if (!T.canEnter(cp)) return api.toast(T.cpWhyNot(cp) || 'Você não está nesta campanha');
@@ -720,7 +721,7 @@ function mount(root, api) {
     resetSession();
     S.cp = id;
     S.lobby = false;
-    S.tab = T.sheetsOnly(cp) ? 'ficha' : 'mesa';
+    S.tab = T.sheetsOnly(cp) ? 'ficha' : tab || 'mesa';
     S.cpSig = cpSig(cp);
     T.gmDirty();
     T.sys = systemOf(cp.sys);
@@ -773,6 +774,7 @@ function mount(root, api) {
 
   // ------------------------------------------------------------ tela
   const TABS = [
+    ['missao', 'bookmark', 'Missão'], // roteiro de uma missão pronta: só do Mestre, só nas campanhas que têm um
     ['mesa', 'swords', 'Mesa'],
     ['ficha', 'scroll', 'Ficha'],
     ['grimorio', 'sparkles', 'Grimório'],
@@ -803,9 +805,10 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? h('div', 'rt-tabs', TABS.filter(([id]) => ok.has(id) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
+        ? h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
+        T.trilhaBar?.(),
         T.isGm() && h('span', 'rt-badge gm', ic('crown'), api.isGm() ? 'Mestre' : 'Co-mestre'),
         cp && T.isGm() && h('button', { class: 'rt-opchip' + (T.cpOpen(cp) ? ' open' : ''), title: 'Mudar quem pode entrar: fechada, só fichas ou mesa aberta', onclick: () => T.accessDialog(cp) }, ic(T.cpOpen(cp) ? 'eye' : 'eye-off'), ACCESS_CHIP[T.access(cp)]),
         cp && !T.isGm() && T.sheetsOnly(cp) && h('span', 'rt-badge', ic('scroll'), 'Só fichas'),
@@ -833,14 +836,16 @@ function mount(root, api) {
     root.dataset.tab = S.lobby || !S.cp ? 'lobby' : S.tab; // o fundo muda por aba (Ficha e Diário: preto)
     T.syncAluc();
     T.syncAnuncio();
+    T.syncTrilha();
     T.syncTela(); // imagem, vídeo ou item que o Mestre pôs na tela: aparece por cima de qualquer aba
     if (S.lobby || !S.cp) return T.renderLobby(body);
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
     T.sysx?.sync?.(); // junta o que os jogadores criaram e o Mestre aprovou aos dados do sistema
-    const ok = T.sys?.tabs || ['mesa'];
+    const ok = [...(T.sys?.tabs || ['mesa']), ...(T.missaoOn() ? ['missao'] : [])];
     if (T.sheetsOnly(T.cp()) && S.tab !== 'ficha') return T.go('ficha'); // "só fichas": o jogador não vê mapa, livro nem diário
     if (S.tab !== 'mesa' && (!ok.includes(S.tab) || (S.tab === 'mestre' && !T.isGm()))) return T.go('mesa');
     if (S.tab === 'mesa') renderMesa();
+    else if (S.tab === 'missao') T.renderMissao(body);
     else if (S.tab === 'ficha') (T.sysx || T).renderFicha(body);
     else if (S.tab === 'grimorio') T.sysx?.renderGrimorio?.(body);
     else if (S.tab === 'livro') (T.sysx || T).renderLivro(body);
@@ -1158,7 +1163,13 @@ function mount(root, api) {
     renderLog(true);
     renderDock();
     renderReq();
-    requestAnimationFrame(() => S.fitted || (fitMap(), (S.fitted = true)));
+    requestAnimationFrame(() => {
+      // primeira vez, ou a cena mudou enquanto a pessoa estava em outra aba: enquadra o mapa inteiro
+      const m = T.map(), fit = `${S.cp}|${T.scId()}|${m.cols}x${m.rows}`;
+      if (S.fitted === fit || !M?.wrap.clientWidth) return;
+      fitMap();
+      S.fitted = fit;
+    });
     layoutPanes();
     restorePanes();
   }
@@ -2254,6 +2265,7 @@ function mount(root, api) {
   installSom(T);
   installAluc(T);
   installRelogio(T);
+  installMissoes(T);
   const opHooks = installOp(T);
   const op2Hooks = installOp2(T);
   const ctl = {
@@ -2267,7 +2279,7 @@ function mount(root, api) {
       T.fogDirty();
       T.sysx?.onRecs?.(kinds); // o sistema reage ao que chegou (o Mestre abre pistas que alguém desvendou)
       if (kinds.has('rpgm') || kinds.has('rpgx')) T.gmDirty();
-      if (kinds.has('rpgs')) (T.syncTela(), T.syncAluc(), T.syncAnuncio());
+      if (kinds.has('rpgs')) (T.syncTela(), T.syncAluc(), T.syncAnuncio(), T.syncTrilha());
       if (kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgn')) trackMemory(); // vale em qualquer aba: o Mestre guarda o que os personagens já viram
       if (kinds.has('rpgm') || kinds.has('rpgx')) {
         if (S.cp && !S.lobby) {
@@ -2353,6 +2365,7 @@ function mount(root, api) {
     destroy() {
       T.invFull?.(false);
       T.dropTela();
+      T.dropTrilha();
       T.dropAluc();
       clearTimeout(memTimer);
       clearInterval(presTimer);
@@ -2360,7 +2373,7 @@ function mount(root, api) {
       if (T.isGm() && S.cp) {
         const c = T.cp();
         const others = c ? T.gmUids(c).filter((u) => u !== me.id && api.online(u)) : []; // se outro Mestre continua lá, a campanha segue aberta
-        if (!others.length) (T.clearTela(), T.clearAluc()); // nada fica preso na tela dos jogadores até a próxima sessão
+        if (!others.length) (T.clearTela(), T.clearAluc(), T.clearTrilha()); // nada fica preso na tela dos jogadores até a próxima sessão
         if (c && T.cpOpen(c) && !c.synthetic && !others.length) T.setOpen(c, false);
       }
       root.classList.remove('rt');

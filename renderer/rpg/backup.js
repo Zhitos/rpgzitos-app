@@ -7,6 +7,7 @@ import { cleanEnt } from './op2/compendio.js';
 import { blkHid, portas } from './fog.js';
 import { relogios } from './relogio.js';
 import { alOf } from './aluc.js';
+import { cleanStep, cleanArs, stepFiles } from './missao-dados.js';
 
 export const APP = 'rpgzitos';
 export const BACKUP_V = 1;
@@ -56,10 +57,11 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined } })),
     tokens: tokens.map((t) => ({
-      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid || !!alOf(t), cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, sc: t.sc || 'main',
+      id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid || !!alOf(t), cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, tkf: t.tkf || undefined, sc: t.sc || 'main',
     })),
     hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined, ban: e.d?.ban ? key(e.d.ban) : undefined, ...(e.d?.imf ? { imf: key(e.d.imf), imu: undefined } : {}), ...(e.d?.nel && (e.d.nel.sym || e.d.nel.ban) ? { nel: { ...e.d.nel, sym: e.d.nel.sym ? key(e.d.nel.sym) : undefined, symu: undefined, ban: e.d.nel.ban ? key(e.d.nel.ban) : undefined, banu: undefined } } : {}) } })),
-    diary: diary.map((e) => ({ id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
+    ...(st.o2inv && typeof st.o2inv === 'object' ? { o2inv: cleanO2inv(st.o2inv) } : {}),
+    diary: diary.map((e) => (EXTRA.includes(e.t) ? extraOut(e, key) : { id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
   };
 }
 
@@ -81,8 +83,19 @@ const cleanMist = (m) => ({
 const cleanFog = (f, uidOk = () => false) => ({ on: !!f?.on, ...(f?.sh === true ? { sh: true } : {}), mp: Object.fromEntries(Object.entries(f?.mp && typeof f.mp === 'object' ? f.mp : {}).filter(([u]) => uidOk(u)).slice(0, 12).map(([u, v]) => [u, b64(v)]).filter(([, v]) => v)), area: f?.area === 'paint' ? 'paint' : 'all', vis: num(f?.vis, 0, 12, 0), mem: !!f?.mem, c: num(f?.c, 1, 200, 30), b: b64(f?.b), m: b64(f?.m), k: b64(f?.k) });
 const cleanDark = (d) => ({ on: !!d?.on, ...(d?.sh === true ? { sh: true } : {}), area: d?.area === 'paint' ? 'paint' : 'all', light: num(d?.light, 0, 20, 0), c: num(d?.c, 1, 200, 30), b: b64(d?.b), k: b64(d?.k) });
 const cleanBlk = (b) => ({ c: num(b?.c, 1, 200, 30), w: b64(b?.w), o: b64(b?.o), ...(portas(b).length ? { d: portas(b) } : {}), ...(blkHid(b) ? { h: blkHid(b) } : {}) });
-const cleanO2 = (e) => (e.t === 'o2ent' ? { ...cleanEnt(e), title: str(e.title, 60) || 'Sem título' } : {
-  title: str(e.title, 60) || 'Sem título', num: str(e.num, 6), x: str(e.x, 600), gx: str(e.gx, 3000), hid: e.hid !== false,
+// a cena de investigação do Ordem 2: título, ambiente, grupo de pontos de interesse e rodada
+const cleanO2inv = (v) => ({ k: str(v?.k, 12), title: str(v?.title, 80), amb: /^[a-z]{0,10}$/.test(v?.amb || '') ? v.amb || '' : '', gp: str(v?.gp, 60), rd: num(v?.rd, 1, 99, 1), rel: num(v?.rel, 0, 99) });
+// registros do diário que não são texto do diário: vão inteiros, com os arquivos trocados pelas chaves do backup
+const EXTRA = ['o2poi', 'o2ent', 'rot', 'ars'];
+function extraOut(e, key) {
+  const { k: _, cp, v, by, del, ...o } = clone(e);
+  if (e.t !== 'rot') return o;
+  const m = new Map(stepFiles(e).map((f) => [f, key(f)]));
+  return { ...o, bl: (o.bl || []).map((b) => (b.f ? { ...b, f: m.get(b.f) || '' } : b)) };
+}
+const grupo = (e) => ({ ...(e.gp ? { gp: str(e.gp, 60) } : {}), ...(e.so ? { so: 1 } : {}) }); // local a que pertence; so: só o Mestre mostra
+const cleanO2 = (e) => (e.t === 'o2ent' ? { ...cleanEnt(e), title: str(e.title, 60) || 'Sem título', ...grupo(e) } : {
+  title: str(e.title, 60) || 'Sem título', num: str(e.num, 6), ...grupo(e), x: str(e.x, 600), gx: str(e.gx, 3000), hid: e.hid !== false,
   rows: (Array.isArray(e.rows) ? e.rows : []).slice(0, 12).map((r) => ({ sk: /^[a-z]+(:[a-z]+)?$/.test(r?.sk) ? r.sk : 'percepcao', dt: num(r?.dt, 1, 30, 6), x: str(r?.x, 800) })).filter((r) => r.x),
 });
 const cleanNpc = (n) => ({
@@ -98,6 +111,18 @@ const cleanNpc = (n) => ({
   rd: num(n?.rd, 0, 99),
   atk: (Array.isArray(n?.atk) ? n.atk : []).slice(0, 8).map((a) => ({ n: str(a?.n, 40), k: a?.k === 'd' ? 'd' : 'c', d: str(a?.d, 30), t: str(a?.t, 30) })),
   ab: (Array.isArray(n?.ab) ? n.ab : []).slice(0, 12).map((x) => str(x, 60)).filter(Boolean),
+});
+
+// NPC do Ordem 2: dados no lugar dos números (atributo e perícia de d4 a d20)
+const D2 = [4, 6, 8, 10, 12, 20];
+const cleanNpc2 = (n) => ({
+  n: str(n?.n, 60) || 'Criatura',
+  src: str(n?.src, 60),
+  at: Object.fromEntries(['fis', 'men', 'emo'].map((k) => [k, D2.includes(n?.at?.[k]) ? n.at[k] : 6])),
+  sk: Object.fromEntries(Object.entries(n?.sk && typeof n.sk === 'object' ? n.sk : {}).filter(([k, v]) => /^[a-z]+(:[a-z]+)?$/.test(k) && D2.includes(v)).slice(0, 40)),
+  pv: num(n?.pv, 0, 9999), pvMax: num(n?.pvMax, 1, 9999, 1), pd: num(n?.pd, 0, 9999), pdMax: num(n?.pdMax, 0, 9999), rd: num(n?.rd, 0, 99),
+  atk: (Array.isArray(n?.atk) ? n.atk : []).slice(0, 8).map((a) => ({ n: str(a?.n, 40), a: D2.includes(a?.a) ? a.a : 6, s: D2.includes(a?.s) ? a.s : 6, m: num(a?.m, -5, 60), rg: a?.rg === 'dist' ? 'dist' : 'cac' })),
+  ab: str(n?.ab, 3000),
 });
 
 // o que uma pista de investigação guarda além do diário: estado, teste para destrancar, ligações com outras pistas
@@ -159,7 +184,7 @@ export function buildImport(data, ctx) {
   scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog, uidOk), mist: cleanMist(s?.mist), dark: cleanDark(s?.dark), blk: cleanBlk(s?.blk), ...(s?.open != null ? { open: !!s.open } : {}) }));
 
   const st = data.state || {};
-  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
 
   for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
     const id = 'rpgc:' + rid(12);
@@ -178,7 +203,7 @@ export function buildImport(data, ctx) {
     if (['a', 'e', 'n'].includes(t?.side)) base.side = t.side;
     if (typeof t?.img === 'string' && t.img) {
       const im = imgId(t.img);
-      if (im) base.img = im;
+      if (im) Object.assign(base, { img: im, ...(t.tkf ? { tkf: true } : {}) }); // tkf: a imagem já tem moldura própria
     }
     if (typeof t?.simg === 'string' && /^rpg-op\/(ameacas|homebrew)\/[a-z0-9-]+\.webp$/.test(t.simg)) base.simg = t.simg; // imagem do pacote (ameaça do livro)
     if (t?.cid) {
@@ -186,7 +211,7 @@ export function buildImport(data, ctx) {
       if (!cid) continue;
       recs.push({ ...base, uid: charUid.get(cid) || me, cid });
     } else if (t?.npc && typeof t.npc === 'object') {
-      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: cleanNpc(t.npc) });
+      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: data.sys === 'op2' ? cleanNpc2(t.npc) : cleanNpc(t.npc) });
     }
   }
 
@@ -195,6 +220,11 @@ export function buildImport(data, ctx) {
   diaryIn.forEach((e, i) => {
     if (e?.t === 'o2poi' || e?.t === 'o2ent') { // Ordem 2: pontos de interesse e manifestações continuam o que são (e escondidos)
       recs.push({ k: 'rpgd', id: dIds.get(String(e.id)), cp: cpId, t: e.t, text: '', ...cleanO2(e), ts: num(e.ts, 0, 8.64e15, now + i) });
+      return;
+    }
+    if (e?.t === 'rot' || e?.t === 'ars') { // roteiro e arsenal de uma missão pronta
+      const c = e.t === 'rot' ? cleanStep(e, { file: imgId, scene: (id) => sceneIds.get(String(id)) || '' }) : cleanArs(e);
+      if (c) recs.push({ k: 'rpgd', id: dIds.get(String(e.id)) || 'rpgd:' + rid(10), cp: cpId, ...c, ts: num(e.ts, 0, 8.64e15, now + i) });
       return;
     }
     const t = ['handout', 'pista'].includes(e?.t) ? e.t : 'sessao';

@@ -111,12 +111,13 @@ export function calcEsc(ch, recs) {
 }
 
 // ---------------------------------------------------------- teste estendido
+// rep: caçada em rodadas (missão pronta): as perícias podem repetir e as falhas não encerram a tarefa
 export function calcExt(ch, recs) {
   const X = { pts: 0, fails: 0, used: {}, help: {}, hist: [], st: '' };
   for (const r of sorted(recs)) {
     const c = r.d.ch;
     if (X.st || !(ch.cids || []).includes(c.cid)) continue;
-    if (ch.open) { if (!c.key || X.used[c.key]) continue; X.used[c.key] = c.cid; }
+    if (ch.open && !ch.rep) { if (!c.key || X.used[c.key]) continue; X.used[c.key] = c.cid; }
     if (c.act === 'help') {
       X.help[c.to] = (X.help[c.to] || 0) + O.clamp(O.int(c.n), 0, 2);
       X.hist.push({ cid: c.cid, key: c.key, help: O.int(c.n), to: c.to });
@@ -128,7 +129,7 @@ export function calcExt(ch, recs) {
       if (!ok) X.fails++;
       X.hist.push({ cid: c.cid, key: c.key, ok, v });
       if (X.pts >= (ch.mp || 20)) X.st = 'done';
-      else if (X.fails >= (ch.fail || 3)) X.st = 'fail';
+      else if (!ch.rep && X.fails >= (ch.fail || 3)) X.st = 'fail';
     }
   }
   return X;
@@ -333,14 +334,14 @@ export function installDesafios(T, kit) {
     const list = chars(ch);
     const keys = O.skillRows(kit.setOf());
     const head = h('div', 'o2-track',
-      h('div', 'o2-track-h', h('b', null, X.st === 'done' ? 'Tarefa concluída!' : X.st === 'fail' ? 'A tarefa fracassou' : `Meta: ${ch.mp || 20} pontos`), h('span', 'muted', `DT ${dt} · ${ch.open ? 'cada perícia vale uma vez, para testar ou ajudar' : O.skillName(ch.sk)}`)),
+      h('div', 'o2-track-h', h('b', null, X.st === 'done' ? 'Tarefa concluída!' : X.st === 'fail' ? 'A tarefa fracassou' : `Meta: ${ch.mp || 20} pontos`), h('span', 'muted', `DT ${dt} · ${ch.rep ? 'qualquer perícia, e pode repetir' : ch.open ? 'cada perícia vale uma vez, para testar ou ajudar' : O.skillName(ch.sk)}`)),
       bar(X.pts, ch.mp || 20, 'run'),
-      h('div', 'o2-prog', pips(X.fails, fail, 'bad'), h('small', 'muted', `falhas ${X.fails}/${fail}`)),
+      h('div', 'o2-prog', ch.rep ? null : pips(X.fails, fail, 'bad'), h('small', 'muted', ch.rep ? `falhas até aqui: ${X.fails}` : `falhas ${X.fails}/${fail}`)),
       h('div', 'o2-hits', X.hist.slice(-14).map((x) => h('span', { class: 'o2-hit ' + (x.help ? 'help' : x.ok ? 'ok' : 'bad') }, `${nm(x.cid)} · ${O.skillName(x.key)} ${x.help ? `ajuda ${nm(x.to)}` : x.ok ? '+' + x.v : 'falhou'}`))));
     const lanes = list.map((c) => {
       const d0 = cur(c).d;
       const o = ((S.o2xo ||= {})[ch.id + c.id] ||= { key: '', to: '' });
-      const free = keys.filter((k) => !ch.open || !X.used[k.key]).sort((x, y) => O.skDie(d0, y.key) - O.skDie(d0, x.key));
+      const free = keys.filter((k) => !ch.open || ch.rep || !X.used[k.key]).sort((x, y) => O.skDie(d0, y.key) - O.skDie(d0, x.key));
       if (!ch.open) o.key = ch.sk; else if (!free.some((k) => k.key === o.key)) o.key = free[0]?.key || '';
       const others = list.filter((x) => x.id !== c.id);
       const sk = O.skDie(d0, o.key);

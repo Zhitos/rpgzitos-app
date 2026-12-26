@@ -15,6 +15,7 @@
     "test:rpg": "node tests/rpg-unit.mjs",
     "test:voz": "node tests/voz-unit.mjs",
     "test:aluc": "node tests/aluc-unit.mjs",
+    "test:missoes": "node tests/missoes-unit.mjs",
     "test:sons": "node tests/sons-unit.mjs",
     "test:discord": "node tests/discord-unit.mjs",
     "test:invite": "node tests/invite-unit.mjs",

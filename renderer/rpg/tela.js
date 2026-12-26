@@ -3,7 +3,7 @@
 //
 // Fica no registro da mesa (rpgs), então quem entra depois também vê, e o Mestre tira quando quiser:
 //   tela = { l: [{ id, k, t, x, f, yt, lp, a, z, to, ts, by }], pre: [{ f, by }] }
-//     k   'img' | 'vid' | 'item'          t, x  título e descrição
+//     k   'img' | 'vid' | 'item' | 'aud'   t, x  título e descrição
 //     f   arquivo do grupo (imagem ou vídeo)    yt  id de um vídeo do YouTube     lp  repetir o vídeo
 //     a, z  trecho do vídeo em segundos: onde começa e onde termina (0 = começo / até o fim)
 //     to  uids que veem ([] = todos)      ts  hora em que foi mostrado            by  quem mostrou (tem o arquivo)
@@ -39,13 +39,13 @@ export function fmtTempo(sec) {
 const tempo = (v) => (Number.isFinite(v) && v > 0 && v < 86400 ? Math.round(v * 10) / 10 : 0);
 // só o que dá para mostrar com segurança passa daqui (o registro vem pela rede)
 export function cleanShow(e) {
-  if (!e || typeof e !== 'object' || !['img', 'vid', 'item'].includes(e.k) || !/^[a-z0-9]{4,40}$/i.test(e.id || '')) return null;
+  if (!e || typeof e !== 'object' || !['img', 'vid', 'item', 'aud'].includes(e.k) || !/^[a-z0-9]{4,40}$/i.test(e.id || '')) return null;
   const o = { id: e.id, k: e.k, t: str(e.t, 80).trim(), x: str(e.x, 600).trim(), f: FILE.test(e.f || '') ? e.f : '', yt: e.k === 'vid' && YT.test(e.yt || '') ? e.yt : '', lp: !!e.lp, to: (Array.isArray(e.to) ? e.to : []).filter((u) => typeof u === 'string' && u).slice(0, 30), ts: Number.isFinite(e.ts) ? e.ts : 0, by: str(e.by, 80) };
   if (o.k === 'vid') {
     o.a = tempo(e.a);
     o.z = tempo(e.z) > o.a ? tempo(e.z) : 0;
   }
-  if (o.k === 'img' && !o.f) return null;
+  if ((o.k === 'img' || o.k === 'aud') && !o.f) return null;
   if (o.k === 'vid' && !o.f && !o.yt) return null;
   if (o.k === 'item' && !o.t) return null;
   return o;
@@ -78,7 +78,7 @@ export function installTela(T) {
   const doneKey = () => 'rpgz.tela.' + S.cp;
   const keptKey = () => 'rpgz.telaKept.' + S.cp;
   const whoText = (to) => (to.length ? to.map((u) => T.userName(u)).join(', ') : 'todos');
-  const KIND = { img: ['image', 'Imagem'], vid: ['video', 'Vídeo'], item: ['sparkles', 'Item'] };
+  const KIND = { img: ['image', 'Imagem'], vid: ['video', 'Vídeo'], item: ['sparkles', 'Item'], aud: ['volume-2', 'Áudio'] };
 
   // ------------------------------------------------------------ o que aparece
   let cur = null; // { e, el } na tela deste jogador
@@ -92,6 +92,7 @@ export function installTela(T) {
   const drop = () => {
     if (!cur) return;
     stop(cur.el);
+    if (cur.e.k === 'aud') T.duckTrilha(false);
     document.removeEventListener('keydown', onEsc, true);
     cur = null;
   };
@@ -143,6 +144,15 @@ export function installTela(T) {
     const fail = (msg) => fill(box, h('div', 'rt-tela-wait', msg));
     const load = () => api.fileUrl(e.f, e.by).then((url) => {
       if (!url) return fill(box, h('div', 'rt-tela-wait', h('span', null, 'O arquivo não chegou. '), btn('rt-btn ghost sm', 'refresh', 'Tentar de novo', () => { fill(box, wait); load(); })));
+      if (e.k === 'aud') {
+        const a = h('audio', { src: url, controls: true, loop: !!e.lp, onerror: () => a.getAttribute('src') && fail('Não consegui tocar este áudio.') });
+        const tocar = btn('rt-btn primary', 'play', 'Ouvir', () => a.play().catch(() => {}));
+        tocar.hidden = true;
+        a.addEventListener('play', () => (tocar.hidden = true));
+        fill(box, h('div', 'rt-tela-aud', ic('audio-lines', ''), a, tocar));
+        a.play().catch(() => (tocar.hidden = false)); // sem um toque antes, alguns celulares não deixam tocar sozinho
+        return;
+      }
       if (e.k !== 'vid') return fill(box, h('img', { src: url, alt: e.t || '', draggable: false, onerror: () => fail('Não consegui abrir esta imagem.') }));
       const v = h('video', { src: url, controls: true, loop: !edit && e.lp && !e.a && !e.z, playsInline: true, onerror: () => v.getAttribute('src') && fail('Este vídeo está num formato que o app não toca. Use MP4 (H.264) ou WebM.') });
       if (e.a) v.addEventListener('loadedmetadata', () => (v.currentTime = e.a), { once: true });
@@ -175,7 +185,7 @@ export function installTela(T) {
     requestAnimationFrame(tick);
   }
   const stop = (el) => {
-    el.querySelectorAll('video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
+    el.querySelectorAll('video, audio').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
     el.remove();
   };
   // a tela que o jogador vê; a prévia do Mestre usa a mesma, para ser igual de verdade
@@ -191,6 +201,7 @@ export function installTela(T) {
     const el = view(e, e.to.length === 1 ? 'O Mestre mostrou só para você' : 'O Mestre está mostrando', btn('rt-btn', 'x', 'Fechar', close), close);
     T.root.append(el);
     cur = { e, el, close };
+    if (e.k === 'aud') T.duckTrilha(true); // a música abaixa enquanto o áudio toca
     document.addEventListener('keydown', onEsc, true);
   }
   // prévia: só na tela do Mestre, nada é enviado
@@ -274,6 +285,16 @@ export function installTela(T) {
     T.note(`${c.d.name || 'Personagem'} recebeu: ${name}.`, 'sys');
   }
 
+  // põe algo pronto na tela (usado pelo roteiro das missões)
+  T.telaShow = ({ k, t = '', x = '', f = '', lp = false, to = [] }) => {
+    if (!gm()) return null;
+    const e = cleanShow({ id: R.rid(10), k, t, x, f, lp, to, ts: Math.max(Date.now(), ...list().map((o) => (o.ts || 0) + 1)), by: me.id });
+    if (!e) return null;
+    put({ l: addShow(list(), e) });
+    api.toast(`Na tela de ${whoText(e.to)}`);
+    return e;
+  };
+  T.telaTake = (id) => gm() && take(id);
   T.telaDialog = () => {
     if (!gm()) return;
     const st = { k: 'img', t: '', x: '', f: '', yt: '', link: '', lp: false, a: 0, z: 0, src: 'file', all: true, to: new Set(), give: '' };
