@@ -11,13 +11,13 @@ const campaign = {
   campaign: { name: 'O farol apagado', desc: 'Missão de teste.' },
   state: { map: { cols: 20, rows: 12, img: 'mapa' }, sceneName: 'Praia', sc: 'main' },
   scenes: [{ id: 'torre', name: 'Torre', ord: 1, open: false, map: { cols: 10, rows: 10, img: 'mapa' } }],
-  chars: [{ id: 'lia', d: { sys: 'op2', name: 'Lia', img: 'mapa', tkf: true, at: { fis: 8, men: 8, emo: 6 }, inv: [{ n: 'Corda', esp: 0.5 }] } }],
+  chars: [{ id: 'lia', d: { sys: 'op2', name: 'Lia', img: 'mapa', tkf: true, at: { fis: 8, men: 8, emo: 6 }, inv: [{ n: 'Corda', esp: 0.5, img: 'mapa' }] } }],
   tokens: [
     { id: 'tk1', cid: 'lia', x: 2, y: 3, sz: 1, sc: 'main' },
     { id: 'tk2', x: 5, y: 5, sz: 2, sc: 'torre', side: 'e', hid: true, img: 'mapa', tkf: true, npc: { n: 'Vigia', src: 'Vigia', at: { fis: 8, men: 6, emo: 6 }, sk: { luta: 8 }, pv: 20, pvMax: 20, rd: 5, atk: [{ n: 'Remo', a: 8, s: 8, m: 2, rg: 'cac' }] } },
   ],
   diary: [
-    { id: 'p1', t: 'o2poi', num: '1', title: 'Lâmpada', x: 'Está fria.', gx: 'Só para o Mestre.', gp: 'Farol', hid: true, rows: [{ sk: 'percepcao', dt: 8, x: 'O vidro foi trocado.' }] },
+    { id: 'p1', t: 'o2poi', num: '1', title: 'Lâmpada', x: 'Está fria.', gx: 'Só para o Mestre.', gp: 'Farol', hid: true, rows: [{ sk: 'percepcao', dt: 8, x: 'O vidro foi trocado.', fs: [{ f: 'mar', k: 'aud', n: 'Ondas' }] }], tools: [{ t: 'cam', x: 'Um vulto.', fs: [{ f: 'mapa', k: 'img' }] }], imgs: [{ f: 'mapa', x: 'A lâmpada' }] },
     { id: 'p2', t: 'o2poi', num: '1+', title: 'Fundo falso', gp: 'Farol', so: 1, hid: true, rows: [{ sk: 'crime', dt: 10, x: 'Há uma chave.' }] },
     { id: 'r1', t: 'rot', ord: 1, ep: 'Começo', title: 'A praia', bl: [{ t: 'ler', x: 'O farol não acendeu.' }, { t: 'img', h: 'Farol', f: 'mapa', hd: 1 }, { t: 'tri', h: 'Mar', f: 'mar' }, { t: 'sc', h: 'Torre', sc: 'torre' }, { t: 'inv', h: 'Farol', gp: 'Farol', amb: 'tenso' }] },
     { id: 'a1', t: 'ars', ord: 1, title: 'Barco', items: [{ n: 'Lanterna', esp: 1, pr: 1, q: 1 }, { n: 'Arpão', esp: 2, w: true, m: 3, rg: 'dist' }] },
@@ -70,6 +70,20 @@ ok(!back.err, 'a campanha exportada volta: ' + (back.err || 'sem erro'));
 const b2 = (t) => back.recs.filter((x) => x.k === 'rpgd' && x.t === t);
 ok(b2('rot')[0]?.bl.length === 5 && b2('rot')[0].bl[1].f === 'f:' + 'c'.repeat(24) && b2('rot')[0].bl[3].sc === back.recs.find((x) => x.k === 'rpgn').id, 'roteiro sobrevive a exportar e importar');
 ok(b2('o2poi').every((p) => p.rows.length === 1 && p.gp === 'Farol') && b2('ars')[0]?.items[0].q === 1, 'pistas e arsenal sobrevivem a exportar e importar');
+
+// arquivos do quadro e dos itens
+const F = (l, p) => { const e = l.find((x) => x.t === 'o2poi' && x.title === 'Lâmpada'); return [e?.imgs?.[0].f, e?.tools?.[0].fs?.[0].f, e?.rows[0].fs?.[0].f].join() === [p[0], p[0], p[1]].join(); };
+ok(F(out.recs, ['f:' + 'a'.repeat(24), 'f:' + 'b'.repeat(24)]) && by('rpgc')[0].d.inv[0].img === 'f:' + 'a'.repeat(24), 'imagens do quadro, das ferramentas e do item apontam para os arquivos novos');
+ok(F(back.recs, ['f:' + 'c'.repeat(24), 'f:' + 'd'.repeat(24)]) && back.recs.find((x) => x.k === 'rpgc').d.inv[0].img === 'f:' + 'c'.repeat(24), 'e sobrevivem a exportar e importar');
+const pa = M.cleanArs({ title: 'X', items: [{ n: 'Chave', img: 'mapa' }, { n: 'Pó', img: 'https://x' }] }, { file: (k) => 'k-' + k });
+ok(pa.items[0].img === 'k-mapa' && !pa.items[1].img, 'item do arsenal com imagem');
+
+// campanha jogada vira missão pronta
+const played = { ...data, o2inv: { k: 'x', rd: 4, gp: 'Farol', title: 'Noite' }, chars: [{ id: 'z', uid: 'u1', d: { ...data.chars[0].d, name: 'Zeca', player: 'Fulano', on: true } }, ...data.chars.map((x) => ({ ...x, uid: 'gm' }))], diary: data.diary.filter((e) => e.t !== 'rot').map((e) => (e.t === 'o2poi' ? { ...e, hid: false, rows: e.rows.map((x) => ({ ...x, un: 1 })) } : e)) };
+const mi = M.toMission(played, { players: ['u1'] }), solo = M.toMission(played, { players: ['u1'], sheets: false });
+ok(mi.diary.filter((e) => e.t === 'o2poi').every((e) => e.hid && !e.rows[0].un) && mi.diary.filter((e) => e.t === 'rot').length >= 3, 'missão exportada: pistas escondidas e roteiro montado');
+ok(mi.o2inv.rd === 1 && !mi.o2inv.gp && !mi.o2inv.k, 'missão exportada: a investigação volta ao começo');
+ok(mi.chars.length === 2 && !JSON.stringify(mi).includes('Fulano') && mi.chars.every((x) => !('uid' in x)) && solo.chars.length === 1, 'missão exportada: sem o nome de quem jogou, com ou sem as fichas');
 
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

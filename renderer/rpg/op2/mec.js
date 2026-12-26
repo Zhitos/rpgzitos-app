@@ -9,6 +9,8 @@ import * as O from './rules.js';
 import * as P from './poderes.js';
 import { dieSvg } from './dados.js';
 import { installVisual } from './visual.js';
+import { cleanPoi, clueOf, installQuadro, skillsOf, skLook } from './quadro.js';
+import { TOOLS } from './compendio.js';
 import { TYPES2, gainOf, installDesafios } from './desafios.js';
 
 export const TYPES = [
@@ -283,14 +285,23 @@ export function invRound(recs, scene, pcs) {
   const pick = (cid) => { const l = now.filter((r) => r.d.i.cid === cid && r.d.i.act === 'inv'); return l.length ? { poi: l[0].d.i.poi, sks: [...new Set(l.map((r) => r.d.i.sk))], recs: l } : null; };
   return { rd, open, st, held, pick, wait: normal.filter((p) => st[p.id] === 'livre').map((p) => p.id), busy: normal.filter((p) => st[p.id] !== 'fim').map((p) => p.id) };
 }
+// found: o que cada um já viu; all: o que todos já viram; got: o que cada um alcançou (teste ou ferramenta), mostrado ou não.
+// Registro com i.m: a pista só aparece quando o Mestre mostra ('rev', para todos ou para i.to). Sem i.m (campanhas de antes
+// desta regra) ela já tinha saído sozinha e continua à vista. 'hid' esconde de novo; 'seg' é o Mestre segurando o resultado.
 export function calcFound(pois, recs) {
   const byId = new Map(pois.map((p) => [p.id, p]));
   const found = {};
   const by = {};
+  const got = {};
+  const kept = new Set(); // 'personagem|pista' que o Mestre segurou
   const all = new Set();
   const add = (cid, key) => {
     (found[cid] ||= new Set()).add(key);
     (by[key] ||= []).includes(cid) || by[key].push(cid);
+  };
+  const earn = (i, key) => {
+    (got[i.cid] ||= new Set()).add(key);
+    if (!i.m) add(i.cid, key);
   };
   const okScene = {}; // k da cena → { rec: true, sha: true }
   for (const r of sorted(recs)) {
@@ -300,14 +311,27 @@ export function calcFound(pois, recs) {
       if (r.d.r?.ok) (okScene[i.k || ''] ||= {})[i.act] = true;
       continue;
     }
-    if (i.act === 'rev') { if (byId.has(i.poi)) all.add(`${i.poi}#${O.int(i.ri)}`); continue; }
+    if (i.act === 'rev' || i.act === 'hid') {
+      const key = i.key || `${i.poi}#${O.int(i.ri)}`;
+      if (!byId.has(i.poi)) continue;
+      if (i.act === 'rev') { if (i.to) add(i.to, key); else all.add(key); continue; }
+      all.delete(key);
+      for (const cid of by[key] || []) { found[cid].delete(key); kept.add(`${cid}|${key}`); }
+      delete by[key];
+      continue;
+    }
+    if (i.act === 'seg') { kept.add(`${i.who}|${i.key}`); continue; }
     if (i.act === 'sha') { if (i.to && i.key) add(i.to, i.key); continue; }
     const poi = byId.get(i.poi);
     if (!poi || !i.cid) continue;
+    if (i.act === 'tool') { if (i.tool) { earn(i, `${poi.id}#t:${i.tool}`); kept.delete(`${i.cid}|${poi.id}#t:${i.tool}`); } continue; }
     const v = i.act === 'exa' ? O.int(r.d.r?.total) : O.int(i.v);
-    (poi.rows || []).forEach((row, ri) => { if (O.sameSkill(row.sk, i.sk) && O.int(row.dt) <= v) add(i.cid, `${poi.id}#${ri}`); });
+    (poi.rows || []).forEach((row, ri) => { if (O.sameSkill(row.sk, i.sk) && O.int(row.dt) <= v) earn(i, `${poi.id}#${ri}`); });
   }
-  return { found, by, all, okScene };
+  // o que espera a decisão do Mestre
+  const pend = [];
+  for (const [cid, keys] of Object.entries(got)) for (const key of keys) if (!all.has(key) && !found[cid]?.has(key) && !kept.has(`${cid}|${key}`)) pend.push({ cid, key });
+  return { found, by, all, okScene, got, pend };
 }
 // as linhas que um teste revelaria (para saber se houve algo novo no "examinar")
 export const rowsFor = (poi, sk, v) => (poi.rows || []).map((row, ri) => [row, ri]).filter(([row]) => O.sameSkill(row.sk, sk) && O.int(row.dt) <= v).map(([, ri]) => `${poi.id}#${ri}`);
@@ -316,6 +340,7 @@ export const rowsFor = (poi, sk, v) => (poi.rows || []).map((row, ri) => [row, r
 export function installMec(T, hooks, ctx) {
   const { h, api, S, ic, btn, me, fill } = T;
   const { test, gm, note, setOf } = ctx;
+  const QD = installQuadro(T, { gm, btn });
   const cur = (c) => T.charById(c.id) || c;
   const addTo = (n, ...k) => n.append(...k.flat(Infinity).filter((x) => x != null && x !== false));
   const hurt = (c, n, why, k = 'pv') => {
@@ -804,7 +829,7 @@ export function installMec(T, hooks, ctx) {
     const poi = pois().find((p) => p.id === d.i.poi);
     if (!poi) return;
     const R = calcFound(pois(), others);
-    const got = rowsFor(poi, d.i.sk, d.r.total).some((k) => !R.all.has(k) && !R.found[c.id]?.has(k));
+    const got = rowsFor(poi, d.i.sk, d.r.total).some((k) => !R.all.has(k) && !R.found[c.id]?.has(k) && !R.got[c.id]?.has(k));
     const d0 = cur(c).d;
     const gain = P.hasPw(d0, 'descoberta') ? 1 + (P.hasPw(d0, 'curandeiro') ? 4 : 0) : 0;
     const eff = (x) => (x == null ? 0 : x ? gain : -1);
@@ -832,7 +857,7 @@ export function installMec(T, hooks, ctx) {
     if (inv().gp !== gp || !inv().k) {
       T.putState({ o2inv: { k: O.rid(6), title: String(title).slice(0, 80), amb, gp, rd: 1, rel: 0 } });
       // so: só aparece quando o Mestre mostrar (algo que precisa ser achado antes)
-      for (const p of T.recs('rpgd')) if (!p.del && (p.t === 'o2poi' || p.t === 'o2ent') && p.gp === gp && p.hid && !p.so) api.put({ ...p, hid: false });
+      for (const p of T.recs('rpgd')) if (!p.del && (p.t === 'o2poi' || p.t === 'o2ent') && p.gp === gp && p.hid && !p.so && !p.pin) api.put({ ...p, hid: false });
     }
     api.send?.({ t: 'goto', tab: 'invest' });
     T.go('invest');
@@ -840,41 +865,48 @@ export function installMec(T, hooks, ctx) {
   const iRecs = () => T.recs('rpgr').filter((r) => !r.del && r.d?.i);
   hooks.investVisible = () => gm() || visPois().length > 0;
   const myC = () => T.myChar();
-  const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...more } });
+  const iLog = (c, poi, act, text, more = {}) => T.log({ t: 'o2i', who: c ? c.d.name || 'Sem nome' : 'Mestre', text, i: { poi: poi?.id || '', act, cid: c?.id || '', k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...(c ? { m: 1 } : {}), ...more } });
   const iTest = (c, key, dt, i, label) => {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((x) => x.char?.id === c.id);
     const d = test({ label, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, exa: i.act === 'exa' });
-    d.i = { cid: c.id, k: inv().k || '', rd: O.int(inv().rd, 1) || 1, ...i };
+    d.i = { cid: c.id, k: inv().k || '', rd: O.int(inv().rd, 1) || 1, m: 1, ...i };
     if (i.act === 'exa') hooks.exaResult(cur(c), d, iRecs());
     T.log(d);
     return d;
   };
   const shareSkill = () => 'inspecionar';
 
+  const clone = (l) => JSON.parse(JSON.stringify(l || []));
   function poiForm() {
     const f = S.o2pf;
     const rows = O.skillRows(setOf());
     const draw = () => T.renderTab();
-    return h('section', 'o2-card o2-poif', h('h3', null, f.id ? 'Editar ponto de interesse' : 'Novo ponto de interesse'),
+    return h('section', 'o2-card o2-poif', h('h3', null, f.pin ? 'Imagem no quadro' : f.id ? 'Editar ponto de interesse' : 'Novo ponto de interesse'),
       h('div', 'o2-grid3',
-        h('label', 'rt-f', h('span', null, 'Número no mapa'), h('input', { class: 'rt-in', value: f.num, maxLength: 6, oninput: (e) => (f.num = e.target.value) })),
-        h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', value: f.title, placeholder: 'Ex.: Potes de argila', maxLength: 60, oninput: (e) => (f.title = e.target.value) })),
+        f.pin ? null : h('label', 'rt-f', h('span', null, 'Número no mapa'), h('input', { class: 'rt-in', value: f.num, maxLength: 6, oninput: (e) => (f.num = e.target.value) })),
+        h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', value: f.title, placeholder: f.pin ? 'Ex.: Foto da praça' : 'Ex.: Potes de argila', maxLength: 60, oninput: (e) => (f.title = e.target.value) })),
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: f.hid, onchange: (e) => (f.hid = e.target.checked) }), 'Escondido dos jogadores')),
-      h('label', 'rt-f', h('span', null, 'Descrição básica (o que todos veem)'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 600, oninput: (e) => (f.x = e.target.value) }, f.x)),
-      h('div', 'rt-fld', h('label', null, 'Quadro de informações: perícia, DT e o que se descobre'),
+      QD.imgsForm(f, draw),
+      f.pin ? null : h('label', 'rt-f', h('span', null, 'Descrição básica (o que todos veem)'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 600, oninput: (e) => (f.x = e.target.value) }, f.x)),
+      f.pin ? null : h('div', 'rt-fld', h('label', null, 'Quadro de informações: perícia, DT (só você vê) e o que se descobre'),
         f.rows.map((r, i) => h('div', 'o2-poirow',
           h('select', { class: 'rt-sel', onchange: (e) => (r.sk = e.target.value) }, rows.map((x) => h('option', { value: x.key, selected: r.sk === x.key }, x.n))),
           h('input', { class: 'rt-in sm', type: 'number', min: 1, max: 30, value: r.dt, title: 'DT: com o dado da perícia (investigar/observar) ou com o resultado do teste (examinar)', oninput: (e) => (r.dt = O.clamp(O.int(e.target.value, 6), 1, 30)) }),
           h('textarea', { class: 'rt-in', rows: 2, maxLength: 800, placeholder: 'A informação', oninput: (e) => (r.x = e.target.value) }, r.x),
-          btn('rt-ib', 'x', null, () => { f.rows.splice(i, 1); draw(); }, 'Tirar a linha'))),
+          btn('rt-ib', 'x', null, () => { f.rows.splice(i, 1); draw(); }, 'Tirar a linha'),
+          h('label', 'o2-qctx', ic('lock'), h('input', { class: 'rt-in', value: r.ctx || '', maxLength: 120, placeholder: 'Só depois de… (opcional)', title: 'Contexto que precisa vir antes. A perícia só aparece para os jogadores quando você abrir o cadeado', oninput: (e) => (r.ctx = e.target.value) })), QD.filesForm(r, draw))),
         btn('rt-btn ghost sm', 'plus', 'Linha', () => { f.rows.push({ sk: f.rows.at(-1)?.sk || 'percepcao', dt: 6, x: '' }); draw(); })),
+      f.pin ? null : QD.toolsForm(f, draw),
       h('label', 'rt-f', h('span', null, 'Descrição contextual (só o Mestre vê)'), h('textarea', { class: 'rt-in', rows: 3, maxLength: 3000, placeholder: 'O que é de verdade, perigos, itens, como interagir', oninput: (e) => (f.gx = e.target.value) }, f.gx)),
       h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
         if (!f.title.trim()) return api.toast('Dê um nome');
+        if (f.pin && !f.imgs.length) return api.toast('Escolha a imagem');
         const old = f.id ? api.get(f.id) : null;
-        api.put({ k: 'rpgd', id: f.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'o2poi', title: f.title.trim().slice(0, 60), text: '', num: String(f.num || '').slice(0, 6), x: String(f.x || '').slice(0, 600), gx: String(f.gx || '').slice(0, 3000), hid: !!f.hid, ...(old?.gp || (!old && inv().gp) ? { gp: old ? old.gp : inv().gp } : {}), ...(old?.so ? { so: 1 } : {}), rows: f.rows.filter((r) => r.x.trim()).slice(0, 12).map((r) => ({ sk: r.sk, dt: O.clamp(O.int(r.dt, 6), 1, 30), x: r.x.slice(0, 800) })), ts: old?.ts || Date.now() });
+        const rec = { k: 'rpgd', id: f.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'o2poi', title: f.title.trim().slice(0, 60), text: '', num: String(f.num || '').slice(0, 6), x: String(f.x || '').slice(0, 600), gx: String(f.gx || '').slice(0, 3000), hid: !!f.hid, ...(old?.gp || (!old && inv().gp) ? { gp: old ? old.gp : inv().gp } : {}), ...(old?.so ? { so: 1 } : {}), ...cleanPoi(f), ts: old?.ts || Date.now() };
+        if (JSON.stringify(rec).length > 11500) return api.toast('Texto demais para um ponto só: divida em dois');
+        api.put(rec);
         S.o2pf = null;
         setTimeout(() => T.renderTab(), 40);
       }), btn('rt-btn ghost', 'x', 'Cancelar', () => { S.o2pf = null; draw(); })));
@@ -884,7 +916,11 @@ export function installMec(T, hooks, ctx) {
     const list = visPois();
     const recs = iRecs();
     const Q = roundNow(recs);
-    const R = calcFound(pois(), recs.filter((r) => !Q.held(r)));
+    const R = calcFound(pois(), gm() ? recs : recs.filter((r) => !Q.held(r)));
+    QD.preload(list);
+    const byId = new Map(pois().map((p) => [p.id, p]));
+    const nmOf = (cid) => T.charById(cid)?.d.name || '?';
+    const reveal = (key, to = '') => { const x = clueOf(byId, key); if (x) iLog(null, x.poi, 'rev', `mostra${to ? ` a ${nmOf(to)}` : ''}: ${x.poi.title}`, { key, ...(to ? { to } : {}) }); };
     const scene = inv();
     const okS = R.okScene[scene.k || ''] || {};
     const c = gm() ? null : myC();
@@ -900,7 +936,8 @@ export function installMec(T, hooks, ctx) {
       gm() && groups().length ? h('select', { class: 'rt-sel', title: 'Qual grupo de pontos de interesse está aberto (para você e para os jogadores)', onchange: (e) => T.putState({ o2inv: { ...inv(), gp: e.target.value } }) }, h('option', { value: '' }, 'Todos os locais'), groups().map((g) => h('option', { value: g, selected: scene.gp === g }, g))) : null,
       V.button(),
       gm() && acts(
-        btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }] }; T.renderTab(); }),
+        btn('rt-btn ghost sm', 'plus', 'Ponto de interesse', () => { S.o2pf = { id: '', num: String(pois().filter((p) => !p.pin).length + 1), title: '', x: '', gx: '', hid: true, rows: [{ sk: 'percepcao', dt: 6, x: '' }], tools: [], imgs: [] }; T.renderTab(); }),
+        btn('rt-btn ghost sm', 'image', 'Imagem', () => T.o2pickImg((id) => { S.o2pf = { id: '', pin: 1, num: '', title: '', x: '', gx: '', hid: true, rows: [], tools: [], imgs: [{ f: id, x: '' }] }; T.renderTab(); }), 'Prende uma imagem no quadro. Você escolhe quando os jogadores veem'),
         btn('rt-btn ghost sm', 'rotate-ccw', 'Nova cena', () => T.putState({ o2inv: { ...inv(), k: O.rid(6), rd: 1, rel: 0 } }), 'Volta para a rodada 1 e libera de novo Recapitular e Compartilhar (uma vez por cena). O que já foi descoberto fica'),
         btn('rt-btn ghost sm', 'book', 'Compêndio', () => T.go('compendio'), 'Manifestações, ferramentas e sinais'),
         btn('rt-btn ghost sm', 'screen-share', 'Chamar todos', () => { api.send?.({ t: 'goto', tab: 'invest' }); api.toast('Os jogadores foram levados para a investigação'); })));
@@ -920,7 +957,7 @@ export function installMec(T, hooks, ctx) {
       h('b', null, `Rodada ${ird}`),
       gm() ? h('select', { class: 'rt-sel', title: 'Ambiente da investigação', onchange: (e) => T.putState({ o2inv: { ...inv(), amb: e.target.value } }) }, h('option', { value: '' }, 'Sem sobrecarga'), O.OVERLOAD.map((o) => h('option', { value: o.id, selected: o.id === scene.amb }, `${o.n} (${o.x})`))) : amb ? h('span', 'muted', `Ambiente ${amb.n.toLowerCase()}`) : null,
       amb ? h('span', null, dmgNow ? `no fim desta rodada: ${dmgNow} de dano emocional` : 'nesta rodada, sem dano emocional') : null,
-      gm() && !Q.open && invPcs().some((x) => Q.st[x.id] === 'pronto') ? btn('rt-btn ghost sm', 'eye', 'Soltar as pistas já', () => T.putState({ o2inv: { ...inv(), rel: ird } }), 'Não espera quem ainda não escolheu') : null,
+      gm() && !Q.open && invPcs().some((x) => Q.st[x.id] === 'pronto') ? btn('rt-btn ghost sm', 'eye', 'Seguir sem esperar', () => T.putState({ o2inv: { ...inv(), rel: ird } }), 'Quem já escolheu pode observar ou examinar') : null,
       gm() ? btn('rt-btn sm ' + (ready ? 'primary' : 'ghost'), 'arrow-right', 'Fim da rodada', endRound, 'Depois da sua vez: aplica a sobrecarga mental, se houver, e abre a próxima rodada') : null,
       h('div', 'o2-round', invPcs().map((x) => {
         const v = x.d.perfil === 'vigilante';
@@ -928,43 +965,68 @@ export function installMec(T, hooks, ctx) {
         return h('span', { class: 'o2-rst ' + st, title: v ? 'Vigilante: escolhe quando agir' : '' }, h('b', null, x.d.name || 'Sem nome'), st === 'livre' ? (v ? 'age quando quiser' : 'escolhendo') : { pronto: 'escolheu', aprof: 'aprofundando', fim: 'já agiu' }[st]);
       })),
       h('small', 'o2-roundx', ready && pcs.length ? (gm() ? 'Todos agiram: é a sua vez. Conte o que acontece e encerre a rodada.' : 'Todos agiram: é a vez do Mestre.')
-        : Q.open ? 'Pistas liberadas. Falta cada um observar, examinar ou terminar.' : 'Cada um escolhe um ponto e uma perícia. As pistas saem para todos juntos.'));
+        : Q.open ? 'Falta cada um observar, examinar ou terminar.' : 'Cada um escolhe um ponto e uma perícia. O Mestre conta o que cada um percebe.'));
     const help = h('details', 'o2-invhelp', h('summary', null, 'Como investigar'),
-      h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Quando todos tiverem escolhido, você recebe, sem rolar, toda linha daquela perícia com DT até o seu dado nela. Depois escolha: ',
-        h('b', null, 'observar'), ' (outra perícia da lista, também sem rolar) ou ', h('b', null, 'examinar'), ' (rola a mesma perícia; recebe as linhas com DT até o resultado; se não vier nada novo, perde 1 PD).'),
-      h('p', null, h('b', null, 'Rodada: '), 'cada um tem uma ação. Todos agem juntos e o Mestre age por último. O Vigilante é a exceção: escolhe quando agir e recebe as pistas na hora.'),
-      h('p', null, h('b', null, 'Interagir: '), 'descreva uma ação simples no ponto; o Mestre responde ou pede um teste. ', h('b', null, 'Recapitular: '), 'interprete o que o grupo já sabe e teste Intuição (DT 10). ',
-        h('b', null, 'Compartilhar: '), `conte uma pista a um aliado, que testa ${O.skillName(shareSkill())} (DT 10). Recapitular e compartilhar valem uma vez por cena.`));
+      h('p', null, h('b', null, 'Investigar: '), 'escolha um ponto e uma das perícias listadas. Não precisa rolar: quanto maior o seu dado na perícia, mais você percebe. Quando todos tiverem escolhido, escolha: ',
+        h('b', null, 'observar'), ' (outra perícia da lista, também sem rolar) ou ', h('b', null, 'examinar'), ' (rola a mesma perícia para ir além; se não houver nada novo, perde 1 PD). O Mestre decide o que mostrar no quadro.'),
+      h('p', null, h('b', null, 'Rodada: '), 'cada um tem uma ação. Todos agem juntos e o Mestre age por último. O Vigilante é a exceção: escolhe quando agir.'), h('p', null, h('b', null, 'Ferramentas: '), 'use uma ferramenta do Compêndio em um ponto. O Mestre mostra o que ela revela. Não gasta a ação da rodada.'),
+      h('p', null, h('b', null, 'Interagir: '), 'descreva uma ação simples no ponto; o Mestre responde ou pede um teste. ', h('b', null, 'Recapitular: '), 'interprete o que o grupo já sabe e teste Intuição. ',
+        h('b', null, 'Compartilhar: '), `conte uma pista a um aliado, que testa ${O.skillName(shareSkill())}. Recapitular e compartilhar valem uma vez por cena.`));
     const pickSks = (poi, l) => {
       S.o2iSel = null;
       for (const sk of l) { const v = O.skDie(cur(c).d, sk); iLog(c, poi, 'inv', `investiga ${poi.title} com ${O.skillName(sk)} d${v}`, { sk, v }); }
       T.renderTab();
     };
     const cards = list.map((poi) => {
-      const sks = [...new Set((poi.rows || []).map((r) => r.sk))];
+      const sks = skillsOf(poi);
+      const put = (patch) => api.put({ ...api.get(poi.id), ...patch });
       // o que já foi escolhido nesta rodada vale mais que o clique local
       const sel = mySt === 'pronto' || mySt === 'aprof' ? (myPick.poi === poi.id ? { poi: poi.id, step: mySt === 'pronto' ? 'wait' : 3, sks: myPick.sks } : null) : mySt === 'livre' && S.o2iSel?.poi === poi.id ? S.o2iSel : null;
-      const foundRows = (poi.rows || []).map((row, ri) => [row, ri, `${poi.id}#${ri}`]).filter(([, , key]) => gm() || has(key));
-      const got = foundRows.length;
-      const card = h('article', { 'data-n': gm() ? (poi.rows || []).filter((_, ri) => { const key = `${poi.id}#${ri}`; return R.by[key]?.length || R.all.has(key); }).length : got, 'data-of': gm() ? (poi.rows || []).length : '', class: 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : '') },
-        h('header', null, h('span', 'o2-poinum', poi.num || '•'), h('div', null, h('b', null, poi.title), poi.x ? h('p', null, poi.x) : null)),
-        h('div', 'o2-poisks', sks.map((sk) => h('span', 'o2-skchip', O.skillName(sk), c ? [dieSvg(O.skDie(cur(c).d, sk), null, 'mini'), h('em', null, 'd' + O.skDie(cur(c).d, sk))] : null))),
-        foundRows.length ? h('div', 'o2-poirows', foundRows.map(([row, , key]) => h('div', 'o2-info' + (gm() && !(R.by[key]?.length || R.all.has(key)) ? ' hidden' : ''),
-          h('span', 'o2-info-k', O.skillName(row.sk), h('b', null, row.dt)),
-          h('span', 'o2-info-x', row.x),
-          gm() ? h('span', 'o2-info-by', R.all.has(key) ? stTag('todos', 'ok') : (R.by[key] || []).map((cid) => h('span', 'rt-tag', T.charById(cid)?.d.name || '?')),
-            !R.all.has(key) && btn('rt-chip', 'eye', 'Revelar a todos', () => iLog(null, poi, 'rev', `revela: ${poi.title}`, { ri: O.int(key.split('#')[1]) }))) : null))) : !gm() ? note('Você ainda não descobriu nada aqui.') : note('Sem linhas no quadro.'),
-        gm() && poi.gx ? h('div', 'o2-poigx', h('small', null, 'Só o Mestre vê'), poi.gx) : null);
+      const seen = (key) => R.all.has(key) || R.by[key]?.length > 0;
+      const rowKeys = (poi.rows || []).map((_, ri) => `${poi.id}#${ri}`);
+      const toolKeys = gm() ? [...new Set([...(poi.tools || []).map((t) => `${poi.id}#t:${t.t}`), ...R.pend.map((x) => x.key), ...Object.keys(R.by), ...R.all].filter((k) => k.startsWith(`${poi.id}#t:`)))] : TOOLS.map((t) => `${poi.id}#t:${t.id}`).filter(has);
+      const keys = gm() ? rowKeys : rowKeys.filter(has);
+      // o Mestre decide cada pista: mostrar a todos, só a alguém, segurar o que alguém alcançou, ou esconder de novo
+      const ctl = (key) => {
+        const pend = R.pend.filter((x) => x.key === key), by = R.by[key] || [];
+        const rest = R.all.has(key) ? [] : pcs.filter((x) => !by.includes(x.id) && !pend.some((y) => y.cid === x.id));
+        return h('div', 'o2-qctl',
+          R.all.has(key) ? stTag('Todos veem', 'ok') : by.map((cid) => h('span', 'rt-tag', `${nmOf(cid)} vê`)),
+          pend.map((x) => h('span', 'o2-qpend', h('b', null, key.includes('#t:') ? `${nmOf(x.cid)} usou` : `${nmOf(x.cid)} alcançou`), btn('rt-chip on', 'eye', 'Mostrar', () => reveal(key, x.cid), `Só ${nmOf(x.cid)} passa a ver`), btn('rt-chip', 'eye-off', 'Segurar', () => iLog(null, poi, 'seg', `anota algo sobre ${poi.title}`, { key, who: x.cid, sec: 1 }), 'Não mostra. Você pode mostrar depois'))),
+          !R.all.has(key) ? btn('rt-chip', 'users', 'A todos', () => reveal(key), 'Mostra para todos, com ou sem teste') : null,
+          rest.length > 1 || (rest.length && by.length + pend.length) ? h('select', { class: 'rt-sel', 'aria-label': 'Mostrar só para um jogador', onchange: (e) => e.target.value && reveal(key, e.target.value) }, h('option', { value: '' }, 'Só para…'), rest.map((x) => h('option', { value: x.id }, x.d.name || 'Sem nome'))) : null,
+          seen(key) ? btn('rt-chip', 'eye-off', 'Esconder', () => iLog(null, poi, 'hid', `recolhe uma pista de ${poi.title}`, { key, sec: 1 }), 'Tira do quadro de quem via') : null);
+      };
+      const line = (key, prev) => {
+        const x = clueOf(byId, key);
+        if (!x) return null;
+        const [color, icon] = x.tool ? ['', x.tool.ic] : skLook(x.row.sk);
+        const ri = x.tool ? -1 : +key.slice(key.lastIndexOf('#') + 1);
+        const same = !x.tool && prev && prev.sk === x.row.sk && !x.row.ctx && !prev.ctx;
+        return h('div', { class: 'o2-info' + (x.tool ? ' tool' : '') + (same ? ' same' : '') + (gm() && !seen(key) ? ' hidden' : '') + (gm() && R.pend.some((y) => y.key === key) ? ' pend' : ''), style: color ? { '--k': color } : null },
+          h('span', 'o2-info-k', h('span', null, ic(icon), x.tool ? x.tool.n : O.skillName(x.row.sk)),
+            gm() && x.row.ctx ? h('button', { type: 'button', class: 'o2-qlock' + (x.row.un ? ' un' : ''), title: x.row.un ? 'Aberto: os jogadores podem usar esta perícia aqui. Clique para trancar' : 'Trancado: falta o contexto. Clique para abrir e a perícia aparecer para os jogadores', onclick: () => put({ rows: poi.rows.map((y, k) => { if (k !== ri) return y; const { un, ...z } = y; return un ? z : { ...z, un: 1 }; }) }) }, ic(x.row.un ? 'check' : 'lock'), x.row.ctx) : null),
+          gm() && !x.tool ? h('b', { class: 'o2-info-dt', title: 'DT: só você vê' }, x.row.dt) : null,
+          h('div', 'o2-info-x', x.row.x ? h('span', null, x.row.x) : null, QD.files(x.row.fs), gm() ? ctl(key) : null));
+      };
+      const got = keys.length + (gm() ? 0 : toolKeys.length);
+      const card = h('article', { 'data-n': gm() ? rowKeys.filter(seen).length : got, 'data-of': gm() ? rowKeys.length : '', class: 'o2-poi' + (poi.hid ? ' hid' : '') + (sel ? ' sel' : '') + (poi.pin ? ' pin' : '') },
+        h('header', null, h('span', 'o2-poinum', poi.pin ? ic('image') : poi.num || '•'), h('div', null, h('b', null, poi.title), poi.x ? h('p', null, poi.x) : null)),
+        QD.imgs(poi, put),
+        c && !poi.pin ? h('div', 'o2-poisks', sks.map((sk) => { const [color, icon] = skLook(sk); return h('span', { class: 'o2-skchip', style: { '--k': color } }, ic(icon), O.skillName(sk), dieSvg(O.skDie(cur(c).d, sk), null, 'mini'), h('em', null, 'd' + O.skDie(cur(c).d, sk))); })) : null,
+        keys.length ? h('div', 'o2-poirows', keys.map((k, n) => line(k, n ? clueOf(byId, keys[n - 1])?.row : null))) : poi.pin ? null : gm() ? note('Sem linhas no quadro.') : toolKeys.length ? null : note('Você ainda não descobriu nada aqui.'),
+        toolKeys.length ? h('div', 'o2-poirows tools', h('h4', null, 'Ferramentas'), toolKeys.map((k) => line(k))) : null,
+        gm() && poi.gx ? h('div', 'o2-poigx', ic('book'), h('div', null, h('small', null, 'Só o Mestre vê'), poi.gx)) : null);
       if (gm()) card.append(acts(
         btn('rt-chip', poi.hid ? 'eye-off' : 'eye', poi.hid ? 'Escondido' : 'Visível', () => api.put({ ...poi, hid: !poi.hid })),
-        btn('rt-chip', 'pencil', 'Editar', () => { S.o2pf = { id: poi.id, num: poi.num || '', title: poi.title, x: poi.x || '', gx: poi.gx || '', hid: !!poi.hid, rows: (poi.rows || []).map((r) => ({ ...r })) }; T.renderTab(); }),
+        btn('rt-chip', 'pencil', 'Editar', () => { S.o2pf = { id: poi.id, num: poi.num || '', title: poi.title, x: poi.x || '', gx: poi.gx || '', hid: !!poi.hid, rows: clone(poi.rows), tools: clone(poi.tools), imgs: clone(poi.imgs), pin: poi.pin || 0 }; T.renderTab(); }),
         btn('rt-chip danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar o ponto "${poi.title}"?`, { ok: 'Apagar', danger: true })) api.put({ k: 'rpgd', id: poi.id, cp: S.cp, del: true }); })));
-      else if (c) {
+      else if (c && !poi.pin) {
         if (!sel && mySt !== 'livre') { /* a ação da rodada já foi usada */ }
-        else if (sel?.step === 'wait') card.append(h('div', 'o2-istep', h('b', null, `Você escolheu ${sel.sks.map((x) => O.skillName(x)).join(' e ')}`), h('small', 'muted', `A pista sai quando todos escolherem.${Q.wait.length ? ` Falta: ${nms(Q.wait)}.` : ''}`),
+        else if (sel?.step === 'wait') card.append(h('div', 'o2-istep', h('b', null, `Você escolheu ${sel.sks.map((x) => O.skillName(x)).join(' e ')}`), h('small', 'muted', `Dá para continuar quando todos escolherem.${Q.wait.length ? ` Falta: ${nms(Q.wait)}.` : ''}`),
           acts(btn('rt-btn ghost sm', 'rotate-ccw', 'Trocar a escolha', () => { for (const x of myPick.recs) api.put({ k: 'rpgr', id: x.id, cp: S.cp, uid: x.uid, ts: x.ts, del: true }); S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }))));
-        else if (!sel) card.append(acts(btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
-        else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', c.d.perfil === 'vigilante' ? 'Vigilante: você age quando quiser e recebe as pistas na hora.' : 'Sem rolar. As pistas saem quando todos tiverem escolhido.'),
+        else if (!sel) card.append(acts(sks.length > 0 && btn('rt-btn primary sm', 'search', 'Investigar', () => { S.o2iSel = { poi: poi.id, step: 2 }; T.renderTab(); }), btn('rt-btn ghost sm', 'sparkles', 'Interagir', () => { S.o2iSel = { poi: poi.id, step: 'int' }; T.renderTab(); })));
+        else if (sel.step === 2) card.append(h('div', 'o2-istep', h('b', null, 'Com qual perícia?'), h('small', 'muted', c.d.perfil === 'vigilante' ? 'Vigilante: você age quando quiser.' : 'Sem rolar. O Mestre mostra o que você percebe.'),
           sel.sks?.length ? h('small', null, `Observador: escolha mais uma perícia. Você já escolheu ${O.skillName(sel.sks[0])}.`) : null,
           acts(...sks.filter((sk) => !sel.sks?.includes(sk)).map((sk) => dieBtn('rt-btn primary sm', O.skDie(cur(c).d, sk), `${O.skillName(sk)} d${O.skDie(cur(c).d, sk)}`, () => {
               // Observador: duas perícias na mesma ação de investigar
@@ -985,12 +1047,21 @@ export function installMec(T, hooks, ctx) {
           card.append(h('div', 'o2-istep', h('b', null, 'O que você faz?'), h('div', 'rt-row', i, btn('rt-btn primary sm', 'check', 'Fazer', () => { if (!i.value.trim()) return; iLog(c, poi, 'int', `interage com ${poi.title}: ${i.value.trim()}`); S.o2iSel = null; T.renderTab(); }), btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2iSel = null; T.renderTab(); }))));
         }
       }
+      // ferramentas do Compêndio: não gastam a ação da rodada
+      if (c && !poi.pin) {
+        const mineT = TOOLS.filter((t) => R.got[c.id]?.has(`${poi.id}#t:${t.id}`));
+        const wait = mineT.filter((t) => !has(`${poi.id}#t:${t.id}`));
+        card.append(S.o2tl === poi.id ? h('div', 'o2-istep', h('b', null, 'Qual ferramenta?'), h('small', 'muted', 'O Mestre mostra o que ela revela aqui.'),
+          acts(...TOOLS.filter((t) => !mineT.includes(t) && !has(`${poi.id}#t:${t.id}`)).map((t) => btn('rt-btn ghost sm o2-qtool', t.ic, t.n, () => { S.o2tl = ''; iLog(c, poi, 'tool', `usa ${t.n} em ${poi.title}`, { tool: t.id }); T.renderTab(); }, t.x)), btn('rt-btn ghost sm', 'x', 'Voltar', () => { S.o2tl = ''; T.renderTab(); })))
+          : acts(btn('rt-btn ghost sm o2-qtool', 'crosshair', 'Usar ferramenta', () => { S.o2tl = poi.id; T.renderTab(); })));
+        if (wait.length) card.append(h('small', 'muted', `Com o Mestre: ${wait.map((t) => t.n).join(', ')}.`));
+      }
       return card;
     });
     // quadro de informações de cada personagem
     const clueList = (cid) => {
       const keys = [...new Set([...(R.found[cid] || []), ...R.all])];
-      return keys.map((key) => { const [pid, ri] = key.split('#'); const poi = pois().find((p) => p.id === pid); const row = poi?.rows?.[O.int(ri)]; return row && (gm() || !poi.hid || R.found[cid]?.has(key)) ? { key, poi, row } : null; }).filter(Boolean);
+      return keys.map((key) => { const x = clueOf(byId, key); return x && (gm() || !x.poi.hid || R.found[cid]?.has(key)) ? x : null; }).filter(Boolean);
     };
     const side = h('aside', 'o2-invside');
     if (c) {
@@ -1001,20 +1072,25 @@ export function installMec(T, hooks, ctx) {
       const S2 = (S.o2sh ||= { key: '', to: '' });
       const allies = pcs.filter((x) => x.id !== c.id);
       addTo(side, h('section', 'o2-card', h('h3', null, 'Minhas pistas ', h('small', 'muted', `${clues.length}`)),
-        clues.length ? h('div', 'o2-clues', clues.map((x) => h('div', { class: 'o2-clue', 'data-key': x.key }, h('small', null, `${x.poi.num ? x.poi.num + ' · ' : ''}${x.poi.title}`), x.row.x))) : note('Investigue os pontos de interesse para juntar pistas.')),
+        clues.length ? h('div', 'o2-clues', clues.map((x) => h('div', { class: 'o2-clue', 'data-key': x.key }, h('small', null, `${x.poi.num ? x.poi.num + ' · ' : ''}${x.poi.title}${x.tool ? ` · ${x.tool.n}` : ''}`), x.row.x || 'Veja no quadro.'))) : note('Investigue os pontos de interesse para juntar pistas.')),
         pend.length ? h('section', 'o2-card hot', h('h3', null, 'Contaram uma pista para você'), pend.map((r) => h('div', 'o2-istep', h('span', null, `${r.d.who} explicou: `, h('i', null, clues.find((x) => x.key === r.d.i.key)?.row.x || 'uma pista')),
-          okS.sha ? note('Alguém já deduziu algo com isso nesta cena.') : btn('rt-btn primary sm', 'dices', `Testar ${O.skillName(shareSkill())} (DT 10)`, () => { iTest(c, shareSkill(), 10, { act: 'shr', sid: r.id }, 'Compartilhar: deduzir'); T.renderTab(); })))) : null,
+          okS.sha ? note('Alguém já deduziu algo com isso nesta cena.') : btn('rt-btn primary sm', 'dices', `Testar ${O.skillName(shareSkill())}`, () => { iTest(c, shareSkill(), 10, { act: 'shr', sid: r.id }, 'Compartilhar: deduzir'); T.renderTab(); })))) : null,
         h('section', 'o2-card', h('h3', null, 'Ações de investigação'),
-          h('div', 'o2-istep', h('b', null, 'Recapitular'), h('small', 'muted', 'Interprete tudo o que o grupo sabe e teste Intuição (DT 10). Passou: o Mestre dá uma nova pista.'),
-            okS.rec ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : btn('rt-btn primary sm', 'brain', 'Recapitular (Intuição DT 10)', () => iTest(c, 'intuicao', 10, { act: 'rec' }, 'Recapitular'))),
-          h('div', 'o2-istep', h('b', null, 'Compartilhar'), h('small', 'muted', `Explique uma pista a um aliado; ele testa ${O.skillName(shareSkill())} (DT 10) para deduzir algo novo.`),
+          h('div', 'o2-istep', h('b', null, 'Recapitular'), h('small', 'muted', 'Interprete tudo o que o grupo sabe e teste Intuição. Passou: o Mestre dá uma nova pista.'),
+            okS.rec ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : btn('rt-btn primary sm', 'brain', 'Recapitular (Intuição)', () => iTest(c, 'intuicao', 10, { act: 'rec' }, 'Recapitular'))),
+          h('div', 'o2-istep', h('b', null, 'Compartilhar'), h('small', 'muted', `Explique uma pista a um aliado; ele testa ${O.skillName(shareSkill())} para deduzir algo novo.`),
             okS.sha ? stTag('Já deu certo nesta cena', 'ok') : mySt !== 'livre' ? note('Você já usou a ação desta rodada.') : clues.length && allies.length ? h('div', 'o2-acts',
-              h('select', { class: 'rt-sel', onchange: (e) => (S2.key = e.target.value) }, h('option', { value: '' }, 'Pista…'), clues.map((x) => h('option', { value: x.key, selected: S2.key === x.key }, `${x.poi.title}: ${x.row.x.slice(0, 50)}`))),
+              h('select', { class: 'rt-sel', onchange: (e) => (S2.key = e.target.value) }, h('option', { value: '' }, 'Pista…'), clues.map((x) => h('option', { value: x.key, selected: S2.key === x.key }, `${x.poi.title}: ${(x.row.x || 'arquivo').slice(0, 50)}`))),
               h('select', { class: 'rt-sel', onchange: (e) => (S2.to = e.target.value) }, h('option', { value: '' }, 'Para…'), allies.map((x) => h('option', { value: x.id, selected: S2.to === x.id }, x.d.name || 'Sem nome'))),
-              btn('rt-btn ghost sm', 'users', 'Contar', () => { if (!S2.key || !S2.to) return api.toast('Escolha a pista e o aliado'); const x = clues.find((y) => y.key === S2.key); iLog(c, x.poi, 'sha', `conta para ${T.charById(S2.to)?.d.name || 'um aliado'}: ${x.row.x.slice(0, 80)}`, { key: S2.key, to: S2.to }); S.o2sh = null; T.renderTab(); })) : note('Precisa de uma pista e de um aliado.'))));
+              btn('rt-btn ghost sm', 'users', 'Contar', () => { if (!S2.key || !S2.to) return api.toast('Escolha a pista e o aliado'); const x = clues.find((y) => y.key === S2.key); iLog(c, x.poi, 'sha', `conta para ${T.charById(S2.to)?.d.name || 'um aliado'}: ${(x.row.x || 'arquivo').slice(0, 80)}`, { key: S2.key, to: S2.to }); S.o2sh = null; T.renderTab(); })) : note('Precisa de uma pista e de um aliado.'))));
     } else if (gm()) {
+      const pend = R.pend.filter((x) => clueOf(byId, x.key));
+      if (pend.length) addTo(side, h('section', 'o2-card hot o2-qwait', h('h3', null, 'Esperando você ', h('small', 'muted', `${pend.length}`)),
+        pend.map((x) => { const y = clueOf(byId, x.key); return h('div', 'o2-istep', h('small', null, h('b', null, nmOf(x.cid)), ` · ${y.poi.title} · ${y.tool ? y.tool.n : `${O.skillName(y.row.sk)} ${y.row.dt}`}`, y.row.ctx && !y.row.un ? h('em', null, ic('lock'), y.row.ctx) : null), h('span', null, (y.row.x || 'Imagem ou áudio').slice(0, 140) + (y.row.x?.length > 140 ? '…' : '')),
+          acts(btn('rt-chip on', 'eye', 'Mostrar', () => reveal(x.key, x.cid)), btn('rt-chip', 'users', 'A todos', () => reveal(x.key)), btn('rt-chip', 'eye-off', 'Segurar', () => iLog(null, y.poi, 'seg', `anota algo sobre ${y.poi.title}`, { key: x.key, who: x.cid, sec: 1 })))); }),
+        pend.length > 1 ? btn('rt-btn ghost sm', 'eye', 'Mostrar tudo a quem alcançou', () => { for (const x of pend) reveal(x.key, x.cid); }) : null));
       addTo(side, h('section', 'o2-card', h('h3', null, 'Quadro de cada um'),
-        pcs.length ? pcs.map((x) => { const cl = clueList(x.id); return h('details', 'o2-pcclues', h('summary', null, h('b', null, x.d.name || 'Sem nome'), h('small', 'muted', ` ${cl.length} pista${cl.length === 1 ? '' : 's'}`)), cl.map((y) => h('div', 'o2-clue', h('small', null, y.poi.title), y.row.x))); }) : note('Ninguém tem ficha ainda.'),
+        pcs.length ? pcs.map((x) => { const cl = clueList(x.id); return h('details', 'o2-pcclues', h('summary', null, h('b', null, x.d.name || 'Sem nome'), h('small', 'muted', ` ${cl.length} pista${cl.length === 1 ? '' : 's'}`)), cl.map((y) => h('div', 'o2-clue', h('small', null, y.poi.title), y.row.x || 'Imagem ou áudio'))); }) : note('Ninguém tem ficha ainda.'),
         h('div', 'o2-istep', h('small', 'muted', `Recapitular: ${okS.rec ? 'já usado nesta cena' : 'livre'} · Compartilhar: ${okS.sha ? 'já usado nesta cena' : 'livre'}`))));
     } else side.append(note('Crie seu personagem na aba Ficha para investigar.'));
     const root = h('div', 'o2-invest', top, load, help, gm() && S.o2pf ? poiForm() : null,
@@ -1027,6 +1103,7 @@ export function installMec(T, hooks, ctx) {
   hooks.logMec = (rec) => {
     const d = rec.d;
     if (d.t !== 'o2x' && d.t !== 'o2i') return null;
+    if (d.i?.sec && !gm()) return h('i', { hidden: true }); // decisão do Mestre: não aparece para os jogadores
     const card = h('div', 'rt-roll o2-roll o2x', h('div', 'o2-rh', h('b', null, d.who), h('span', null, d.text || '')));
     if (Array.isArray(d.dice) && d.dice.length) card.append(h('div', 'o2-dice', d.dice.map((x) => h('span', 'o2-d' + (['gm', 'alg'].includes(d.ch?.act) ? ' gm' : ''), dieSvg(x.s, x.v), h('small', null, 'd' + x.s)))));
     const ch = d.ch && chList().find((x) => x.id === d.ch.id);

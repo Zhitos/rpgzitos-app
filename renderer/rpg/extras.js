@@ -113,11 +113,13 @@ export function installExtras(T) {
     const m = T.modal('Exportar campanha', h('div', 'rt-wiz',
       h('p', null, `Salva "${cp.name}" num arquivo: fichas, cenas, mapas, tokens, névoa e diário. Para restaurar, use "Importar campanha" na lista de campanhas.`),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: true, onchange: (e) => (withImages = e.target.checked) }), 'Incluir as imagens (mapas, sprites, handouts): o arquivo fica maior'),
-      btn('rt-btn primary', 'download', 'Exportar', async () => { m.close(); await exportCampaign(cp, withImages); })));
+      btn('rt-btn primary', 'download', 'Exportar', async () => { m.close(); await exportCampaign(cp, withImages); }),
+      h('hr'), h('p', null, 'Quer dar esta campanha para um amigo mestrar? Exporte como missão pronta: vai com imagens, sons e roteiro, e começa do zero.'),
+      btn('rt-btn ghost', 'bookmark', 'Exportar como missão pronta', () => { m.close(); T.exportMissionDialog(cp); })));
   };
   T.exportChar = async (c) => {
     const bag = imageBag(true);
-    const pack = B.packCharacter({ sys: T.sys.id, d: c.d, imgKey: bag.key(c.d.img), bodyKey: c.d.body ? bag.key(c.d.body) : '' });
+    const pack = B.packCharacter({ sys: T.sys.id, d: c.d, imgKey: bag.key(c.d.img), bodyKey: c.d.body ? bag.key(c.d.body) : '', key: bag.key });
     pack.images = (await bag.collect()).images;
     api.download(`Ficha ${slug(c.d.name)}.json`, new Blob([JSON.stringify(pack)], { type: 'application/json' }));
     api.toast('Ficha exportada');

@@ -4,6 +4,7 @@
 
 import { temaDoSistema } from './op/temas.js';
 import { cleanEnt } from './op2/compendio.js';
+import { cleanPoi } from './op2/quadro.js';
 import { blkHid, portas } from './fog.js';
 import { relogios } from './relogio.js';
 import { alOf } from './aluc.js';
@@ -33,9 +34,12 @@ export function parseBackup(text) {
   return { data };
 }
 
+// imagens dos itens da ficha (Ordem 2): trocadas pela chave ou pelo id novo
+const invPics = (d, map) => (Array.isArray(d?.inv) && d.inv.some((x) => typeof x?.img === 'string') ? { inv: d.inv.map((x) => (typeof x?.img === 'string' ? { ...clone(x), img: (x.img && map(x.img)) || undefined } : clone(x))) } : {});
+
 // ------------------------------------------------------------ exportar
-export function packCharacter({ sys, d, imgKey = '', bodyKey = '' }) {
-  return { app: APP, type: 'character', v: BACKUP_V, exported: new Date().toISOString(), sys, name: str(d?.name, 60), d: { ...clone(d), img: imgKey || undefined, body: bodyKey || undefined } };
+export function packCharacter({ sys, d, imgKey = '', bodyKey = '', key = () => '' }) {
+  return { app: APP, type: 'character', v: BACKUP_V, exported: new Date().toISOString(), sys, name: str(d?.name, 60), d: { ...clone(d), img: imgKey || undefined, body: bodyKey || undefined, ...invPics(d, key) } };
 }
 
 // key(idDoArquivo) devolve a chave da imagem dentro do backup ("img:3"), ou '' se a imagem não vai junto
@@ -55,7 +59,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined },
     state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}) })),
-    chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined } })),
+    chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined, ...invPics(c.d, key) } })),
     tokens: tokens.map((t) => ({
       id: t.id, uid: t.uid || '', cid: t.cid || '', npc: t.npc ? clone(t.npc) : undefined, x: t.x, y: t.y, sz: t.sz || 1, side: t.side || '', hid: !!t.hid || !!alOf(t), cond: clone(t.cond || []), img: t.img ? key(t.img) : '', simg: t.simg || undefined, tkf: t.tkf || undefined, sc: t.sc || 'main',
     })),
@@ -89,14 +93,16 @@ const cleanO2inv = (v) => ({ k: str(v?.k, 12), title: str(v?.title, 80), amb: /^
 const EXTRA = ['o2poi', 'o2ent', 'rot', 'ars'];
 function extraOut(e, key) {
   const { k: _, cp, v, by, del, ...o } = clone(e);
+  if (e.t === 'o2poi') return { ...o, ...cleanPoi(e, key) };
+  if (e.t === 'ars') return { ...o, items: (o.items || []).map((i) => (i.img ? { ...i, img: key(i.img) || undefined } : i)) };
   if (e.t !== 'rot') return o;
   const m = new Map(stepFiles(e).map((f) => [f, key(f)]));
   return { ...o, bl: (o.bl || []).map((b) => (b.f ? { ...b, f: m.get(b.f) || '' } : b)) };
 }
 const grupo = (e) => ({ ...(e.gp ? { gp: str(e.gp, 60) } : {}), ...(e.so ? { so: 1 } : {}) }); // local a que pertence; so: só o Mestre mostra
-const cleanO2 = (e) => (e.t === 'o2ent' ? { ...cleanEnt(e), title: str(e.title, 60) || 'Sem título', ...grupo(e) } : {
+const cleanO2 = (e, file) => (e.t === 'o2ent' ? { ...cleanEnt(e), title: str(e.title, 60) || 'Sem título', ...grupo(e) } : {
   title: str(e.title, 60) || 'Sem título', num: str(e.num, 6), ...grupo(e), x: str(e.x, 600), gx: str(e.gx, 3000), hid: e.hid !== false,
-  rows: (Array.isArray(e.rows) ? e.rows : []).slice(0, 12).map((r) => ({ sk: /^[a-z]+(:[a-z]+)?$/.test(r?.sk) ? r.sk : 'percepcao', dt: num(r?.dt, 1, 30, 6), x: str(r?.x, 800) })).filter((r) => r.x),
+  ...cleanPoi(e, file),
 });
 const cleanNpc = (n) => ({
   n: str(n?.n, 60) || 'Criatura',
@@ -192,6 +198,7 @@ export function buildImport(data, ctx) {
     const raw = { ...(c?.d && typeof c.d === 'object' ? c.d : {}) };
     raw.img = typeof raw.img === 'string' && raw.img ? imgId(raw.img) : '';
     if (raw.body !== undefined) raw.body = typeof raw.body === 'string' && raw.body ? imgId(raw.body) : '';
+    Object.assign(raw, invPics(raw, imgId));
     const d = cleanChar(raw);
     if (!d.img) delete d.img;
     recs.push({ k: 'rpgc', id, cp: cpId, uid: typeof c?.uid === 'string' && uidOk(c.uid) ? c.uid : me, d });
@@ -219,11 +226,11 @@ export function buildImport(data, ctx) {
   const dIds = new Map(diaryIn.map((e) => [String(e?.id), 'rpgd:' + rid(10)]));
   diaryIn.forEach((e, i) => {
     if (e?.t === 'o2poi' || e?.t === 'o2ent') { // Ordem 2: pontos de interesse e manifestações continuam o que são (e escondidos)
-      recs.push({ k: 'rpgd', id: dIds.get(String(e.id)), cp: cpId, t: e.t, text: '', ...cleanO2(e), ts: num(e.ts, 0, 8.64e15, now + i) });
+      recs.push({ k: 'rpgd', id: dIds.get(String(e.id)), cp: cpId, t: e.t, text: '', ...cleanO2(e, imgId), ts: num(e.ts, 0, 8.64e15, now + i) });
       return;
     }
     if (e?.t === 'rot' || e?.t === 'ars') { // roteiro e arsenal de uma missão pronta
-      const c = e.t === 'rot' ? cleanStep(e, { file: imgId, scene: (id) => sceneIds.get(String(id)) || '' }) : cleanArs(e);
+      const c = e.t === 'rot' ? cleanStep(e, { file: imgId, scene: (id) => sceneIds.get(String(id)) || '' }) : cleanArs(e, { file: imgId });
       if (c) recs.push({ k: 'rpgd', id: dIds.get(String(e.id)) || 'rpgd:' + rid(10), cp: cpId, ...c, ts: num(e.ts, 0, 8.64e15, now + i) });
       return;
     }
@@ -299,6 +306,7 @@ export function buildCharacterImport(data, { cleanChar, imgId = () => '' }) {
   const raw = { ...(data.d && typeof data.d === 'object' ? data.d : {}) };
   raw.img = typeof raw.img === 'string' && raw.img ? imgId(raw.img) : '';
   if (raw.body !== undefined) raw.body = typeof raw.body === 'string' && raw.body ? imgId(raw.body) : '';
+  Object.assign(raw, invPics(raw, imgId));
   const d = cleanChar(raw);
   if (!d.img) delete d.img;
   d.on = false;

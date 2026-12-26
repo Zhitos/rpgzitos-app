@@ -266,12 +266,12 @@ export function installTela(T) {
     for (const c of T.chars()) for (const i of c.d.inv || []) if (i.n && !out.has(R.norm(i.n))) out.set(R.norm(i.n), { n: i.n, x: i.x || '' });
     return out;
   }
-  function give(cid, name, text) {
+  function give(cid, name, text, img = '') {
     const c = T.charById(cid);
     if (!c) return;
     const inv = (c.d.inv || []).map((x) => ({ ...x }));
     const hit = itemBook().get(R.norm(name));
-    if (T.sys.id === 'op2') inv.push({ n: name.slice(0, 60), m: 0, x: text.slice(0, 300), w: false, rg: 'cac', esp: 1 });
+    if (T.sys.id === 'op2') inv.push({ n: name.slice(0, 60), m: 0, x: text.slice(0, 300), w: false, rg: 'cac', esp: 1, ...(img ? { img } : {}) });
     else if (T.sys.id === 'op') {
       const same = inv.find((x) => R.norm(x.n) === R.norm(name) && x.k === 'i');
       if (same) same.q = (same.q || 1) + 1;
@@ -344,7 +344,7 @@ export function installTela(T) {
       const e = build();
       if (!e) return;
       put({ l: addShow(list(), e) });
-      if (st.k === 'item' && st.give) give(st.give, st.t.trim(), st.x.trim());
+      if (st.k === 'item' && st.give) give(st.give, st.t.trim(), st.x.trim(), st.f);
       api.toast(`Na tela de ${whoText(e.to)}`);
       m.close();
     };
