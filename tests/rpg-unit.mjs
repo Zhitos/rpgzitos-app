@@ -241,6 +241,13 @@ const FG = await import(P + 'fog.js');
   let l = X.addShow([], img('aaaa', [], now - 50));
   ok(X.showFor(l, 'ana')?.id === 'aaaa' && X.showFor(l, 'bia')?.id === 'aaaa', 'mostrar para todos chega a todos');
   l = X.addShow(l, img('bbbb', ['ana'], now - 40));
+  ok(X.ytStart('https://youtu.be/dQw4w9WgXcQ?t=1m30s') === 90 && X.ytStart('https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=75') === 75 && X.ytStart('https://youtu.be/dQw4w9WgXcQ') === 0, 'tempo que já vem no link do YouTube');
+  ok(X.parseTempo('1:23,5') === 83.5 && X.parseTempo('83') === 83 && X.parseTempo('1:00:01') === 3601 && X.parseTempo('') === 0 && X.parseTempo('abc') === null, 'tempo escrito pelo Mestre');
+  ok(X.fmtTempo(83.5) === '1:23,5' && X.fmtTempo(3601) === '1:00:01' && X.fmtTempo(59.96) === '1:00', 'tempo mostrado');
+  {
+    const cut = (a, z) => X.cleanShow({ id: 'cccc', k: 'vid', f: 'f:0123456789ab', a, z, to: [], ts: 1, by: 'gm' });
+    ok(cut(5, 9).a === 5 && cut(5, 9).z === 9 && cut(5, 3).z === 0 && cut(-1, 'x').a === 0, 'trecho do vídeo: fim antes do começo é ignorado');
+  }
   ok(X.showFor(l, 'ana').id === 'bbbb' && X.showFor(l, 'bia').id === 'aaaa', 'mostrar só para um não muda a tela do outro');
   ok(X.showFor(l, 'ana', { after: now - 40 }) === null, 'o que o jogador já fechou não volta');
   l = X.addShow(X.addShow([], img('cccc', ['ana', 'bia'], now - 30)), img('dddd', ['bia'], now - 20));

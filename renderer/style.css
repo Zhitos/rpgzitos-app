@@ -4004,4 +4004,16 @@ body.no-anim .v-anim .o2-bd.roll .o2-dsvg { animation: none; }
 .rt-tela-prev img, .rt-tela-prev video { max-height: 220px; }
 .rt-tela-prev .rt-tela-m.yt { width: min(390px, 100%); aspect-ratio: 16 / 9; }
 .rt-viewtag .rt-sel { max-width: 210px; padding: 3px 6px; }
+.rt-tela-part { display: flex; flex-direction: column; gap: 11px; }
+.rt-tela-file { display: grid; justify-items: center; gap: 5px; width: 100%; padding: 18px 14px; border: 2px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, transparent); color: inherit; font: inherit; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.rt-tela-file:hover, .rt-tela-file.over { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.rt-tela-file svg { width: 26px; height: 26px; }
+.rt-tela-file small { opacity: .8; }
+.rt-tela-cut { display: flex; flex-direction: column; gap: 8px; }
+.rt-tela-time { flex-wrap: wrap; align-items: center; }
+.rt-tela-time .rt-f.inline { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.rt-tela-time .rt-f.inline > span { min-width: 78px; }
+.rt-tela-time .rt-in { width: 104px; }
+.rt-telaov.previa .rt-tela-top { background: #2a2113; color: #fff; }
+@media (max-width: 640px) { .rt.rt > .rt-telaov.previa { padding-top: 118px; } .rt-telaov.previa .rt-tela-top { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .rt.rt > .rt-telaov, .rt-telaov .rt-tela-m { animation: none; } }
