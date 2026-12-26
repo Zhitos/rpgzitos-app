@@ -343,6 +343,12 @@ A aba **Missão** é só do Mestre e se edita inteira em **Editar a missão**: p
 criaturas, contadores e arsenal, salvos sozinhos. Para montar uma do zero, use **Missões prontas > Montar a minha missão**, ou o botão da
 aba Mestre em uma campanha que já existe. Depois, **Exportar como missão pronta** gera o arquivo. (`renderer/rpg/missao-editor.js`)
 
+**Ficha da criatura (Ordem 2, só o Mestre).** Habilidades com botões que rolam testes e danos, fases da luta com dado extra automático e
+tipos de dano que passam pela RD. Abre na aba Missão, na mesa com a criatura selecionada ou em **Mestre > Fichas das criaturas**.
+
+**Atualizar uma campanha começada.** Em **Editar a missão > Atualizar por um pacote**, o roteiro e as fichas das criaturas recebem a versão
+nova. Personagens, itens, pistas, PV e o andamento ficam como estão.
+
 No quadro da investigação, uma faixa no alto de cada cartão diz ao Mestre se os jogadores o veem (verde) ou não (cinza), e um clique
 troca. Mostrar uma pista ou imagem de um cartão escondido mostra o cartão também. O cabeçalho recolhe e abre cada cartão, e há
 **Recolher todos**; no Compêndio, as seções recolhem do mesmo jeito. Isso vale só para o aparelho de cada um. (`renderer/rpg/op2/dobras.js`)

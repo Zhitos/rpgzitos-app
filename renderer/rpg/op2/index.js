@@ -8,6 +8,8 @@ import { dieSvg } from './dados.js';
 import { installMec } from './mec.js';
 import { installPoderes } from './poderes-tela.js';
 import { installCompendio } from './compendio-tela.js';
+import { installCriatura } from './criatura.js';
+import { dadoFase, faseDe } from './criatura-dados.js';
 
 export function installOp2(T) {
   const { h, api, S, ic, btn, me, fill } = T;
@@ -57,18 +59,22 @@ export function installOp2(T) {
     if (inf.char) T.note(emo ? `${inf.name} chegou a 0 PD: teste de trauma (Emoção + Disciplina).` : `${inf.name} chegou a 0 PV: teste de lesão (Físico + Vigor).`, 'sys');
     else if (!emo) T.note(`${inf.name} caiu!`, 'sys');
   };
-  hooks.applyDamage = (entry, { armor = false } = {}) => {
-    const inf = T.info(api.get(entry.d.tgt));
-    if (!inf) return api.toast('Esse alvo não está mais no mapa');
-    const emo = !!entry.d.emo;
-    let dmg = emo ? O.pdLoss({ conds: inf.conds }, entry.d.final) : entry.d.final;
+  // tira o dano do alvo e devolve quanto ele perdeu
+  hooks.hurt = (tgt, n, emo, armor = false) => {
+    const inf = T.info(api.get(tgt));
+    let dmg = emo ? O.pdLoss({ conds: inf.conds }, n) : n;
     if (armor && inf.char && inf.char.d.arm > 0) {
       dmg = Math.max(0, dmg - 10);
       T.putChar(inf.char, { ...T.charById(inf.char.id).d, arm: inf.char.d.arm - 1 });
     }
-    const fresh = T.info(api.get(entry.d.tgt));
+    const fresh = T.info(api.get(tgt));
     hooks.setVital(fresh, emo ? 'pd' : 'pv', (emo ? fresh.pd : fresh.pv) - dmg);
     hooks.afterDamage(fresh, dmg, emo);
+    return dmg;
+  };
+  hooks.applyDamage = (entry, { armor = false } = {}) => {
+    if (!T.info(api.get(entry.d.tgt))) return api.toast('Esse alvo não está mais no mapa');
+    const dmg = hooks.hurt(entry.d.tgt, entry.d.final, !!entry.d.emo, armor);
     const patch = { ...entry.d, ap: 1, apv: dmg };
     if (!entry.secret) api.put({ ...entry, d: patch });
     else entry.d = patch;
@@ -178,16 +184,22 @@ export function installOp2(T) {
   hooks.testAttr = (inf, attr, c) => {
     const ch = c || inf?.char;
     const at = ch ? O.atDie(ch.d, attr) : inf?.at?.[attr] || 6;
-    const d = test({ label: 'Teste de ' + O.AT_BY[attr].n, sub: `${O.AT_BY[attr].n} d${at} + d4`, at, sk: 4, inf, c: ch, attr });
-    T.log(d, S.secret);
+    const d = test({ label: 'Teste de ' + O.AT_BY[attr].n, sub: `${O.AT_BY[attr].n} d${at} + d4`, at, sk: 4, inf, c: ch, attr, ...(ch ? {} : { extra: faseX(inf) }) });
+    const rec = T.log(d, S.secret);
     T.renderDock();
+    return rec;
   };
-  const npcTest = (inf, key) => {
+  // criatura com fases: o dado extra da fase atual entra em todo teste dela (contando o limite de dois dados extras)
+  const faseX = (inf, dice = []) => ({ pavor: 0, dice: [...dadoFase(inf?.mon), ...dice].slice(0, Math.max(0, 2 - mod().extra.length)) });
+  const faseNote = (inf) => (dadoFase(inf?.mon).length ? [`${faseDe(inf.mon).n}: +d${dadoFase(inf.mon)[0]}`] : []);
+  const npcTest = (inf, key, { label = '', vs = '' } = {}) => {
     const at = O.skillAt(key);
     const n = inf.mon || {};
-    const d = test({ label: O.skillName(key), sub: `${O.AT_BY[at].s} d${inf.at?.[at] || 6} + d${O.skDie(n, key)}`, at: inf.at?.[at] || 6, sk: O.skDie(n, key), inf, key, extra: { pavor: 0 } });
-    T.log(d, S.secret);
+    const d = test({ label: label || O.skillName(key), sub: `${O.AT_BY[at].s} d${inf.at?.[at] || 6} + ${label ? O.skillName(key) + ' ' : ''}d${O.skDie(n, key)}`, at: inf.at?.[at] || 6, sk: O.skDie(n, key), inf, key, extra: faseX(inf), ...(vs ? { dt: 0 } : {}) });
+    d.notes = [...faseNote(inf), ...(vs ? [vs] : [])];
+    const rec = T.log(d, S.secret);
     T.renderDock();
+    return rec;
   };
   // ações de combate que são testes opostos: o app rola e diz contra o que o outro lado testa
   const MOVES = [
@@ -210,9 +222,9 @@ export function installOp2(T) {
     const man = !/^(def|fintar|atr)/.test(id);
     const a = src.char ? O.atDie(src.char.d, at) : src.at?.[at] || 6;
     const k = src.char ? O.skDie(src.char.d, key) : O.skDie(src, key);
-    const d = test({ label, sub: `${O.AT_BY[at].n} d${a} + ${O.skillName(key)} d${k}`, at: a, sk: k, inf: src.id ? src : null, c: src.char, key, dt: 0, kind: man ? 'atk' : 'test', rg: man ? 'cac' : '', extra: { dice, pavor: src.char ? undefined : 0 } });
+    const d = test({ label, sub: `${O.AT_BY[at].n} d${a} + ${O.skillName(key)} d${k}`, at: a, sk: k, inf: src.id ? src : null, c: src.char, key, dt: 0, kind: man ? 'atk' : 'test', rg: man ? 'cac' : '', extra: src.char ? { dice } : faseX(src, dice) });
     d.kind = 'man';
-    d.notes = [vs];
+    d.notes = [...(src.char ? [] : faseNote(src)), vs];
     T.log(d, S.secret);
     T.renderDock();
   };
@@ -295,7 +307,8 @@ export function installOp2(T) {
     if (src.char) { at = O.atDie(src.char.d, 'fis'); sk = O.skDie(src.char.d, key); }
     else { at = w.a ? O.stepDie(w.a, -O.atDrop(srcC, 'fis')) : src.at?.fis || 6; sk = w.s || src.sk?.[key] || 6; }
     const up = tm.steps + steps;
-    const d = test({ label: w.n, sub: `${ranged ? 'À distância' : 'Corpo a corpo'} · Físico d${at} + ${ranged ? 'Pontaria' : 'Luta'} d${sk}`, at, sk, inf: src.id ? src : null, c: src.char, dt, kind: 'atk', key, rg: ranged ? 'dist' : 'cac', critMin: ab.includes('certeira') ? 5 : 6, fogo: ranged && !!w.fg, extra: { steps: up, dice: dice.slice(0, Math.max(0, 2 - m.extra.length)), pavor: src.char ? undefined : 0 } });
+    const d = test({ label: w.n, sub: `${ranged ? 'À distância' : 'Corpo a corpo'} · Físico d${at} + ${ranged ? 'Pontaria' : 'Luta'} d${sk}`, at, sk, inf: src.id ? src : null, c: src.char, dt, kind: 'atk', key, rg: ranged ? 'dist' : 'cac', critMin: ab.includes('certeira') ? 5 : 6, fogo: ranged && !!w.fg, extra: { steps: up, ...(src.char ? { dice: dice.slice(0, Math.max(0, 2 - m.extra.length)) } : faseX(src, dice)) } });
+    if (!src.char) notes.push(...faseNote(src));
     if (aim) {
       if (src.char) { const c0 = T.charById(src.char.id); T.putChar(c0, { ...c0.d, conds: c0.d.conds.filter((x) => x !== 'mirando') }); } else T.setConds(src, srcC.filter((x) => x !== 'mirando'));
     }
@@ -319,8 +332,9 @@ export function installOp2(T) {
       d.tg0 = { id: target.id, name: target.name, rd };
     }
     resolveAtk(d);
-    T.log(d, S.secret);
+    const rec = T.log(d, S.secret);
     T.renderDock();
+    return rec;
   };
 
   // dano e alvo de um ataque, a partir do resultado
@@ -336,7 +350,7 @@ export function installOp2(T) {
   const DIE_CLS = (dd) => 'o2-d' + (dd.keep ? '' : ' out') + (dd.cancel ? ' cancel' : '');
   hooks.logCard = (rec) => {
     const d = rec.d;
-    if (d.t !== 'o2' || !d.r) return hooks.logPoder(rec) || hooks.logMec?.(rec) || null;
+    if (d.t !== 'o2' || !d.r) return hooks.logCriatura(rec) || hooks.logPoder(rec) || hooks.logMec?.(rec) || null;
     const r = d.r;
     const card = h('div', 'rt-roll o2-roll' + (r.crit ? ' ' + r.crit : '') + (r.ok === true ? ' ok' : r.ok === false ? ' bad' : ''));
     card.append(
@@ -454,7 +468,8 @@ export function installOp2(T) {
           btn('rt-btn ghost sm', 'heart-crack', `Lesão (DT ${7 + 3 * src.char.d.les})`, () => hooks.lesao(src.char, actor, 'les'), 'Físico + Vigor quando chega a 0 PV ou sofre dano com 0 PV'),
           btn('rt-btn ghost sm', 'brain', `Trauma (DT ${7 + 3 * src.char.d.tra})`, () => hooks.lesao(src.char, actor, 'tra'), 'Emoção + Disciplina quando chega a 0 PD ou sofre dano emocional com 0 PD'),
           btn('rt-chip', 'rotate-ccw', 'Fim da cena', () => T.putChar(src.char, O.endScene(T.charById(src.char.id).d)), 'Condições somem, 0 PV volta a 1, DTs de lesão e trauma voltam para 7, a barra de Ímpeto e os marcadores esvaziam, poderes de uma vez por cena liberam')));
-        if (src.mon?.ab) col2.append(h('div', 'rt-mod', src.mon.ab));
+        if (src.mon && gm()) col2.append(h('div', 'rt-acts-row', btn('rt-btn primary sm', 'scroll', src.mon.hab?.length ? 'Ficha e habilidades' : 'Ficha da criatura', () => T.fichaCriatura(src.id), 'Só o Mestre abre: habilidades, ataques e fases da luta'), faseDe(src.mon) ? h('span', 'rt-tag', faseDe(src.mon).n) : null));
+        if (src.mon?.ab && !src.mon.hab?.length) col2.append(h('div', 'rt-mod', src.mon.ab));
       }
     }
     col3.append(modPanel(redraw, c));
@@ -898,7 +913,7 @@ export function installOp2(T) {
     const spot = T.findFree(Math.floor(cols / 2), 2, 1, '', sc) || { x: 0, y: 0 };
     const same = T.tokRaw().filter((t) => t.npc?.src === m.n).length;
     api.put({ k: 'rpgk', id: 'rpgk:' + O.rid(12), cp: S.cp, sc, uid: '', ...spot, sz: 1, side: 'e', hid: !!hidden, cond: [],
-      npc: { n: same ? `${m.n} ${same + 1}` : m.n, src: m.n, at: m.at, sk: m.sk, pv: m.pv, pvMax: m.pv, pd: m.pd || 0, pdMax: m.pd || 0, rd: m.rd || 0, atk: m.atk, ab: m.ab } });
+      npc: { n: same ? `${m.n} ${same + 1}` : m.n, src: m.n, at: m.at, sk: m.sk, pv: m.pv, pvMax: m.pv, pd: m.pd || 0, pdMax: m.pd || 0, rd: m.rd || 0, atk: m.atk, ab: m.ab, ...(m.hab ? { hab: m.hab } : {}), ...(m.fs ? { fs: m.fs, fi: 0 } : {}), ...(m.rdx ? { rdx: m.rdx } : {}) } });
   };
   hooks.renderMestre = (body) => {
     S.reqUi ||= { sk: 'percepcao', df: O.DT, hide: false, to: [], opp: '', oppK: '', atk: 'pl' };
@@ -942,6 +957,8 @@ export function installOp2(T) {
       T.sceneSection(),
       h('section', 'o2-card', h('h3', null, 'Pedir teste'), T.reqControls()),
       T.backupSection?.(),
+      hooks.criaturas().length ? h('section', 'o2-card', h('h3', null, 'Fichas das criaturas'), note('Só você abre. Habilidades, ataques e fases de cada criatura desta campanha.'),
+        h('div', 'o2-list', hooks.criaturas().map((t) => h('div', 'rt-mrow', h('button', { class: 'rt-inv-n', onclick: () => T.fichaCriatura(t.id) }, h('b', null, t.npc.n), h('small', null, `PV ${t.npc.pv}/${t.npc.pvMax}${t.npc.rd ? ' · RD ' + t.npc.rd : ''} · ${T.sceneNameOf(t.sc || 'main')}${t.hid ? ' · escondida' : ''}`)), btn('rt-chip', 'scroll', 'Abrir a ficha', () => T.fichaCriatura(t.id)))))) : null,
       h('section', 'o2-card', h('h3', null, 'Criaturas e NPCs'), form,
         saved.length ? h('div', 'o2-list', saved.map((m) => h('div', 'rt-mrow', h('button', { class: 'rt-inv-n', onclick: () => { S.o2f = clone(m); T.renderTab(); } }, h('b', null, m.n), h('small', null, `PV ${m.pv}${m.rd ? ' · RD ' + m.rd : ''} · ${m.atk.map((a) => `${a.n} d${a.a}+d${a.s}${a.m ? '+' + a.m : ''}`).join(', ')}`)),
           btn('rt-chip', 'plus', '1', () => placeNpc(m, false)), btn('rt-chip', 'plus', '3', () => { for (let i = 0; i < 3; i++) placeNpc(m, false); }),
@@ -953,6 +970,7 @@ export function installOp2(T) {
     ));
   };
 
+  installCriatura(T, hooks, { npcTest, setOf });
   installPoderes(T, hooks, { test, mod, note });
   const mec = installMec(T, hooks, { test, gm, note, setOf });
   installCompendio(T, hooks, { gm, note });

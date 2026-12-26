@@ -35,7 +35,7 @@ export function cleanBlock(b, { file = (x) => x, scene = (x) => x } = {}) {
     case 'tri': return { t: 'tri', h, f };
     case 'inv': return str(b.gp, 60) ? { t: 'inv', h, x, gp: str(b.gp, 60), amb: /^[a-z]{1,10}$/.test(b.amb || '') ? b.amb : '' } : null;
     case 'des': return DES.includes(b.ty) ? { t: 'des', h, x, ty: b.ty, p: plain(b.p) } : null;
-    case 'npc': return str(b.n, 60) ? { t: 'npc', h, x, n: str(b.n, 60), pv: list(b.pv, 3).map((v) => int(v, 1, 9999, 1)) } : null;
+    case 'npc': return str(b.n, 60) ? { t: 'npc', h, x, n: str(b.n, 60), pv: list(b.pv, 3).map((v) => int(v, 1, 9999, 1)), ...(int(b.fa, 1, 6) ? { fa: int(b.fa, 1, 6) } : {}) } : null;
     case 'sc': { const sc = b.sc === 'main' ? 'main' : typeof b.sc === 'string' && KEY.test(b.sc) ? scene(b.sc) : ''; return sc ? { t: 'sc', h, x, sc } : null; }
     case 'fichas': case 'ars': return { t: b.t, h, x };
     case 'aba': return /^(invest|compendio|desafio|diario|mestre|mesa|ficha|livro)$/.test(b.tab) ? { t: 'aba', h, x, tab: b.tab } : null;
@@ -143,4 +143,35 @@ export function toMission(pack, { sheets = true, players = [] } = {}) {
     c.diary.push(...autoSteps({ ...c, o2inv: inv0 }));
   }
   return c;
+}
+
+// Atualiza uma campanha começada com a versão nova do pacote. news: registros montados por buildImport; now: os que a
+// campanha tem. Passo com o mesmo título recebe o conteúdo novo (o id fica, para não perder o andamento); criatura com a
+// mesma origem recebe a ficha nova, com o PV e o lugar de agora. O que falta entra escondido. Nada mais é tocado.
+export function planUpdate(news, now, { cena0 = false } = {}) {
+  const recs = [], sc = new Map([['main', 'main']]);
+  const key = (s) => str(s, 80).trim().toLowerCase();
+  for (const n of news.filter((r) => r.k === 'rpgn')) {
+    const old = now.scenes.find((s) => key(s.name) === key(n.name));
+    sc.set(n.id, old ? old.id : n.id);
+    if (!old) recs.push({ ...n, cp: now.cp, open: false });
+  }
+  let steps = 0, beasts = 0;
+  const used = new Set();
+  for (const n of news.filter((r) => r.k === 'rpgd' && r.t === 'rot')) {
+    const old = now.diary.find((e) => e.t === 'rot' && !used.has(e.id) && key(e.title) === key(n.title));
+    if (old) used.add(old.id);
+    recs.push({ ...n, id: old ? old.id : n.id, cp: now.cp, bl: n.bl.map((b) => (b.t === 'sc' ? { ...b, sc: sc.get(b.sc) || 'main' } : b)) });
+    steps++;
+  }
+  for (const n of news.filter((r) => r.k === 'rpgk' && r.npc)) {
+    const src = n.npc.src || n.npc.n;
+    const olds = now.tokens.filter((t) => t.npc && (t.npc.src || t.npc.n) === src);
+    const { n: _n, src: _s, pv: _p, pvMax: _m, pd: _d, pdMax: _x, fi, ...ficha } = n.npc;
+    if (olds.length) for (const t of olds) recs.push({ ...t, npc: { ...t.npc, ...ficha, ...(n.npc.fs ? { fi: t.npc.fi || 0 } : {}) } });
+    else recs.push({ ...n, cp: now.cp, sc: sc.get(n.sc) || 'main', hid: true });
+    beasts++;
+  }
+  if (cena0) for (const t of now.tokens) if (t.cid && (t.sc || 'main') === 'main') recs.push({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true });
+  return { recs, steps, beasts };
 }

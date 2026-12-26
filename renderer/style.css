@@ -4322,3 +4322,30 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-prep > span { flex: 1; min-width: 200px; }
 .o2-local { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .o2-local b { flex: 1; min-width: 160px; }
+
+/* ================= Ordem 2: ficha da criatura (só do Mestre) ================= */
+.rt-maphint:empty { display: none; }
+.o2-cri { display: flex; flex-direction: column; gap: 16px; }
+.o2-cri > * { flex: none; }
+.o2-cri h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.1; }
+.o2-cri h3 { margin: 0 0 8px; }
+.o2-cri section { display: flex; flex-direction: column; gap: 8px; }
+.o2-cri-h { display: flex; gap: 16px; align-items: flex-start; }
+.o2-cri-h > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.o2-cri-h h2 { margin: 0; }
+.o2-cri-img { width: 132px; height: 132px; object-fit: contain; flex: none; }
+.o2-cri-at { display: flex; flex-wrap: wrap; gap: 6px; }
+.o2-cri-at button { display: flex; flex-direction: column; align-items: center; min-width: 68px; padding: 6px 10px; border: 0; border-bottom: 3px solid var(--c, #8d1f1a); background: var(--panel-2); color: inherit; font: inherit; cursor: pointer; }
+.o2-cri-at button:hover { background: var(--panel-3); }
+.o2-cri-at b { font: 700 20px var(--f-num); }
+.o2-cri-bar { position: sticky; top: -14px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 10px; background: var(--panel-2); color: var(--text); }
+.o2-cri-bar { border-bottom: 1px solid var(--line); }
+.o2-cri-bar .rt-seg button { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+.o2-cri-bar .rt-f { flex: 1 1 200px; }
+.o2-cri-a { padding: 10px 12px; background: var(--panel-2); color: var(--text); display: flex; flex-direction: column; gap: 8px; }
+.rt .o2-cri .o2-cri-a h4 { margin: 0; font-size: 16px; color: var(--text); letter-spacing: 0; text-transform: none; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.o2-cri-a h4 small { font-weight: 400; font-size: 13px; }
+.o2-cri p { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; max-width: 78ch; }
+.o2-cri textarea { width: 100%; box-sizing: border-box; }
+.o2-cri-save { position: sticky; top: -14px; z-index: 2; padding: 8px; background: var(--panel-2); }
+@media (max-width: 640px) { .o2-cri-img { width: 76px; height: 76px; } .o2-cri-h { gap: 10px; } }

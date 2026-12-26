@@ -51,8 +51,8 @@ export function installMissoes(T) {
   }
   const importCtx = (man, imgId) => ({ rid: R.rid, cleanChar: systemOf(man.sys).cleanChar, sysOk: (id) => Object.hasOwn(SYSTEMS, id), uidOk: () => false, me: me.id, imgId });
 
-  // cria a campanha com tudo no lugar e entra nela pelo roteiro
-  async function startMission(x, say) {
+  // guarda no app os arquivos do pacote e devolve chave -> id
+  async function packFiles(x, say) {
     const { man, base, blob } = x;
     const ids = { ...x.ids };
     const keys = Object.keys(man.files);
@@ -65,11 +65,65 @@ export function installMissoes(T) {
       ids[k] = await api.addFile(new File([data], f.name || k, { type: f.type }));
     }
     shelf.put({ ...x, ids });
+    return ids;
+  }
+  // cria a campanha com tudo no lugar e entra nela pelo roteiro
+  async function startMission(x, say) {
+    const { man } = x;
+    const ids = await packFiles(x, say);
     const out = B.buildImport({ ...man.campaign, sys: man.sys, campaign: { name: man.name, desc: man.desc.slice(0, 400), ...man.campaign.campaign } }, importCtx(man, (k) => (Object.hasOwn(ids, k) ? ids[k] : '')));
     if (out.err) return void api.toast(out.err);
-    for (const r of out.recs) api.put(r.k === 'rpgm' && !api.isGm() ? { ...r, gm: me.id } : r); // co-mestre: a campanha é dele
+    // co-mestre: a campanha é dele. A mesa lembra de qual pacote veio, para poder atualizar depois
+    for (const r of out.recs) api.put(r.k === 'rpgm' && !api.isGm() ? { ...r, gm: me.id } : r.k === 'rpgs' ? { ...r, mis: { src: { id: man.id, ver: man.ver } } } : r);
     return out.cp.id;
   }
+
+  // leva a versão nova do pacote para a campanha já começada, sem mexer no que o grupo já fez
+  async function updateMission(x, { cena0 }, say) {
+    const ids = await packFiles(x, say);
+    const out = B.buildImport({ ...x.man.campaign, sys: x.man.sys }, importCtx(x.man, (k) => (Object.hasOwn(ids, k) ? ids[k] : '')));
+    if (out.err) return void api.toast(out.err);
+    const of = (k) => T.recs(k).filter((r) => !r.del);
+    const plan = M.planUpdate(out.recs, { cp: S.cp, scenes: of('rpgn'), tokens: of('rpgk'), diary: of('rpgd') }, { cena0 });
+    for (const r of plan.recs) api.put(r);
+    const st = out.recs.find((r) => r.k === 'rpgs');
+    T.putState({ mis: { ...mis(), src: { id: x.man.id, ver: x.man.ver } }, ...(cena0 && st?.mfree ? { mfree: true } : {}) });
+    return plan;
+  }
+  T.misUpdateDialog = () => {
+    if (!gm()) return;
+    const box = h('div', 'rt-wiz');
+    const m = T.modal('Atualizar por um pacote', box);
+    let busy = false, cur = '', cena0 = true;
+    const draw = async () => {
+      const l = (await shelf.all()).filter((x) => x?.man && x.blob && x.man.sys === T.sys?.id);
+      const guess = l.find((x) => x.man.id === mis().src?.id) || l.find((x) => x.man.name === T.cp()?.name);
+      if (!l.some((x) => x.id === cur)) cur = (guess || l[0])?.id || '';
+      const x = l.find((y) => y.id === cur);
+      const st = h('small', { class: 'muted', role: 'status' });
+      const add = btn('rt-btn ghost', 'upload', l.length ? 'Adicionar o pacote novo' : 'Adicionar o pacote', () => {
+        const inp = h('input', { type: 'file' });
+        inp.onchange = async () => { if (!inp.files[0] || busy) return; busy = true; try { cur = (await addPackage(inp.files[0])) || cur; } catch { api.toast('Não consegui abrir este arquivo'); } finally { busy = false; } draw(); };
+        inp.click();
+      });
+      const vazia = x && B.buildImport({ ...x.man.campaign, sys: x.man.sys }, importCtx(x.man, () => 'x')).recs?.every((r) => r.k !== 'rpgk' || !r.cid || r.sc !== 'main');
+      const go = x && btn('rt-btn primary', 'check', 'Atualizar esta campanha', async () => {
+        if (busy) return;
+        busy = true; go.disabled = true;
+        try {
+          const p = await updateMission(x, { cena0: !!(vazia && cena0) }, (t) => (st.textContent = t));
+          if (p) { m.close(); api.toast(`Campanha atualizada: ${p.steps} passo(s) e ${p.beasts} criatura(s)`); S.misDraft = null; setTimeout(redraw, 60); }
+        } catch (err) { console.warn('atualizar missão', err); api.toast('Não consegui atualizar. Tente adicionar o pacote de novo.'); } finally { busy = false; go.disabled = false; st.textContent = ''; }
+      });
+      fill(box,
+        x ? h('label', 'rt-f', h('span', null, 'Pacote'), h('select', { class: 'rt-sel', onchange: (e) => { cur = e.target.value; draw(); } }, l.map((y) => h('option', { value: y.id, selected: y.id === cur }, `${y.man.name} (versão ${y.man.ver})`)))) : h('p', null, 'Nenhuma missão deste sistema está guardada neste aparelho. Adicione o arquivo .rpgmissao.'),
+        h('p', null, 'Muda: os passos do roteiro com o mesmo título voltam ao texto do pacote, e as criaturas ganham a ficha nova. Cenas e criaturas que faltarem entram escondidas.'),
+        h('p', null, 'Não muda: personagens, itens, pistas já mostradas, PV das criaturas, o passo em que você está e os passos que você criou.'),
+        vazia ? h('label', 'rt-check', h('input', { type: 'checkbox', checked: cena0, onchange: (e) => (cena0 = e.target.checked) }), 'Tirar os tokens dos personagens da cena inicial (as fichas ficam)') : null,
+        h('div', 'rt-row', go, add), st);
+    };
+    draw();
+  };
 
   T.missoesDialog = (sys = '') => {
     if (!T.canCreate()) return;
@@ -258,7 +312,7 @@ export function installMissoes(T) {
     const go = (icon, text, fn) => h('div', 'rt-row', btn('rt-btn primary sm', icon, text, fn));
     if (b.t === 'inv') return card('go', 'search', b.h || 'Investigação', b.x ? paras(b.x) : null, T.sysx?.abrirInvest ? go('search', T.state().o2inv?.gp === b.gp && !T.state().o2inv.off ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest({ gp: b.gp, title: b.h, amb: b.amb })) : null);
     if (b.t === 'des') return card('go', 'dices', b.h || 'Desafio', b.x ? paras(b.x) : null, T.sysx?.abrirDesafio ? go('dices', 'Abrir o desafio para todos', () => T.sysx.abrirDesafio({ ty: b.ty, n: b.h, p: b.p })) : null);
-    if (b.t === 'sc') { const here = T.activeId() === b.sc && T.isOpen(b.sc); return card('go', 'map', b.h || 'Cena', b.x ? paras(b.x) : null, h('div', 'rt-row', here ? h('span', 'rt-tag ok', 'Esta cena está aberta') : btn('rt-btn primary sm', 'map', 'Levar todos para esta cena', () => { T.switchScene(b.sc); setTimeout(redraw, 60); }), here ? null : btn('rt-btn ghost sm', 'eye', 'Só mostrar', () => { T.showScene(b.sc); setTimeout(redraw, 60); }, 'Os jogadores veem a cena, mas os tokens ficam onde estão'), btn('rt-btn ghost sm', 'swords', 'Ver na mesa', () => T.go('mesa')))); }
+    if (b.t === 'sc') { const here = T.activeId() === b.sc && T.isOpen(b.sc); return card('go', 'map', b.h || 'Cena', b.x ? paras(b.x) : null, h('div', 'rt-row', here ? h('span', 'rt-tag ok', 'Esta cena está aberta') : btn('rt-btn primary sm', 'map', 'Levar todos para esta cena', () => { T.switchScene(b.sc); setTimeout(() => { if (T.activeId() === b.sc) enterAll(b.sc); redraw(); }, 60); }, 'Os personagens que ainda não estão no mapa entram aqui'), here ? null : btn('rt-btn ghost sm', 'eye', 'Só mostrar', () => { T.showScene(b.sc); setTimeout(redraw, 60); }, 'Os jogadores veem a cena, mas os tokens ficam onde estão'), btn('rt-btn ghost sm', 'swords', 'Ver na mesa', () => T.go('mesa')))); }
     if (b.t === 'aba') return card('go', 'arrow-right', b.h || 'Abrir', b.x ? paras(b.x) : null, go('arrow-right', b.h || 'Abrir', () => T.go(b.tab)));
     if (b.t === 'cnt') { const v = Math.min(b.n, R.int(mis().cnt?.[key], b.n)); const set = (n) => { putMis({ cnt: { ...mis().cnt, [key]: Math.max(0, Math.min(b.n, n)) } }); redraw(); }; return card('cnt', 'timer', b.h || 'Contador', b.x ? paras(b.x) : null, h('div', 'rt-row', h('span', { class: 'rt-mispips', role: 'img', 'aria-label': `${v} de ${b.n}` }, Array.from({ length: b.n }, (_, j) => h('i', { class: j < v ? 'on' : '' }))), btn('rt-btn primary sm', 'minus', 'Tirar um', () => set(v - 1)), btn('rt-btn ghost sm', 'plus', 'Pôr um', () => set(v + 1)))); }
     if (b.t === 'npc') {
@@ -266,8 +320,9 @@ export function installMissoes(T) {
       const pv = b.pv.length ? M.pvFor(b.pv, players()) : 0;
       const same = pv && toks.length && toks.every((t) => t.npc.pvMax === pv);
       return card('go', 'crosshair', b.h || b.n, b.x ? paras(b.x) : null, toks.length ? h('div', 'rt-row',
-        pv ? btn('rt-btn primary sm', 'heart', same ? `Encher os PV (${pv})` : `Começar com ${pv} PV`, () => { for (const t of toks) T.putTok(t, { npc: { ...t.npc, pv, pvMax: pv } }); api.toast(`${b.n}: ${pv} PV`); redraw(); }, `Para ${players()} jogador(es) com personagem`) : null,
+        pv ? btn('rt-btn primary sm', 'heart', same ? `Encher os PV (${pv})` : `Começar com ${pv} PV`, () => { for (const t of toks) T.putTok(t, { npc: { ...t.npc, pv, pvMax: pv, ...(b.fa && t.npc.fs ? { fi: Math.min(t.npc.fs.length, b.fa) - 1 } : {}) } }); api.toast(`${b.n}: ${pv} PV`); redraw(); }, `Para ${players()} jogador(es) com personagem`) : null,
         h('span', 'rt-tag', `PV ${toks[0].npc.pv}/${toks[0].npc.pvMax}`),
+        T.fichaCriatura ? btn('rt-btn ghost sm', 'scroll', 'Ficha e habilidades', () => T.fichaCriatura(toks[0].id), 'Só você abre') : null,
         btn('rt-btn ghost sm', toks[0].hid ? 'eye' : 'eye-off', toks[0].hid ? 'Fazer aparecer no mapa' : 'Esconder do mapa', () => { const hid = !toks[0].hid; for (const t of toks) T.putTok(t, { hid }); redraw(); })) : note('A criatura não está em nenhuma cena.'));
     }
     if (b.t === 'fichas') return card('go', 'users', b.h || 'Personagens', b.x ? paras(b.x) : null, castList());
@@ -275,7 +330,17 @@ export function installMissoes(T) {
     return null;
   }
 
-  // quem joga com quem; personagem de jogador sem token entra na cena aberta
+  // personagem de jogador que ainda não tem token entra na cena (perto dos outros, ou no meio da parte de baixo)
+  function enterAll(sc) {
+    const l = T.chars().filter((c) => c.uid && !T.isGmUid(c.uid));
+    for (const c of l) if ((c.d.on || l.filter((x) => x.uid === c.uid).length === 1) && !T.recs('rpgk').some((t) => !t.del && t.cid === c.id)) enter(c.id, c.uid, sc);
+  }
+  function enter(cid, uid, sc) {
+    const map = (sc === 'main' ? T.state().map : api.get(sc)?.map) || {};
+    const near = T.recs('rpgk').find((t) => !t.del && t.cid && (t.sc || 'main') === sc) || { x: Math.floor((map.cols || 30) / 2), y: Math.floor((map.rows || 20) * 0.75) };
+    api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc, uid, cid, sz: 1, ...(T.findFree(near.x, near.y, 1, '', sc) || { x: 0, y: 0 }) });
+  }
+  // quem joga com quem; personagem de jogador sem token entra na cena aberta, menos quando ela é só para olhar
   function giveChar(c, uid) {
     if (T.sysx?.setOwner) T.sysx.setOwner(c, uid);
     else {
@@ -283,10 +348,7 @@ export function installMissoes(T) {
       for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ ...t, uid });
     }
     const sc = T.activeId();
-    if (!T.isGmUid(uid) && !T.recs('rpgk').some((t) => t.cid === c.id)) {
-      const near = T.recs('rpgk').find((t) => t.cid && (t.sc || 'main') === sc) || { x: 2, y: 2 };
-      api.put({ k: 'rpgk', id: 'rpgk:' + R.rid(12), cp: S.cp, sc, uid, cid: c.id, sz: 1, ...(T.findFree(near.x, near.y, 1, '', sc) || { x: 0, y: 0 }) });
-    }
+    if (!T.isGmUid(uid) && !T.sceneFree(sc) && !T.recs('rpgk').some((t) => t.cid === c.id)) enter(c.id, uid, sc);
     redraw();
   }
   function castList() {
@@ -318,7 +380,7 @@ export function installMissoes(T) {
         btn(ed ? 'rt-btn primary sm' : 'rt-btn ghost sm', ed ? 'check' : 'pencil', ed ? 'Pronto' : 'Editar a missão', () => { if (!T.misFlush()) return; S.misDraft = null; S.misEd = !ed; T.renderTab(); }, ed ? 'Voltar ao roteiro. O que você mudou já está salvo' : 'Mudar passos, textos, imagens e botões')),
       ed ? h('p', 'muted rt-note-s', 'Editando. Tudo é salvo sozinho, e só você vê esta aba.') : null,
       ed ? T.misEditor(s, l) : s.bl.length ? s.bl.map((b, j) => block(s, b, j)) : note('Este passo está vazio. Use "Editar a missão" para montar.'),
-      ed && h('div', 'rt-row', btn('rt-btn ghost', 'plus', 'Passo novo no fim', () => T.misAddStep()), btn('rt-btn ghost', 'download', 'Exportar como missão pronta', () => { if (T.misFlush()) T.exportMissionDialog(cp); })),
+      ed && h('div', 'rt-row', btn('rt-btn ghost', 'plus', 'Passo novo no fim', () => T.misAddStep()), btn('rt-btn ghost', 'download', 'Exportar como missão pronta', () => { if (T.misFlush()) T.exportMissionDialog(cp); }), btn('rt-btn ghost', 'upload', 'Atualizar por um pacote', () => { if (T.misFlush()) T.misUpdateDialog(); }, 'Traz a versão nova da missão para esta campanha, sem perder o andamento')),
       ed ? null : h('div', 'rt-row rt-misend', i > 0 && btn('rt-btn ghost', 'corner-up-left', 'Voltar', () => openStep(l, l[i - 1])),
         next ? btn('rt-btn primary', 'arrow-right', `Seguir: ${next.title}`, () => { putMis({ ok: [...ok, s.id].slice(-60) }); openStep(l, next); }) : btn('rt-btn primary', 'check', ok.has(s.id) ? 'Missão concluída' : 'Concluir a missão', () => { putMis({ ok: [...new Set([...ok, s.id])] }); T.renderTab(); })));
     const top = body.querySelector('.rt-mismain')?.scrollTop || 0;

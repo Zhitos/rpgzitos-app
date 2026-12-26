@@ -137,7 +137,10 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
     if (b.t === 'npc') {
       const pv = (i, l) => field(l, h('input', { class: 'rt-in', type: 'number', min: 1, max: 9999, value: b.pv?.[i] ?? '', oninput: (e) => { const v = [0, 1, 2].map((j) => (j === i ? R.int(e.target.value, 0) : b.pv?.[j] || 0)); const base = v.find(Boolean); b.pv = base ? v.map((x) => x || base) : []; touch(); } }));
       const l = beasts();
-      return [l.length ? field('Criatura', sel('n', l.map((n) => [n, n]))) : note('Ponha a criatura em uma cena primeiro, na aba Mestre ou na Mesa. Pode ficar escondida.'), title, h('div', 'o2-grid3 rt-mispv', pv(0, 'PV com até 3 jogadores'), pv(1, 'PV com 4'), pv(2, 'PV com 5 ou mais')), about];
+      const bicho = T.recs('rpgk').find((t) => !t.del && t.npc && (t.npc.src === b.n || t.npc.n === b.n)), fases = bicho?.npc.fs || [];
+      return [l.length ? field('Criatura', sel('n', l.map((n) => [n, n]))) : note('Ponha a criatura em uma cena primeiro, na aba Mestre ou na Mesa. Pode ficar escondida.'), title, h('div', 'o2-grid3 rt-mispv', pv(0, 'PV com até 3 jogadores'), pv(1, 'PV com 4'), pv(2, 'PV com 5 ou mais')),
+        h('div', 'rt-row', fases.length ? field('Ao começar, vai para', h('select', { class: 'rt-sel', onchange: (e) => { if (+e.target.value) b.fa = +e.target.value; else delete b.fa; touch(); } }, h('option', { value: 0 }, 'a fase em que estiver'), fases.map((x, i) => h('option', { value: i + 1, selected: b.fa === i + 1 }, x.n)))) : null,
+          bicho && T.fichaCriatura ? btn('rt-btn ghost sm', 'pencil', 'Editar a ficha da criatura', () => T.fichaCriatura(bicho.id, { edit: true })) : null), about];
     }
     if (b.t === 'cnt') return [title, field('Começa em', h('input', { class: 'rt-in sm', type: 'number', min: 1, max: 12, value: b.n, oninput: (e) => { b.n = R.clamp(R.int(e.target.value, 3), 1, 12); touch(); } })), about];
     if (b.t === 'aba') return [field('Aba', sel('tab', TABS.filter(([id]) => (T.sys?.tabs || []).includes(id)))), title, about];

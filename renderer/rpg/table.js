@@ -2012,7 +2012,7 @@ function mount(root, api) {
       n.el.remove();
       M.toks.delete(id);
     }
-    if (!S.ov) M.hint.textContent = infos.length ? (T.isGm() ? 'Clique: quem age · Botão direito: alvo · Arraste para mover · Duplo clique: sinalizar' : 'Clique num inimigo para mirar · Arraste o seu token para mover · Duplo clique: sinalizar') : T.isGm() ? 'Mapa vazio. Na aba Mestre você escolhe a imagem e coloca os monstros.' : 'O Mestre ainda não colocou nada no mapa.';
+    if (!S.ov) M.hint.textContent = infos.length ? (T.isGm() ? 'Clique: quem age · Botão direito: alvo · Arraste para mover · Duplo clique: sinalizar' : 'Clique num inimigo para mirar · Arraste o seu token para mover · Duplo clique: sinalizar') : T.sceneFree(T.scId()) ? (T.isGm() ? 'Cena só para olhar: os jogadores veem sem nenhum token nela.' : '') : T.isGm() ? 'Mapa vazio. Na aba Mestre você escolhe a imagem e coloca os monstros.' : 'O Mestre ainda não colocou nada no mapa.';
   }
   T.syncTokens = syncTokens;
 

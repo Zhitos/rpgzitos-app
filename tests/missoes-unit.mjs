@@ -14,7 +14,8 @@ const campaign = {
   chars: [{ id: 'lia', d: { sys: 'op2', name: 'Lia', img: 'mapa', tkf: true, at: { fis: 8, men: 8, emo: 6 }, inv: [{ n: 'Corda', esp: 0.5, img: 'mapa' }] } }],
   tokens: [
     { id: 'tk1', cid: 'lia', x: 2, y: 3, sz: 1, sc: 'main' },
-    { id: 'tk2', x: 5, y: 5, sz: 2, sc: 'torre', side: 'e', hid: true, img: 'mapa', tkf: true, npc: { n: 'Vigia', src: 'Vigia', at: { fis: 8, men: 6, emo: 6 }, sk: { luta: 8 }, pv: 20, pvMax: 20, rd: 5, atk: [{ n: 'Remo', a: 8, s: 8, m: 2, rg: 'cac' }] } },
+    { id: 'tk2', x: 5, y: 5, sz: 2, sc: 'torre', side: 'e', hid: true, img: 'mapa', tkf: true, npc: { n: 'Vigia', src: 'Vigia', at: { fis: 8, men: 6, emo: 6 }, sk: { luta: 8 }, pv: 20, pvMax: 20, rd: 5, atk: [{ n: 'Remo', a: 8, s: 8, m: 2, rg: 'cac' }],
+      hab: [{ n: 'Apito', f: 'ger', x: 'Assusta quem ouve.', r: [{ t: 'dano', d: '2d6', l: 'Susto', emo: 1 }, { t: 'teste', sk: 'luta', vs: 'oposto' }, { t: 'atk', n: 'Remo' }, { t: 'dano', d: '99x' }, { t: 'xss' }] }, { n: '' }], fs: [{ n: 'Calmo' }, { n: 'Furioso', d: 6 }], fi: 7, rdx: ['fogo', 'nada'] } },
   ],
   diary: [
     { id: 'p1', t: 'o2poi', num: '1', title: 'Lâmpada', x: 'Está fria.', gx: 'Só para o Mestre.', gp: 'Farol', hid: true, rows: [{ sk: 'percepcao', dt: 8, x: 'O vidro foi trocado.', fs: [{ f: 'mar', k: 'aud', n: 'Ondas' }] }], tools: [{ t: 'cam', x: 'Um vulto.', fs: [{ f: 'mapa', k: 'img' }] }], imgs: [{ f: 'mapa', x: 'A lâmpada' }] },
@@ -89,6 +90,30 @@ ok(mi.chars.length === 2 && !JSON.stringify(mi).includes('Fulano') && mi.chars.e
 const auto = M.autoSteps({ state: { sceneName: 'Praia' }, scenes: [{ id: 'b', name: 'Torre', ord: 2 }], chars: [], diary: [{ t: 'o2poi', gp: 'Farol' }] });
 ok(auto.length === 4 && auto[1].bl[0].sc === 'main' && auto[2].bl[0].sc === 'b' && auto[3].bl[0].gp === 'Farol' && auto.every((e) => M.cleanStep(e).bl.length), 'roteiro montado a partir das cenas e dos locais da campanha');
 ok(!M.cleanStep({ title: 'P', bl: [{ t: 'ler', x: '' }, { t: 'inv', gp: '' }, { t: 'cnt', n: 5 }] }).bl.some((b) => b.t !== 'cnt'), 'bloco incompleto do editor não entra no roteiro');
+
+// ficha da criatura
+const { cleanFicha, dadoFase, rolarDano } = await import(P + 'op2/criatura-dados.js');
+const fichaOk = (n) => n.hab?.length === 1 && n.hab[0].r.map((b) => b.t).join() === 'dano,teste,atk' && n.hab[0].r[0].emo === 1 && n.fs.length === 2 && n.fi === 1 && n.rdx.join() === 'fogo' && dadoFase(n).join() === '6';
+ok(fichaOk(vig.npc) && fichaOk(back.recs.find((x) => x.npc).npc), 'habilidades e fases da criatura chegam limpas e sobrevivem a exportar e importar');
+ok(!Object.keys(cleanFicha({})).length && !Object.keys(cleanFicha(null)).length && !dadoFase({}).length, 'criatura simples continua sem ficha extra');
+ok(rolarDano('2d8', () => 5).length === 2 && rolarDano('d6', () => 5)[0].s === 6 && !rolarDano('2d7', () => 5).length, 'dados de dano');
+
+// campanha começada recebe a versão nova do pacote
+const novo = JSON.parse(JSON.stringify(r.man.campaign));
+novo.scenes.push({ id: 'cais', name: 'Cais', ord: 2, open: true, map: { cols: 5, rows: 5 } });
+novo.tokens = [{ ...novo.tokens[1], npc: { ...novo.tokens[1].npc, pv: 99, pvMax: 99, rd: 9 } }, { ...novo.tokens[1], sc: 'cais', hid: false, npc: { n: 'Gaivota', src: 'Gaivota' } }];
+novo.diary[2].bl[0].x = 'Texto novo.';
+const nv = buildImport({ app: 'rpgzitos', type: 'campaign', v: 1, sys: 'op2', ...novo }, ctx(() => ''));
+const meu = { id: 'meu', k: 'rpgd', t: 'rot', title: 'Passo que eu criei', bl: [] };
+const jogado = { ...vig, hid: false, x: 9, npc: { ...vig.npc, n: 'Vigia do cais', pv: 3, fi: 0, hab: undefined } };
+const pl = M.planUpdate(nv.recs, { cp: out.cp.id, scenes: by('rpgn'), tokens: [jogado, ...by('rpgk').filter((t) => t.cid)], diary: [...by('rpgd'), meu] }, { cena0: true });
+const pr = (f) => pl.recs.filter(f);
+ok(pr((x) => x.t === 'rot').length === 1 && pr((x) => x.id === rot.id)[0].bl[0].x === 'Texto novo.' && pr((x) => x.id === rot.id)[0].bl[3].sc === torre.id && !pr((x) => x.id === 'meu').length, 'atualizar: o passo muda no lugar, aponta para a cena que já existe, e o que o Mestre criou fica');
+const v2 = pr((x) => x.id === vig.id)[0];
+ok(v2.npc.pv === 3 && v2.npc.pvMax === 20 && v2.npc.rd === 9 && v2.npc.n === 'Vigia do cais' && v2.npc.fi === 0 && v2.npc.hab.length === 1 && v2.x === 9 && !v2.hid, 'atualizar: a criatura ganha a ficha e mantém PV, nome, fase e lugar');
+const cais = pr((x) => x.k === 'rpgn');
+ok(cais.length === 1 && cais[0].open === false && cais[0].cp === out.cp.id && pr((x) => x.npc?.n === 'Gaivota')[0].sc === cais[0].id && pr((x) => x.npc?.n === 'Gaivota')[0].hid, 'atualizar: cena e criatura que faltavam entram escondidas');
+ok(pr((x) => x.del).length === 1 && pr((x) => x.del)[0].id === by('rpgk').find((t) => t.cid).id && !pr((x) => x.k === 'rpgc').length && !M.planUpdate(nv.recs, { cp: 'a', scenes: [], tokens: by('rpgk'), diary: [] }).recs.some((x) => x.del), 'atualizar: tokens saem da cena inicial só quando pedido, e as fichas ficam');
 
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);
