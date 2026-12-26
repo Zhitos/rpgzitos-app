@@ -202,7 +202,7 @@ const g0 = R({ g: ['rex', '1980'], ch: { act: 'guess', cid: 'a' } });
 let So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id } })]); ok(!So.open && So.P.a.used === 1 && !So.P.a.wait, 'hack social: uma certa não abre');
 So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id } }), R({ a: [1, 1], ch: { act: 'ans', to: g0.id } })]); ok(So.open && D.sameText(' Réx! ', 'totó/rex'), 'hack social: o Mestre aceita e a comparação ignora acento');
 const cut = (t) => D.cutSets({ sets: ['a', 'b'], fake: ['1', '2', '3', '4'] }, t).length; ok(cut(6) === 6 && cut(7) === 4 && cut(12) === 3 && cut(13) === 2, 'rádio: pedaços falsos por resultado');
-ok([4, 6, 8, 10, 12, 20].every((s) => DD.DICE[s].f.filter((x) => x[1] === 1).length === 1), 'cada dado tem o seu desenho, com uma face para o número');
+ok([4, 6, 8, 10, 12, 20].map((s) => DD.DICE[s].p.split(' ').length).join() === '3,4,4,6,5,6' && new Set(Object.values(DD.DICE).map((x) => x.p)).size === 6, 'cada dado tem o símbolo do livro');
 ok(new Set(V.VIS.map((v) => v.id)).size === V.VIS.length && [...M.TYPES.map((t) => t.id)].every((id) => V.ART[id]), 'cada desafio tem a sua ilustração');
 ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') === 'papel' && !temaDoSistema('op', 'papel') && temaDoSistema('op', 'ordem2') === 'ordem2' && !temaDoSistema('op2', 'ordem2') && !temaDoSistema('d2', 'sangue') && !temaDoSistema('op2', 'toString'), 'temas do Ordem 1 valem no Ordem 2');
 {

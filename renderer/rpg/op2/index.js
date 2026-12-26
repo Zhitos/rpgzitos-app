@@ -704,7 +704,7 @@ export function installOp2(T) {
     const trained = rows.filter((r) => O.skDie(d, r.key) > 4);
     const shown = S.o2allsk || !trained.length ? rows : trained;
     const mineImg = c.uid === me.id && can; // o arquivo fica com quem enviou: só o dono da ficha troca as imagens
-    const dieB = (sz, cls = '', title = '') => h('span', { class: `o2-dieb d${sz} ${cls}`, title: title || 'd' + sz }, h('b', null, sz));
+    const dieB = (sz, cls = '', title = '') => h('span', { class: `o2-dieb d${sz} ${cls}`, title: title || 'd' + sz }, dieSvg(sz, sz, '', false));
     const boxes = (key, max, val) => h('div', 'o2-boxes', Array.from({ length: max }, (_, i) => h('button', { class: 'o2-box' + (i < val ? ' on' : ' off'), title: `${key === 'pv' ? 'PV' : 'PD'} ${i + 1}`, onclick: () => save({ [key]: i < val ? i : i + 1 }) })));
     const vbox = (key, label, full, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('small', null, full), h('span', null, h('em', null, val), `/${max}`)), boxes(key, max, val));
     const habCard = (x, i) => h('div', 'o2-sh-hab',

@@ -3,7 +3,7 @@
 import { dieSvg, look } from './dados.js';
 
 export const VIS = [
-  { id: 'dados', g: 'Dados', n: 'Dados no formato real', x: 'd4, d6, d8, d10, d12 e d20 desenhados. Desligado: quadrados simples.' },
+  { id: 'dados', g: 'Dados', n: 'Dados com os símbolos do livro', x: 'Triângulo, quadrado, losango, hexágono deitado, pentágono e hexágono em pé. Desligado: quadrados simples.' },
   { id: 'cores', g: 'Dados', n: 'Uma cor por tipo de dado', x: 'd4 verde, d6 osso, d8 azul, d10 roxo, d12 âmbar, d20 rosa. O vermelho é do Mestre.' },
   { id: 'anim', g: 'Dados', n: 'Dado girando ao rolar', x: 'Só o dado novo se mexe.' },
   { id: 'cena', g: 'Desafios', n: 'Ilustração de cada desafio', x: 'Uma faixa desenhada no alto. Na furtividade, o olho abre conforme o grupo perde dados.' },
