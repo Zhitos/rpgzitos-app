@@ -11,6 +11,7 @@ export const VIS = [
   { id: 'regra', g: 'Desafios', n: 'Regra recolhida', x: 'O texto vira "Como funciona" e abre com um clique.' },
   { id: 'meu', g: 'Desafios', n: 'Meu cartão primeiro e cartões largos', x: 'O seu personagem vem antes e os cartões usam a tela toda.' },
   { id: 'mural', g: 'Investigação', n: 'Mural de cortiça', x: 'Os pontos de interesse ficam presos num mural, com papéis levemente tortos.' },
+  { id: 'livro', g: 'Investigação', n: 'Quadro do livro', x: 'Cabeçalho preto com lupa, uma cor e um ícone por perícia e as ferramentas em azul. Desligado: papel simples.' },
   { id: 'passos', g: 'Investigação', n: 'Passo a passo', x: 'Mostra em que etapa da investigação você está: ponto, perícia, aprofundar.' },
   { id: 'pistas', g: 'Investigação', n: 'Contador e pistas novas', x: 'Cada ponto mostra quantas pistas já saíram, e a pista nova ganha um selo.' },
   { id: 'pressao', g: 'Investigação', n: 'Medidor de sobrecarga', x: 'Cinco marcas que acendem por rodada, e as bordas da tela escurecem.' },
@@ -129,7 +130,7 @@ export function installVisual(T, { gm, btn, acts }) {
     if (on('pistas')) {
       for (const p of root.querySelectorAll('.o2-poi')) {
         const n = +p.dataset.n || 0;
-        p.querySelector('header')?.append(h('span', 'o2-count' + (n ? ' on' : ''), p.dataset.of ? `${n}/${p.dataset.of}` : `${n} pista${n === 1 ? '' : 's'}`));
+        if (!p.classList.contains('pin')) p.querySelector('header')?.append(h('span', 'o2-count' + (n ? ' on' : ''), p.dataset.of ? `${n}/${p.dataset.of}` : `${n} pista${n === 1 ? '' : 's'}`));
       }
       const clues = [...root.querySelectorAll('.o2-clue[data-key]')];
       const first = !S.o2clues || S.o2cluesCp !== S.cp;

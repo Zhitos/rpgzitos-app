@@ -7,6 +7,7 @@ import { temaDoSistema } from '../renderer/rpg/op/temas.js';
 import * as BK from '../renderer/rpg/backup.js';
 import * as PW from '../renderer/rpg/op2/poderes.js';
 import * as K from '../renderer/rpg/op2/compendio.js';
+import * as QD from '../renderer/rpg/op2/quadro.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
 r = O.rollTest({ at: 8, sk: 6, forced: { vals: [5, 5] } }); ok(!r.crit && r.ok && r.total === 10, '5/5 não é crítico');
@@ -213,5 +214,21 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
   z = M.invRound([l[0], q('b', 'fim')], { rd: 1 }, pcs); ok(z.st.v === 'livre' && z.wait.length === 0, 'investigação: o Vigilante não segura o grupo');
   z = M.invRound(l, { rd: 1, rel: 1 }, pcs); ok(z.open && !z.held(l[0]), 'investigação: o Mestre pode soltar antes');
   z = M.invRound(l, { rd: 2, rel: 1 }, pcs); ok(!z.open && z.st.a === 'livre' && !z.held(l[0]), 'investigação: rodada nova, ação nova');
+}
+{ // quadro: o Mestre decide o que aparece
+  const A = 'f:' + 'a'.repeat(24);
+  const poi = { id: 'p', ...QD.cleanPoi({ rows: [{ sk: 'percepcao', dt: 6, x: 'Pegadas.' }, { sk: 'percepcao', dt: 12, x: 'Sangue.', fs: [{ f: A, k: 'img', n: 'Foto' }] }, { sk: 'ocultismo', dt: 6, x: 'Um símbolo.', ctx: 'Acharam o diário' }, { sk: 'medicina', dt: 4, x: ' ' }], tools: [{ t: 'emf', x: 'Apita.' }, { t: 'emf', x: 'De novo.' }, { t: 'xyz', x: 'Não existe.' }], imgs: [{ f: A, hid: 1 }, {}] }) };
+  ok(poi.rows.length === 3 && poi.tools.length === 1 && poi.imgs.length === 1 && poi.imgs[0].hid === 1, 'quadro: ponto limpo');
+  ok(QD.poiFiles(poi).join() === A && QD.skillsOf(poi).join() === 'percepcao' && QD.skillsOf({ rows: poi.rows.map((x) => ({ ...x, un: 1 })) }).length === 2, 'quadro: perícia trancada não aparece');
+  const q = (i) => R({ i: { poi: 'p', ...i } });
+  const inv = q({ act: 'inv', cid: 'a', sk: 'percepcao', v: 8, m: 1 }), tool = q({ act: 'tool', cid: 'a', tool: 'emf', m: 1 });
+  let z = M.calcFound([poi], [inv, tool]);
+  ok(!z.found.a && z.pend.map((x) => x.key).join() === 'p#0,p#t:emf' && z.got.a.size === 2, 'quadro: alcançou, mas espera o Mestre');
+  z = M.calcFound([poi], [inv, tool, q({ act: 'rev', key: 'p#0', to: 'a' }), q({ act: 'seg', key: 'p#t:emf', who: 'a' })]);
+  ok([...z.found.a].join() === 'p#0' && !z.pend.length && !z.all.size, 'quadro: mostrar a um e segurar outra');
+  z = M.calcFound([poi], [q({ act: 'rev', key: 'p#1' })]); ok(z.all.has('p#1') && !z.pend.length, 'quadro: o Mestre revela sem teste');
+  z = M.calcFound([poi], [inv, q({ act: 'rev', key: 'p#0', to: 'a' }), q({ act: 'hid', key: 'p#0' })]); ok(!z.found.a?.size && !z.pend.length, 'quadro: esconder de novo');
+  z = M.calcFound([poi], [q({ act: 'inv', cid: 'a', sk: 'percepcao', v: 8 })]); ok(z.found.a.has('p#0') && !z.pend.length, 'quadro: investigação antiga continua valendo');
+  const m = new Map([['p', poi]]); ok(QD.clueOf(m, 'p#1').row.x === 'Sangue.' && QD.clueOf(m, 'p#t:uv').row.x === 'Sem reação.' && !QD.clueOf(m, 'p#9') && !QD.clueOf(m, 'x#0'), 'quadro: pista pela chave');
 }
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');

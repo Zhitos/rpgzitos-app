@@ -51,20 +51,21 @@ export function cleanStep(e, maps) {
 export const stepFiles = (e) => [...new Set(list(e?.bl, 40).map((b) => b?.f).filter((f) => typeof f === 'string' && f))];
 
 // ------------------------------------------------------------ arsenal
+const pic = (img, file) => { const f = typeof img === 'string' && KEY.test(img) ? file(img) || '' : ''; return f ? { img: f } : {}; };
 // item: os mesmos campos de um item da ficha do Ordem 2, mais: q (quantos existem; 0 = à vontade) e off (não disponível)
-export function cleanArs(e) {
+export function cleanArs(e, { file = (x) => x } = {}) {
   const title = str(e?.title, 60).trim();
   if (!title) return null;
   const items = list(e.items, 60).map((i) => (str(i?.n, 60).trim() ? {
     n: str(i.n, 60).trim(), x: str(i.x, 300), esp: Number.isFinite(+i.esp) ? Math.min(20, Math.max(0, Math.round(+i.esp * 2) / 2)) : 1, pr: int(i.pr, 0, 6),
     ...(i.w ? { w: true, m: int(i.m, -5, 30), rg: i.rg === 'dist' ? 'dist' : 'cac', tp: /^[a-z]{1,16}$/.test(i.tp || '') ? i.tp : '', ab: list(i.ab, 12).filter((a) => /^[a-z]{1,16}$/.test(a)) } : {}),
-    ...(i.fg ? { fg: true } : {}), ...(i.mu != null ? { mu: int(i.mu, 0, 999) } : {}), ...(int(i.q, 0, 99) ? { q: int(i.q, 0, 99) } : {}), ...(i.off ? { off: true } : {}),
+    ...(i.fg ? { fg: true } : {}), ...(i.mu != null ? { mu: int(i.mu, 0, 999) } : {}), ...(int(i.q, 0, 99) ? { q: int(i.q, 0, 99) } : {}), ...(i.off ? { off: true } : {}), ...pic(i.img, file),
   } : null)).filter(Boolean);
   return { t: 'ars', text: '', ord: int(e.ord, 0, 999), title, x: str(e.x, 400), rev: e.rev !== false, items };
 }
 
 // ------------------------------------------------------------ pacote
-const limitOf = (type) => LIMITS.find(([re]) => re.test(type))?.[1] || 0;
+export const limitOf = (type) => LIMITS.find(([re]) => re.test(type))?.[1] || 0;
 // confere o índice; size = tamanho da parte dos arquivos
 export function cleanMission(m, size = Infinity) {
   if (!m || typeof m !== 'object' || m.app !== 'rpgzitos' || m.type !== 'mission') return { err: 'Isso não é um pacote de missão do RPGzitos.' };
@@ -109,3 +110,32 @@ export const missionFile = (blob, base, f) => blob.slice(base + f.off, base + f.
 
 // vida da criatura conforme o número de jogadores: [até 3, 4, 5 ou mais]
 export const pvFor = (pv, players) => pv?.[Math.min(pv.length - 1, players <= 3 ? 0 : players === 4 ? 1 : 2)] || 1;
+
+// Uma campanha exportada (backup.js) vira missão pronta: volta ao começo. Sai quem jogava com quem, o que já foi mostrado e
+// a rodada; pistas e imagens voltam a ficar escondidas. Sem roteiro, monta um simples: preparação e um passo por cena e
+// por grupo de investigação.
+export function toMission(pack, { sheets = true, players = [] } = {}) {
+  const c = JSON.parse(JSON.stringify(pack));
+  const gone = new Set(sheets ? [] : (c.chars || []).filter((x) => players.includes(x.uid)).map((x) => x.id));
+  c.chars = (c.chars || []).filter((x) => !gone.has(x.id)).map(({ uid, owner, ...x }) => ({ ...x, d: { ...x.d, player: '', on: false } }));
+  c.tokens = (c.tokens || []).filter((t) => !gone.has(t.cid)).map((t) => ({ ...t, uid: '' }));
+  c.diary = (c.diary || []).map((e) => {
+    if (e.t === 'o2poi') return { ...e, hid: true, rows: (e.rows || []).map(({ un, ...r }) => r) };
+    if (e.t === 'o2ent') return { ...e, hid: true };
+    if (e.t === 'rot' || e.t === 'ars') return e;
+    return { ...e, rev: false, to: [] };
+  });
+  // o handout que o roteiro mostra é guardado de novo quando o Mestre mostrar
+  const shown = new Set(c.diary.filter((e) => e.t === 'rot').flatMap((e) => (e.bl || []).filter((b) => b.hd).map((b) => b.f)));
+  c.diary = c.diary.filter((e) => e.t !== 'handout' || !e.img || !shown.has(e.img));
+  const inv0 = c.o2inv; // o roteiro automático ainda usa o título e o ambiente
+  if (inv0) c.o2inv = { ...inv0, k: '', rd: 1, rel: 0, ...(inv0.gp ? { gp: '', title: '' } : {}) };
+  if (!c.diary.some((e) => e.t === 'rot')) {
+    const step = (ord, ep, title, bl) => ({ id: 'roteiro' + ord, t: 'rot', ord, ep, title, bl });
+    const l = [step(1, 'Preparação', 'Antes de começar', [{ t: 'gm', h: 'Como usar', x: 'Escolha quem joga com cada personagem e abra a mesa. Depois siga pelas cenas da lista.' }, ...(c.chars.length ? [{ t: 'fichas', h: 'Quem joga com quem' }] : [])])];
+    for (const s of [{ id: 'main', name: c.state?.sceneName || 'Cena inicial' }, ...(c.scenes || []).slice().sort((a, b) => (a.ord || 0) - (b.ord || 0))]) l.push(step(l.length + 1, 'Cenas', str(s.name, 80) || 'Cena', [{ t: 'sc', h: str(s.name, 80) || 'Cena', sc: s.id }]));
+    for (const g of [...new Set(c.diary.filter((e) => e.t === 'o2poi').map((e) => e.gp || ''))].sort()) l.push(step(l.length + 1, 'Investigação', g || inv0?.title || 'Investigação', [g ? { t: 'inv', h: g, gp: g, amb: inv0?.amb || '' } : { t: 'aba', h: 'Abrir a investigação', x: 'Mostre os pontos de interesse conforme o grupo encontrar cada um.', tab: 'invest' }]));
+    c.diary.push(...l.slice(0, 60));
+  }
+  return c;
+}

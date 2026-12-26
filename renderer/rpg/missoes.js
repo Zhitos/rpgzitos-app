@@ -101,6 +101,7 @@ export function installMissoes(T) {
       return h('article', 'rt-miscard', cover, h('div', 'rt-miscard-b',
         h('h3', null, x.man.name), h('div', 'rt-row', h('span', 'rt-tag', systemOf(x.man.sys).name), x.man.info && h('small', 'muted', x.man.info)),
         x.man.desc && h('p', null, x.man.desc), h('div', 'rt-row', go,
+          btn('rt-btn ghost', 'download', 'Salvar arquivo', () => api.download(fileName(x.man.name), x.blob), 'Para mandar a um amigo: ele adiciona em Missões prontas'),
           btn('rt-btn ghost danger', 'trash-2', 'Tirar', async () => { if (await window.askConfirm(`Tirar "${x.man.name}" das missões prontas deste aparelho?\n\nAs campanhas que você já começou com ela continuam como estão.`, { ok: 'Tirar', danger: true })) { await shelf.del(x.id); draw(); } })), st));
     };
     const draw = async () => {
@@ -112,6 +113,62 @@ export function installMissoes(T) {
         note('O pacote fica só neste aparelho. Para outro colega mestrar a mesma missão, mande o arquivo para ele.'));
     };
     draw();
+  };
+
+  // ------------------------------------------------------------ exportar uma campanha como missão pronta
+  const fileName = (n) => `${String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._-]+/g, '-').trim().slice(0, 50) || 'missao'}.rpgmissao`;
+  const inCp = (k, cpId) => api.recs(k).filter((x) => !x.del && T.cpOf(x) === cpId);
+  T.exportMissionDialog = (cp) => {
+    const sys = systemOf(cp.sys);
+    const chars = inCp('rpgc', cp.id);
+    const pcs = chars.filter((c) => !T.isGmUid(c.uid));
+    const state = api.get(cp.id === T.MAIN ? 'rpgs' : 'rpgs:' + cp.id) || {};
+    const st = { name: String(cp.name || '').slice(0, 60), desc: String(cp.desc || '').slice(0, 600), info: '', sheets: true, cover: state.map?.img || inCp('rpgn', cp.id).find((s) => s.map?.img)?.map.img || '' };
+    const cover = h('div', 'rt-miscover');
+    const drawCover = () => { fill(cover, ic('bookmark')); if (st.cover) api.fileUrl(st.cover, api.gm()).then((u) => u && cover.replaceChildren(h('img', { src: u, alt: 'Capa' }))); };
+    const status = h('small', { class: 'muted', role: 'status' });
+    const field = (label, node) => h('label', 'rt-f', h('span', null, label), node);
+    const run = async () => {
+      if (!st.name.trim()) return api.toast('Dê um nome à missão');
+      go.disabled = true;
+      try {
+        const keys = new Map();
+        const key = (id) => { if (typeof id !== 'string' || !id) return ''; if (!keys.has(id)) keys.set(id, 'a' + (keys.size + 1)); return keys.get(id); };
+        const pack = B.packCampaign({ cp, sys: cp.sys, state, scenes: inCp('rpgn', cp.id), chars: chars.map((r) => ({ id: r.id, uid: r.uid, d: sys.cleanChar(r.d) })), tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => r.d) }, key);
+        const campaign = M.toMission(pack, { sheets: st.sheets, players: pcs.map((c) => c.uid) });
+        const capa = st.cover ? key(st.cover) : '';
+        const used = JSON.stringify(campaign);
+        const blobs = {};
+        let n = 0, miss = 0;
+        for (const [id, k] of keys) {
+          status.textContent = `Juntando os arquivos: ${++n} de ${keys.size}`;
+          if (k !== capa && !used.includes(`"${k}"`)) continue; // só de quem ficou de fora
+          const b = await api.getBlob(id, api.gm()).catch(() => null);
+          if (!b || b.size > M.limitOf(b.type)) { miss++; continue; }
+          blobs[k] = { type: b.type, name: k, data: b };
+        }
+        const tail = cp.id.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(-24);
+        const file = M.packMission({ id: 'm-' + tail, ver: 1, sys: cp.sys, name: st.name.trim(), desc: st.desc, info: st.info, cover: capa, campaign }, blobs);
+        const back = await M.readMission(file);
+        if (back.err) throw new Error(back.err);
+        api.download(fileName(st.name), file);
+        m.close();
+        api.toast(`Missão exportada${miss ? `. ${miss} arquivo(s) não estavam neste aparelho e ficaram de fora` : ''}`);
+      } catch (err) {
+        console.warn('exportar missão', err);
+        api.toast('Não consegui exportar a missão');
+      } finally { go.disabled = false; status.textContent = ''; }
+    };
+    const go = btn('rt-btn primary', 'download', 'Exportar missão', run);
+    const m = T.modal('Exportar como missão pronta', h('div', 'rt-wiz',
+      h('p', null, 'Seu amigo adiciona o arquivo em "Missões prontas" e mestra com tudo no lugar: cenas, mapas, criaturas, fichas, pistas e imagens. A missão volta ao começo, com as pistas escondidas.'),
+      field('Nome', h('input', { class: 'rt-in', value: st.name, maxLength: 60, oninput: (e) => (st.name = e.target.value) })),
+      field('Resumo', h('textarea', { class: 'rt-in', rows: 3, maxLength: 600, oninput: (e) => (st.desc = e.target.value) }, st.desc)),
+      field('Linha curta (opcional)', h('input', { class: 'rt-in', placeholder: 'Ex.: 3 a 5 jogadores, nível 6', maxLength: 120, oninput: (e) => (st.info = e.target.value) })),
+      h('div', 'rt-f', h('span', null, 'Capa'), cover, h('div', 'rt-row', btn('rt-btn ghost sm', 'image', 'Trocar a capa', () => T.pickImage((id) => { st.cover = id; drawCover(); }, 8)))),
+      pcs.length ? h('label', 'rt-check', h('input', { type: 'checkbox', checked: true, onchange: (e) => (st.sheets = e.target.checked) }), `Levar as fichas dos jogadores como personagens prontos (${pcs.length})`) : null,
+      h('div', 'rt-row', go, status)));
+    drawCover();
   };
 
   // ------------------------------------------------------------ roteiro (aba Missão)
@@ -252,8 +309,39 @@ export function installMissoes(T) {
   // ------------------------------------------------------------ arsenal da missão
   const arsAll = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'ars').map((e) => ({ ...M.cleanArs(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
   const arsSee = () => arsAll().filter((e) => gm() || e.rev);
-  T.arsenalBtn = (c) => (arsSee().length ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
+  T.arsenalBtn = (c) => (arsSee().length || (gm() && T.sys?.id === 'op2') ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
   const taken = (n) => T.chars().reduce((t, c) => t + (c.d.inv || []).filter((x) => R.norm(x.n) === R.norm(n)).length, 0);
+  // o Mestre entrega um item seu, com imagem, na ficha de alguém ou no arsenal
+  const OWN = 'Itens do Mestre';
+  function newItem(cid, done) {
+    const f = { n: '', x: '', esp: 1, img: '', to: cid || '', show: true };
+    const pic = h('div', 'o2-itview');
+    const dlg = T.modal('Item novo', h('div', 'rt-wiz', pic,
+      h('div', 'rt-row', btn('rt-btn ghost', 'image', 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8))),
+      h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', maxLength: 60, oninput: (e) => (f.n = e.target.value) })),
+      h('label', 'rt-f', h('span', null, 'Descrição (opcional)'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 300, oninput: (e) => (f.x = e.target.value) })),
+      h('label', 'rt-f', h('span', null, 'Espaços'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, step: 0.5, value: 1, oninput: (e) => (f.esp = Math.min(20, Math.max(0, +e.target.value || 0))) })),
+      h('label', 'rt-f', h('span', null, 'Para'), h('select', { class: 'rt-sel', onchange: (e) => (f.to = e.target.value) }, h('option', { value: '' }, 'O arsenal: quem quiser pega'), T.chars().map((c) => h('option', { value: c.id, selected: c.id === f.to }, `A ficha de ${c.d.name || 'Sem nome'}`)))),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: true, onchange: (e) => (f.show = e.target.checked) }), 'Mostrar na tela de todos'),
+      h('div', 'rt-row', btn('rt-btn primary', 'check', 'Entregar', () => {
+        if (!f.n.trim()) return api.toast('Dê um nome ao item');
+        const it = { n: f.n.trim(), x: f.x.trim(), esp: f.esp, pr: 0, ...(f.img ? { img: f.img } : {}) };
+        const c = f.to && T.charById(f.to);
+        if (c) {
+          if ((c.d.inv || []).length >= 40) return api.toast('Esta ficha já tem 40 itens');
+          T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), { m: 0, w: false, rg: 'cac', ...it }] });
+          T.note(`${c.d.name || 'Personagem'} recebeu: ${it.n}.`, 'sys');
+        } else {
+          const box = arsAll().find((a) => a.title === OWN && a.items.length < 60);
+          const all = arsAll();
+          api.put({ k: 'rpgd', id: box?.id || 'rpgd:' + R.rid(10), cp: S.cp, ts: box ? api.get(box.id).ts : Date.now(), ...M.cleanArs({ title: OWN, ord: box ? box.ord : Math.min(999, (all.at(-1)?.ord || 0) + 1), rev: true, items: [...(box?.items || []), it] }) });
+          api.toast('O item está no arsenal');
+        }
+        if (f.show) T.telaShow({ k: 'item', t: it.n, x: it.x, f: it.img || '' });
+        dlg.close();
+        done();
+      }))));
+  }
   T.arsenalDialog = (cid = '') => {
     const box = h('div', 'rt-wiz rt-ars');
     T.modal('Arsenal da missão', box, { wide: true });
@@ -284,7 +372,8 @@ export function installMissoes(T) {
         return its.length ? h('details', { class: 'rt-arscat', open: !!nq || S.arsOpen?.has(a.id), ontoggle: (e) => { (S.arsOpen ||= new Set())[e.target.open ? 'add' : 'delete'](a.id); } }, h('summary', null, a.title, h('small', 'muted', ` ${its.length}`)), a.x ? note(a.x) : null,
           its.map((it) => {
             const gone = it.off || (it.q && taken(it.n) >= it.q);
-            return h('div', 'rt-arsit' + (gone ? ' gone' : ''), h('div', null, h('b', null, it.n), it.pr ? h('span', 'rt-tag', `Preço ${price(it.pr)}`) : null, h('span', 'rt-tag', it.esp ? `${num(it.esp)} esp.` : 'sem espaço'), it.w ? h('span', 'rt-tag', it.m || it.tp ? `RA +${it.m}` : 'arma', it.rg === 'dist' ? ' à distância' : '') : null, it.x ? h('p', null, it.x) : null),
+            return h('div', 'rt-arsit' + (gone ? ' gone' : '') + (it.img ? ' pic' : ''), it.img ? h('button', { type: 'button', class: 'o2-itpic', title: 'Ver a imagem', onclick: () => T.modal(it.n, h('div', 'rt-wiz o2-itview', thumb(it.img), it.x ? h('p', null, it.x) : null)) }, thumb(it.img)) : null, h('div', null, h('b', null, it.n), it.pr ? h('span', 'rt-tag', `Preço ${price(it.pr)}`) : null, h('span', 'rt-tag', it.esp ? `${num(it.esp)} esp.` : 'sem espaço'), it.w ? h('span', 'rt-tag', it.m || it.tp ? `RA +${it.m}` : 'arma', it.rg === 'dist' ? ' à distância' : '') : null, it.x ? h('p', null, it.x) : null),
+              gm() ? h('span', 'rt-arsgm', btn('rt-ib', 'image', null, () => T.pickImage((id) => { const e = api.get(a.id); api.put({ ...e, items: e.items.map((y) => (y.n === it.n ? { ...y, img: id } : y)) }); draw(); }, 8), it.img ? 'Trocar a imagem do item' : 'Pôr imagem no item'), a.title === OWN ? btn('rt-ib', 'trash-2', null, () => { const e = api.get(a.id), items = e.items.filter((y) => y.n !== it.n); api.put(items.length ? { ...e, items } : { k: 'rpgd', id: e.id, cp: e.cp, del: true }); draw(); }, 'Tirar do arsenal') : null) : null,
               gone ? h('small', 'muted', it.off ? 'Não disponível' : 'Já pegaram') : c ? btn('rt-btn ghost sm', 'plus', 'Pegar', () => take(it)) : null);
           })) : null;
       }));
@@ -292,6 +381,7 @@ export function installMissoes(T) {
     if (!S.arsOpen) S.arsOpen = new Set(arsSee().slice(0, 1).map((a) => a.id));
     const l = list();
     fill(box, l.length > 1 ? h('label', 'rt-f', h('span', null, 'Para quem'), h('select', { class: 'rt-sel', onchange: (e) => { who = e.target.value; draw(); } }, l.map((c) => h('option', { value: c.id, selected: c.id === who }, `${c.d.name || 'Sem nome'}${gm() && !T.isGmUid(c.uid) ? ' · ' + T.userName(c.uid) : ''}`)))) : null,
+      gm() ? h('div', 'rt-row', btn('rt-btn ghost', 'plus', 'Item novo', () => newItem(who, draw), 'Com imagem do computador: vai para a ficha de alguém ou para o arsenal')) : null,
       bag, h('input', { class: 'rt-in', type: 'search', placeholder: 'Procurar no arsenal', oninput: (e) => { q = e.target.value; draw(); } }), cats);
     draw();
   };

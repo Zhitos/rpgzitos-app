@@ -347,7 +347,7 @@ export function installOp2(T) {
         h('span', 'o2-total', '= ', h('b', null, r.total))),
       h('div', 'o2-res',
         r.crit === 'crit' ? h('span', 'rt-tag ok', 'Sucesso crítico!') : r.crit === 'fumble' ? h('span', 'rt-tag bad', 'Falha crítica!') : null,
-        r.dt ? h('span', 'rt-tag ' + (r.ok ? 'ok' : 'bad'), `${r.ok ? 'Passou' : 'Falhou'} (DT ${r.dt})`) : null,
+        r.dt ? h('span', 'rt-tag ' + (r.ok ? 'ok' : 'bad'), `${r.ok ? 'Passou' : 'Falhou'}${d.i && !T.isGm() ? '' : ` (DT ${r.dt})`}`) : null,
         h('span', 'muted', `RA ${r.ra} · RB ${r.rb}`)),
     );
     for (const n of [...(d.notes || []), ...(d.pwn || [])]) card.append(h('div', 'rt-eff', n));
@@ -606,12 +606,21 @@ export function installOp2(T) {
     const loadBox = cur().set !== 'mod' ? null : h('div', 'o2-load ' + load.st,
       h('div', 'o2-bar' + (load.st ? ' ' + load.st : ''), h('i', { style: { width: `${Math.min(100, (100 * load.used) / load.max)}%` } }), h('span', null, `${num1(load.used)} de ${load.free} espaços`)),
       h('small', 'muted', load.st === 'over' ? `Carga demais: não dá para carregar mais de ${load.max} espaços.` : load.st === 'slow' ? `Lento: passou de ${load.free} espaços (−2 passos em Acrobacia, Atletismo e Luta). O máximo é ${load.max}.` : `Até ${load.free} espaços sem penalidade; até ${load.max}, fica lento.`));
+    const itemPic = (f) => { const n = h('img', { alt: '', loading: 'lazy', draggable: false }); api.fileUrl(f, c.uid).then((u) => u || api.fileUrl(f, api.gm())).then((u) => u && (n.src = u)); return n; };
+    const itemView = (it, i) => {
+      const same = () => cur().inv[i]?.n === it.n; // a lista pode ter mudado com a janela aberta
+      const setPic = (img) => { if (same()) upd(i, { img }); m.close(); };
+      const m = T.modal(it.n, h('div', 'rt-wiz o2-itview', it.img ? itemPic(it.img) : null,
+        can ? h('textarea', { class: 'rt-in', rows: 3, maxLength: 300, placeholder: 'Descrição', 'aria-label': 'Descrição do item', onchange: (e) => same() && upd(i, { x: e.target.value }) }, it.x || '') : it.x ? h('p', null, it.x) : null,
+        can ? h('div', 'rt-row', btn('rt-btn ghost sm', 'image', it.img ? 'Trocar a imagem' : 'Pôr uma imagem', () => T.pickImage(setPic, 8)), it.img ? btn('rt-btn ghost sm', 'x', 'Tirar a imagem', () => setPic('')) : null, T.isGm() && it.img ? btn('rt-btn ghost sm', 'tv', 'Mostrar na tela', () => T.telaShow({ k: 'item', t: it.n, x: it.x || '', f: it.img })) : null) : null));
+    };
     const inv = h('section', 'o2-card', h('h3', null, 'Equipamento'), loadBox,
       c.d.set === 'mod' && h('div', 'rt-row o2-buy',
         h('label', 'rt-f inline', h('span', null, 'Riqueza'), h('select', { class: 'rt-sel', disabled: !can, title: 'Define quantos itens de cada preço você tem no começo de cada missão', onchange: (e) => save({ riq: +e.target.value }) }, O.WEALTH.map(([n], i) => h('option', { value: i + 1, selected: cur().riq === i + 1 }, n)))),
         h('small', 'muted', 'Espaços de compra livres: ' + (buy.left.map((n, i) => (i && O.WEALTH[cur().riq - 1][i] ? `${O.ROMAN[i]} ${n >= 99 ? 'à vontade' : n}` : '')).filter(Boolean).join(' · '))),
         buy.miss ? h('span', 'rt-tag bad', `${buy.miss} item${buy.miss > 1 ? 's' : ''} além da riqueza`) : null),
       h('div', 'o2-list', items.map((it, i) => h('div', 'o2-item',
+        (it.img || it.x || can) && h('button', { type: 'button', class: 'o2-itpic', title: it.img || it.x ? 'Ver o item' : 'Pôr imagem ou descrição', onclick: () => itemView(it, i) }, it.img ? itemPic(it.img) : ic(it.x ? 'scroll' : 'image')),
         h('input', { class: 'rt-in', value: it.n, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, n: e.target.value }; setInv(n); } }),
         h('label', { class: 'rt-check', title: 'Marque se é uma arma (aparece em Atacar, na mesa)' }, h('input', { type: 'checkbox', checked: it.w, disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, w: e.target.checked }; setInv(n); } }), 'Arma'),
         it.w && h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...items]; n[i] = { ...it, rg: e.target.value }; setInv(n); } }, [['cac', 'Corpo a corpo'], ['dist', 'À distância']].map(([v, l]) => h('option', { value: v, selected: it.rg === v }, l))),
@@ -930,6 +939,7 @@ export function installOp2(T) {
         h('div', 'rt-row', btn('rt-btn ghost', 'rotate-ccw', 'Terminar a cena para todos', () => { for (const x of T.chars()) T.putChar(x, O.endScene(x.d)); T.note('Fim da cena.', 'sys'); }))),
       T.sceneSection(),
       h('section', 'o2-card', h('h3', null, 'Pedir teste'), T.reqControls()),
+      T.backupSection?.(),
       h('section', 'o2-card', h('h3', null, 'Criaturas e NPCs'), form,
         saved.length ? h('div', 'o2-list', saved.map((m) => h('div', 'rt-mrow', h('button', { class: 'rt-inv-n', onclick: () => { S.o2f = clone(m); T.renderTab(); } }, h('b', null, m.n), h('small', null, `PV ${m.pv}${m.rd ? ' · RD ' + m.rd : ''} · ${m.atk.map((a) => `${a.n} d${a.a}+d${a.s}${a.m ? '+' + a.m : ''}`).join(', ')}`)),
           btn('rt-chip', 'plus', '1', () => placeNpc(m, false)), btn('rt-chip', 'plus', '3', () => { for (let i = 0; i < 3; i++) placeNpc(m, false); }),

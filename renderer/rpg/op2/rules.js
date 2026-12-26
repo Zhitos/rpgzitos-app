@@ -438,7 +438,7 @@ export function cleanChar(raw) {
     rel: list(r.rel, 12, (x) => x && x.n ? { n: str(x.n, 60), g: clamp(int(x.g, 1), 0, 3), x: str(x.x, 300), used: !!x.used } : null),
     inv: list(r.inv, 40, (x) => x && x.n ? { n: str(x.n, 60), m: clamp(int(x.m, 0), -5, 30), x: str(x.x, 300), w: !!x.w, rg: x.rg === 'dist' ? 'dist' : 'cac', esp: half(x.esp), fg: !!x.fg,
       pr: clamp(int(x.pr, 0), 0, 6), ...(DMG_TYPES.some((t) => t[0] && t[0] === x.tp) ? { tp: x.tp } : {}), ...(Array.isArray(x.ab) && x.ab.length ? { ab: WEAPON_AB.map((y) => y.id).filter((y) => x.ab.includes(y)) } : {}),
-      ...(x.ns ? { ns: 1 } : {}), ...(x.mu != null ? { mu: clamp(int(x.mu), 0, 999) } : {}) } // ns: não sabe usar; mu: munição (sem isso, não conta)
+      ...(x.ns ? { ns: 1 } : {}), ...(x.mu != null ? { mu: clamp(int(x.mu), 0, 999) } : {}), ...(/^f:[a-z0-9]{6,40}$/i.test(x.img || '') ? { img: x.img } : {}) } // ns: não sabe usar; mu: munição (sem isso, não conta)
     : null),
     marks: list(r.marks, 20, (x) => (typeof x === 'string' && x ? str(x, 200) : null)), // lesões e traumas permanentes
     conds: [...new Set(list(r.conds, 40, (x) => (CONDS.some((c) => c.id === (OLD_COND[x] || x)) ? OLD_COND[x] || x : null)))],
