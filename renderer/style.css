@@ -4013,7 +4013,9 @@ body.no-anim .v-anim .o2-bd.roll .o2-dsvg { animation: none; }
 .rt-tela-time { flex-wrap: wrap; align-items: center; }
 .rt-tela-time .rt-f.inline { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .rt-tela-time .rt-f.inline > span { min-width: 78px; }
+.rt-tela-time > *, .rt-tela-time .rt-in { margin: 0; }
 .rt-tela-time .rt-in { width: 104px; }
+.rt.rt > .rt-telaov.previa { background: #000; }
 .rt-telaov.previa .rt-tela-top { background: #2a2113; color: #fff; }
 @media (max-width: 640px) { .rt.rt > .rt-telaov.previa { padding-top: 118px; } .rt-telaov.previa .rt-tela-top { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .rt.rt > .rt-telaov, .rt-telaov .rt-tela-m { animation: none; } }
