@@ -1,6 +1,7 @@
 // Ordem 2: o sistema na mesa (T.sysx). Testes de dado de atributo + dado de perícia contra a DT (10 por padrão, 7 para acertar ataques), PV e PD,
 // combate em três fases (geral, à distância, corpo a corpo), lesões e traumas, dado de pavor e relações.
 // Os textos das regras aqui são resumos com palavras nossas: as regras completas estão nos playtests da Jambô.
+import { drawFig } from './arte.js';
 import * as O from './rules.js';
 import * as P from './poderes.js';
 import { dieSvg } from './dados.js';
@@ -703,7 +704,7 @@ export function installOp2(T) {
     const trained = rows.filter((r) => O.skDie(d, r.key) > 4);
     const shown = S.o2allsk || !trained.length ? rows : trained;
     const mineImg = c.uid === me.id && can; // o arquivo fica com quem enviou: só o dono da ficha troca as imagens
-    const dieB = (sz, cls = '', title = '') => h('span', { class: `o2-dieb d${sz} ${cls}`, title: title || 'd' + sz }, h('b', null, sz));
+    const dieB = (sz, cls = '', title = '') => h('span', { class: `o2-dieb d${sz} ${cls}`, title: title || 'd' + sz }, dieSvg(sz, sz, '', false));
     const boxes = (key, max, val) => h('div', 'o2-boxes', Array.from({ length: max }, (_, i) => h('button', { class: 'o2-box' + (i < val ? ' on' : ' off'), title: `${key === 'pv' ? 'PV' : 'PD'} ${i + 1}`, onclick: () => save({ [key]: i < val ? i : i + 1 }) })));
     const vbox = (key, label, full, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('small', null, full), h('span', null, h('em', null, val), `/${max}`)), boxes(key, max, val));
     const habCard = (x, i) => h('div', 'o2-sh-hab',
@@ -712,11 +713,12 @@ export function installOp2(T) {
       x.p && can ? hooks.powerBtns(c, x, () => T.renderTab()) : null,
       x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
     // arte do meio: corpo inteiro; sem ela, o token grande; sem nada, a inicial
-    const art = h('div', 'o2-sh-art' + (d.body ? ' body' : d.img ? ' token' : ' none'));
-    if (d.body || d.img) {
-      const img = h('img', { alt: d.name || '', draggable: false });
-      art.append(img);
-      api.fileUrl(d.body || d.img, c.uid).then((u) => u && (img.src = u));
+    const asTok = !d.body, pic = d.body || d.img;
+    const art = h('div', 'o2-sh-art' + (!pic ? ' none' : asTok ? ' token' : ' body'));
+    const fig = h('div', 'o2-sh-fig');
+    if (pic) {
+      art.append(fig);
+      api.fileUrl(pic, c.uid).then((u) => u && drawFig(fig, u, { name: d.name, token: asTok }));
     } else art.append(h('span', null, (d.name || '?').trim().slice(0, 1).toUpperCase() || '?'));
     const pickBody = () => {
       const f = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg,image/gif' });

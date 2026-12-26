@@ -7,6 +7,7 @@ import { temaDoSistema } from '../renderer/rpg/op/temas.js';
 import * as BK from '../renderer/rpg/backup.js';
 import * as PW from '../renderer/rpg/op2/poderes.js';
 import * as K from '../renderer/rpg/op2/compendio.js';
+import * as AR from '../renderer/rpg/op2/arte.js';
 import * as QD from '../renderer/rpg/op2/quadro.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
@@ -201,7 +202,7 @@ const g0 = R({ g: ['rex', '1980'], ch: { act: 'guess', cid: 'a' } });
 let So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id } })]); ok(!So.open && So.P.a.used === 1 && !So.P.a.wait, 'hack social: uma certa não abre');
 So = D.calcSoc({ cids: ['a'] }, [g0, R({ a: [1, 0], ch: { act: 'ans', to: g0.id } }), R({ a: [1, 1], ch: { act: 'ans', to: g0.id } })]); ok(So.open && D.sameText(' Réx! ', 'totó/rex'), 'hack social: o Mestre aceita e a comparação ignora acento');
 const cut = (t) => D.cutSets({ sets: ['a', 'b'], fake: ['1', '2', '3', '4'] }, t).length; ok(cut(6) === 6 && cut(7) === 4 && cut(12) === 3 && cut(13) === 2, 'rádio: pedaços falsos por resultado');
-ok([4, 6, 8, 10, 12, 20].every((s) => DD.DICE[s].f.filter((x) => x[1] === 1).length === 1), 'cada dado tem o seu desenho, com uma face para o número');
+ok([4, 6, 8, 10, 12, 20].map((s) => DD.DICE[s].p.split(' ').length).join() === '3,4,4,6,5,6' && new Set(Object.values(DD.DICE).map((x) => x.p)).size === 6, 'cada dado tem o símbolo do livro');
 ok(new Set(V.VIS.map((v) => v.id)).size === V.VIS.length && [...M.TYPES.map((t) => t.id)].every((id) => V.ART[id]), 'cada desafio tem a sua ilustração');
 ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') === 'papel' && !temaDoSistema('op', 'papel') && temaDoSistema('op', 'ordem2') === 'ordem2' && !temaDoSistema('op2', 'ordem2') && !temaDoSistema('d2', 'sangue') && !temaDoSistema('op2', 'toString'), 'temas do Ordem 1 valem no Ordem 2');
 {
@@ -230,5 +231,9 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
   z = M.calcFound([poi], [inv, q({ act: 'rev', key: 'p#0', to: 'a' }), q({ act: 'hid', key: 'p#0' })]); ok(!z.found.a?.size && !z.pend.length, 'quadro: esconder de novo');
   z = M.calcFound([poi], [q({ act: 'inv', cid: 'a', sk: 'percepcao', v: 8 })]); ok(z.found.a.has('p#0') && !z.pend.length, 'quadro: investigação antiga continua valendo');
   const m = new Map([['p', poi]]); ok(QD.clueOf(m, 'p#1').row.x === 'Sangue.' && QD.clueOf(m, 'p#t:uv').row.x === 'Sem reação.' && !QD.clueOf(m, 'p#9') && !QD.clueOf(m, 'x#0'), 'quadro: pista pela chave');
+}
+{ // arte da ficha
+  const px = new Uint8Array(10 * 20 * 4); for (let y = 5; y < 20; y++) for (let x = 4; x < 7; x++) px[(y * 10 + x) * 4 + 3] = 255; px[3] = 10;
+  ok(AR.boundsOf(px, 10, 20).join() === '0.4,0.25,0.3,0.75' && AR.boundsOf(new Uint8Array(16), 2, 2).join() === '0,0,1,1', 'arte: margem transparente fora da conta');
 }
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
