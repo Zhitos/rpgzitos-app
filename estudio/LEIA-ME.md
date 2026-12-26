@@ -56,6 +56,12 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
 - **Itens e criaturas:** também são recortados logo depois de criados. O arquivo baixado é PNG transparente, sem sobra em volta. A criatura também pode ser feita com fundo (`cenario` no pedido): ela sai dentro de um lugar, não é recortada e a imagem fica marcada com `cena`.
 - **Mesmo rosto:** o retrato vai como imagem de referência do FLUX.2, reduzido para caber na placa. Até dois rostos por arte.
 - **Recorte:** BiRefNet lite, licença MIT, no processador. O recorte fica em `rec`, ao lado da imagem original.
+- **Animações:** na aba Animar, uma imagem vira um vídeo de 3 ou 5 segundos, sem som, em MP4 (serve no **Mostrar na tela** do RPGzitos). Modelo: Wan 2.2 I2V A14B
+  em 4 passos (LightX2V), licença Apache 2.0, dois modelos de 15 GB em 8 bits. Não cabem numa placa de 8 GB: ficam no disco em 40 blocos e passam pela placa um de cada vez
+  (`motor_video.py`); a memória livre do computador guarda o que já foi lido. A primeira animação baixa 42 GB. Se a placa encher, o quadro diminui e o motor tenta de novo.
+  O modelo de 5B, menor, foi descartado por deformar as figuras. Tempo e memória na RTX 4060 ainda não foram medidos.
+- **Estilos da animação:** semi-realista (padrão) e quadrinhos, em `animar.js`. Cada um tem um texto para a cena parada e outro para o movimento. A cena é desenhada
+  pelo FLUX.2 com o personagem e a criatura como referência, e a pessoa confere a imagem antes de animar. A IA de vídeo acerta a ação, mas nem sempre o lado (direita ou esquerda).
 - **Voz:** Qwen3-TTS, licença Apache 2.0. A descrição da pessoa inventa uma voz, e as falas seguintes repetem esse timbre. Não há campo para
   enviar a voz de alguém. Roda num Python separado (`python-voz`, `motor_voz.py`), instalado na primeira gravação: mais 18 GB livres.
 - **Treinos:** um arquivo `.rpgtreino` por estilo (safetensors, que não carrega código). As imagens usadas não vão junto.
@@ -145,6 +151,7 @@ abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as 
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
+| `aba-animar.js`, `animar.js` | aba Animar: montar a cena, escolher ação, câmera e estilo; e os textos enviados à IA de vídeo |
 | `aba-musicas.js`, `medir.js` | aba Músicas e a medição das músicas de referência |
 | `app.js`, `index.html`, `estilo.css` | a tela |
 | `desktop/main.js`, `preload.js`, `treinos.js` | janela do PC, instalação da IA, arquivos de treino |

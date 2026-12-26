@@ -51,6 +51,9 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & $uv pip install --python $py --torch-backend auto @pacotes
           if ($LASTEXITCODE) { exit 1 }
+          $video = (Get-Content estudio/desktop/versao.json -Raw | ConvertFrom-Json).video.pacotes
+          & $uv pip install --python $py @video
+          if ($LASTEXITCODE) { exit 1 }
           $env:PYTHONUTF8 = '1'
           & $py tests/studio-motor.py
           if ($LASTEXITCODE) { exit 1 }

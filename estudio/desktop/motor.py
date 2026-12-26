@@ -145,6 +145,11 @@ class Motor:
     def treinar_musica(self, p, passo):
         return self.musica.treinar(p, passo)
 
+    def animar(self, p, passo):
+        from motor_video import Video
+
+        return Video(self).animar(p, passo)
+
     # ------------------------------------------------------------ placa e modelos
     def placa(self):
         import torch
@@ -315,6 +320,9 @@ class Motor:
             rosto = f"Repinte a planta {qual}{'' if q.get('estilo') else ' com acabamento realista'}. Mantenha exatamente o mesmo enquadramento visto de cima e, no mesmo lugar e tamanho, todas as paredes, portas, salas{' e caminhos. Troque os móveis e o piso pelos da descrição, sempre vistos pelo topo' if q.get('guia') else ', caminhos e móveis'}."
         elif repete and tipo in MESMO:
             rosto = MESMO[tipo].format(qual)
+        elif repete and q.get("bicho"):  # na cena da animação, a última referência que se repete é a criatura
+            pessoa, bicho = ("da primeira imagem", "da segunda imagem") if repete > 1 else (None, qual)
+            rosto = (f"A mesma pessoa {pessoa}, com exatamente o mesmo rosto, cabelo, idade e tom de pele e a mesma roupa. " if pessoa else "") + f"A mesma criatura {bicho}, com o mesmo corpo, as mesmas cores e os mesmos detalhes, inteira dentro da cena."
         elif repete:
             rosto = f"A mesma pessoa {qual}, com exatamente o mesmo rosto, cabelo, idade e tom de pele{' e a mesma roupa' if tipo == 'busto' else ''}." if repete == 1 else f"As mesmas pessoas das {'duas primeiras imagens' if exemplos else 'imagens de referência'}, cada uma com exatamente o mesmo rosto, cabelo, idade e tom de pele."
         if exemplos:
@@ -721,4 +729,4 @@ def main(motor, acoes):
 
 
 if __name__ == "__main__":
-    main(Motor(sys.argv[1], os.environ.get("STUDIO_DISPOSITIVO")), ("estado", "gerar", "recortar", "treinar", "criar_musica", "treinar_musica"))
+    main(Motor(sys.argv[1], os.environ.get("STUDIO_DISPOSITIVO")), ("estado", "gerar", "recortar", "treinar", "criar_musica", "treinar_musica", "animar"))
