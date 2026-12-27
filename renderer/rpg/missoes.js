@@ -264,6 +264,7 @@ export function installMissoes(T) {
     const url = await api.fileUrl(f, me.id);
     if (!url) return api.toast('O arquivo não está neste aparelho');
     const a = new Audio(url);
+    api.toOut?.(a);
     ear = { f, a };
     T.duckTrilha(true);
     a.onended = () => { if (ear?.a === a) { earStop(); redraw(); } };
@@ -307,7 +308,7 @@ export function installMissoes(T) {
     }
     if (b.t === 'tri') {
       const on = trilhaOf()?.f === b.f;
-      return card('tri', 'list-music', b.h || 'Trilha', b.f ? h('div', 'rt-row', on ? btn('rt-btn ghost sm', 'square', 'Parar a música', () => { T.clearTrilha(); redraw(); }) : btn('rt-btn primary sm', 'play', 'Tocar para todos', () => { T.putState({ trilha: { f: b.f, by: me.id, t: b.h, v: 0.5, at: Date.now() } }); redraw(); }), on && h('span', 'rt-tag ok', 'Tocando, sem parar')) : note('Esta música não veio no pacote.'));
+      return card('tri', 'list-music', b.h || 'Trilha', b.f ? h('div', 'rt-row', on ? btn('rt-btn ghost sm', 'square', 'Parar a música', () => { T.clearTrilha(); redraw(); }) : btn('rt-btn primary sm', 'play', 'Tocar para todos', () => { T.putState({ trilha: { f: b.f, by: me.id, t: b.h, v: 0.5, at: Date.now() } }); redraw(); }), on && h('span', 'rt-tag ok', 'Tocando, sem parar')) : note('Esta música não veio no pacote.'), on ? ouvintes() : null);
     }
     const go = (icon, text, fn) => h('div', 'rt-row', btn('rt-btn primary sm', icon, text, fn));
     if (b.t === 'inv') return card('go', 'search', b.h || 'Investigação', b.x ? paras(b.x) : null, T.sysx?.abrirInvest ? go('search', T.state().o2inv?.gp === b.gp && !T.state().o2inv.off ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest({ gp: b.gp, title: b.h, amb: b.amb })) : null);
@@ -525,6 +526,22 @@ export function installMissoes(T) {
   let tri = null; // { sig, a, vol, off }
   let duck = false;
   T.duckTrilha = (on) => { duck = on; tri?.vol(); };
+  // cada jogador conta ao Mestre como a música está no aparelho dele: { t:'trilha', cp, at, st }
+  const COMO = { ok: 'ouvindo', load: 'recebendo a música', tap: 'precisa clicar na tela', mudo: 'deixou mudo', erro: 'não conseguiu tocar' };
+  const heard = new Map(); // uid -> { at, st }
+  T.onTrilha = (d, uid) => {
+    if (!gm() || d.cp !== S.cp || !Object.hasOwn(COMO, d.st) || !Number.isFinite(d.at)) return;
+    heard.set(uid, { at: d.at, st: d.st });
+    const el = T.root.querySelector('.rt-ouvintes');
+    if (el) el.replaceWith(ouvintes());
+  };
+  function ouvintes() {
+    const at = trilhaOf()?.at;
+    return h('div', { class: 'rt-row rt-ouvintes', role: 'status' }, T.playerList().map(({ uid }) => {
+      const x = heard.get(uid), st = x?.at === at ? x.st : '';
+      return h('span', 'rt-tag ' + (st === 'ok' ? 'ok' : st === 'load' ? '' : 'mid'), `${T.userName(uid)}: ${!api.online(uid) ? 'fora do servidor' : COMO[st] || 'sem resposta (fora da mesa ou app antigo)'}`);
+    }));
+  }
   const got = new Set();
   let queue = Promise.resolve();
   T.dropTrilha = () => { tri?.off(); tri = null; earStop(); };
@@ -542,25 +559,38 @@ export function installMissoes(T) {
     if (!t || tri) return;
     const p = pref();
     const a = new Audio();
+    api.toOut?.(a);
     a.loop = true;
+    let state = 'load';
+    const tell = (s = state) => { state = s; if (!gm()) api.send({ t: 'trilha', cp: S.cp, at: t.at, st: s === 'ok' && (p.m || !p.v) ? 'mudo' : s }); };
     const vol = () => { a.volume = Math.min(1, Math.max(0, p.v * (duck ? 0.2 : 1))); a.muted = p.m; };
     vol();
-    const mute = btn('rt-ib', p.m ? 'volume-x' : 'volume-2', null, () => { p.m = !p.m; savePref(p); vol(); mute.replaceChildren(ic(p.m ? 'volume-x' : 'volume-2')); mute.setAttribute('aria-pressed', p.m); }, 'Tirar ou pôr o som, só para você');
+    const mute = btn('rt-ib', p.m ? 'volume-x' : 'volume-2', null, () => { p.m = !p.m; savePref(p); vol(); tell(); mute.replaceChildren(ic(p.m ? 'volume-x' : 'volume-2')); mute.setAttribute('aria-pressed', p.m); }, 'Tirar ou pôr o som, só para você');
     const st = h('small', 'muted', 'carregando…');
     const bar = h('div', { class: 'rt-trilha', role: 'group', 'aria-label': 'Música da mesa' }, ic('list-music'), h('span', null, h('b', null, String(t.t || 'Música').slice(0, 80)), st), mute,
-      h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.v * 100), 'aria-label': 'Volume da música, só para você', oninput: (e) => { p.v = e.target.value / 100; savePref(p); vol(); } }),
+      h('input', { type: 'range', min: 0, max: 100, value: Math.round(p.v * 100), 'aria-label': 'Volume da música, só para você', oninput: (e) => { p.v = e.target.value / 100; savePref(p); vol(); }, onchange: () => tell() }),
       gm() && btn('rt-ib', 'x', null, () => T.clearTrilha(), 'Parar a música para todos'));
     T.root.querySelector('.rt-me')?.prepend(bar); // o topo é redesenhado e pede a barra de volta por T.trilhaBar
     // o navegador pode pedir um toque antes de deixar tocar
-    const play = () => a.play().then(() => { st.textContent = ''; document.removeEventListener('pointerdown', play); }, (err) => { if (err?.name === 'NotAllowedError') { st.textContent = 'toque na tela para ouvir'; document.addEventListener('pointerdown', play, { once: true }); } });
-    tri = { sig, a, vol, bar, off() { a.pause(); a.removeAttribute('src'); bar.remove(); document.removeEventListener('pointerdown', play); } };
+    const play = () => a.play().then(() => { st.textContent = ''; document.removeEventListener('pointerdown', play); tell('ok'); }, (err) => {
+      if (tri !== mine || err?.name === 'AbortError') return;
+      const tap = err?.name === 'NotAllowedError';
+      if (!tap) console.warn('trilha', err);
+      st.textContent = tap ? 'clique na tela para ouvir' : 'não consegui tocar esta música';
+      tell(tap ? 'tap' : 'erro');
+      if (tap) document.addEventListener('pointerdown', play, { once: true });
+    });
+    tri = { sig, a, vol, bar, off() { a.pause(); a.removeAttribute('src'); bar.remove(); clearTimeout(again); document.removeEventListener('pointerdown', play); } };
     const mine = tri;
-    const load = (n) => api.fileUrl(t.f, t.by).then((u) => {
+    let again = 0;
+    tell();
+    // sem desistir: numa conexão lenta a música pode levar minutos para chegar
+    const load = (n) => api.fileUrl(t.f, t.by).catch(() => null).then((u) => {
       if (tri !== mine) return;
       if (u) { a.src = u; return play(); }
       st.textContent = 'a música ainda não chegou';
-      if (n) setTimeout(() => tri === mine && load(n - 1), 8000);
+      again = setTimeout(() => tri === mine && load(n + 1), Math.min(30, 5 + 5 * n) * 1000);
     });
-    load(5);
+    load(0);
   };
 }

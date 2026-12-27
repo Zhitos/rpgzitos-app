@@ -581,6 +581,14 @@ function audioCtx() {
   if (actx.state === 'suspended') actx.resume();
   return actx;
 }
+// Áudio e vídeo da mesa saem no mesmo aparelho das vozes (Configurações > Voz e áudio), não no padrão do sistema
+const outEls = new Set();
+function toOut(a) {
+  for (const r of outEls) if (!r.deref()) outEls.delete(r);
+  if (!a._out) outEls.add((a._out = new WeakRef(a)));
+  if ((a.sinkId || '') !== (settings.out || '')) a.setSinkId?.(settings.out || '').catch(() => {});
+  return a;
+}
 // Toques do app: os arquivos de renderer/sfx/<toque>.mp3 (escolhidos pelo dono do app). Toque sem arquivo
 // fica mudo. Volume em Configurações → Voz e áudio; entrar/sair podem trocar por um arquivo da pessoa.
 const SFX_FILES = ['join', 'leave', 'msg', 'mute', 'unmute', 'streamOn', 'streamOff'];
@@ -1630,11 +1638,11 @@ function connectRoom() {
   A.freq.onMessage = async (d, { peerId }) => {
     if (typeof d?.id !== 'string' || !FILE_ID.test(d.id)) return;
     const blob = await blobGet(d.id);
-    if (blob) A.fdat.send(blob, { target: peerId, metadata: { id: d.id, type: blob.type } });
+    if (blob) Promise.resolve(A.fdat.send(blob, { target: peerId, metadata: { id: d.id, type: blob.type } })).catch((err) => console.warn('não mandei o arquivo', err)); // quem pediu tenta de novo
     else A.fdat.send(new Uint8Array(0), { target: peerId, metadata: { id: d.id, miss: true } });
   };
   A.fdat.onMessage = (data, { metadata, peerId }) => onFileData(data, metadata, peerId);
-  A.fdat.onReceiveProgress = (pct, { metadata }) => onFileProgress(metadata?.id, pct);
+  A.fdat.onReceiveProgress = (pct, { metadata, peerId }) => onFileProgress(metadata?.id, pct, peerId);
   A.sndp.onMessage = (d, { peerId }) => onRemoteSound(d, peerId);
   room.onPeerLeave = (pid) => {
     const p = peers.get(pid);
@@ -1893,6 +1901,7 @@ async function blobPut(id, blob) {
 const fileWait = new Map(); // id -> pedido em andamento
 const fileFetches = new Map(); // id -> Promise<Blob|null>
 const missingFiles = new Set();
+const fileLate = new Set(); // pedidos que passaram do prazo: se o arquivo chegar depois, ainda serve
 function getFile(id, ownerUid) {
   if (fileFetches.has(id)) return fileFetches.get(id);
   const p = (async () => {
@@ -1927,7 +1936,10 @@ function askPeer(id, pid) {
     };
     w.arm = () => {
       clearTimeout(w.timer);
-      w.timer = setTimeout(() => w.finish(null), 15_000);
+      w.timer = setTimeout(() => {
+        fileLate.add(id + pid);
+        w.finish(null);
+      }, 15_000);
     };
     fileWait.set(id, w);
     w.arm();
@@ -1936,12 +1948,20 @@ function askPeer(id, pid) {
 }
 function onFileData(data, meta, peerId) {
   const w = meta && fileWait.get(meta.id);
-  if (!w || w.pid !== peerId) return;
-  if (meta.miss) return w.finish(null);
-  w.finish(new Blob([data], { type: String(meta.type || '').slice(0, 100) }));
+  const waiting = w?.pid === peerId;
+  const late = typeof meta?.id === 'string' && fileLate.delete(meta.id + peerId);
+  if (!waiting && !late) return;
+  if (meta.miss) return waiting ? w.finish(null) : undefined;
+  const blob = new Blob([data], { type: String(meta.type || '').slice(0, 100) });
+  if (waiting) return w.finish(blob);
+  blobPut(meta.id, blob).then(() => {
+    missingFiles.delete(meta.id);
+    fileWait.get(meta.id)?.finish(blob); // já estava pedindo a outro amigo
+  });
 }
-function onFileProgress(id, pct) {
-  fileWait.get(id)?.arm(); // ainda chegando: estende o prazo
+function onFileProgress(id, pct, pid) {
+  // os arquivos de um amigo dividem a mesma conexão: enquanto um anda, os outros estão na fila, não perdidos
+  for (const w of fileWait.values()) if (w.pid === pid) w.arm();
   $$(`[data-wait="${id}"] .pct`).forEach((e) => (e.textContent = Math.round(pct * 100) + '%'));
 }
 async function fileUrl(id, ownerUid) {
@@ -8039,6 +8059,7 @@ $('#btnSaveSettings').onclick = async () => {
   }
   saveSettings();
   for (const p of peers.values()) for (const a of p.audios.values()) a.setSinkId?.(settings.out).catch(() => {});
+  for (const r of outEls) if (r.deref()) toOut(r.deref());
   audioCtx()
     .setSinkId?.(settings.out)
     .catch(() => {});
@@ -10883,6 +10904,8 @@ function loadRpg() {
     document.head.append(s);
   }));
 }
+// o que toca dentro da mesa (imagem com som, vídeo, áudio de pista)
+$('#rpgSessionView').addEventListener('play', (e) => e.target instanceof HTMLMediaElement && toOut(e.target), true);
 const rpgApi = {
   studio: !isMobile && window.desk?.studio ? openStudio : null,
   me: () => ({ id: me.id, name: me.name || 'Eu', color: me.color }),
@@ -10908,6 +10931,7 @@ const rpgApi = {
   toast,
   sfx: (crit) => sfx.dice(crit),
   fileUrl,
+  toOut,
   async addFile(file) {
     const id = 'f:' + randId(12);
     await blobPut(id, file);
