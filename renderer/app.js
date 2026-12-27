@@ -32,6 +32,7 @@ import {
   User,
   Bot,
   LogOut,
+  Power,
   SlidersHorizontal,
   CircleX,
   Copy,
@@ -239,6 +240,7 @@ const ICONS = {
   user: User,
   bot: Bot,
   'log-out': LogOut,
+  power: Power,
   sliders: SlidersHorizontal,
   'circle-x': CircleX,
   'message-square': MessageSquare,
@@ -11114,7 +11116,7 @@ const rpgApi = {
     sitAt(''); // "Sair da mesa": volta a ouvir e falar normalmente
     closeRpgSession(true);
   },
-  endSession: async () => (await askConfirm('Encerrar a sessão de RPG?\n\nAs fichas e o mapa ficam guardados.', { ok: 'Encerrar' })) && setServerRpg(false),
+  endSession: async () => (await askConfirm('Encerrar a mesa para todos?\n\nOs jogadores saem da mesa na hora, em todas as campanhas deste servidor. As campanhas, as fichas e os mapas ficam guardados, e você abre de novo pelo botão da mesa de RPG.', { ok: 'Encerrar mesa', danger: true })) && setServerRpg(false),
 };
 async function openRpgSession() {
   if (rpgHidden()) return toast('A mesa de RPG está desativada neste servidor');
@@ -11268,7 +11270,7 @@ setInterval(() => RPG.open && renderRpgCall(), 1000);
 function closeRpgSession(back = true) {
   if (!RPG.open) return;
   RPG.open = false;
-  if (VOZ.on && VOZ.seat) toast('Você continua na mesa e a voz por proximidade segue valendo. Para sair dela, use "Sair da mesa".');
+  if (VOZ.on && VOZ.seat && isRpgEnabled()) toast('Você continua na mesa e a voz por proximidade segue valendo. Para sair dela, use "Sair da mesa".');
   RPG.ctl?.destroy();
   RPG.ctl = null;
   document.body.classList.remove('rpg-open');
@@ -11289,7 +11291,10 @@ function syncRpgVisibility() {
     b.hidden = !show;
     b.classList.toggle('on', RPG.open || on);
   }
-  if (RPG.open && !on && !canToggleServerRpg()) closeRpgSession(true); // o Mestre encerrou
+  if (RPG.open && !on && !canToggleServerRpg()) {
+    closeRpgSession(true);
+    toast('O Mestre encerrou a mesa. Tudo ficou guardado.');
+  }
   else if (RPG.open && on && !RPG.ctl) openRpgSession(); // o Mestre acabou de abrir
   else if (RPG.open && !on && RPG.ctl) openRpgSession();
 }

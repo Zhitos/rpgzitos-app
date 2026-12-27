@@ -126,6 +126,10 @@ depois só o Mestre a altera (vida, mana e condições continuam mudando nas rol
 numa campanha liberada e com o Mestre online; se o Mestre fechar ou sair da mesa, a campanha volta a ficar fechada. Quem
 tem uma única campanha liberada entra direto nela.
 
+**Encerrar mesa** (no alto da mesa e na aba Mestre, em qualquer sistema): só o dono do servidor vê. Pede confirmação e fecha a mesa
+para todos os jogadores, em todas as campanhas do servidor. Nada se perde: o dono abre de novo pelo botão da mesa de RPG.
+**Sair da mesa** só tira você.
+
 **Co-mestres**: na lista de campanhas, o dono do servidor usa **Co-mestres** para declarar quem pode ajudar a mestrar,
 sem precisar de outro servidor. O co-mestre pode **criar campanhas dele** (que só ele e o dono controlam) e **mestrar as
 campanhas do dono em que for incluído**, marcando-o em **Editar** na campanha (o mesmo vale para as campanhas do

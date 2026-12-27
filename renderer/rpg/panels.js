@@ -486,8 +486,7 @@ export function installPanels(T) {
         btn('rt-chip', 'sparkles', 'XP', () => give('xp', 'XP')), btn('rt-chip', 'plus', 'Moedas', () => give('money', 'moedas')),
         onMap ? h('span', 'op-onmap', h('span', 'rt-tag ok', 'no mapa'), btn('rt-chip danger', 'x', 'Tirar', () => T.unplaceTok(T.tokRaw().find((t) => t.cid === c.id)), 'Tirar do mapa')) : btn('rt-chip', 'plus', 'Pôr no mapa', () => { T.placeChar(c); T.renderTab(); }));
     }) : h('div', 'rt-empty', 'Ninguém criou personagem ainda.'));
-    const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
     const gen = T.sys?.features?.encounters ? T.genSection() : null;
-    body.replaceChildren(h('div', 'rt-mestre', h('div', 'rt-fcol', scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', party)));
+    body.replaceChildren(h('div', 'rt-mestre', h('div', 'rt-fcol', scene, T.backupSection(), T.sessionSection()), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', party)));
   };
 }
