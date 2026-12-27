@@ -2361,7 +2361,8 @@ function mount(root, api) {
       else if (['rpgc', 'rpgk', 'rpgs', 'rpgn', 'rpgd', 'rpgh'].some((k) => kinds.has(k))) renderTab();
     },
     onNet(d, uid) {
-      if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
+      if (d?.t === 'trilha') T.onTrilha(d, uid);
+      else if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
       else if (d?.t === 'aluc') {
         if (d.cp === S.cp && !S.lobby && typeof d.id === 'string') T.onAluc(d.id, uid);
       } else if (d?.t === 'porta') {
