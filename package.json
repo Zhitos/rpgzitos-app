@@ -14,6 +14,7 @@
     "build:lab": "node scripts/copy-vendor.mjs && esbuild renderer/ns-lab.js --bundle --format=iife --target=chrome120 --define:import.meta.url=location.href --outfile=renderer/ns-lab.bundle.js",
     "test:rpg": "node tests/rpg-unit.mjs",
     "test:voz": "node tests/voz-unit.mjs",
+    "test:silenciar": "node tests/silenciar-unit.mjs",
     "test:aluc": "node tests/aluc-unit.mjs",
     "test:missoes": "node tests/missoes-unit.mjs",
     "test:sons": "node tests/sons-unit.mjs",

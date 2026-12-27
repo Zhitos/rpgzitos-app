@@ -92,6 +92,7 @@ i[data-icon] { display: contents; }
 .flags { display: flex; gap: 4px; align-items: center; color: var(--faint); }
 .flags svg.lucide { width: 13px; height: 13px; }
 .flags .red { color: var(--red); }
+.flags .hush { box-sizing: content-box; padding: 2px; border-radius: 4px; background: color-mix(in srgb, var(--red) 22%, transparent); }
 .live { background: var(--red); color: #fff; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 3px; letter-spacing: .05em; }
 
 #voiceBar { display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 14px; border-top: 1px solid var(--line); background: #191c1f; overflow: hidden; }

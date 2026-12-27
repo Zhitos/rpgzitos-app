@@ -650,7 +650,7 @@ const sfx = {
 //   grp  nome do grupo            ch  canal (texto/voz)       msg  mensagem
 //   q    música na fila de um canal de voz                   pb   o que está tocando num canal de voz
 //   snd  som do soundboard (o áudio em si vai pelo armazenamento de arquivos)
-const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh']);
+const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'vm', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh']);
 const recs = new Map();
 let clock = 0;
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
@@ -808,6 +808,15 @@ const iCan = (perm) => can(me.id, perm);
 // posição na hierarquia: dono acima de todos; depois o cargo mais alto (menor "order")
 const rankOf = (uid) => (uid === groupOwner() ? -1 : Math.min(Infinity, ...rolesOf(uid).map((r) => r.order ?? 0)));
 const outranks = (a, b) => rankOf(a) < rankOf(b);
+// ----- silenciar para todos (registro 'vm', um por pessoa): m 'mic' = não fala; 'all' = não fala nem ouve -----
+// Vale nas duas pontas: o app da pessoa corta o mic (e o som), e os outros não tocam a voz dela. Fica até alguém desfazer.
+function hushOf(uid) {
+  const r = groupOwner() && recs.get('vm:' + uid);
+  return !r || r.del || uid === groupOwner() ? '' : r.m === 'all' ? 'all' : 'mic';
+}
+const canHush = (by, uid) => by !== uid && uid !== groupOwner() && can(by, P.MuteMembers) && !outranks(uid, by);
+const amMuted = () => C.muted || !!hushOf(me.id);
+const amDeaf = () => C.deafened || hushOf(me.id) === 'all';
 const roleColorOf = (uid) => rolesOf(uid).find((r) => cleanHex(r.color))?.color || '';
 // ----- canais privados: um canal (ou a categoria dele) pode exigir cargos -----
 // Sem cargos marcados, é público. O dono e quem pode "Gerenciar permissões de todos" veem tudo.
@@ -941,6 +950,8 @@ function permitted(r, cur) {
       if (r.uid === groupOwner()) return false;
       if (r.del) return can(by, P.BanMembers) || can(by, P.KickMembers);
       return can(by, r.until ? P.KickMembers : P.BanMembers) && outranks(by, r.uid);
+    case 'vm':
+      return r.id === 'vm:' + r.uid && canHush(by, r.uid);
     case 'q':
     case 'pb':
       return can(by, P.Connect);
@@ -1147,6 +1158,7 @@ function onRecsChanged(list) {
     for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
     if ($('#serverDlg').open) renderAdmin();
   }
+  if (kinds.has('vm') || kinds.has('grp')) onHush(list.find((r) => r.k === 'vm' && r.uid === me.id));
   if (kinds.has('rekey')) onRekey(list.find((r) => r.k === 'rekey'));
   if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('rpgh') || kinds.has('grp')) onRpgRecs(list);
   if (kinds.has('emo') || kinds.has('pin')) for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
@@ -1206,7 +1218,7 @@ function ensurePeer(pid) {
 }
 function myVoice() {
   if (!C.ch) return null;
-  const v = { ch: C.ch, muted: C.muted || !C.mic, deafened: C.deafened, streaming: !!C.screen, cam: !!C.cam, watch: [...C.watching] };
+  const v = { ch: C.ch, muted: amMuted() || !C.mic, deafened: amDeaf(), streaming: !!C.screen, cam: !!C.cam, watch: [...C.watching] };
   if (VOZ.seat && VOZ.tom) v.tom = VOZ.tom;
   if (VOZ.seat) v.mesa = VOZ.seat; // a campanha em que estou na mesa de RPG (voz por proximidade)
   if (SFU_URL && !SFU.viewBad) v.sfuOk = true; // sei assistir pelo servidor
@@ -2090,6 +2102,8 @@ async function joinVoice(ch) {
   }
   C.ch = ch;
   C.joinedAt = Date.now();
+  lastHush = hushOf(me.id);
+  hushBlocks(); // continua silenciado: avisa ao entrar
   saveRejoin();
   window.desk?.callActive?.(true, channel(ch)?.name, !!C.cam);
   djHere = voiceMembers(ch).some((m) => m.key === 'dj'); // já estava lá: sem som
@@ -2147,7 +2161,7 @@ function leaveVoice(switching) {
 
 function applyMicEnabled() {
   const ptt = !!settings.ptt.vk && !!window.desk?.pttSet;
-  C.mic?.getAudioTracks().forEach((t) => (t.enabled = !C.muted && !C.deafened && (!ptt || C.pttDown)));
+  C.mic?.getAudioTracks().forEach((t) => (t.enabled = !amMuted() && !amDeaf() && (!ptt || C.pttDown)));
 }
 // aperte para falar: abre o mic enquanto a tecla está apertada e segura mais 250 ms para não cortar a última sílaba
 let pttRelease = 0;
@@ -2176,7 +2190,7 @@ function syncMedia() {
     // a tela só vai para quem clicou em "Assistir"
     // a câmera vai para todo mundo da call (como no Discord); a tela só para quem clicou em Assistir
     const viaSfu = SFU.pub?.ready && SFU.pub.stream === C.screen && p.voice?.sfuOk;
-    const out = both ? { mic: chCan(me.id, C.ch, P.Speak) ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
+    const out = both ? { mic: chCan(me.id, C.ch, P.Speak) && hushOf(p.user?.id) !== 'all' ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
     if (!C.sent.has(p.pid)) C.sent.set(p.pid, new Map());
     const sent = C.sent.get(p.pid);
     for (const kind of ['mic', 'cam', 'screen']) {
@@ -2692,9 +2706,9 @@ function applyVolumes() {
     for (const [kind, a] of p.audios) {
       const uid = p.user?.id;
       const base = kind === 'screen' ? settings.streamVolumes[uid] ?? 1 : settings.volumes[uid] ?? 1;
-      const silenced = settings.localMute[uid] || (kind === 'screen' && settings.streamMute[uid]);
+      const silenced = settings.localMute[uid] || (kind === 'screen' && settings.streamMute[uid]) || (kind === 'mic' && !!hushOf(uid));
       const v = silenced ? 0 : clamp(base, 0, plug('volumeBoost') ? 3 : 2);
-      const off = C.deafened || !C.ch;
+      const off = amDeaf() || !C.ch;
       const near = (kind === 'mic' && VOZ.lv.get(p.pid)) || null; // voz por proximidade na mesa de RPG
       // acima de 100%, ou com a voz por proximidade, o som passa pelo Web Audio (volume e abafado) e o <audio> fica mudo
       if ((v > 1 || near) && a.srcObject) {
@@ -2751,7 +2765,7 @@ setInterval(() => {
   let changed = false;
   for (const [key, m] of C.meters) {
     // quem está longe demais na mesa não acende: eu não estou ouvindo
-    const talking = level(m) > 4 && !(key === 'me' && (C.muted || C.deafened)) && VOZ.lv.get(key)?.g !== 0;
+    const talking = level(m) > 4 && !(key === 'me' ? amMuted() || amDeaf() : hushOf(peers.get(key)?.user?.id)) && VOZ.lv.get(key)?.g !== 0;
     if (talking !== C.speaking.has(key)) {
       talking ? C.speaking.add(key) : C.speaking.delete(key);
       changed = true;
@@ -2760,7 +2774,15 @@ setInterval(() => {
   if (changed) $$('[data-speak]').forEach((e) => e.classList.toggle('speaking', C.speaking.has(e.dataset.speak)));
 }, 100);
 
+// o botão não desfaz o que outra pessoa silenciou: avisa e devolve true
+function hushBlocks(deaf) {
+  const h = hushOf(me.id);
+  if (!h || (deaf && h !== 'all')) return false;
+  toast(h === 'all' ? 'Você foi mutado para todos: não fala nem ouve até liberarem' : 'Você foi silenciado para todos: não fala até liberarem');
+  return true;
+}
 function toggleMute() {
+  if (hushBlocks()) return false;
   if (C.deafened) {
     C.deafened = false;
     C.muted = false;
@@ -2773,12 +2795,37 @@ function toggleMute() {
   renderPresence();
 }
 function toggleDeafen() {
+  if (hushBlocks(true)) return false;
   C.deafened = !C.deafened;
   applyMicEnabled();
   applyVolumes();
   C.deafened ? sfx.mute() : sfx.unmute();
   sendHi();
   renderPresence();
+}
+let lastHush = '';
+// mudou o silêncio de alguém (rec = o meu registro, se foi o meu)
+function onHush(rec) {
+  const h = hushOf(me.id);
+  const mine = h !== lastHush;
+  lastHush = h;
+  applyMicEnabled();
+  applyVolumes();
+  if (sndGain) sndOut();
+  syncMedia();
+  if (mine && C.ch) {
+    h ? sfx.mute() : sfx.unmute();
+    const who = [...peers.values()].find((p) => p.user?.id === rec?.by)?.user.name || 'Alguém';
+    toast(h === 'all' ? `${who} mutou você para todos: você não fala nem ouve` : h ? `${who} silenciou você para todos: ninguém ouve você` : `${who} liberou a sua voz`);
+  }
+  if (mine) sendHi();
+  renderPresence();
+}
+function hushUser(user, m) {
+  const cur = recs.get('vm:' + user.id);
+  if (!canHush(me.id, user.id)) return toast('Você não tem permissão para silenciar essa pessoa');
+  put({ k: 'vm', id: 'vm:' + user.id, uid: user.id, name: user.name, m: m || cur?.m || 'mic', at: Date.now(), ...(m ? {} : { del: true }) });
+  toast(m === 'all' ? `${user.name} não fala nem ouve ninguém` : m ? `${user.name} foi silenciado para todos` : `${user.name} foi liberado`);
 }
 $('#btnMute').onclick = $('#ctlMute').onclick = () => (VISIT && farCall && !C.ch ? window.desk.visit('mute') : toggleMute());
 $('#btnDeafen').onclick = $('#ctlDeafen').onclick = () => (VISIT && farCall && !C.ch ? window.desk.visit('deafen') : toggleDeafen());
@@ -2789,7 +2836,7 @@ $('#vbLeave').onclick = () => (VISIT && farCall && !C.ch ? window.desk.visit('le
 let lastCallState = 'null';
 function reportCall() {
   if (VISIT || !window.desk?.callState) return;
-  const st = C.ch ? { hash: R.hash, server: groupName(), ch: channel(C.ch)?.name || '', muted: !!(C.muted || C.deafened || !C.mic), deaf: !!C.deafened, live: !!C.screen, n: voiceMembers(C.ch).length } : null;
+  const st = C.ch ? { hash: R.hash, server: groupName(), ch: channel(C.ch)?.name || '', muted: !!(amMuted() || amDeaf() || !C.mic), deaf: amDeaf(), live: !!C.screen, n: voiceMembers(C.ch).length } : null;
   const j = JSON.stringify(st);
   if (j === lastCallState) return;
   lastCallState = j;
@@ -4530,7 +4577,7 @@ function applyMusicVolume() {
       p.setVolume(100);
       window.desk.musicGain(gain).catch(() => {});
     } else p.setVolume(Math.round(Math.pow(v, 2.5) * 100));
-    C.deafened || settings.musicMuted || settings.musicVol === 0 ? p.mute() : p.unMute();
+    amDeaf() || settings.musicMuted || settings.musicVol === 0 ? p.mute() : p.unMute();
   }
   const muted = settings.musicMuted || settings.musicVol === 0;
   paintMusicVol();
@@ -4572,7 +4619,7 @@ function sndOut() {
     sndGain = ctx.createGain();
     sndGain.connect(ctx.destination);
   }
-  sndGain.gain.value = C.deafened ? 0 : settings.sndVol;
+  sndGain.gain.value = amDeaf() ? 0 : settings.sndVol;
   return { ctx, out: sndGain };
 }
 const customSounds = () => all('snd').sort((a, b) => a.at - b.at);
@@ -4618,6 +4665,7 @@ function soundFeed(who, id) {
 }
 function triggerSound(id, btn) {
   if (!C.ch) return toast('Entre em um canal de voz para usar o soundboard');
+  if (hushBlocks()) return;
   const now = Date.now();
   if (now - (lastSoundFrom.get('me') || 0) < 250) return;
   lastSoundFrom.set('me', now);
@@ -4634,7 +4682,7 @@ function triggerSound(id, btn) {
 function onRemoteSound(d, pid) {
   const p = peers.get(pid);
   const id = String(d?.id || '');
-  if (!C.ch || p?.voice?.ch !== C.ch || recs.get(id)?.k !== 'snd') return;
+  if (!C.ch || p?.voice?.ch !== C.ch || recs.get(id)?.k !== 'snd' || hushOf(p.user?.id)) return;
   const now = Date.now();
   if (now - (lastSoundFrom.get(pid) || 0) < 250) return;
   lastSoundFrom.set(pid, now);
@@ -4680,7 +4728,7 @@ $('#sndVol').value = settings.sndVol * 100;
 $('#sndVol').oninput = (e) => {
   settings.sndVol = e.target.value / 100;
   saveSettings();
-  if (sndGain) sndGain.gain.value = C.deafened ? 0 : settings.sndVol;
+  if (sndGain) sndGain.gain.value = amDeaf() ? 0 : settings.sndVol;
 };
 // ----- adicionar som: escolher o trecho (recorte) -----
 $('#sndFile').onchange = async (e) => {
@@ -6022,6 +6070,22 @@ function profileCard(user, prof = profileOf(user.id), opts = {}) {
     }
     body.append(mod);
   }
+  const hushItems = opts.preview || !hushable(user) ? [] : hushActions(user);
+  if (hushItems.length) {
+    const row = el('div', 'pc-mod');
+    for (const [label, ic, fn, title] of hushItems) {
+      const b = el('button', 'ghost sm');
+      b.type = 'button';
+      b.title = title || '';
+      b.append(icon(ic, 'sm'), document.createTextNode(label));
+      b.onclick = () => {
+        pop.hidden = true;
+        fn();
+      };
+      row.append(b);
+    }
+    body.append(row);
+  }
   if (!opts.preview && user.id !== me.id && dm) {
     const fb = dm.profileButtons({ ...user, bot: user.bot || [...peers.values()].some((p) => p.user?.id === user.id && p.user.bot) });
     if (fb) {
@@ -6179,7 +6243,7 @@ setInterval(() => {
   on ? C.speaking.add('dj') : C.speaking.delete('dj');
   $$('[data-speak="dj"]').forEach((e) => e.classList.toggle('speaking', on));
 }, 500);
-function flagsEl(voice, key) {
+function flagsEl(voice, key, uid) {
   const f = el('span', 'flags');
   if (voice?.streaming) {
     const badge = el('span', 'live', 'AO VIVO');
@@ -6195,8 +6259,13 @@ function flagsEl(voice, key) {
     }
     f.append(badge);
   }
-  if (voice?.deafened) f.append(icon('headphone-off', 'red'));
-  else if (voice?.muted) f.append(icon('mic-off', 'red'));
+  const h = voice && hushOf(uid);
+  if (voice?.deafened || h === 'all') f.append(icon('headphone-off', 'red'));
+  else if (voice?.muted || h) f.append(icon('mic-off', 'red'));
+  if (h) {
+    f.lastChild.classList.add('hush'); // com fundo: foi silenciado por outra pessoa, não por ele mesmo
+    f.title = h === 'all' ? 'Mutado para todos: não fala nem ouve' : 'Silenciado para todos';
+  }
   return f;
 }
 
@@ -6265,7 +6334,7 @@ function renderSidebar() {
           u.append(avatar(m.user.name, m.user.color, 'xs', m.user.id), pn);
           if (!m.dj && m.user.id === groupOwner()) u.append(icon('crown', 'owner-crown'));
           if (m.dj) u.append(el('span', 'bot-tag', 'BOT'));
-          u.append(flagsEl(m.voice, m.key));
+          u.append(flagsEl(m.voice, m.key, m.user.id));
           if (m.peer) u.append(pingEl(m.key));
           if (!m.dj && iCan(P.MoveMembers)) {
             u.draggable = true;
@@ -6483,7 +6552,7 @@ function renderPeopleList() {
         if (rpgSum.pvm) rline.title = `${rpgSum.cn} · ${rpgSum.rc} ${rpgSum.cl} nv. ${rpgSum.lv} · PV ${rpgSum.pv}/${rpgSum.pvm} · PM ${rpgSum.pm}/${rpgSum.pmm}`;
         who.append(rline);
       }
-      li.append(avatar(m.user.name, m.user.color, '', m.user.id), who, flagsEl(m.voice));
+      li.append(avatar(m.user.name, m.user.color, '', m.user.id), who, flagsEl(m.voice, '', m.user.id));
       li.onclick = () => openProfile(m.user, li);
       return li;
     }),
@@ -6504,11 +6573,11 @@ function renderMeCard() {
   $('.me-card').dataset.st = myStatus();
   $('#meAvatar').onclick = $('#meName').onclick = () => openProfile(me, $('#meAvatar'));
   $('#meSub').textContent = C.ch ? (C.screen ? 'Ao vivo' : 'Na call') : `${me.p.statusEmoji || ''} ${me.p.status || ''}`.trim() || 'Online';
-  const off = C.muted || C.deafened || (C.ch && !C.mic);
+  const off = amMuted() || amDeaf() || (C.ch && !C.mic);
   setIcon($('#btnMute'), off ? 'mic-off' : 'mic');
   $('#btnMute').classList.toggle('off', off);
-  setIcon($('#btnDeafen'), C.deafened ? 'headphone-off' : 'headphones');
-  $('#btnDeafen').classList.toggle('off', C.deafened);
+  setIcon($('#btnDeafen'), amDeaf() ? 'headphone-off' : 'headphones');
+  $('#btnDeafen').classList.toggle('off', amDeaf());
   reportCall();
   renderFarCall();
 }
@@ -6754,7 +6823,7 @@ function renderStage() {
       card.dataset.speak = m.key;
       card.dataset.uid = m.user.id;
       const cs = camOf(m);
-      card.append(flagsEl(m.voice), cs ? camVideo(cs, m.key === 'me') : avatar(m.user.name, m.user.color, '', m.user.id), wrapEl('div', 'pc-name', nameEl(m.user.name + (m.key === 'me' ? ' (você)' : ''), m.user.color, m.user.id)));
+      card.append(flagsEl(m.voice, '', m.user.id), cs ? camVideo(cs, m.key === 'me') : avatar(m.user.name, m.user.color, '', m.user.id), wrapEl('div', 'pc-name', nameEl(m.user.name + (m.key === 'me' ? ' (você)' : ''), m.user.color, m.user.id)));
       if (cs) {
         card.classList.add('cam');
         card.append(camMaxBtn(m.key));
@@ -7013,13 +7082,13 @@ function renderControls() {
   call.disabled = !inThis && channel(S.view)?.type !== 'voice';
   call.title = call.disabled ? 'Abra um canal de voz para conectar' : '';
   renderStatusBar();
-  const off = C.muted || C.deafened || (C.ch && !C.mic);
+  const off = amMuted() || amDeaf() || (C.ch && !C.mic);
   const mute = $('#ctlMute');
   mute.classList.toggle('off', !!off);
   setIcon(mute, off ? 'mic-off' : 'mic');
   const deaf = $('#ctlDeafen');
-  deaf.classList.toggle('off', C.deafened);
-  setIcon(deaf, C.deafened ? 'headphone-off' : 'headphones');
+  deaf.classList.toggle('off', amDeaf());
+  setIcon(deaf, amDeaf() ? 'headphone-off' : 'headphones');
   const cam = $('#ctlCam');
   cam.classList.toggle('on', !!C.cam);
   setIcon(cam, C.cam ? 'video' : 'video-off');
@@ -9067,11 +9136,9 @@ if (window.desk?.appInfo) {
   // atalhos globais e menu da bandeja
   window.desk.onHotkey((action) => {
     if (action === 'mute') {
-      toggleMute();
-      toast(C.muted ? 'Microfone mutado' : 'Microfone ligado');
+      if (toggleMute() !== false) toast(C.muted ? 'Microfone mutado' : 'Microfone ligado');
     } else if (action === 'deafen') {
-      toggleDeafen();
-      toast(C.deafened ? 'Áudio desligado' : 'Áudio ligado');
+      if (toggleDeafen() !== false) toast(C.deafened ? 'Áudio desligado' : 'Áudio ligado');
     } else if (action === 'check-update') {
       openSettings('app');
       checkUpdateNow();
@@ -9126,6 +9193,25 @@ function userFromUid(uid) {
     .filter((x) => x.uid === uid && !x.bot)
     .pop();
   return m ? { id: uid, name: m.name, color: m.color } : null;
+}
+// moderação da call: aparece para quem pode, em quem está numa call (ou já está silenciado)
+const voicePeers = (uid) => [...peers.values()].filter((p) => p.user?.id === uid && p.voice?.ch);
+const hushable = (user) => !!groupOwner() && canHush(me.id, user.id) && (!!hushOf(user.id) || voicePeers(user.id).length > 0);
+function hushActions(user) {
+  const h = hushOf(user.id);
+  return [
+    h === 'mic' ? ['Deixar falar de novo', 'mic', () => hushUser(user, '')] : ['Silenciar para todos', 'mic-off', () => hushUser(user, 'mic'), 'Ninguém ouve essa pessoa; ela continua ouvindo'],
+    h === 'all' ? ['Desmutar para todos', 'headphones', () => hushUser(user, '')] : ['Mutar para todos', 'headphone-off', () => hushUser(user, 'all'), 'Ela não fala e não ouve ninguém'],
+  ];
+}
+function modItems(user) {
+  const kick = !!groupOwner() && user.id !== me.id && iCan(P.KickMembers) && outranks(me.id, user.id);
+  const items = [
+    ...(hushable(user) ? hushActions(user) : []).map(([label, ic, fn, title]) => Object.assign(menuItem(label, ic, fn, 'danger'), { title: title || '' })),
+    kick && voicePeers(user.id).length > 0 && menuItem('Expulsar da call', 'phone-off', () => kickFromCall(user), 'danger'),
+    kick && menuItem('Expulsar por 10 minutos', 'user-minus', async () => (await askConfirm(`Expulsar ${user.name} por 10 minutos?`, { ok: 'Expulsar', danger: true })) && banUser(user, 10 * 60_000), 'danger'),
+  ].filter(Boolean);
+  return items.length ? [el('div', 'ctx-sep'), ...items] : [];
 }
 function userMenu(e, user) {
   const uid = user.id;
@@ -9182,6 +9268,7 @@ function userMenu(e, user) {
     }, muted ? '' : 'danger'),
     streaming && (C.watching.has(peer.pid) ? menuItem('Parar de assistir', 'eye-off', () => unwatchStream(peer.pid)) : menuItem('Assistir a stream', 'eye', () => watchStream(peer.pid))),
     streaming && C.watching.has(peer.pid) && menuItem(settings.streamMute[uid] ? 'Desmutar a stream' : 'Mutar a stream', settings.streamMute[uid] ? 'volume-2' : 'volume-x', () => toggleStreamMute(uid)),
+    ...modItems(user),
     el('div', 'ctx-sep'),
     menuItem('Copiar nome', 'copy', () => navigator.clipboard.writeText(user.name).catch(() => {})),
   ]);
@@ -10613,8 +10700,20 @@ function moveUser(user, ch) {
   A.move.send({ ch }, { target: peer.pid });
   toast(`${user.name} foi movido para ${channel(ch)?.name || 'o canal'}`);
 }
+// tira da call; a pessoa continua no grupo e pode entrar de novo
+function kickFromCall(user) {
+  const pids = voicePeers(user.id).map((p) => p.pid);
+  if (!pids.length) return;
+  A.move.send({ out: true }, { target: pids });
+  toast(`${user.name} foi expulso da call`);
+}
 function onMove(d, pid) {
   const p = peers.get(pid);
+  if (d?.out === true) {
+    if (!C.ch || !p?.user?.verified || !groupOwner() || !can(p.user.id, P.KickMembers) || !outranks(p.user.id, me.id)) return;
+    leaveVoice();
+    return toast(`${p.user.name} expulsou você da call`);
+  }
   const c = channel(d?.ch);
   if (!p?.user || !c || c.type !== 'voice' || !C.ch || C.ch === c.id) return; // só quem já está numa call
   if (!p.user.verified || !can(p.user.id, P.MoveMembers)) return; // só quem pode mover (e é quem diz ser)
@@ -11061,7 +11160,7 @@ function renderRpgCall(force) {
   box.hidden = false;
   const members = C.ch ? voiceMembers(C.ch).filter((m) => m.key !== 'dj') : [];
   const folded = !!store.get('rpgCallFold', false);
-  const sig = [C.ch || '', C.muted, C.deafened, !!C.cam, folded, members.map((m) => `${m.key}:${m.voice?.muted ? 1 : 0}${m.voice?.deafened ? 1 : 0}${camOf(m)?.id || ''}${vozMark(m.key)}`).join(','), VOZ.on ? VOZ.voz.r : '', VOZ.on && vozTons() ? 't' + VOZ.tom : ''].join('|');
+  const sig = [C.ch || '', amMuted(), amDeaf(), !!C.cam, folded, members.map((m) => `${m.key}:${m.voice?.muted ? 1 : 0}${m.voice?.deafened ? 1 : 0}${camOf(m)?.id || ''}${vozMark(m.key)}`).join(','), VOZ.on ? VOZ.voz.r : '', VOZ.on && vozTons() ? 't' + VOZ.tom : ''].join('|');
   if (!force && sig === rpgCallSig) return;
   rpgCallSig = sig;
   const ib = (name, title, on, fn) => {
@@ -11102,8 +11201,8 @@ function renderRpgCall(force) {
   }
   const ctl = el('div', 'rc-ctl');
   ctl.append(
-    ib(C.muted || !C.mic ? 'mic-off' : 'mic', C.muted ? 'Ligar o microfone' : 'Mutar o microfone', C.muted || !C.mic, toggleMute),
-    ib(C.deafened ? 'headphone-off' : 'headphones', C.deafened ? 'Ouvir a call' : 'Parar de ouvir a call', C.deafened, toggleDeafen),
+    ib(amMuted() || !C.mic ? 'mic-off' : 'mic', amMuted() ? 'Ligar o microfone' : 'Mutar o microfone', amMuted() || !C.mic, toggleMute),
+    ib(amDeaf() ? 'headphone-off' : 'headphones', amDeaf() ? 'Ouvir a call' : 'Parar de ouvir a call', amDeaf(), toggleDeafen),
     ib(C.cam ? 'video' : 'video-off', C.cam ? 'Desligar a câmera' : 'Ligar a câmera', !!C.cam, toggleCam),
     ib('phone-off', 'Sair da call', false, () => leaveVoice()),
     fold,
