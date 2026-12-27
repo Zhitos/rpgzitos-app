@@ -1371,6 +1371,28 @@ let reconnectingNetUntil = 0;
 function setTurn(list) {
   turnServers.splice(0, turnServers.length, ...(list || []).filter((x) => x && x.username));
 }
+// O servidor da Cloudflare responde neste PC? Só com ele (iceTransportPolicy 'relay') e sem resposta, não sobra nenhum
+// caminho: a conexão nem chega a "falhar", fica parada, e todo mundo some da call. Por isso testa antes de forçar.
+let relayBad = false;
+async function probeRelay(ms = 5000) {
+  if (!turnServers.length) return false;
+  let pc;
+  try {
+    pc = new NativeRTCPeerConnection({ iceServers: turnServers, iceTransportPolicy: 'relay' });
+    return await new Promise((ok) => {
+      const timer = setTimeout(() => ok(false), ms);
+      const end = (v) => (clearTimeout(timer), ok(v));
+      pc.onicecandidate = (e) => (e.candidate ? e.candidate.candidate && end(true) : end(false));
+      pc.createDataChannel('t');
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => end(false));
+    });
+  } catch {
+    return false;
+  } finally {
+    pc?.close();
+  }
+}
+const RELAY_BAD_MSG = 'O servidor da Cloudflare não respondeu neste PC. A call continua no Automático.';
 function buildRtcConfig(base = {}) {
   const mode = settings.netMode || 'auto';
   const hasTurn = turnServers.length > 0;
@@ -1382,7 +1404,7 @@ function buildRtcConfig(base = {}) {
       iceCandidatePoolSize: 2,
     };
   }
-  if (mode === 'cloudflare' && hasTurn) {
+  if (mode === 'cloudflare' && hasTurn && !relayBad) {
     return {
       ...base,
       iceServers: [...turnServers, ...DEFAULT_STUN],
@@ -1685,8 +1707,23 @@ function syncNetUi() {
   for (const cb of [$('#stAntiPing'), $('#sqAntiPing')]) if (cb) cb.checked = settings.antiPing !== false;
 }
 
-function setNetMode(mode, notify = true) {
+let netModeTurn = 0;
+async function setNetMode(mode, notify = true) {
   if (!['cloudflare', 'auto', 'p2p'].includes(mode)) return;
+  const turn = ++netModeTurn;
+  if (mode === 'cloudflare' && settings.netMode !== mode) {
+    const ok = await probeRelay();
+    if (turn !== netModeTurn) return; // escolheu outra rota enquanto testava
+    relayBad = !ok;
+    if (!ok) {
+      syncNetUi();
+      paintNet();
+      mode = 'auto';
+      toast(RELAY_BAD_MSG);
+      if (settings.netMode === 'auto') return;
+      notify = false;
+    }
+  }
   const changed = settings.netMode !== mode;
   settings.netMode = mode;
   saveSettings();
@@ -9639,6 +9676,10 @@ async function start() {
   const fresh = store.get('newSrv:' + R.hash, null);
   seed(); // canais padrão (geral e Sala da galera): quem entra por código precisa deles para abrir o #geral até o grupo chegar
   await turnReady;
+  if (settings.netMode === 'cloudflare' && turnServers.length) {
+    relayBad = !(await probeRelay(3000));
+    if (relayBad) toast(RELAY_BAD_MSG);
+  }
   connectRoom();
   rememberServer({});
   // 20 s depois, ainda sem ninguém e sem ter recebido o grupo de ninguém: avisa em vez de parecer um grupo normal
