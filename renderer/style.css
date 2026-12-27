@@ -1838,8 +1838,10 @@ html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !i
 .rt-lobby-h p { margin: 0; max-width: 560px; line-height: 1.45; }
 .rt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
 .rt-cpcard { padding: 14px; border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.rt-cpcard-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rt-cpcard-h b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* o nome aparece inteiro: se não couber ao lado da etiqueta do sistema, ela desce para a linha de baixo */
+.rt-cpcard-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; }
+.rt-cpcard-h b { font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
+.rt-cpcard-h .rt-tag { white-space: normal; }
 .rt-cpcard p { margin: 0; line-height: 1.4; }
 .rt-cpmeta { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
 .rt-cpmeta span { display: flex; align-items: center; gap: 6px; }
@@ -2375,8 +2377,6 @@ button.op-el.on { opacity: 1; box-shadow: 0 0 0 2px var(--tinta); }
 }
 .rt[data-sys="op"] .rt-fhead { background-color: var(--papel); background-image: var(--tex, url(rpg-op/tex/grey_bg.jpg)); background-size: cover; background-position: center; background-blend-mode: multiply; color: var(--tinta); padding: 10px; margin: 8px; border-radius: 3px; border: 2px solid var(--borda, var(--tinta)); box-shadow: 0 5px 14px #000a; }
 .rt[data-sys="op"] .rt-fhead .rt-sel { background: var(--claro, #fffa); }
-.rt-cpcard.sys-op .rt-cpcard-h { flex-wrap: wrap; gap: 6px; }
-.rt-cpcard.sys-op .rt-cpcard-h b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .rt[data-sys="op"] .rt-tabs { width: 100%; }
   .rt[data-sys="op"] .rt-tab { flex: 1 1 auto; justify-content: center; padding: 8px 6px; font-size: 11px; letter-spacing: .03em; gap: 3px; }
@@ -2389,7 +2389,6 @@ button.op-el.on { opacity: 1; box-shadow: 0 0 0 2px var(--tinta); }
 .rt[data-sys="op"] .op-ahelp { background: var(--claro, #fff8); }
 .rt[data-sys="op"] .op-ahelp b, .rt[data-sys="op"] .op-st b, .rt[data-sys="op"] .op-st small { color: var(--tinta); }
 .rt[data-sys="op"] .op-sk-at, .rt[data-sys="op"] .op-attrs span, .rt[data-sys="op"] .rt-attr-roll small { color: var(--esc-t, var(--sangue-esc, #6e0a0f)); border-color: var(--sangue-esc); }
-.rt-cpcard.sys-op .rt-tag { white-space: normal; text-align: left; }
 
 /* ======================================================================== Ordem Paranormal 1.2.3: leitura, títulos, campos e celular
    Tudo dentro da mesa de OP usa as fontes do pacote: texto em Crimson Pro, rótulos em Tenor Sans, títulos à mão (Permanent Marker)

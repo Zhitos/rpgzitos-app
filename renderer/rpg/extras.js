@@ -305,9 +305,9 @@ export function installExtras(T) {
       const TEMAS = temasDoSistema(sys.id);
       if (!temaDoSistema(sys.id, st.el)) st.el = '';
       if (st.el) m.el.dataset.el = st.el; else delete m.el.dataset.el;
-      box.replaceChildren(
-        TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : document.createDocumentFragment(),
-        !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : document.createDocumentFragment(),
+      box.replaceChildren(...[ // sem o filtro, um item desligado (false) viraria o texto "false" na janela
+        TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : null,
+        !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : null,
         !cp && h('button', { type: 'button', class: 'rt-misopt', onclick: () => { m.close(); T.missoesDialog(st.sys); } }, ic('bookmark'), h('span', null, h('b', null, 'Usar uma missão pronta'), h('small', null, 'Cenas, mapas, fichas, pistas e músicas já no lugar: é só entrar e mestrar.')), ic('chevron-right')),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
@@ -316,7 +316,7 @@ export function installExtras(T) {
         h('p', 'muted', sys.desc),
         TEMAS ? h('div', 'rt-f', h('span', null, 'Tema da campanha'),
           temaCards(sys.id, st.el, !mayEdit, (id) => { st.el = id; draw(); }),
-          note('Muda o fundo, as cores, o símbolo e a letra dos títulos para todos da campanha. Dá para trocar quando quiser.')) : document.createDocumentFragment(),
+          note('Muda o fundo, as cores, o símbolo e a letra dos títulos para todos da campanha. Dá para trocar quando quiser.')) : null,
         field('Sobre o mundo (opcional)', h('textarea', { class: 'rt-in', rows: 3, maxLength: 400, disabled: !mayEdit, value: st.desc, placeholder: 'Uma ou duas linhas sobre a história e o tom da campanha', oninput: (e) => (st.desc = e.target.value) })),
         h('div', 'rt-f', h('span', null, 'Quem joga'),
           h('label', 'rt-check', h('input', { type: 'radio', name: 'cpwho', disabled: !mayEdit, checked: st.all, onchange: () => { st.all = true; draw(); } }), 'Todos do servidor'),
@@ -347,7 +347,7 @@ export function installExtras(T) {
           api.toast(cp ? 'Campanha salva' : `Campanha "${name}" criada`);
           T.renderTab();
         }),
-      );
+      ].filter(Boolean));
     };
     draw();
   };
