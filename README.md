@@ -335,6 +335,9 @@ atualizações).
 
 Na ficha do Ordem 2, a arte do meio aparece sem a margem transparente do arquivo. (`renderer/rpg/op2/arte.js`)
 
+A aba **Livro** do Ordem 2 rola a página inteira e tem um índice por capítulo (faixa no alto, no celular) e busca sem acento,
+que também procura dentro das tabelas. (`renderer/rpg/op2/livro.js`)
+
 No Ordem 2, o botão **Aparência** (em Desafios e em Investigação) liga e desliga, em cada aparelho, as melhorias visuais:
 dados desenhados, cores e giro dos dados, ilustração dos desafios, aviso de quem falta agir, regra recolhida, o próprio
 cartão primeiro, mural, passo a passo, contador de pistas e medidor de sobrecarga. (`renderer/rpg/op2/visual.js`, `dados.js`)

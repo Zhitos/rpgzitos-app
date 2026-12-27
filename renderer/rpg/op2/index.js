@@ -9,6 +9,7 @@ import { installMec } from './mec.js';
 import { installPoderes } from './poderes-tela.js';
 import { installCompendio } from './compendio-tela.js';
 import { installCriatura } from './criatura.js';
+import { installLivro } from './livro.js';
 import { dadoFase, faseDe } from './criatura-dados.js';
 
 export function installOp2(T) {
@@ -789,122 +790,6 @@ export function installOp2(T) {
     fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready ? readyBox() : null, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
   };
 
-  // ------------------------------------------------------------ livro (resumo das regras)
-  const BOOK = [
-    ['Testes', [
-      'Role o dado do atributo e o dado da perícia juntos e some. Igual ou maior que a DT, passou. A DT padrão é 10; para acertar um ataque, 7.',
-      `Dificuldades: ${O.DTS.map(([v, n]) => `${n.toLowerCase()} ${v}`).join(', ')}.`,
-      'Atributos (Físico, Mente, Emoção) e perícias vão de d4 a d12. d20 só com ajuda do paranormal.',
-      'Rolagem alta (RA) e rolagem baixa (RB): o maior e o menor resultado entre os dados, não o maior dado.',
-      'Passos: d4 < d6 < d8 < d10 < d12. No máximo dois aumentos por teste; reduções não têm limite. No RPGzitos o passo vai no dado da perícia (e no do atributo quando a perícia já está no limite).',
-      'Bônus numérico: no máximo +2 por teste. Dados bônus: no máximo dois; com quatro dados, somam só três.',
-      'Crítico: dois ou mais dados iguais, de valor 6 ou mais, passam sempre. Em ataque e teste estendido, soma também a segunda maior rolagem.',
-      'Falha crítica: todos os dados em 1. Falha sempre e traz uma consequência (o Mestre escolhe ou rola d8).',
-      'Ajudar: gaste sua ação com uma perícia d6 ou maior. d6/d8 dão um passo a mais no teste do outro; d10/d12, dois.',
-      'Teste oposto: cada lado rola; o maior vence. Empate, vence a maior RA.',
-      'Teste estendido: some a RA de cada sucesso até a meta (20 curta, 35 média, 50 longa) antes de três falhas. Aberto: cada perícia vale uma vez, para testar ou ajudar. Em grupo, pontos e falhas somam juntos.',
-    ]],
-    ['Investigação', [
-      'O Mestre apresenta os pontos de interesse. Na sua vez, escolha um e investigue ou interaja.',
-      'Investigar: diga a perícia e o seu dado nela (ex.: "Intuição d6"). Você recebe, sem rolar, as informações cuja DT é igual ou menor que o seu dado.',
-      'Depois, observe (diga outra perícia e receba do mesmo jeito) ou examine (role a perícia: recebe as linhas com DT até o resultado; se nada novo vier, perde 1 PD).',
-      'Interagir: uma ação simples (abrir gaveta, tirar o quadro da parede). O Mestre responde ou pede um teste.',
-      'Recapitular: conte o que o grupo já sabe e role Intuição (DT 10) para um palpite. Compartilhar: explique uma pista a um aliado, que rola Inspecionar (DT 10) para deduzir algo novo. Cada uma funciona uma vez por cena.',
-      `Sobrecarga mental: no fim de cada rodada, dano emocional conforme o ambiente (rodadas 1, 2, 3, 4 e 5 em diante). ${O.OVERLOAD.map((o) => `${o.n}: ${o.d.map((x) => x || '0').join(', ')}`).join('. ')}.`,
-      'Compêndio: use as ferramentas na manifestação, compare os sinais com os de cada elemento e escreva o relatório. Alguns sinais servem a mais de um elemento, e anomalias podem enganar.',
-      'Rádio modificado: Tecnologia tira os pedaços falsos (6 ou menos, nenhum; 7 a 9, dois; 10 a 12, três; 13 ou mais, todos) e você ordena a frase. Laboratório portátil: 4 a 6 dados em sequência, de d4 até a sua Aptidão (Exatas), com novas rolagens iguais a metade da Mente. Os dois ficam na aba Desafios.',
-      `Opressão entre elementos: ${O.OPPRESS.map(([a, b]) => `${a} oprime ${b}`).join(', ')}.`,
-    ]],
-    ['Perfis, perícias e relações (gamma)', [
-      'Perícias do cenário moderno: Carisma no lugar de Persuasão, Inspecionar no lugar de Pesquisa e Intimidar. Fichas antigas são convertidas sozinhas.',
-      'Relações de 0 a 3 pontos: neutro, respeito, amizade e grande afeição.',
-      'O pecado: algo ruim que o seu personagem fez e que ainda pesa. Só quem tem 3 pontos na sua lista de relações sabe.',
-      ...P.POWERS.map((p) => `${p.n} (${O.PERFIS.find((x) => x.id === p.pf).n}${p.voc ? ', vocação' : ''}): ${p.x}`),
-      'A edição gratuita do playtest gamma não traz a criação de personagem, a progressão de nível nem os dados das relações. Nesses pontos o app segue os playtests anteriores.',
-    ]],
-    ['Desafios de acesso', [
-      'Destrancar: o Mestre rola uma senha em dados escondidos; você arruma dados com os números que quiser e ele diz "alto", "baixo" ou "exato" para cada um. Tentativas por ação pelo seu Crime (d4 = 1 … d12 = 5). Acabaram as tentativas da fechadura, só na força ou com a chave.',
-      'Arrombar: gaste 1 PV, role Atletismo contra a DT do objeto e acumule a RA até a meta.',
-      'Alcançar: seguro (duas ações, um teste de Acrobacia no fim; falhou, sofre a RB) ou arriscado (uma ação, DT +3; falhou, sofre a RA).',
-      'Escalar: acumule pontos até a meta. Cauteloso: DT da superfície, soma a RB. Rápido: DT +3, soma a RA. Falhou: não avança. Falhou por 3 ou mais: cai e sofre os pontos acumulados. Descer é o mesmo, tirando pontos até 0.',
-      'Equilíbrio: role 2d10; diferença de 0 ou 1 mantém o equilíbrio. Seus dados de equilíbrio (d4, metade da Acrobacia) somam a um dos d10 para corrigir.',
-      'Sustentar: gaste 1 PV e role Atletismo; a cada rodada que segurar, rola de novo com um passo a menos.',
-      'Hack técnico: 4 a 7 dados pela segurança, um por vez, começando no d4 e subindo até a sua Mente se quiser. Cada resultado igual ou maior que o anterior. Tecnologia d6 a d12 deixa rolar de novo 1 a 4 dados. Falhou, tenta na próxima rodada.',
-      'Hack social: responda às perguntas sobre o dono da senha. Tentativas pela Intuição (d4 = 1 … d12 = 5).',
-      'Na aba Desafios o Mestre abre cada um deles: os dados aparecem para todos e o app faz as contas.',
-    ]],
-    ['Furtividade', [
-      'No começo, cada um faz um teste de esconderijo (Furtividade) e guarda os dados sem somar: são os dados de esconderijo. Crítico dá mais um. Dois no mesmo lugar: um passo a menos para ambos.',
-      'Na sua fase, uma ação. Discreta: um passo a menos nos testes. Chamativa: descarta um dado.',
-      'Esconder-se: Furtividade DT 10 (+3 por uso seu). Passou, ganha um dos dados rolados; falhou, perde um. Distrair: Enganação contra a Intuição do algoz (+3 por uso na cena), com o mesmo efeito para você ou um aliado. Chamar atenção: passa um dado a um aliado e descarta outro.',
-      'Fase do algoz (d10): 1 fala dois números; 2 chega perto de alguém (ficar parado custa 2d6 PD, sair deixa um dado só); 3 a 7 procura todos; 8 e 9 procura um; 10 não procura. Ao procurar, todo dado de esconderijo igual ao que ele rolou sai. Sem dados: encontrado.',
-      'Para se esconder de uma criatura, 2d4 rodadas sem ser encontrado costumam bastar.',
-    ]],
-    ['Perseguição', [
-      'Cada rodada tem uma meta de pontos de avanço. Avançar: Atletismo a pé, Acrobacia de skate, Máquinas dirigindo. Passou, ganha a RA; falhou, a RB. DT 7 em terreno propício, 10 comum, 13 adverso, 16 muito adverso.',
-      'Cortar caminho: dois passos a menos; se passar, soma as duas maiores. Esforço extra: +1 passo, mas perde d4 PV (2d4 na segunda vez, e assim por diante). Em veículo, um dado 1 ou 2 o deixa ruim.',
-      'Fôlego (a pé): dados d6 iguais à metade do Vigor para somar nos testes. Recuperar fôlego: gasta a rodada e volta dois.',
-      'Atrapalhar: teste oposto; venceu, as metas desta rodada e das próximas baixam a sua RB (uma vez por cena). Sabotar: avança com um passo a menos e, se vencer a vítima em Luta, ela perde dois passos na rodada.',
-      'Carregar outro: um passo a menos, e quem é carregado fica com os seus pontos.',
-    ]],
-    ['Combate em fases', [
-      'Não há iniciativa. Cada rodada tem três fases, e cada um age em uma só (uma ação por rodada):',
-      '1. Fase geral: tudo menos atacar. 2. Ataques à distância. 3. Ataques corpo a corpo e manobras.',
-      'Dentro de uma fase, as ações acontecem ao mesmo tempo: quem cai na fase ainda resolve a sua ação da mesma fase.',
-      'Ações gerais: atrapalhar (oposto a Percepção: o alvo perde um passo até o fim da rodada), defender-se (Acrobacia + d6 oposto a um ataque; contra corpo a corpo pode usar Luta), fintar (Enganação contra Intuição: dois passos no próximo ataque), mirar (+d6 no próximo disparo), preparar, sacar ou guardar, erguer-se, usar habilidade ou item.',
-      'Erguer-se e sacar também podem ser ação livre, com um passo a menos no resto da rodada. Trocar de zona acontece no fim da rodada.',
-      'Ataque: Físico + Luta (corpo a corpo) ou Pontaria (à distância) contra DT 7. Alcance longo: +3. Cobertura leve: +3.',
-      'Dois que se atacam corpo a corpo fazem um teste oposto: o maior acerta.',
-      'Dano = RA + bônus da arma. A RD do alvo reduz. Ponto de armadura: gaste 1 para reduzir um dano em 10.',
-      'Manobras (contra Acrobacia ou Luta do alvo): agarrar, derrubar, desarmar, empurrar, quebrar. Vencer por 5 ou mais dá um efeito extra. Os botões ficam junto dos ataques, na mesa.',
-      `Atacar objetos (DT, RD, PV): ${O.OBJECTS.map(([n, d, r, p]) => `${n} ${d}, ${r}, ${p}`).join('; ')}.`,
-    ]],
-    ['Condições', O.CONDS.map((c) => `${c.n}: ${c.x}`)],
-    ['Equipamento e riqueza', [
-      'Carga: você carrega sem penalidade até o seu dado de Físico em espaços. Até o dobro, fica lento. Mais que isso, não dá para carregar.',
-      'Item comum ocupa 1 espaço; leve ou consumível, meio; arma de duas mãos ou volumoso, 2; uma pessoa, 5. No máximo dois itens vestidos e dois empunhados.',
-      `Riqueza: quantos itens de cada preço (I, II, III…) você tem no começo da missão. ${O.WEALTH.map(([n, ...q]) => `${n}: ${q.map((x) => (x >= 99 ? 'à vontade' : x)).join(', ')}`).join('. ')}. Um espaço de compra serve para um item do mesmo preço ou mais barato. Todos começam em Humilde.`,
-      'Arma que você não sabe usar: dois passos a menos.',
-      ...O.WEAPON_AB.map((a) => `Arma ${a.n.toLowerCase()}: ${a.x}`),
-    ]],
-    ['Ferimentos, lesões e traumas', [
-      'Chegou a 0 PV (ou sofreu dano com 0 PV): teste de lesão, Físico + Vigor, DT 7 +3 por teste já feito na cena. Crítico: recupera 1 PV. Passou: inconsciente e moribundo. Falhou: lesão (d20 na tabela); quem sobrevive deixa de estar moribundo. Falha crítica: morte.',
-      'Moribundo: no fim de cada rodada, novo teste de lesão. Primeiros socorros (Mente + Medicina, DT 7 +3 por uso) estabiliza com 1 PV. No fim da cena, quem está com 0 PV volta a 1.',
-      'Chegou a 0 PD: teste de trauma, Emoção + Disciplina, DT 7 +3 por teste na cena. Falhou: trauma (d20 na tabela).',
-      'Nas tabelas de lesão e trauma some +1 por patamar acima de iniciante (veterano +1, elite +2, lenda +3).',
-      'Dano não letal: se cair por ele, +d6 no teste de lesão e, na tabela, role 2d20 e fique com o melhor.',
-    ]],
-    ['Medo e relações', [
-      'Dado de pavor (d6, sobe um passo a cada novo efeito): role junto em todo teste. Ele não soma: anula, na soma, os dados menores que ele. Se anular todos, falha crítica. Se rolar 1, o medo passa.',
-      'Controlar o pavor: 1 PD para baixar um passo. Abraçar o pavor: 5 PD para virar um dado bônus.',
-      'Relações (dos playtests anteriores): invoque uma vez por missão descrevendo o sentimento. 1 ponto +d6, 2 pontos +d8, 3 pontos +d12 num teste ligado à pessoa (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar (ação: a pessoa recupera 2d4 ou 2d6 PD); com 3, uma ação extra para salvar a pessoa em perigo.',
-    ]],
-  ];
-  hooks.renderLivro = (body) => {
-    const q = (S.o2q ||= '');
-    const boxes = h('div', 'o2-book');
-    const draw = () => {
-      const n = O.norm(S.o2q);
-      boxes.replaceChildren(...BOOK.map(([t, ps]) => {
-        const hit = ps.filter((p) => !n || O.norm(p).includes(n) || O.norm(t).includes(n));
-        return hit.length ? h('section', 'o2-card', h('h3', null, t), hit.map((p) => h('p', null, p))) : null;
-      }).filter(Boolean), h('section', 'o2-card', h('h3', null, 'Tabelas'),
-        h('h4', null, 'Falha crítica (d8)'), h('ol', null, O.FALHAS.map((x) => h('li', null, x))),
-        h('h4', null, 'Lesões (d20)'), tbl(O.LESOES), h('h4', null, 'Traumas (d20)'), tbl(O.TRAUMAS)),
-      h('p', 'muted', 'Resumo do RPGzitos com palavras nossas, a partir do playtest gamma (v1.0, edição Sobrevivente, com as fichas e o Compêndio) de Ordem Paranormal RPG II e, onde ele não cobre, dos playtests alpha (v1.1) e beta (v1.2). As regras completas e as missões estão nos Arquivos Secretos da Jambô.'));
-    };
-    const tbl = (rows) => {
-      let lo = 1;
-      return h('table', 'o2-tbl', rows.map(([max, x]) => {
-        const r = h('tr', null, h('td', null, max >= 99 ? `${lo}+` : lo === max ? String(lo) : `${lo}–${max}`), h('td', null, x));
-        lo = max + 1;
-        return r;
-      }));
-    };
-    draw();
-    fill(body, h('div', 'rt-livro o2-livro', h('div', 'rt-row', ic('search'), h('input', { class: 'rt-in grow', type: 'search', value: q, placeholder: 'Buscar nas regras…', oninput: (e) => { S.o2q = e.target.value; draw(); } })), boxes));
-  };
-
   // ------------------------------------------------------------ mestre
   const placeNpc = (m, hidden) => {
     const sc = T.scId();
@@ -970,6 +855,7 @@ export function installOp2(T) {
     ));
   };
 
+  installLivro(T, hooks);
   installCriatura(T, hooks, { npcTest, setOf });
   installPoderes(T, hooks, { test, mod, note });
   const mec = installMec(T, hooks, { test, gm, note, setOf });
