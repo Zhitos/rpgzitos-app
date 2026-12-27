@@ -392,7 +392,7 @@ Tudo em **Configurações** (engrenagem embaixo à esquerda):
 - **Perfil**: avatar e banner (GIF animado funciona), pronomes, status com emoji, "sobre mim", cor, degradê,
   fonte e efeito do nome, cores do cartão de perfil, decoração do avatar e efeito de partículas. Os amigos veem
   tudo ao clicar em você.
-- **Aparência**: 8 temas, cor de destaque, imagem/GIF de fundo com transparência, tamanho e fonte do texto,
+- **Aparência**: 9 temas e os 9 **temas do RPG** (os elementos de Ordem Paranormal, com fundo, símbolo e letra, em `renderer/temas-app.js`), cor de destaque, imagem/GIF de fundo com transparência, tamanho e fonte do texto,
   cantos, mensagens compactas e menos animações.
 - **Plugins**: plugins embutidos que ligam e desligam na hora (mensagens apagadas, volume até 300%, zoom nas
   imagens, clique duplo, digitação silenciosa, tempo de call…).

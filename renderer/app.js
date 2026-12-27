@@ -8,6 +8,7 @@ import * as ident from './identity.js';
 import { initDM } from './dm.js';
 import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
 import { alucLoops } from './rpg/aluc.js';
+import { TEMAS_APP } from './temas-app.js';
 import {
   createElement,
   ArrowDown,
@@ -8279,6 +8280,7 @@ const THEMES = {
   floresta: { name: 'Floresta', accent: '#4fd18b', bg: '#0f1712', panel: '#141f18', panel2: '#1a271f', panel3: '#223328', line: '#1f2d24', text: '#e3efe7', muted: '#8fa597', faint: '#5a6e61', input: '#0c140f', code: '#0a110d' },
   sakura: { name: 'Sakura', accent: '#ff6fb5', bg: '#1a1216', panel: '#22171d', panel2: '#2b1d25', panel3: '#382530', line: '#33222c', text: '#f5e6ee', muted: '#b096a4', faint: '#7a6170', input: '#160f13', code: '#130d11' },
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
+  ...TEMAS_APP, // os elementos de Ordem Paranormal: cor, fundo, símbolo e letra dos títulos
 };
 const FONT_FAMILIES = {
   inter: '"Inter", "Segoe UI", system-ui, sans-serif',
@@ -8297,11 +8299,13 @@ let lookBgUrl = null;
 async function applyLook() {
   const t = THEMES[look.theme] || THEMES.padrao;
   const accent = cleanHex(look.accent) || t.accent;
-  const glassA = look.bg ? 1 - look.glass / 100 : 1;
-  const panel = (h) => (look.bg ? rgba(h, glassA) : h);
+  const elBg = !!t.el && !look.bg; // tema de elemento traz o próprio fundo; a imagem escolhida pela pessoa vale mais
+  const hasBg = !!look.bg || elBg;
+  const glassA = look.bg ? 1 - look.glass / 100 : elBg ? 0.8 : 1;
+  const panel = (h) => (hasBg ? rgba(h, glassA) : h);
   const vars = {
-    '--bg': look.bg ? rgba(t.bg, Math.max(0, glassA - 0.25)) : t.bg,
-    '--titlebar': look.bg ? rgba(mixHex(t.bg, t.light ? '#ffffff' : '#000000', 0.3), glassA) : mixHex(t.bg, t.light ? '#ffffff' : '#000000', 0.3),
+    '--bg': hasBg ? rgba(t.bg, Math.max(0, glassA - 0.25)) : t.bg,
+    '--titlebar': hasBg ? rgba(mixHex(t.bg, t.light ? '#ffffff' : '#000000', 0.3), glassA) : mixHex(t.bg, t.light ? '#ffffff' : '#000000', 0.3),
     '--panel': panel(t.panel),
     '--panel-2': panel(t.panel2),
     '--panel-3': t.panel3,
@@ -8311,7 +8315,7 @@ async function applyLook() {
     '--text': t.text,
     '--muted': t.muted,
     '--faint': t.faint,
-    '--input': look.bg ? rgba(t.input, Math.min(1, glassA + 0.15)) : t.input,
+    '--input': hasBg ? rgba(t.input, Math.min(1, glassA + 0.15)) : t.input,
     '--code': t.code,
     '--accent': accent,
     '--accent-2': mixHex(accent, t.light ? '#000000' : '#ffffff', 0.25),
@@ -8336,21 +8340,29 @@ async function applyLook() {
   b.classList.toggle('style-linear', look.style !== 'bolha' && look.style !== 'classico');
   b.classList.toggle('r-square', look.radius === 'square');
   b.classList.toggle('r-round', look.radius === 'round');
-  b.classList.toggle('has-bg', !!look.bg);
+  b.classList.toggle('has-bg', hasBg);
+  b.classList.toggle('tema-el', !!t.el);
+  if (t.el) b.dataset.temaEl = t.el; else delete b.dataset.temaEl;
   $('#app').style.zoom = look.font === 100 ? '' : look.font / 100;
   // fundo
   let layer = $('#bgLayer');
-  if (look.bg) {
+  if (hasBg) {
     if (!layer) {
       layer = el('div');
       layer.id = 'bgLayer';
       document.body.prepend(layer);
     }
-    const url = blobUrls.get(look.bg) || (await fileUrl(look.bg, me.id));
-    lookBgUrl = url;
-    layer.style.backgroundImage = url ? `url("${url}")` : '';
-    layer.style.filter = look.blur ? `blur(${look.blur}px)` : '';
-    layer.style.setProperty('--dim', look.dim / 100);
+    if (elBg) {
+      layer.dataset.el = t.el; // o fundo e o símbolo vêm de temas.css
+      layer.removeAttribute('style');
+    } else {
+      delete layer.dataset.el;
+      const url = blobUrls.get(look.bg) || (await fileUrl(look.bg, me.id));
+      lookBgUrl = url;
+      layer.style.backgroundImage = url ? `url("${url}")` : '';
+      layer.style.filter = look.blur ? `blur(${look.blur}px)` : '';
+      layer.style.setProperty('--dim', look.dim / 100);
+    }
   } else layer?.remove();
   // temas importados e CSS rápido vêm por último para poder sobrescrever tudo
   $$('style[data-user-theme]').forEach((s) => s.remove());
@@ -8373,13 +8385,16 @@ const saveLook = () => {
   applyLook();
 };
 function fillLookForm() {
-  const grid = $('#lkThemes');
-  grid.replaceChildren(
-    ...Object.entries(THEMES).map(([id, t]) => {
+  const tiles = (rpg) =>
+    Object.entries(THEMES).filter(([, t]) => !!t.el === rpg).map(([id, t]) => {
       const b = el('button', 'theme-tile' + (look.theme === id ? ' active' : ''));
       b.type = 'button';
       const sw = el('span', 'theme-swatch');
-      sw.style.background = `linear-gradient(135deg, ${t.bg} 0 45%, ${t.panel2} 45% 75%, ${t.accent} 75%)`;
+      if (t.el) {
+        b.dataset.el = t.el;
+        b.title = t.dica;
+      } else sw.style.background = `linear-gradient(135deg, ${t.bg} 0 45%, ${t.panel2} 45% 75%, ${t.accent} 75%)`;
+      b.setAttribute('aria-pressed', String(look.theme === id));
       b.append(sw, el('span', '', t.name));
       b.onclick = () => {
         look.theme = id;
@@ -8387,8 +8402,9 @@ function fillLookForm() {
         fillLookForm();
       };
       return b;
-    }),
-  );
+    });
+  $('#lkThemes').replaceChildren(...tiles(false));
+  $('#lkThemesRpg').replaceChildren(...tiles(true));
   $('#lkAccent').value = cleanHex(look.accent) || (THEMES[look.theme] || THEMES.padrao).accent;
   $('#lkDim').value = look.dim;
   $('#lkBlur').value = look.blur;

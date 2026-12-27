@@ -641,7 +641,7 @@ textarea.code-area { width: 100%; font: 13px/1.5 Consolas, "Cascadia Mono", mono
 #bgLayer::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,var(--dim, .5)); }
 body.light #bgLayer::after { background: rgba(255,255,255,var(--dim, .5)); }
 body.has-bg { background: #000; }
-body.has-bg > #titlebar, body.has-bg > #app { position: relative; z-index: 1; }
+body.has-bg > :is(#titlebar, #toolbar, #app, #statusBar) { position: relative; z-index: 1; }
 body.compact .msg { display: block; margin-top: 1px; padding: 1px 20px; }
 body.compact .msg > .avatar, body.compact .msg .gtime { display: none; }
 body.compact .msg > div:not(.msg-actions) { display: inline; }
