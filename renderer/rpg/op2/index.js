@@ -957,6 +957,7 @@ export function installOp2(T) {
       T.sceneSection(),
       h('section', 'o2-card', h('h3', null, 'Pedir teste'), T.reqControls()),
       T.backupSection?.(),
+      T.sessionSection(),
       hooks.criaturas().length ? h('section', 'o2-card', h('h3', null, 'Fichas das criaturas'), note('Só você abre. Habilidades, ataques e fases de cada criatura desta campanha.'),
         h('div', 'o2-list', hooks.criaturas().map((t) => h('div', 'rt-mrow', h('button', { class: 'rt-inv-n', onclick: () => T.fichaCriatura(t.id) }, h('b', null, t.npc.n), h('small', null, `PV ${t.npc.pv}/${t.npc.pvMax}${t.npc.rd ? ' · RD ' + t.npc.rd : ''} · ${T.sceneNameOf(t.sc || 'main')}${t.hid ? ' · escondida' : ''}`)), btn('rt-chip', 'scroll', 'Abrir a ficha', () => T.fichaCriatura(t.id)))))) : null,
       h('section', 'o2-card', h('h3', null, 'Criaturas e NPCs'), form,

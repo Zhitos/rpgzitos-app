@@ -1062,6 +1062,14 @@ export function installExtras(T) {
         T.sysx?.editClue && (clues.length || gm()) ? h('section', 'rt-sec', h('h3', null, 'Pistas', gm() && btn('rt-btn ghost sm', 'search', 'Quadro', () => T.go('invest'), 'Abrir o quadro de investigação')), clues.length ? clues.map(entryCard) : h('div', 'rt-empty', 'Nenhuma pista ainda.')) : null)));
   };
 
+  // ------------------------------------------------------------ encerrar a mesa (aba Mestre): só o dono do servidor
+  T.sessionSection = () =>
+    api.isGm()
+      ? h('section', 'rt-sec', h('h3', null, 'Sessão'),
+          note('Encerrar fecha a mesa para todos os jogadores. As campanhas, as fichas, o mapa e as rolagens ficam guardados, e você abre de novo quando quiser.'),
+          h('div', 'rt-row', btn('rt-btn ghost danger', 'power', 'Encerrar a mesa', () => api.endSession())))
+      : null;
+
   // ------------------------------------------------------------ backup (aba Mestre)
   T.backupSection = () =>
     h('section', 'rt-sec', h('h3', null, 'Backup'),

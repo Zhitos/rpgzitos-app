@@ -834,6 +834,7 @@ function mount(root, api) {
           h('b', null, c.d.name || 'Sem nome'),
           ...(T.sysx ? T.sysx.topBars(c) : [['pv', 'PV', c.d.pv, c.d.pvMax], ['pm', 'PM', c.d.pm, c.d.pmMax]]).map(([k, l, cur, max]) => h('span', 'rt-bar ' + k, h('i', { style: { width: (100 * cur) / Math.max(1, max) + '%' } }), h('em', null, `${l} ${cur}/${max}`))),
         ),
+        api.isGm() && btn('rt-btn ghost danger rt-endbtn', 'power', 'Encerrar mesa', () => api.endSession(), 'Fechar a mesa para todos os jogadores. Tudo fica guardado'),
         btn('rt-btn ghost', 'x', 'Sair da mesa', () => api.close(), 'Voltar para o chat e a call'),
       ),
     );

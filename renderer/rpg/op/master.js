@@ -202,7 +202,6 @@ export function installMaster(T, hooks, V, U) {
       [['', 'Sortear o elemento'], ...Object.entries(O.ELEM).map(([k, v]) => [k, v.n]), [Mi.REALIDADE, Mi.SEM_ELEMENTO]].map(([k, n]) => h('option', { value: k, selected: (S.opMisEl || '') === k }, n)));
     const gen = h('section', 'rt-sec', h('h3', null, ic('scroll'), 'Gerador de missões'), h('div', 'rt-row', elSel, btn('rt-btn primary', 'dices', 'Sortear missão', roll)), genBox);
 
-    const sess = h('section', 'rt-sec', h('h3', null, 'Sessão'), h('p', 'muted', 'As fichas, o mapa e as rolagens ficam guardados no servidor. Encerrar só esconde a mesa dos jogadores; dá para abrir de novo quando quiser.'), btn('rt-btn ghost danger', 'x', 'Encerrar a sessão de RPG', () => api.endSession()));
-    fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, T.backupSection(), sess), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', partyBox)));
+    fill(body, h('div', 'rt-mestre op-mestre', h('div', 'rt-fcol', hooks.pendingSection(), scene, T.backupSection(), T.sessionSection()), h('div', 'rt-fcol', best, gen), h('div', 'rt-fcol', partyBox)));
   };
 }
