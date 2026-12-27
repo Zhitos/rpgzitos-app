@@ -197,3 +197,23 @@ body.no-anim .mk-gota, body.no-anim .mk-energia { animation: none; }
 :is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] :is(.op-class-v, .op-vit) .pv { color: #ff8a7e; } :is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] :is(.op-class-v, .op-vit) .pe { color: #8cc3ee; } :is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] :is(.op-class-v, .op-vit) .san { color: #c3a2f2; }
 :is(.rt, .rt-ov)[data-sys="op"][data-el="ordem2"] .rt-in::placeholder { color: #9a9282; }
 .rt[data-sys="op"][data-el="ordem2"] .op-vc-num span { color: var(--muted); }
+
+/* ---------------------------------------------------------------- o elemento no app inteiro (Aparência > Temas do RPG; cores em temas-app.js) */
+#bgLayer[data-el] { inset: 0; background: #000 var(--fundo-img) center / cover no-repeat; --dim: .3; }
+#bgLayer[data-el]::before { content: ''; position: absolute; right: 3vw; bottom: 5vh; width: min(46vw, 460px); aspect-ratio: 1; opacity: .5; background: var(--luz); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; }
+.theme-tile[data-el] .theme-swatch { position: relative; overflow: hidden; background: #000 var(--fundo-img) center / cover no-repeat; }
+.theme-tile[data-el] .theme-swatch::after { content: ''; position: absolute; inset: 5px; background: var(--luz); -webkit-mask: var(--simb) center / contain no-repeat; mask: var(--simb) center / contain no-repeat; }
+.theme-tile[data-el] > span:last-child { font: 400 15px/18px var(--f-el); }
+body[data-tema-el="sangue"] { --f-app: 'T Sangue', 'Times New Roman', serif; }
+body[data-tema-el="morte"] { --f-app: 'T Morte', Georgia, serif; }
+body[data-tema-el="conhecimento"] { --f-app: 'T Conhecimento', 'Palatino Linotype', serif; }
+body[data-tema-el="energia"] { --f-app: 'T Energia', 'Segoe UI', sans-serif; }
+body[data-tema-el="medo"] { --f-app: 'T Medo', Georgia, serif; }
+body[data-tema-el="transmissao"] { --f-app: 'T Transmissao', Consolas, monospace; }
+body[data-tema-el="intencao"] { --f-app: 'T Intencao', 'Segoe Print', cursive; }
+body[data-tema-el="assombracao"] { --f-app: 'T Assombracao', Georgia, serif; }
+body[data-tema-el="contemplacao"] { --f-app: 'T Contemplacao', Georgia, serif; }
+body.tema-el :is(.st-page h2, dialog h2, .lobby h2) { font-family: var(--f-app); font-weight: 400; letter-spacing: 0; }
+/* as faixas de cima e de baixo não ficam direto sobre o fundo: o texto precisa ser lido */
+html:not(.mobile) body.tema-el #toolbar { background: var(--titlebar) !important; margin: 0 !important; } /* style.css zera com !important */
+body.tema-el #statusBar { background: var(--titlebar); }
