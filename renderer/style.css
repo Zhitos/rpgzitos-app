@@ -3524,8 +3524,7 @@ body.inv-cheia #rpgSessionView { position: fixed; inset: 0; z-index: 60; padding
 .o2-mini { flex-wrap: wrap; }
 .o2-conds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; padding: 8px; }
 /* livro e mestre */
-.o2-livro, .o2-mestre { display: flex; flex-direction: column; gap: 12px; max-width: 980px; margin: 0 auto; width: 100%; }
-.o2-book { display: flex; flex-direction: column; gap: 12px; }
+.o2-mestre { display: flex; flex-direction: column; gap: 12px; max-width: 980px; margin: 0 auto; width: 100%; }
 .o2-tbl { width: 100%; border-collapse: collapse; }
 .o2-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .o2-tbl td:first-child { width: 56px; font: 700 13px var(--f-num); color: var(--accent); white-space: nowrap; }
@@ -4277,8 +4276,8 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 @media (max-width: 1100px) { .o2-sh-mid { min-height: 580px; } .o2-sh-art { top: 90px; bottom: auto; height: 580px; width: 90%; } }
 @media (max-width: 700px) { .o2-sh-mid { min-height: 520px; } .o2-sh-art { height: 520px; width: 96%; } }
 
-/* Ordem 2: Investigação, Compêndio e Desafios rolam a página inteira (a barra fica na beira da janela) */
-.rt[data-sys="op2"][data-tab="invest"] .rt-body, .rt[data-sys="op2"][data-tab="compendio"] .rt-body, .rt[data-sys="op2"][data-tab="desafio"] .rt-body { overflow-y: auto; }
+/* Ordem 2: Livro, Investigação, Compêndio e Desafios rolam a página inteira (a barra fica na beira da janela) */
+.rt[data-sys="op2"][data-tab="livro"] .rt-body, .rt[data-sys="op2"][data-tab="invest"] .rt-body, .rt[data-sys="op2"][data-tab="compendio"] .rt-body, .rt[data-sys="op2"][data-tab="desafio"] .rt-body { overflow-y: auto; }
 .rt-body > .o2-invest, .rt-body > .o2-desafio { flex: none; box-sizing: border-box; padding: 12px 12px 28px; max-width: 1224px; }
 /* recolher cartões e seções */
 .o2-dobra { cursor: pointer; }
@@ -4353,3 +4352,56 @@ html.mobile #rpgCall { flex-wrap: wrap; }
 .o2-cri textarea { width: 100%; box-sizing: border-box; }
 .o2-cri-save { position: sticky; top: -14px; z-index: 2; padding: 8px; background: var(--panel-2); }
 @media (max-width: 640px) { .o2-cri-img { width: 76px; height: 76px; } .o2-cri-h { gap: 10px; } }
+
+/* Ordem 2: aba Livro (op2/livro.js). Índice parado ao lado e as regras correndo; no estreito, o índice vira uma faixa no alto */
+.o2-lv { flex: none; width: 100%; container-type: inline-size; }
+.o2-lv-g { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 20px; align-items: start; box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding: 16px 16px 40px; }
+.o2-lv-lado { position: sticky; top: 16px; z-index: 2; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rt .o2-lv-busca { position: relative; display: block; margin: 0; }
+.o2-lv-busca > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.rt.rt .o2-lv .o2-lv-busca > input.rt-in[type="search"] { width: 100%; height: 40px; margin: 0; box-sizing: border-box; padding-left: 36px; }
+.o2-lv-ind { display: flex; flex-direction: column; gap: 1px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); max-height: max(180px, calc(100vh - 220px)); overflow-y: auto; }
+.o2-lv-ind:empty { display: none; }
+.o2-lv-ind button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 400 14px/1.25 var(--f-lbl); text-align: left; cursor: pointer; }
+.o2-lv-ind button:hover { background: var(--panel-2); color: var(--text); }
+.o2-lv-ind button[aria-current] { background: var(--accent-soft); color: var(--text); }
+.o2-lv-ind button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.o2-lv-ind small { flex: none; font: 700 12px var(--f-num); color: var(--accent); }
+.o2-lv-pags { display: flex; flex-direction: column; gap: 16px; min-width: 0; user-select: text; }
+.o2-lv-cap { padding: 22px 26px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.o2-lv-cap h3 { margin: 0 0 6px; font: 400 26px/1.15 var(--f-tit); color: var(--o2-bone); text-wrap: balance; }
+.o2-lv-i { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 24px; padding: 11px 0; }
+.o2-lv-i + .o2-lv-i { border-top: 1px solid var(--line); }
+.o2-lv-i h4 { margin: 0; font: 600 15px/1.45 var(--font-ui, Inter, sans-serif); color: var(--o2-bone); overflow-wrap: anywhere; }
+.o2-lv-i h4 small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.o2-lv-i.solto { grid-template-columns: minmax(0, 1fr); }
+.o2-lv-x p { margin: 0; max-width: 74ch; font-size: 15px; line-height: 1.55; }
+.o2-lv-i.solto p { max-width: 96ch; }
+.o2-lv-d { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.o2-lv mark { padding: 0 1px; border-radius: 2px; background: var(--accent); color: var(--on-accent); }
+.o2-lv-tw { overflow-x: auto; margin: 8px 0 4px; }
+.o2-lv-tw:first-child { margin-top: 0; }
+.o2-lv-t { border-collapse: collapse; font-size: 14px; line-height: 1.4; }
+.o2-lv-t :is(th, td) { padding: 6px 18px 6px 0; text-align: left; vertical-align: top; font-variant-numeric: tabular-nums; }
+.o2-lv-t:not(.lista) :is(th, td):not(:first-child) { white-space: nowrap; }
+.o2-lv-t th { font-weight: 500; font-size: 13px; color: var(--muted); }
+.o2-lv-t tr + tr td, .o2-lv-t thead + tbody td { border-top: 1px solid var(--line); }
+.o2-lv-t.lista { width: 100%; }
+.o2-lv-t.lista td:first-child { width: 1%; min-width: 34px; font: 700 14px/1.4 var(--f-num); color: var(--accent); white-space: nowrap; }
+.o2-lv-nada { padding: 44px 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-align: center; }
+.o2-lv-nada b { font: 400 20px var(--f-tit); color: var(--o2-bone); }
+.o2-lv-nada p { margin: 6px 0 0; color: var(--muted); }
+.o2-lv-fonte { margin: 0; padding: 10px 14px; border-radius: 8px; background: var(--panel); color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+@container (max-width: 860px) {
+  .o2-lv-g { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 12px 28px; }
+  .o2-lv-lado { --faixa: 1; top: 0; gap: 8px; margin: 0 -12px; padding: 10px 12px 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .o2-lv-ind { flex-direction: row; gap: 6px; padding: 0; border: 0; background: none; overflow: auto hidden; scrollbar-width: none; }
+  .o2-lv-ind button { flex: none; width: auto; min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+  .o2-lv-ind button[aria-current] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .o2-lv-ind button[aria-current] small { color: inherit; }
+}
+@container (max-width: 640px) {
+  .o2-lv-cap { padding: 18px 16px 8px; }
+  .o2-lv-i { grid-template-columns: minmax(0, 1fr); }
+  .o2-lv-i h4 small { display: inline; margin-left: 6px; }
+}

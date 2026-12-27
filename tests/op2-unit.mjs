@@ -1,3 +1,4 @@
+import * as LV from '../renderer/rpg/op2/livro.js';
 import * as O from '../renderer/rpg/op2/rules.js';
 import * as M from '../renderer/rpg/op2/mec.js';
 import * as D from '../renderer/rpg/op2/desafios.js';
@@ -235,5 +236,13 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
 { // arte da ficha
   const px = new Uint8Array(10 * 20 * 4); for (let y = 5; y < 20; y++) for (let x = 4; x < 7; x++) px[(y * 10 + x) * 4 + 3] = 255; px[3] = 10;
   ok(AR.boundsOf(px, 10, 20).join() === '0.4,0.25,0.3,0.75' && AR.boundsOf(new Uint8Array(16), 2, 2).join() === '0,0,1,1', 'arte: margem transparente fora da conta');
+}
+{ // aba Livro
+  const p = LV.partes('Ímpeto (Executor): cada teste enche a barra.');
+  ok(p.termo === 'Ímpeto' && p.det === 'Executor' && p.x === 'Cada teste enche a barra.', 'livro: termo em destaque');
+  ok(!LV.partes('Não há iniciativa. Cada rodada tem: três.').termo && !LV.partes('Ou examine (role: veja) já').termo, 'livro: frase comum sem termo');
+  ok(LV.buscar('').every((x, i) => x.length === LV.BOOK[i][1].length) && LV.buscar('xyzxyz').every((x) => !x.length), 'livro: busca vazia e sem achado');
+  const r = LV.buscar('PORTAO de ferro'); ok(r.flat().length === 1 && r[LV.BOOK.findIndex(([t]) => t === 'Combate em fases')].length === 1, 'livro: busca sem acento e dentro das tabelas');
+  ok(LV.dobra('Ação…½').length === 'Ação…½'.length, 'livro: mesmo tamanho ao tirar os acentos');
 }
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');
