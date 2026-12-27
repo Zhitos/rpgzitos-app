@@ -1,4 +1,4 @@
-// Testa quem pode silenciar quem na call (registro 'vm'), com as regras tiradas direto do renderer/app.js.
+// Testa quem pode silenciar quem na call (registro 'vm') e expulsar da call ('kc'), com as regras tiradas direto do renderer/app.js.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const src = fs.readFileSync(new URL('../renderer/app.js', import.meta.url), 'utf8');
@@ -14,9 +14,9 @@ const code = [
   `const all = (k) => [...recs.values()].filter((r) => r.k === k && !r.del);
    const me = { id: 'eu' }, C = {};
    const vm = (r) => { const by = r.by; switch (r.k) { ${cut("    case 'vm':", "    case 'q':")} } };
-   return { P, hushOf, canHush, vm };`,
+   return { P, hushOf, canHush, vm, kickedOut, kickLeft };`,
 ].join('\n');
-const { P, hushOf, vm } = new Function('recs', code)(recs);
+const { P, hushOf, vm, kickedOut, kickLeft } = new Function('recs', code)(recs);
 
 let n = 0;
 const ok = (c, msg) => { assert(c, msg); n++; console.log('ok  ', msg); };
@@ -45,4 +45,15 @@ set({ k: 'vm', id: 'vm:dono', uid: 'dono', m: 'all' });
 ok(hushOf('dono') === '', 'o dono nunca fica silenciado (nem se virou dono depois)');
 set({ k: 'grp', id: 'grp', owner: 'dono', perms: P.MuteMembers });
 ok(hush('ana', 'bia') && !hush('ana', 'mod'), 'liberado para todos: vale entre iguais, não contra cargos');
+const kick = (by, uid) => vm({ k: 'kc', id: 'kc:' + uid, uid, by });
+set({ k: 'grp', id: 'grp', owner: 'dono' });
+set({ k: 'role', id: 'r:mod', order: 1, perms: P.KickMembers });
+ok(kick('dono', 'ana') && kick('mod', 'ana') && !kick('mod', 'vip') && !kick('mod', 'dono') && !kick('ana', 'bia'), 'expulsa da call só quem tem a permissão e está acima');
+set({ k: 'kc', id: 'kc:ana', uid: 'ana', ch: 'c1', p: ['pid1'], v: 50 });
+ok(kickedOut('ana', 'pid1', { ch: 'c1' }), 'expulso: fora da call mesmo que o app antigo insista');
+ok(!kickedOut('ana', 'pid1', { ch: 'c1', kc: 50 }), 'app novo que entrou depois da expulsão: liberado');
+ok(kickedOut('ana', 'pid1', { ch: 'c1', kc: 20 }), 'só conhecia uma expulsão anterior: continua fora');
+ok(!kickedOut('ana', 'pid2', { ch: 'c1' }) && !kickedOut('ana', 'pid1', { ch: 'c2' }), 'reabriu o app ou foi para outra call: liberado');
+kickLeft.set('ana', 50);
+ok(!kickedOut('ana', 'pid1', { ch: 'c1' }), 'app antigo que saiu e entrou de novo: liberado');
 console.log(`\nTUDO CERTO (${n} verificações)`);

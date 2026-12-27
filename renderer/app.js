@@ -651,7 +651,7 @@ const sfx = {
 //   grp  nome do grupo            ch  canal (texto/voz)       msg  mensagem
 //   q    música na fila de um canal de voz                   pb   o que está tocando num canal de voz
 //   snd  som do soundboard (o áudio em si vai pelo armazenamento de arquivos)
-const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'vm', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh']);
+const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'vm', 'kc', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh']);
 const recs = new Map();
 let clock = 0;
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
@@ -816,6 +816,16 @@ function hushOf(uid) {
   return !r || r.del || uid === groupOwner() ? '' : r.m === 'all' ? 'all' : 'mic';
 }
 const canHush = (by, uid) => by !== uid && uid !== groupOwner() && can(by, P.MuteMembers) && !outranks(uid, by);
+// ----- expulso da call (registro 'kc', um por pessoa): ch = a call, p = as conexões que estavam nela -----
+// Quem recebe tira a pessoa da call no próprio PC, mesmo que o app dela não obedeça (versão antiga, por exemplo).
+// Vale para aquela passagem pela call: quem sai e entra de novo volta. O app novo diz no "hi" a última expulsão que já
+// conhecia ao entrar (kc); do antigo, basta ver que ele saiu.
+const kickLeft = new Map(); // uid -> versão da expulsão depois da qual já vi a pessoa sair
+function kickedOut(uid, pid, voice) {
+  const r = groupOwner() && recs.get('kc:' + uid);
+  return !!r && !r.del && !!voice && voice.ch === r.ch && Array.isArray(r.p) && r.p.includes(pid) && !(voice.kc >= r.v) && kickLeft.get(uid) !== r.v;
+}
+const canKick = (by, uid) => by !== uid && uid !== groupOwner() && can(by, P.KickMembers) && outranks(by, uid);
 const amMuted = () => C.muted || !!hushOf(me.id);
 const amDeaf = () => C.deafened || hushOf(me.id) === 'all';
 const roleColorOf = (uid) => rolesOf(uid).find((r) => cleanHex(r.color))?.color || '';
@@ -953,6 +963,8 @@ function permitted(r, cur) {
       return can(by, r.until ? P.KickMembers : P.BanMembers) && outranks(by, r.uid);
     case 'vm':
       return r.id === 'vm:' + r.uid && canHush(by, r.uid);
+    case 'kc':
+      return r.id === 'kc:' + r.uid && canKick(by, r.uid);
     case 'q':
     case 'pb':
       return can(by, P.Connect);
@@ -1159,6 +1171,7 @@ function onRecsChanged(list) {
     for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
     if ($('#serverDlg').open) renderAdmin();
   }
+  if (kinds.has('kc') || kinds.has('grp')) onKick();
   if (kinds.has('vm') || kinds.has('grp')) onHush(list.find((r) => r.k === 'vm' && r.uid === me.id));
   if (kinds.has('rekey')) onRekey(list.find((r) => r.k === 'rekey'));
   if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('rpgh') || kinds.has('grp')) onRpgRecs(list);
@@ -1220,6 +1233,7 @@ function ensurePeer(pid) {
 function myVoice() {
   if (!C.ch) return null;
   const v = { ch: C.ch, muted: amMuted() || !C.mic, deafened: amDeaf(), streaming: !!C.screen, cam: !!C.cam, watch: [...C.watching] };
+  if (C.kc) v.kc = C.kc; // a última expulsão que eu já conhecia ao entrar
   if (VOZ.seat && VOZ.tom) v.tom = VOZ.tom;
   if (VOZ.seat) v.mesa = VOZ.seat; // a campanha em que estou na mesa de RPG (voz por proximidade)
   if (SFU_URL && !SFU.viewBad) v.sfuOk = true; // sei assistir pelo servidor
@@ -1802,7 +1816,8 @@ function onHi(pid, d) {
   updateProfile(p.user.id, d?.user?.p);
   verifyHi(p, d?.user);
   const v = d?.voice;
-  p.voice =
+  p.ver = typeof d?.ver === 'string' && /^\d+\.\d+\.\d+$/.test(d.ver) ? d.ver : '';
+  p.said =
     v && typeof v.ch === 'string'
       ? {
           ch: v.ch,
@@ -1815,8 +1830,11 @@ function onHi(pid, d) {
           watch: Array.isArray(v.watch) ? v.watch.filter((x) => typeof x === 'string').slice(0, 12) : [],
           sfuOk: !!v.sfuOk,
           sfu: cleanSfu(v.sfu),
+          kc: Number.isFinite(v.kc) ? v.kc : 0,
         }
       : null;
+  sawLeave(p);
+  p.voice = kickedOut(p.user.id, pid, p.said) ? null : p.said; // expulso: para mim não está na call, diga o app dele o que disser
   const isIn = C.ch && p.voice?.ch === C.ch;
   const isLive = isIn && p.voice.streaming;
   const quietReconnect = Date.now() <= reconnectingNetUntil;
@@ -2103,6 +2121,7 @@ async function joinVoice(ch) {
   }
   C.ch = ch;
   C.joinedAt = Date.now();
+  C.kc = recs.get('kc:' + me.id)?.v || 0;
   lastHush = hushOf(me.id);
   hushBlocks(); // continua silenciado: avisa ao entrar
   saveRejoin();
@@ -2640,6 +2659,7 @@ function onPeerStream(stream, pid, meta) {
   if (kind === 'screen' && !C.watching.has(pid)) return;
   // sem permissão (ou banido): o áudio/vídeo dessa pessoa não toca aqui
   const uid = peers.get(pid)?.user?.id;
+  if (uid && kickedOut(uid, pid, p.said)) return;
   if (uid && (!chCan(uid, C.ch, P.Connect) || !chCan(uid, C.ch, { mic: P.Speak, cam: P.Video, screen: P.Stream }[kind]))) return;
   p.media[kind] = stream;
   if (stream.getAudioTracks().length) attachAudio(p, kind, stream);
@@ -9221,7 +9241,7 @@ function hushActions(user) {
   ];
 }
 function modItems(user) {
-  const kick = !!groupOwner() && user.id !== me.id && iCan(P.KickMembers) && outranks(me.id, user.id);
+  const kick = !!groupOwner() && canKick(me.id, user.id);
   const items = [
     ...(hushable(user) ? hushActions(user) : []).map(([label, ic, fn, title]) => Object.assign(menuItem(label, ic, fn, 'danger'), { title: title || '' })),
     kick && voicePeers(user.id).length > 0 && menuItem('Expulsar da call', 'phone-off', () => kickFromCall(user), 'danger'),
@@ -10718,10 +10738,50 @@ function moveUser(user, ch) {
 }
 // tira da call; a pessoa continua no grupo e pode entrar de novo
 function kickFromCall(user) {
-  const pids = voicePeers(user.id).map((p) => p.pid);
-  if (!pids.length) return;
-  A.move.send({ out: true }, { target: pids });
+  const list = voicePeers(user.id);
+  if (!list.length) return;
+  if (!canKick(me.id, user.id)) return toast('Você não tem permissão para expulsar essa pessoa');
+  const pids = list.map((p) => p.pid);
+  put({ k: 'kc', id: 'kc:' + user.id, uid: user.id, ch: list[0].voice.ch, p: pids, at: Date.now() });
+  A.move.send({ out: true }, { target: pids }); // a 1.6.39 só entende este aviso
   toast(`${user.name} foi expulso da call`);
+  setTimeout(() => {
+    const p = pids.map((pid) => peers.get(pid)).find((x) => x && kickedOut(user.id, x.pid, x.said));
+    if (p) toast(`O app de ${user.name}${p.ver ? ` (versão ${p.ver})` : ''} ainda se acha na call, mas ninguém atualizado ouve nem é ouvido por essa pessoa`);
+  }, 5000);
+}
+// saiu da call (ou trocou) depois de expulso: a expulsão já valeu e, se entrar de novo, está liberado
+function sawLeave(p) {
+  const r = recs.get('kc:' + p.user.id);
+  if (!r || r.del || !r.p?.includes(p.pid) || p.said?.ch === r.ch || kickLeft.get(p.user.id) === r.v) return;
+  kickLeft.set(p.user.id, r.v);
+  if (r.by === me.id) setTimeout(() => recs.get(r.id) === r && put({ ...r, del: true })); // quem chegar depois também libera
+}
+// chegou uma expulsão: a minha me tira da call; a dos outros tira a pessoa da minha
+function onKick() {
+  const mine = recs.get('kc:' + me.id);
+  if (C.ch && groupOwner() && mine && !mine.del && mine.ch === C.ch && mine.p?.includes(selfId) && mine.v > (C.kc || 0)) {
+    const who = [...peers.values()].find((p) => p.user?.id === mine.by)?.user.name || 'Alguém';
+    leaveVoice();
+    toast(`${who} expulsou você da call`);
+  }
+  let changed = false;
+  for (const p of peers.values()) {
+    if (!p.user || !p.said) continue;
+    const next = kickedOut(p.user.id, p.pid, p.said) ? null : p.said;
+    if (next === p.voice) continue;
+    if (!next) {
+      if (C.ch && p.voice?.ch === C.ch) sfx.leave();
+      C.watching.delete(p.pid);
+      dropMedia(p);
+    }
+    p.voice = next;
+    changed = true;
+  }
+  if (!changed) return;
+  syncMedia();
+  VOZ.sync();
+  renderPresence();
 }
 function onMove(d, pid) {
   const p = peers.get(pid);
