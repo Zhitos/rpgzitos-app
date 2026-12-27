@@ -865,6 +865,9 @@ const recVisibleTo = (r, uid) => {
   const ch = recChannel(r);
   return !ch || canSeeChannel(uid, ch);
 };
+// Enquanto o grupo ainda é o modelo vazio (entrei com o código e ninguém me mandou os dados), não dá para virar o dono:
+// este PC ficaria com um dono só dele e recusaria para sempre as campanhas, os cargos e os canais do dono de verdade.
+const grpArrived = () => recs.get('grp')?.by !== '' || all('msg').some((m) => !m.bot);
 const canClaimOwner = (uid) => !all('msg').some((m) => !m.bot) || badgesOf(uid).some(([ic]) => ic === 'sprout');
 
 // pode aceitar este registro de quem assinou? (cur = a versão que tenho agora)
@@ -1035,6 +1038,16 @@ async function recsWrite(hash, list) {
     const t = db.transaction('r', 'readwrite');
     const s = t.objectStore('r');
     for (const r of list) s.put({ k: hash + '|' + r.id, h: hash, r });
+    t.oncomplete = ok;
+    t.onerror = () => no(t.error);
+  });
+}
+async function recsRemove(hash, ids) {
+  if (!ids.length) return;
+  const db = await recsDb();
+  await new Promise((ok, no) => {
+    const t = db.transaction('r', 'readwrite');
+    for (const id of ids) t.objectStore('r').delete(hash + '|' + id);
     t.oncomplete = ok;
     t.onerror = () => no(t.error);
   });
@@ -1278,6 +1291,60 @@ async function sendRecsRaw(list, target) {
     if (list.length > 900) await new Promise((ok) => setTimeout(ok, 60));
   }
 }
+
+// ----- o mesmo servidor com dois donos -----
+// Um PC só aceita trocar de dono se o dono atual passar a coroa. Quem ficou com o dono errado (alguém abriu a mesa ou
+// reivindicou o grupo antes de receber os dados) recusa tudo o que o dono de verdade manda e não vê nenhuma campanha.
+// Aqui o app percebe a diferença e a pessoa decide qual cópia vale neste PC.
+let recsQueue = Promise.resolve();
+let otherGrp = null; // o registro do grupo que um amigo tem, com outro dono
+const grpEchoed = new Set(); // amigos a quem já devolvi o meu
+const ownerAsked = new Set();
+function checkOtherOwner(r, pid) {
+  const cur = recs.get('grp');
+  if (!r.sig || !r.owner || !cur || cur.owner === r.owner) return;
+  // o amigo só manda o grupo quando o dele é mais novo; devolvo o meu para ele também perceber a diferença
+  if (cur.owner && cur.sig && !grpEchoed.has(pid)) {
+    grpEchoed.add(pid);
+    sendRecs([cur], pid);
+  }
+  // sou o dono na minha cópia: só desconfio dela se o grupo nem chegou a ter nome
+  if (cur.owner === me.id && !(cur.name === 'Grupo' && r.name !== 'Grupo')) return;
+  otherGrp = r;
+  if (ownerAsked.has(r.owner)) return;
+  ownerAsked.add(r.owner);
+  askOtherOwner();
+}
+async function askOtherOwner() {
+  const r = otherGrp;
+  const cur = recs.get('grp');
+  if (!r || cur?.owner === r.owner) return;
+  const nameOf = (uid) => (uid === me.id ? 'você' : knownUsers().find((u) => u.id === uid)?.name || 'alguém que não está aqui');
+  const ok = await askConfirm(
+    `Este PC está com os dados do servidor diferentes dos seus amigos.\n\nAqui: "${cur?.name || 'Grupo'}", ${cur?.owner ? 'dono: ' + nameOf(cur.owner) : 'ainda sem dono'}.\nNos amigos: "${r.name}", dono: ${nameOf(r.owner)}.\n\nPor isso as mesas e os canais criados por ${nameOf(r.owner)} não aparecem para você. Usar os dados de ${nameOf(r.owner)}? Só aceite se for mesmo o dono do servidor. Mesas, cargos e canais criados pelo outro dono saem deste PC.`,
+    { ok: 'Usar estes dados' },
+  );
+  if (ok) await adoptGrp(r);
+}
+async function adoptGrp(r) {
+  recs.set('grp', r);
+  otherGrp = null;
+  // o que só valia por causa do dono errado sai; o que for do dono de verdade volta na sincronização
+  const gone = [];
+  for (const x of [...recs.values()]) {
+    if (x.k === 'grp' || x.k === 'msg' || !x.by || permitted(x)) continue;
+    recs.delete(x.id);
+    dirtyRecs.delete(x.id);
+    gone.push(x);
+  }
+  await recsRemove(R.hash, gone.map((x) => x.id)).catch((err) => console.warn('não apaguei os registros', err));
+  persist([r]);
+  onRecsChanged([r, ...gone]);
+  askRecs();
+  toast(`Pronto: agora este PC usa os dados de "${r.name}"`);
+}
+// diz de novo aos amigos o que tenho; eles mandam o que falta
+const askRecs = () => A.sum?.send([...recs.values()].map((r) => [r.id, r.v]));
 
 // ----- TURN (Cloudflare) e Rota da Conexão (Cloudflare Relay / Automático / Direto P2P) -----
 // O usuário pode escolher em Configurações → Voz e áudio, na janela de Transmitir ou clicando no ping da call:
@@ -1555,6 +1622,7 @@ function connectRoom() {
     peers.delete(pid);
     VOZ.sync();
     lastSum.delete(pid);
+    grpEchoed.delete(pid);
     C.sent.delete(pid);
     updateClock();
     renderPresence();
@@ -1569,7 +1637,20 @@ function connectRoom() {
     for (const r of out) theirs.set(r.id, r.v);
     if (out.length) sendRecs(out, peerId);
   };
-  A.recs.onMessage = (list) => Array.isArray(list) && acceptRemote(list.slice(0, 300)).then((ok) => ok.length && merge(ok));
+  // um lote por vez, na ordem em que chegou: o grupo (com o dono) vem antes das mensagens, e conferir as assinaturas
+  // de vários lotes ao mesmo tempo podia deixar as mensagens passarem na frente
+  A.recs.onMessage = (list, { peerId }) => {
+    if (!Array.isArray(list)) return;
+    recsQueue = recsQueue
+      .then(() => acceptRemote(list.slice(0, 300)))
+      .then((ok) => {
+        if (!ok.length) return;
+        const g = ok.find((r) => r.k === 'grp');
+        merge(ok);
+        if (g) checkOtherOwner(g, peerId);
+      })
+      .catch((err) => console.warn('não li os registros que chegaram', err));
+  };
   A.typing.onMessage = (d, { peerId }) => {
     const p = peers.get(peerId);
     if (!p?.user || typeof d?.ch !== 'string') return;
@@ -7444,7 +7525,7 @@ function renderAdmin() {
       };
       so.append(sel);
     }
-  } else if (canClaimOwner(me.id)) {
+  } else if (grpArrived() && canClaimOwner(me.id)) {
     const b = el('button', 'primary sm');
     b.type = 'button';
     b.append(icon('crown', 'sm'), document.createTextNode('Reivindicar o grupo'));
@@ -10735,7 +10816,7 @@ function setRpgHidden(hide) {
 $('#srvRpgOn').onchange = () => setRpgHidden(!$('#srvRpgOn').checked);
 function canToggleServerRpg() {
   const owner = groupOwner();
-  return owner ? owner === me.id : canClaimOwner(me.id);
+  return owner ? owner === me.id : grpArrived() && canClaimOwner(me.id);
 }
 const isRpgGm = () => isRpgEnabled() && groupOwner() === me.id;
 function setServerRpg(on) {
@@ -10766,6 +10847,14 @@ const rpgApi = {
   me: () => ({ id: me.id, name: me.name || 'Eu', color: me.color }),
   gm: () => groupOwner(),
   isGm: isRpgGm,
+  serverName: () => groupName(),
+  // "Procurar de novo" na lista de mesas: pede aos amigos o que falta e, se há outro dono, pergunta qual vale
+  resync() {
+    if (!peers.size) return toast('Nenhum amigo conectado agora');
+    askRecs();
+    if (otherGrp) askOtherOwner();
+    else toast('Pedi as mesas de novo aos amigos conectados');
+  },
   user: (uid) => (uid === me.id ? { id: me.id, name: me.name, color: me.color } : knownUsers().find((u) => u.id === uid) || null),
   recs: (k) => all(k),
   get: (id) => {

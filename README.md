@@ -51,6 +51,9 @@ O campo de convite aceita o código (`RPGZITOS-XXXX-…`) e também o link do co
 
 Ao trocar de servidor, a tela não mostra mais por um instante o nome "Grupo" e "1 online" antes de carregar o servidor de verdade.
 
+Se um PC ficou com outro dono para o mesmo servidor (no alto aparece "Grupo" em vez do nome, e nenhuma mesa aparece), o app avisa e oferece
+usar os dados do dono de verdade. Também não dá mais para abrir a mesa ou virar o dono antes de receber os dados do servidor, que era como isso começava.
+
 Quem entra com um código ainda sem ninguém conectado recebe, depois de 20 segundos, um aviso para conferir o código e se a outra pessoa está online.
 
 O app procura versão nova sozinho (ao abrir e a cada 30 minutos), baixa em segundo plano e mostra um botão
