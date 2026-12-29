@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('desk', {
   callState: (st) => ipcRenderer.send('call-state', st),
   getCallState: () => ipcRenderer.invoke('call-state'),
   onCallState: (fn) => ipcRenderer.on('call-state', (e, st) => fn(st)),
+  clockOffset: () => ipcRenderer.invoke('clock-offset'),
   backupLoad: (hash) => ipcRenderer.invoke('backup-load', hash),
   backupSave: (hash, json) => ipcRenderer.invoke('backup-save', hash, json),
   backupDrop: (hash) => ipcRenderer.invoke('backup-drop', hash),

@@ -49,4 +49,10 @@ for (let k = 0; k < 1500; k++) recs.set('m' + k, { id: 'm' + k, k: 'msg', ts: k 
 env.backupNow();
 ok(copies[0].length === 1001 && copies[0][1].id === 'm1499', 'a cópia leva tudo do servidor e as 1000 mensagens mais novas');
 fs.rmSync(dir, { recursive: true });
+
+// hora certa: clock.js
+const clock = require('../clock.js');
+const at = (ms) => async () => ({ headers: new Headers({ date: new Date(Date.now() + ms).toUTCString() }) });
+ok(Math.abs((await clock(at(120_000), ['a'])) - 120_000) <= 600, 'relógio 2 min atrasado: mede a diferença');
+ok((await clock(async () => { throw new Error('sem rede'); }, ['a'])) === 0, 'sem internet: não mexe na hora');
 console.log(`\n${n} testes ok`);

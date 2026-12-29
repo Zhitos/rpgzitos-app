@@ -443,6 +443,7 @@ app.whenReady().then(() => {
 ipcMain.handle('activity-config', (e, cfg) => activity?.config(cfg) ?? null);
 ipcMain.handle('activity-now', () => activity?.current() ?? null);
 app.on('will-quit', () => activity?.stop());
+ipcMain.handle('clock-offset', () => require('./clock')());
 // ----- cópia de segurança dos servidores: backup.js -----
 const backup = require('./backup')(path.join(app.getPath('userData'), 'servidores'));
 ipcMain.handle('backup-load', (e, hash) => backup.load(String(hash)));

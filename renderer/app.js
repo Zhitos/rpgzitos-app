@@ -1,6 +1,6 @@
 import { joinRoom, selfId } from 'trystero';
 import * as TRY from 'trystero';
-import { relayConfig } from './relays.js';
+import { relayConfig, fixClock } from './relays.js';
 import { TURN, SFU_URL as SFU_URL_BUILD } from './turn.gen.js';
 import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
@@ -10861,6 +10861,11 @@ $('#dcAccForm').onsubmit = async (e) => {
 };
 
 (async () => {
+  const off = await fixClock(window.desk?.clockOffset);
+  if (Math.abs(off) > 30_000) {
+    const min = Math.max(1, Math.round(Math.abs(off) / 60_000));
+    toast(`O relógio deste PC está ${min >= 120 ? Math.round(min / 60) + ' h' : min + ' min'} ${off < 0 ? 'adiantado' : 'atrasado'}. O RPGzitos já corrigiu para ele; acerte também no Windows, em Data e hora.`);
+  }
   await initIdentity();
   const code = await window.desk?.takeInvite?.();
   window.desk?.onInvite?.((c) => {

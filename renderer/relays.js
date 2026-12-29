@@ -25,3 +25,27 @@ export const RELAYS = [
   'nostr.stakey.net',
 ].map((u) => 'wss://' + u);
 export const relayConfig = { urls: RELAYS };
+
+// Relógio errado: a biblioteca pede aos relays só o que foi escrito "a partir de agora", pela hora deste PC. Com os
+// relógios diferentes em poucos segundos, um PC descartava os avisos do outro e ficava em "Esperando amigos…" para
+// sempre. Aqui o pedido ganha uma folga (os relays não guardam esse tipo de aviso, então nada antigo volta).
+const SLACK_S = 600;
+const wsSend = WebSocket.prototype.send;
+WebSocket.prototype.send = function (data) {
+  if (typeof data === 'string' && data.startsWith('["REQ",')) {
+    try {
+      const m = JSON.parse(data);
+      for (const f of m.slice(2)) if (Number.isFinite(f?.since)) f.since -= SLACK_S;
+      data = JSON.stringify(m);
+    } catch {}
+  }
+  return wsSend.call(this, data);
+};
+// Diferença maior: o app usa a hora certa (que o processo principal pergunta a um servidor) no lugar da do Windows.
+const pcNow = Date.now;
+export async function fixClock(ask) {
+  const off = await Promise.race([Promise.resolve(ask?.()).catch(() => 0), new Promise((ok) => setTimeout(ok, 3000, 0))]);
+  if (!Number.isFinite(off) || Math.abs(off) < 2000) return 0;
+  Date.now = () => pcNow() + off;
+  return off;
+}

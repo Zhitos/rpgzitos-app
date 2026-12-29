@@ -49,6 +49,7 @@
       "preview.js",
       "activity.js",
       "backup.js",
+      "clock.js",
       "hardware.js",
       "studio.js",
       "renderer/index.html",
