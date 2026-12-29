@@ -114,6 +114,19 @@ function mount(root, api) {
   };
   T.isGmUid = (uid) => !!uid && (uid === api.gm() || T.gmUids(T.cp()).includes(uid));
   T.canEditChar = (c) => !!c && (T.isGm() || (c.uid === me.id && T.cp()?.lk !== true));
+  // O Mestre pode impedir os jogadores de criar fichas (nf: criar, sortear e importar) e de escolher as fichas prontas do
+  // sistema (np). Quem mestra sempre pode; as fichas que já existem e as que o Mestre entrega continuam valendo.
+  T.canNewChar = (ready = false) => T.isGm() || T.cp()?.[ready ? 'np' : 'nf'] !== true;
+  T.anyNewChar = () => T.canNewChar() || (!!T.sys?.ready && T.canNewChar(true));
+  // confere de novo na hora de gravar: a trava pode ter chegado com a janela de criação aberta
+  T.mayNewChar = (ready = false) => {
+    if (T.canNewChar(ready)) return true;
+    api.toast(ready ? 'O Mestre não liberou as fichas prontas nesta campanha' : 'O Mestre não liberou a criação de fichas nesta campanha');
+    return false;
+  };
+  T.noCharMsg = (txt) => (T.anyNewChar() ? txt : 'O Mestre escolhe os personagens desta campanha. Peça a ele o seu.');
+  // no lugar dos botões de criar, para quem ainda não tem ficha
+  T.noCharBox = () => h('span', { class: 'rt-nochar', role: 'status' }, T.anyNewChar() ? 'Nesta campanha o Mestre só liberou as fichas prontas. Escolha uma abaixo.' : 'Nesta campanha é o Mestre quem escolhe os personagens. Quando ele entregar uma ficha a você, ela aparece aqui.');
   T.putChar = (c, d) => {
     S.selfPut = true;
     try {
@@ -683,7 +696,8 @@ function mount(root, api) {
   //   0 fechada: só quem mestra entra (para organizar cenas e sessões sozinho)
   //   1 só fichas: o jogador entra apenas para criar a ficha do personagem, sem ver mapa, livro nem diário
   //   2 mesa aberta: o jogador joga normalmente
-  // E, à parte, "lk": os jogadores não podem alterar a ficha que já existe (criar, podem). Campanhas antigas usam "op".
+  // E, à parte, "lk": os jogadores não podem alterar a ficha que já existe; "nf" e "np": não podem criar fichas nem
+  // escolher as prontas (T.canNewChar). Campanhas antigas usam "op".
   T.access = (c) => {
     const a = c?.ac ?? (c?.op === true ? 2 : 0);
     return a === 1 || a === 2 ? a : 0;
@@ -697,7 +711,7 @@ function mount(root, api) {
   T.cpRec = (c, patch = {}) => {
     const o = { ...c, ...patch };
     const r = { k: 'rpgm', id: o.id, name: o.name, sys: o.sys, desc: o.desc || '', pl: o.pl || [], ts: o.ts || Date.now(), ac: T.access(o) };
-    if (o.lk === true) r.lk = true;
+    for (const k of ['lk', 'nf', 'np']) if (o[k] === true) r[k] = true;
     if (o.gm) r.gm = o.gm;
     if (temaDoSistema(o.sys, o.el)) r.el = o.el; // tema de elemento (temas.css)
     if (o.co?.length) r.co = o.co;
@@ -720,7 +734,7 @@ function mount(root, api) {
   T.setOpen = (c, op) => T.setAccess(c, op ? 2 : 0);
   T.cp = () => T.campaigns().find((c) => c.id === S.cp) || null;
   // o que muda a tela de quem está na mesa quando a campanha é editada
-  const cpSig = (c) => (c ? [T.access(c), c.lk === true, T.isGm(c), c.gm || '', (c.co || []).join(), c.el || ''].join('|') : '');
+  const cpSig = (c) => (c ? [T.access(c), c.lk === true, c.nf === true, c.np === true, T.isGm(c), c.gm || '', (c.co || []).join(), c.el || ''].join('|') : '');
   T.cpName = () => T.cp()?.name || 'Campanha';
 
   function resetSession() {
@@ -2167,7 +2181,7 @@ function mount(root, api) {
     const col2 = h('div', 'rt-dk acts');
     const col3 = h('div', 'rt-dk mods');
     // quem age
-    if (!actor && !c) add(col1, h('div', 'rt-empty', gm ? 'Clique num token para agir com ele.' : 'Crie o seu personagem na aba Ficha e peça para o Mestre colocar você no mapa.'), !gm && btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha')));
+    if (!actor && !c) add(col1, h('div', 'rt-empty', gm ? 'Clique num token para agir com ele.' : T.noCharMsg('Crie o seu personagem na aba Ficha e peça para o Mestre colocar você no mapa.')), !gm && btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha')));
     else {
       const name = actor?.name || c.d.name || 'Sem nome';
       const can = actor ? T.canCtl(actor.tok) : true;
@@ -2258,7 +2272,7 @@ function mount(root, api) {
 
   // ficha da mesa antiga (2.9.1/2.9.2): vira um personagem, se a pessoa tinha mexido nela
   function migrateLegacy() {
-    if (S.cp !== MAIN || T.sysx || T.myChars().length) return;
+    if (S.cp !== MAIN || T.sysx || T.myChars().length || !T.canNewChar()) return;
     const o = api.legacy?.();
     if (!o || typeof o !== 'object') return;
     const sk = {};

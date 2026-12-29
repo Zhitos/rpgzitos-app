@@ -34,14 +34,14 @@ export function installSheet(T, hooks, V, U) {
     const head = h('div', 'rt-fhead',
       c && h('button', { class: 'rt-porbtn', title: c.uid === me.id && T.canEditChar(c) ? 'Trocar ou ajustar a imagem' : '', disabled: !(c.uid === me.id && T.canEditChar(c)), onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm ? ' — ' + (T.isGmUid(x.uid) ? 'NPC' : T.userName(x.uid)) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum agente)')]),
-      btn('rt-btn primary', 'plus', 'Novo agente', () => hooks.wizard()),
-      btn('rt-btn ghost', 'dices', 'Aleatório', () => hooks.wizard(null, { random: true }), 'Sortear um agente completo pelas regras; você confere antes de criar'),
+      T.canNewChar() && btn('rt-btn primary', 'plus', 'Novo agente', () => hooks.wizard()),
+      T.canNewChar() && btn('rt-btn ghost', 'dices', 'Aleatório', () => hooks.wizard(null, { random: true }), 'Sortear um agente completo pelas regras; você confere antes de criar'),
       gm && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', title: 'Passar a ficha para um jogador ou manter como NPC', onchange: (e) => setOwner(c, e.target.value) },
         h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Mestre (NPC)'),
         api.users().filter((u) => !T.isGmUid(u.id)).map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))),
       c && c.uid === me.id && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do agente' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
-      btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um agente a partir de um arquivo de backup'),
+      T.canNewChar() && btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um agente a partir de um arquivo de backup'),
       c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
       c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => {
         if (!(await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true }))) return;
@@ -54,10 +54,10 @@ export function installSheet(T, hooks, V, U) {
     if (!c) {
       return fill(body, h('div', 'rt-ficha op-ficha', head, h('div', 'op-empty-big',
         h('div', 'op-seal', ic('sparkles', 'md')), h('b', null, 'Você ainda não tem um agente.'),
-        h('span', null, 'Crie o seu em poucos passos: conceito, origem, classe, atributos, perícias e equipamento. Tudo guiado, no estilo do livro.'),
-        btn('rt-btn primary big', 'plus', 'Criar agente', () => hooks.wizard()),
-        btn('rt-btn ghost', 'dices', 'Sortear um agente', () => hooks.wizard(null, { random: true })),
-        btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile()))));
+        ...(T.canNewChar() ? [h('span', null, 'Crie o seu em poucos passos: conceito, origem, classe, atributos, perícias e equipamento. Tudo guiado, no estilo do livro.'),
+          btn('rt-btn primary big', 'plus', 'Criar agente', () => hooks.wizard()),
+          btn('rt-btn ghost', 'dices', 'Sortear um agente', () => hooks.wizard(null, { random: true })),
+          btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile())] : [T.noCharBox()]))));
     }
 
     const can = T.canEditChar(c);
