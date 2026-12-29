@@ -7,7 +7,8 @@
 // `get(url)` busca uma página e devolve { url (final, depois de redirecionar), text }.
 // `client` é um Innertube do youtubei.js; `search` é o yt.search.
 
-const MAX = 100; // músicas por link
+// músicas por link. No Spotify não adianta subir: a página pública que lemos só mostra as 100 primeiras
+const MAX = { spotify: 100, deezer: 300, youtube: 300 };
 const SPOTIFY = /(?:open\.spotify\.com\/(?:intl-[\w-]+\/)?(?:embed\/)?|spotify:)(track|album|playlist)[/:]([A-Za-z0-9]{22})/i;
 const DEEZER = /deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(track|album|playlist)\/(\d+)/i;
 const SHORT = /^https?:\/\/(spotify\.link|spotify\.app\.link|link\.deezer\.com|deezer\.page\.link|dzr\.page\.link)\/\S+/i;
@@ -40,7 +41,7 @@ async function spotify(get, type, id) {
     return { name: e.name || e.title, tracks: [{ title: e.name || e.title, artist, dur: e.duration || 0 }] };
   }
   const tracks = (e.trackList || []).filter((t) => t.entityType !== 'episode').map((t) => ({ title: t.title, artist: t.subtitle, dur: t.duration || 0 }));
-  return { name: e.name || e.title, tracks };
+  return { name: e.name || e.title, tracks, more: (e.trackList || []).length >= MAX.spotify };
 }
 
 async function deezer(get, type, id) {
@@ -54,8 +55,16 @@ async function deezer(get, type, id) {
     const t = await api('track/' + id);
     return { name: t.title, tracks: [map(t)] };
   }
-  const [info, list] = await Promise.all([api(`${type}/${id}`), api(`${type}/${id}/tracks?limit=${MAX}`)]);
-  return { name: info.title, tracks: (list.data || []).map(map) };
+  const info = await api(`${type}/${id}`);
+  const list = [];
+  let next = true;
+  while (next && list.length < MAX.deezer) {
+    const page = await api(`${type}/${id}/tracks?limit=100&index=${list.length}`);
+    list.push(...(page.data || []));
+    next = !!page.next && !!page.data?.length;
+  }
+  const more = next || list.length > MAX.deezer;
+  return { name: info.title, tracks: list.map(map), more, total: more ? info.nb_tracks | 0 : 0 };
 }
 
 async function youtubePlaylist(client, id) {
@@ -64,9 +73,11 @@ async function youtubePlaylist(client, id) {
   const name = first.header?.title?.text || String(first.header?.title || '') || 'Playlist do YouTube';
   let pl = first;
   const items = [...(pl.items || pl.contents || [])];
-  while (items.length < MAX && pl.has_continuation) {
+  while (items.length < MAX.youtube && pl.has_continuation) {
     pl = await pl.getContinuation();
-    items.push(...(pl.items || pl.contents || []));
+    const page = pl.items || pl.contents || [];
+    if (!page.length) break;
+    items.push(...page);
   }
   const tracks = items
     .map((v) => ({
@@ -77,7 +88,7 @@ async function youtubePlaylist(client, id) {
       thumb: v.thumbnail?.contents?.[0]?.url || '',
     }))
     .filter((v) => /^[\w-]{11}$/.test(v.id || ''));
-  return { name, tracks };
+  return { name, tracks, more: tracks.length > MAX.youtube || (items.length >= MAX.youtube && !!pl.has_continuation) };
 }
 
 // lê as músicas do link. Spotify/Deezer: só nome/artista/duração (sem `id`); YouTube: já com `id`
@@ -93,10 +104,11 @@ async function readLink(get, client, text) {
   const out = k.src === 'spotify' ? await spotify(get, k.type, k.id) : k.src === 'deezer' ? await deezer(get, k.type, k.id) : await youtubePlaylist(client, k.id);
   const tracks = out.tracks
     .filter((t) => t.title)
-    .slice(0, MAX)
+    .slice(0, MAX[k.src])
     .map((t) => ({ ...t, title: cut(t.title, 200), artist: cut(t.artist, 100) }));
   if (!tracks.length) throw new Error('Esse link não tem músicas');
-  return { src: k.src, type: k.type, name: cut(out.name, 120), tracks };
+  // cut: o link tem mais músicas do que as que entram (no Spotify, com 100 na página, é provável que tenha)
+  return { src: k.src, type: k.type, name: cut(out.name, 120), tracks, cut: !!out.more, total: out.total || 0 };
 }
 
 // acha a música no YouTube Music: a busca já ordena por relevância; entre as primeiras, prefere a

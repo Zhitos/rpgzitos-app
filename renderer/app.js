@@ -1215,10 +1215,8 @@ function onRecsChanged(list) {
   }
   if (kinds.has('q') || kinds.has('pb')) {
     checkDj();
-    renderPresence();
     syncMusic();
-    renderMusic();
-    renderNowPlaying();
+    paintMusicSoon();
   }
   if (kinds.has('msg') && MH.open) renderMusicHist();
   if (kinds.has('snd')) renderSounds();
@@ -4195,6 +4193,20 @@ const MUSIC_LINK = /(open\.spotify\.com\/|spotify:(track|album|playlist):|spotif
 const SRC_NAME = { spotify: 'Spotify', deezer: 'Deezer', youtube: 'YouTube' };
 // Lê as músicas do link e acha cada uma no YouTube Music. Procura 3 por vez, mas entra na fila na ordem
 // do link; a primeira já começa a tocar enquanto as outras ainda estão sendo procuradas.
+// Uma playlist grande muda a fila centenas de vezes seguidas: desenha uma vez só depois do lote (redesenhar a cada
+// música travava o app por segundos).
+let musicPaint = 0;
+function paintMusicSoon() {
+  musicPaint ||= setTimeout(() => {
+    musicPaint = 0;
+    renderPresence();
+    renderMusic();
+    renderNowPlaying();
+  }, 40);
+}
+// a playlist é maior do que o que cabe por link: diz que foi cortada, em vez de parar sem avisar
+const cutNote = (info) =>
+  !info.cut ? '' : info.src === 'spotify' ? '. O Spotify só mostra as 100 primeiras: se a playlist for maior, divida em partes' : `. Entraram só as ${info.tracks.length} primeiras${info.total ? ` de ${info.total}` : ''}, o limite por link`;
 let linkBusy = false;
 async function addMusicLink(text) {
   if (!C.ch) return toast('Entre em um canal de voz primeiro');
@@ -4230,8 +4242,9 @@ async function addMusicLink(text) {
       const item = enqueue({ ref: m.id, title: m.title || PLACEHOLDER, artist: m.artist || '', dur: m.dur || 0, thumb: m.thumb || '' }, n > 1);
       first ||= item;
       added++;
+      if (added % 25 === 0) await new Promise((ok) => setTimeout(ok)); // deixa a tela respirar
     }
-    if (n > 1 || missing) toast(added ? `${added} música${added > 1 ? 's' : ''} de "${info.name}" na fila${missing ? ` (${missing} não achei no YouTube)` : ''}` : 'Não achei essas músicas no YouTube');
+    if (n > 1 || missing) toast(added ? `${added} música${added > 1 ? 's' : ''} de "${info.name}" na fila${missing ? ` (${missing} não achei no YouTube)` : ''}${cutNote(info)}` : 'Não achei essas músicas no YouTube');
     return { first, added, name: info.name, from, many: n > 1 };
   } finally {
     linkBusy = false;

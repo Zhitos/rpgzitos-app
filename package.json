@@ -19,6 +19,7 @@
     "test:missoes": "node tests/missoes-unit.mjs",
     "test:sons": "node tests/sons-unit.mjs",
     "test:historico": "node tests/historico-unit.mjs",
+    "test:links": "node tests/links-unit.mjs",
     "test:discord": "node tests/discord-unit.mjs",
     "test:invite": "node tests/invite-unit.mjs",
     "test:op": "node tests/op-unit.mjs",
