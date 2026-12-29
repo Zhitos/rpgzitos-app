@@ -64,7 +64,7 @@ s = s.slice(0, corpo) + s.slice(corpo).replace(/<script>([\s\S]*?)<\/script>\n?/
 if (css.length !== 1 || js.length !== 2) throw new Error(`esperava 1 estilo e 2 códigos, achei ${css.length} e ${js.length}`);
 s = s.replace(/<head>[\s\S]*?<\/head>/, `<head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; font-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; font-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tenebra</title>
 <link rel="stylesheet" href="tenebra.css">
