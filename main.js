@@ -346,7 +346,7 @@ if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId('app.r
 
 app.whenReady().then(async () => {
   setTimeout(() => hwInfo().catch(() => {}), 1200); // com a janela já aberta; a reabertura (se precisar) acontece antes de entrar na call
-  const allowed = new Set(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen']);
+  const allowed = new Set(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'persistent-storage']);
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(allowed.has(permission)));
   session.defaultSession.setPermissionCheckHandler((wc, permission) => allowed.has(permission));
 
@@ -443,6 +443,11 @@ app.whenReady().then(() => {
 ipcMain.handle('activity-config', (e, cfg) => activity?.config(cfg) ?? null);
 ipcMain.handle('activity-now', () => activity?.current() ?? null);
 app.on('will-quit', () => activity?.stop());
+// ----- cópia de segurança dos servidores: backup.js -----
+const backup = require('./backup')(path.join(app.getPath('userData'), 'servidores'));
+ipcMain.handle('backup-load', (e, hash) => backup.load(String(hash)));
+ipcMain.handle('backup-save', (e, hash, json) => backup.save(String(hash), json));
+ipcMain.handle('backup-drop', (e, hash) => backup.drop(String(hash)));
 ipcMain.handle('check-update', async () => {
   try {
     return await checkForUpdates();

@@ -1060,24 +1060,35 @@ function mergePass(list, changed, later) {
 // regravava tudo a cada mudança; com o histórico do Discord isso estourava). Só o que mudou é gravado.
 let recsDbP;
 function recsDb() {
-  return (recsDbP ||= new Promise((ok, no) => {
+  if (recsDbP) return recsDbP;
+  const p = new Promise((ok, no) => {
     const q = indexedDB.open('rpgzitos-recs', 1);
     q.onupgradeneeded = () => q.result.createObjectStore('r', { keyPath: 'k' }).createIndex('h', 'h');
-    q.onsuccess = () => ok(q.result);
+    q.onsuccess = () => {
+      q.result.onclose = () => recsDbP === p && (recsDbP = null); // o Chromium fechou o banco: abre de novo na próxima vez
+      ok(q.result);
+    };
     q.onerror = () => no(q.error);
-  }));
+  });
+  p.catch(() => recsDbP === p && (recsDbP = null)); // falhou: a próxima tentativa abre de novo, em vez de repetir o erro
+  return (recsDbP = p);
 }
-async function recsLoad(hash) {
-  try {
-    const db = await recsDb();
-    return await new Promise((ok) => {
-      const q = db.transaction('r').objectStore('r').index('h').getAll(IDBKeyRange.only(hash));
-      q.onsuccess = () => ok(q.result.map((x) => x.r));
-      q.onerror = () => ok([]);
-    });
-  } catch {
-    return [];
+// Lê os registros do servidor. Erro não é o mesmo que "não tem nada": tenta de novo e, se não der, devolve null.
+async function recsLoad(hash, waits = [0, 300, 1000, 2000]) {
+  for (const ms of waits) {
+    if (ms) await new Promise((ok) => setTimeout(ok, ms));
+    try {
+      const db = await recsDb();
+      return await new Promise((ok, no) => {
+        const q = db.transaction('r').objectStore('r').index('h').getAll(IDBKeyRange.only(hash));
+        q.onsuccess = () => ok(q.result.map((x) => x.r));
+        q.onerror = () => no(q.error);
+      });
+    } catch (err) {
+      console.warn('não li os registros', err);
+    }
   }
+  return null;
 }
 async function recsWrite(hash, list) {
   const db = await recsDb();
@@ -1086,7 +1097,7 @@ async function recsWrite(hash, list) {
     const s = t.objectStore('r');
     for (const r of list) s.put({ k: hash + '|' + r.id, h: hash, r });
     t.oncomplete = ok;
-    t.onerror = () => no(t.error);
+    t.onerror = t.onabort = () => no(t.error); // disco cheio só avisa pelo abort
   });
 }
 async function recsRemove(hash, ids) {
@@ -1099,7 +1110,9 @@ async function recsRemove(hash, ids) {
     t.onerror = () => no(t.error);
   });
 }
+let dropped = ''; // saí deste servidor: nada mais dele é gravado até a página recarregar
 async function recsDrop(hash) {
+  if (hash === R?.hash) dropped = hash;
   try {
     const db = await recsDb();
     await new Promise((ok) => {
@@ -1117,6 +1130,7 @@ async function recsDrop(hash) {
     });
   } catch {}
   store.del('recs:' + hash);
+  await window.desk?.backupDrop?.(hash).catch(() => {});
 }
 let persistTimer;
 const dirtyRecs = new Set();
@@ -1127,10 +1141,38 @@ function persist(list) {
 }
 function flushRecs() {
   clearTimeout(persistTimer);
-  if (!R || !dirtyRecs.size) return Promise.resolve();
-  const list = [...dirtyRecs].map((id) => recs.get(id)).filter(Boolean);
+  if (!R || R.hash === dropped || !dirtyRecs.size) return Promise.resolve();
+  const ids = [...dirtyRecs];
+  const list = ids.map((id) => recs.get(id)).filter(Boolean);
   dirtyRecs.clear();
-  return recsWrite(R.hash, list).catch((err) => console.warn('não salvei os registros', err));
+  backupSoon();
+  return recsWrite(R.hash, list).then(
+    () => (saveFails = 0),
+    (err) => {
+      // não salvou: volta para a fila e tenta de novo, em vez de perder tudo ao fechar o app
+      console.warn('não salvei os registros', err);
+      for (const id of ids) dirtyRecs.add(id);
+      clearTimeout(persistTimer);
+      persistTimer = setTimeout(flushRecs, Math.min(60_000, 2000 * 2 ** saveFails++));
+      if (saveFails === 3) toast('Não estou conseguindo salvar os dados do servidor neste PC. Veja se o disco está cheio.');
+    },
+  );
+}
+let saveFails = 0;
+// Cópia de segurança num arquivo do app (só no PC): tudo do servidor, com as mensagens mais novas. Nunca guarda o modelo
+// vazio, para não passar por cima de uma cópia boa.
+const BACKUP_MSGS = 1000;
+let backupTimer;
+function backupSoon() {
+  if (window.desk?.backupSave) backupTimer ||= setTimeout(backupNow, 15_000);
+}
+function backupNow() {
+  clearTimeout(backupTimer);
+  backupTimer = null;
+  if (!R || R.hash === dropped || !window.desk?.backupSave || !grpArrived()) return;
+  const list = [...recs.values()];
+  const msgs = list.filter((r) => r.k === 'msg').sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, BACKUP_MSGS);
+  return window.desk.backupSave(R.hash, JSON.stringify([...list.filter((r) => r.k !== 'msg'), ...msgs])).catch(() => {});
 }
 const all = (k) => [...recs.values()].filter((r) => r.k === k && !r.del);
 const channels = (type) => all('ch').filter((c) => c.type === type && canSeeChannel(me.id, c)).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
@@ -1162,7 +1204,8 @@ function logMessageChange(cur, next) {
   store.set('ghosts:' + R.hash, ghosts);
   store.set('edits:' + R.hash, editLog);
 }
-const groupName = () => recs.get('grp')?.name || 'Grupo';
+// enquanto os dados não chegam, mostra o nome que este PC lembra do servidor
+const groupName = () => (recs.get('grp')?.by ? recs.get('grp').name : servers().find((x) => x.hash === R?.hash)?.name) || recs.get('grp')?.name || 'Grupo';
 
 function onRecsChanged(list) {
   const kinds = new Set(list.map((r) => r.k));
@@ -5560,6 +5603,7 @@ function renderChat(box, ch, keepScroll) {
     const big = el('div', 'big');
     big.append(icon('hash'));
     empty.append(big, el('h2', '', `Bem-vindo a #${c?.name || ''}`), el('div', 'muted', 'Este é o começo do canal.'));
+    if (!grpArrived()) empty.append(el('div', 'muted', 'Os dados deste servidor ainda não estão neste PC. Eles chegam sozinhos quando alguém do servidor abrir o app. Não precisa sair do servidor.'));
     frag.append(empty);
   } else if (!list.length) frag.append(el('p', 'hint', `Chat de ${c?.name || 'voz'}. Digite /ajuda para ver os comandos de música.`));
   const divAt = box.id === 'messages' && S.divider?.ch === ch && !searching ? S.divider.at : null;
@@ -6649,7 +6693,7 @@ function renderSidebar() {
     $('#groupAvatar').dataset.look = gLook;
     paintGroupAvatar($('#groupAvatar'), g);
     paintGroupBanner($('.group-card'), g);
-    rememberServer({ name: gname, color: g.color || '', icon: g.icon || '', by: g.by || '' });
+    if (g.by) rememberServer({ name: gname, color: g.color || '', icon: g.icon || '', by: g.by || '' });
   }
   $('#groupDesc').hidden = !g.desc;
   $('#groupDesc').textContent = g.desc || '';
@@ -10021,6 +10065,19 @@ $('#setupForm').onsubmit = async (e) => {
 
 async function start() {
   let saved = await recsLoad(R.hash);
+  // o banco falhou ou voltou vazio: usa a cópia de segurança
+  if (!saved?.some((r) => r.k === 'grp' && r.by)) {
+    const copy = (await window.desk?.backupLoad?.(R.hash).catch(() => null))?.filter(validRec);
+    if (copy?.length) {
+      const had = new Map((saved || []).map((r) => [r.id, r]));
+      const back = copy.filter((r) => newer(r, had.get(r.id)));
+      for (const r of back) had.set(r.id, r);
+      saved = [...had.values()];
+      persist(back);
+      toast('Os dados do servidor não abriram. Recuperei a cópia de segurança deste PC.');
+    } else if (!saved) toast('Não consegui abrir os dados deste servidor. Feche o RPGzitos pelo ícone perto do relógio e abra de novo.');
+  }
+  saved ||= [];
   // quem vem de uma versão antiga: os registros estavam no localStorage; passam para o IndexedDB
   const old = store.get('recs:' + R.hash, null);
   if (old?.length) {
@@ -10042,6 +10099,8 @@ async function start() {
   }
   connectRoom();
   rememberServer({});
+  backupSoon();
+  navigator.storage?.persist?.().catch(() => {}); // pede ao Chromium para não descartar os dados quando o disco enche
   // 20 s depois, ainda sem ninguém e sem ter recebido o grupo de ninguém: avisa em vez de parecer um grupo normal
   if (!fresh) {
     setTimeout(() => {
@@ -10073,6 +10132,7 @@ async function start() {
 
 window.addEventListener('beforeunload', () => {
   flushRecs();
+  if (backupTimer) backupNow();
   keepRejoin = true; // recarregou / fechou / atualizou: ao abrir de novo em poucos minutos, volta para a call
   saveRejoin();
   if (C.ch) leaveVoice();
