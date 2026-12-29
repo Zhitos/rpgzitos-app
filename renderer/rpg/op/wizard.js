@@ -30,6 +30,7 @@ export function installWizard(T, hooks, V, U) {
   const { h, api, S, ic, btn, me, fill } = T;
 
   hooks.wizard = (done, opts = {}) => {
+    if (!T.mayNewChar()) return;
     const D = T.D;
     const W = { step: 0, d: { name: '', player: T.userName?.(me.id) || me.name || '', apar: '', pers: '', hist: '', obj: '' }, orig: null, qo: [], cls: '', qg: [], free: [], at: { a: 1, f: 1, i: 1, p: 1, v: 1 }, rit: [], inv: [], oq: '', src: 'all', owner: opts.owner || me.id, nex: 5, est: 1 };
     const body = h('div', 'op-wiz-body');
@@ -327,6 +328,7 @@ export function installWizard(T, hooks, V, U) {
       }
     };
     const create = () => {
+      if (!T.mayNewChar()) return m.close();
       const d = draft();
       const owner = T.isGm() ? W.owner : me.id;
       d.on = !T.isGmUid(owner) && !T.chars().some((x) => x.uid === owner && x.d.on);

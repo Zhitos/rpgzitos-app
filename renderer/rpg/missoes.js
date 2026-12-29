@@ -193,7 +193,7 @@ export function installMissoes(T) {
     const chars = inCp('rpgc', cp.id);
     const pcs = chars.filter((c) => !T.isGmUid(c.uid));
     const state = api.get(cp.id === T.MAIN ? 'rpgs' : 'rpgs:' + cp.id) || {};
-    const st = { name: String(cp.name || '').slice(0, 60), desc: String(cp.desc || '').slice(0, 600), info: '', sheets: true, cover: state.map?.img || inCp('rpgn', cp.id).find((s) => s.map?.img)?.map.img || '' };
+    const st = { name: String(cp.name || '').slice(0, 60), desc: String(cp.desc || '').slice(0, 600), info: '', sheets: true, nf: cp.nf === true, np: cp.np === true, cover: state.map?.img || inCp('rpgn', cp.id).find((s) => s.map?.img)?.map.img || '' };
     const cover = h('div', 'rt-miscover');
     const drawCover = () => { fill(cover, ic('bookmark')); if (st.cover) api.fileUrl(st.cover, api.gm()).then((u) => u && cover.replaceChildren(h('img', { src: u, alt: 'Capa' }))); };
     const status = h('small', { class: 'muted', role: 'status' });
@@ -204,7 +204,7 @@ export function installMissoes(T) {
       try {
         const keys = new Map();
         const key = (id) => { if (typeof id !== 'string' || !id) return ''; if (!keys.has(id)) keys.set(id, 'a' + (keys.size + 1)); return keys.get(id); };
-        const pack = B.packCampaign({ cp, sys: cp.sys, state, scenes: inCp('rpgn', cp.id), chars: chars.map((r) => ({ id: r.id, uid: r.uid, d: sys.cleanChar(r.d) })), tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => r.d) }, key);
+        const pack = B.packCampaign({ cp: { ...cp, nf: st.nf, np: st.np }, sys: cp.sys, state, scenes: inCp('rpgn', cp.id), chars: chars.map((r) => ({ id: r.id, uid: r.uid, d: sys.cleanChar(r.d) })), tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => r.d) }, key);
         const campaign = M.toMission(pack, { sheets: st.sheets, players: pcs.map((c) => c.uid) });
         const capa = st.cover ? key(st.cover) : '';
         const used = JSON.stringify(campaign);
@@ -237,6 +237,7 @@ export function installMissoes(T) {
       field('Linha curta (opcional)', h('input', { class: 'rt-in', placeholder: 'Ex.: 3 a 5 jogadores, nível 6', maxLength: 120, oninput: (e) => (st.info = e.target.value) })),
       h('div', 'rt-f', h('span', null, 'Capa'), cover, h('div', 'rt-row', btn('rt-btn ghost sm', 'image', 'Trocar a capa', () => T.pickImage((id) => { st.cover = id; drawCover(); }, 8)))),
       pcs.length ? h('label', 'rt-check', h('input', { type: 'checkbox', checked: true, onchange: (e) => (st.sheets = e.target.checked) }), `Levar as fichas dos jogadores como personagens prontos (${pcs.length})`) : null,
+      h('div', 'rt-f', h('span', null, 'Fichas, para quem jogar esta missão'), ...T.sheetRules(cp.sys, st)),
       h('div', 'rt-row', go, status)));
     drawCover();
   };
@@ -358,6 +359,7 @@ export function installMissoes(T) {
     const extra = T.recs('rpgk').filter((t) => t.cid && T.isGmUid(T.charById(t.cid)?.uid));
     return [h('div', 'rt-miscast', chars.map((c) => h('label', 'rt-miscast-i', T.portrait(c, 'md'), h('span', null, h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', c.d.voc || '')),
       h('select', { class: 'rt-sel', 'aria-label': `Quem joga com ${c.d.name}`, onchange: (e) => giveChar(c, e.target.value) }, h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Ninguém ainda'), users.map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))))),
+      h('div', 'rt-row', btn('rt-btn ghost sm', 'lock', 'O que os jogadores podem fazer com fichas', () => T.accessDialog(T.cp()), 'Permitir ou não que eles criem fichas ou escolham as prontas')),
       !users.length ? note('Quando seus jogadores entrarem no servidor, os nomes deles aparecem aqui.') : null,
       players() && extra.length ? h('div', 'rt-row', btn('rt-btn ghost sm', 'user-minus', `Tirar do mapa quem ficou sem jogador (${extra.length})`, () => { for (const t of extra) api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true }); redraw(); }, 'A ficha continua: se alguém escolher o personagem depois, ele volta para a cena aberta')) : null];
   }

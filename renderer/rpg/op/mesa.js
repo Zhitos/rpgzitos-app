@@ -296,7 +296,7 @@ export function installMesa(T) {
     const col3 = h('div', 'rt-dk mods');
     const redraw = () => T.renderDock();
     const combat = T.combat();
-    if (!actor && !c) add(col1, h('div', 'rt-empty', isGm ? 'Clique num token para agir com ele.' : 'Crie o seu agente na aba Ficha e peça para o Mestre colocar você no mapa.'), !isGm && btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha')));
+    if (!actor && !c) add(col1, h('div', 'rt-empty', isGm ? 'Clique num token para agir com ele.' : T.noCharMsg('Crie o seu agente na aba Ficha e peça para o Mestre colocar você no mapa.')), !isGm && btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha')));
     else {
       const name = actor?.name || c.d.name || 'Sem nome';
       const can = actor ? T.canCtl(actor.tok) : true;

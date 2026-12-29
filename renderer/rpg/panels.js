@@ -102,17 +102,17 @@ export function installPanels(T) {
     const head = h('div', 'rt-fhead',
       c && h('button', { class: 'rt-porbtn', title: c.uid === me.id && T.canEditChar(c) ? 'Trocar ou ajustar a imagem' : '', disabled: !(c.uid === me.id && T.canEditChar(c)), onclick: () => T.charImageDialog(c) }, T.portrait(c, 'md')),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm && x.uid !== me.id ? ' — ' + T.userName(x.uid) : ''}${x.d.on ? ' ★' : ''}`)) : h('option', null, 'Nenhum personagem')),
-      btn('rt-btn primary', 'plus', 'Novo personagem', () => wizard()),
+      T.canNewChar() && btn('rt-btn primary', 'plus', 'Novo personagem', () => wizard()),
       c && c.uid === me.id && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Imagem do personagem' : 'Adicionar imagem', () => T.charImageDialog(c), 'Escolher a imagem, ver a prévia e ajustar zoom e posição (vale para a ficha e para o token no mapa)'),
       c && btn('rt-btn ghost', 'copy', 'Ficha em texto', () => sheetDialog(c), 'Copiar ou colar a ficha no modelo do Discord'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c), 'Salvar esta ficha num arquivo (backup)'),
-      btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um personagem a partir de um arquivo de backup'),
+      T.canNewChar() && btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile(), 'Criar um personagem a partir de um arquivo de backup'),
       c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
       c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true })) { for (const t of T.recs('rpgk')) if (t.cid === c.id) api.put({ k: 'rpgk', id: t.id, cp: t.cp, sc: t.sc, uid: t.uid, del: true }); api.put({ k: 'rpgc', id: c.id, cp: S.cp, uid: c.uid, del: true }); S.cid = ''; T.renderTab(); } }),
     );
     if (!c) {
       F = null;
-      return body.replaceChildren(h('div', 'rt-ficha', head, h('div', 'rt-empty big', h('b', null, 'Você ainda não tem personagem.'), h('span', null, 'Crie um em três passos: raça, classe e perícias da classe. O resto você preenche na ficha.'), btn('rt-btn primary', 'plus', 'Criar personagem', () => wizard()))));
+      return body.replaceChildren(h('div', 'rt-ficha', head, h('div', 'rt-empty big', h('b', null, 'Você ainda não tem personagem.'), ...(T.canNewChar() ? [h('span', null, 'Crie um em três passos: raça, classe e perícias da classe. O resto você preenche na ficha.'), btn('rt-btn primary', 'plus', 'Criar personagem', () => wizard())] : [T.noCharBox()]))));
     }
     const can = T.canEditChar(c);
     const D = T.D;
@@ -262,6 +262,7 @@ export function installPanels(T) {
 
   // criar personagem: raça, classe e perícias da classe
   function wizard() {
+    if (!T.mayNewChar()) return;
     const D = T.D;
     const st = { name: '', race: D.races.find((r) => r.n === 'Humano') || D.races[0], cls: D.classes[0], opt: 0, sk: ['', ''], free: { f: 3, a: 3, i: 3, v: 4 }, pic: null };
     const box = h('div', 'rt-wiz');
@@ -315,6 +316,7 @@ export function installPanels(T) {
         h('div', 'rt-wiz-sum', h('b', null, 'Resultado: '), R.AT.map((a) => h('span', { class: 'rt-tag', style: { color: a.c } }, `${a.n} ${fin[a.id]}`)), h('span', 'rt-tag', 'PV 60 · PM 60'), h('span', 'rt-tag', `${D.money[1] || 400} moedas`), autoAb && h('span', 'rt-tag ok', 'Habilidade da raça: ' + autoAb.n)),
         h('p', 'muted', 'Depois, na ficha: distribua 25 pontos de perícia, escolha 4 habilidades e compre o equipamento.'),
         btn('rt-btn primary', 'check', 'Criar personagem', async () => {
+          if (!T.mayNewChar()) return m.close();
           if (!st.name.trim()) return api.toast('Dê um nome ao personagem');
           if (!freeOk) return api.toast(`Distribua exatamente ${freeMax} pontos, com 2 ou mais em cada atributo`);
           const d = R.newChar(st.name.trim());
