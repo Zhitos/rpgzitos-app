@@ -15,3 +15,20 @@ const CORES = {
   contemplacao: { accent: '#e08a74', bg: '#120a07', panel: '#1b110d', panel2: '#251813', panel3: '#35241d', line: '#3a2821', text: '#f5e9e2', muted: '#b9a095', faint: '#80695f', input: '#0d0705', code: '#0b0604' },
 };
 export const TEMAS_APP = Object.fromEntries(Object.entries(TEMAS).map(([id, t]) => [id, { name: t.n, dica: t.d, el: id, ...CORES[id] }]));
+
+// Os temas de cor do Tenebra (os mesmos do seletor de cores da página dele, renderer/rpg-tenebra/tenebra.css) no app inteiro.
+// "tnb" é o nome do tema dentro da página: quem usa um destes no app já abre o Tenebra com ele, até trocar lá.
+const TENEBRA = {
+  roxo: { n: 'Roxo e verde', accent: '#b54dff', bg: '#0c0911', panel: '#18111f', panel2: '#1e152a', panel3: '#2f1e45', line: '#382453', text: '#f3edff', muted: '#b4a7cb', faint: '#6d657d', input: '#100b16', code: '#09070d' },
+  ciano: { n: 'Rosa e ciano', accent: '#ff3d9a', bg: '#0c0a10', panel: '#1a1019', panel2: '#231320', panel3: '#381d31', line: '#44223a', text: '#f3edff', muted: '#c3a9bd', faint: '#766674', input: '#120a11', code: '#09080c' },
+  ferrugem: { n: 'Ferrugem e óleo', accent: '#ff7a1a', bg: '#0f0b08', panel: '#1c140e', panel2: '#241911', panel3: '#392718', line: '#462f1c', text: '#f6ead9', muted: '#c9b49a', faint: '#7b6d5d', input: '#140e09', code: '#0b0806' },
+  sangue: { n: 'Sangue e cromo', accent: '#ff2e4d', bg: '#0e0809', panel: '#1c0f12', panel2: '#241215', panel3: '#38181f', line: '#441c25', text: '#fbeff1', muted: '#c9aab0', faint: '#7a666a', input: '#130a0c', code: '#0a0607' },
+  toxico: { n: 'Lodo tóxico', accent: '#9cff1f', bg: '#080b06', panel: '#131a0f', panel2: '#172011', panel3: '#223115', line: '#283c18', text: '#f0ffe0', muted: '#b0c49a', faint: '#69765c', input: '#0b1008', code: '#060804' },
+  gelo: { n: 'Gelo e neon', accent: '#2f8bff', bg: '#060912', panel: '#0e1528', panel2: '#121b31', panel3: '#192a48', line: '#1c3256', text: '#eef5ff', muted: '#a6b8d8', faint: '#636e85', input: '#0a0f1c', code: '#04070e' },
+  ouro: { n: 'Ouro e asfalto', accent: '#ffc21f', bg: '#0c0b08', panel: '#1a170f', panel2: '#201c10', panel3: '#302914', line: '#393017', text: '#fff8e6', muted: '#cbbf9c', faint: '#7b735e', input: '#110f0a', code: '#090806' },
+  vinho: { n: 'Vinho e menta', accent: '#e23c78', bg: '#0e070b', panel: '#1c0e16', panel2: '#24101c', panel3: '#38162a', line: '#441a32', text: '#fff0f6', muted: '#c8a8b8', faint: '#7a646f', input: '#12080e', code: '#0a0508' },
+  pantano: { n: 'Pântano e brasa', accent: '#2fffb0', bg: '#06100d', panel: '#0e1e19', panel2: '#11221c', panel3: '#173128', line: '#1a3a2f', text: '#eafff6', muted: '#a2c4b6', faint: '#60786f', input: '#091411', code: '#040c0a' },
+  synth: { n: 'Fita cassete', accent: '#ff5ac8', bg: '#0d0718', panel: '#1c1030', panel2: '#221236', panel3: '#311948', line: '#3a1d53', text: '#fff0fa', muted: '#c7a8d8', faint: '#796487', input: '#120a20', code: '#0a0512' },
+  xerox: { n: 'Xerox (preto e branco)', accent: '#f2f2f2', bg: '#0b0b0b', panel: '#181818', panel2: '#1e1e1e', panel3: '#2c2c2c', line: '#353535', text: '#fafafa', muted: '#b5b5b5', faint: '#6e6e6e', input: '#101010', code: '#080808' },
+};
+export const TEMAS_TENEBRA = Object.fromEntries(Object.entries(TENEBRA).map(([id, { n, ...cores }]) => ['tnb-' + id, { name: n, dica: `Tenebra: ${n}`, el: 'tnb-' + id, tnb: id, ...cores }]));

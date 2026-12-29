@@ -9,7 +9,7 @@ import { initDM } from './dm.js';
 import { findMentions, atOf, atPeople, mentions, mentionQuery } from './mencoes.js';
 import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
 import { alucLoops } from './rpg/aluc.js';
-import { TEMAS_APP } from './temas-app.js';
+import { TEMAS_APP, TEMAS_TENEBRA } from './temas-app.js';
 import {
   createElement,
   ArrowDown,
@@ -8579,6 +8579,7 @@ const THEMES = {
   sakura: { name: 'Sakura', accent: '#ff6fb5', bg: '#1a1216', panel: '#22171d', panel2: '#2b1d25', panel3: '#382530', line: '#33222c', text: '#f5e6ee', muted: '#b096a4', faint: '#7a6170', input: '#160f13', code: '#130d11' },
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
   ...TEMAS_APP, // os elementos de Ordem Paranormal: cor, fundo, símbolo e letra dos títulos
+  ...TEMAS_TENEBRA, // os temas de cor do Tenebra
 };
 const FONT_FAMILIES = {
   inter: '"Inter", "Segoe UI", system-ui, sans-serif',
@@ -8683,8 +8684,8 @@ const saveLook = () => {
   applyLook();
 };
 function fillLookForm() {
-  const tiles = (rpg) =>
-    Object.entries(THEMES).filter(([, t]) => !!t.el === rpg).map(([id, t]) => {
+  const tiles = (grupo) =>
+    Object.entries(THEMES).filter(([, t]) => (t.tnb ? 'tnb' : t.el ? 'op' : '') === grupo).map(([id, t]) => {
       const b = el('button', 'theme-tile' + (look.theme === id ? ' active' : ''));
       b.type = 'button';
       const sw = el('span', 'theme-swatch');
@@ -8701,8 +8702,9 @@ function fillLookForm() {
       };
       return b;
     });
-  $('#lkThemes').replaceChildren(...tiles(false));
-  $('#lkThemesRpg').replaceChildren(...tiles(true));
+  $('#lkThemes').replaceChildren(...tiles(''));
+  $('#lkThemesRpg').replaceChildren(...tiles('op'));
+  $('#lkThemesTnb').replaceChildren(...tiles('tnb'));
   $('#lkAccent').value = cleanHex(look.accent) || (THEMES[look.theme] || THEMES.padrao).accent;
   $('#lkDim').value = look.dim;
   $('#lkBlur').value = look.blur;
@@ -11427,6 +11429,7 @@ const rpgApi = {
   send: (d) => A.rpg?.send(d),
   icon,
   toast,
+  tema: () => THEMES[look.theme]?.tnb || '', // tema do Tenebra em uso no app
   sfx: (crit) => sfx.dice(crit),
   fileUrl,
   toOut,

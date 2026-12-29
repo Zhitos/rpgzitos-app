@@ -8,7 +8,7 @@
 //     a, z  trecho do vídeo em segundos: onde começa e onde termina (0 = começo / até o fim)
 //     to  uids que veem ([] = todos)      ts  hora em que foi mostrado            by  quem mostrou (tem o arquivo)
 //   pre: arquivos guardados para depois. O app dos jogadores já vai baixando, para o vídeo abrir na hora.
-const MAX_IMG = 8, MAX_VID = 60; // MB
+const MAX_IMG = 8, MAX_VID = 60, MAX_AUD = 20; // MB
 const OLD = 12 * 3600e3; // o que sobrou de outra sessão não aparece mais
 const FILE = /^f:[a-z0-9]{6,40}$/i;
 const YT = /^[\w-]{11}$/;
@@ -93,6 +93,7 @@ export function installTela(T) {
     if (!cur) return;
     stop(cur.el);
     if (cur.e.k === 'aud') T.duckTrilha(false);
+    T.tenebraPausa(false);
     document.removeEventListener('keydown', onEsc, true);
     cur = null;
   };
@@ -150,6 +151,8 @@ export function installTela(T) {
         tocar.hidden = true;
         a.addEventListener('play', () => (tocar.hidden = true));
         fill(box, h('div', 'rt-tela-aud', ic('audio-lines', ''), a, tocar));
+        box.player = { time: () => a.currentTime, seek: (t) => (a.currentTime = t), pause: () => a.pause() };
+        if (edit) return;
         a.play().catch(() => (tocar.hidden = false)); // sem um toque antes, alguns celulares não deixam tocar sozinho
         return;
       }
@@ -201,6 +204,7 @@ export function installTela(T) {
     const el = view(e, e.to.length === 1 ? 'O Mestre mostrou só para você' : 'O Mestre está mostrando', btn('rt-btn', 'x', 'Fechar', close), close);
     T.root.append(el);
     cur = { e, el, close };
+    if (e.k === 'aud' || e.k === 'vid') T.tenebraPausa(true); // a trilha própria do Tenebra para enquanto isso
     if (e.k === 'aud') T.duckTrilha(true); // a música abaixa enquanto o áudio toca
     document.addEventListener('keydown', onEsc, true);
   }
@@ -247,6 +251,7 @@ export function installTela(T) {
   const take = (id) => put({ l: list().filter((x) => x.id !== id) });
   // aviso no mapa: o que está na tela de quem, com o botão de tirar
   function syncTag() {
+    T.tenebraTela();
     const tag = T.telaTag()?.tela;
     if (!tag) return;
     const l = gm() ? live() : [], al = T.alucRows();
@@ -254,6 +259,7 @@ export function installTela(T) {
     if (!tag.hidden) fill(tag, h('div', null, al, l.map((e) => h('div', 'rt-telarow', ic('tv'), h('span', null, h('b', null, e.t || KIND[e.k][1]), ` na tela de ${whoText(e.to)}`), btn('rt-link', null, 'Tirar', () => take(e.id))))));
   }
   T.syncTelaTag = syncTag;
+  T.telaLive = () => (gm() ? live() : []).map((e) => ({ id: e.id, t: e.t || KIND[e.k][1], quem: whoText(e.to) }));
   const kept = () => (read(keptKey(), []) || []).map(cleanShow).filter(Boolean);
   function setKept(l) {
     write(keptKey(), l.slice(0, 30));
@@ -295,18 +301,20 @@ export function installTela(T) {
     return e;
   };
   T.telaTake = (id) => gm() && take(id);
-  T.telaDialog = () => {
+  T.telaDialog = ({ k = 'img' } = {}) => {
     if (!gm()) return;
-    const st = { k: 'img', t: '', x: '', f: '', yt: '', link: '', lp: false, a: 0, z: 0, src: 'file', all: true, to: new Set(), give: '' };
+    const app = !!T.sys?.app; // no Tenebra dá para mandar também um áudio do computador (nos outros isso fica no roteiro da missão)
+    const st = { k, t: '', x: '', f: '', yt: '', link: '', lp: false, a: 0, z: 0, src: 'file', all: true, to: new Set(), give: '' };
     const box = h('div', 'rt-wiz rt-teladlg');
     let m = null;
     let busy = false;
     const takeFile = async (f) => {
       if (!f || busy) return;
-      const vid = st.k === 'vid', isVid = /^video\//.test(f.type);
-      if (vid ? !isVid && f.type !== 'image/gif' : !/^image\/(png|jpe?g|webp|gif)$/i.test(f.type)) return api.toast(vid ? 'Use um vídeo MP4 ou WebM, ou um GIF' : 'Use uma imagem PNG, JPG, WEBP ou GIF');
-      const max = isVid ? MAX_VID : MAX_IMG;
-      if (f.size > max * 1024 * 1024) return api.toast(isVid ? `O vídeo passa de ${max} MB. Corte um trecho ou use um link do YouTube` : `A imagem passa de ${max} MB`);
+      const vid = st.k === 'vid', isVid = /^video\//.test(f.type), aud = st.k === 'aud';
+      if (aud && !/^audio\//.test(f.type)) return api.toast('Use um áudio MP3, OGG, WAV ou M4A');
+      if (!aud && (vid ? !isVid && f.type !== 'image/gif' : !/^image\/(png|jpe?g|webp|gif)$/i.test(f.type))) return api.toast(vid ? 'Use um vídeo MP4 ou WebM, ou um GIF' : 'Use uma imagem PNG, JPG, WEBP ou GIF');
+      const max = aud ? MAX_AUD : isVid ? MAX_VID : MAX_IMG;
+      if (f.size > max * 1024 * 1024) return api.toast(isVid ? `O vídeo passa de ${max} MB. Corte um trecho ou use um link do YouTube` : `${aud ? 'O áudio' : 'A imagem'} passa de ${max} MB`);
       busy = true;
       try {
         Object.assign(st, { f: await api.addFile(f), fname: f.name, gif: !isVid && vid, yt: '', link: '', a: 0, z: 0 }); // GIF animado é tratado como imagem
@@ -318,23 +326,23 @@ export function installTela(T) {
       draw();
     };
     const pickFile = () => {
-      const inp = h('input', { type: 'file', accept: st.k === 'vid' ? 'video/mp4,video/webm,image/gif' : 'image/png,image/jpeg,image/webp,image/gif' });
+      const inp = h('input', { type: 'file', accept: st.k === 'aud' ? 'audio/*' : st.k === 'vid' ? 'video/mp4,video/webm,image/gif' : 'image/png,image/jpeg,image/webp,image/gif' });
       inp.onchange = () => takeFile(inp.files[0]);
       inp.click();
     };
     // área grande para clicar ou soltar um arquivo do computador
     const fileBox = () => {
-      const what = st.k === 'vid' ? 'um vídeo' : st.k === 'item' ? 'a imagem do item (opcional)' : 'uma imagem';
+      const what = st.k === 'aud' ? 'um áudio' : st.k === 'vid' ? 'um vídeo' : st.k === 'item' ? 'a imagem do item (opcional)' : 'uma imagem';
       const over = (on) => (e) => { e.preventDefault(); e.stopPropagation(); el.classList.toggle('over', on); };
       const el = h('button', { class: 'rt-tela-file', onclick: pickFile, ondragover: over(true), ondragleave: over(false), ondrop: (e) => { over(false)(e); takeFile(e.dataTransfer?.files?.[0]); } },
-        ic('upload', ''), h('b', null, st.f ? st.fname || 'Arquivo escolhido' : `Escolher ${what} do computador`), h('small', null, st.f ? 'Clique para trocar' : st.k === 'vid' ? `MP4, WebM ou GIF, até ${MAX_VID} MB. Clique ou arraste o arquivo para cá` : `PNG, JPG, WEBP ou GIF, até ${MAX_IMG} MB. Clique ou arraste o arquivo para cá`));
+        ic('upload', ''), h('b', null, st.f ? st.fname || 'Arquivo escolhido' : `Escolher ${what} do computador`), h('small', null, st.f ? 'Clique para trocar' : st.k === 'aud' ? `MP3, OGG, WAV ou M4A, até ${MAX_AUD} MB. Clique ou arraste o arquivo para cá` : st.k === 'vid' ? `MP4, WebM ou GIF, até ${MAX_VID} MB. Clique ou arraste o arquivo para cá` : `PNG, JPG, WEBP ou GIF, até ${MAX_IMG} MB. Clique ou arraste o arquivo para cá`));
       return el;
     };
     // monta o que vai para a tela, ou avisa o que falta
     const build = () => {
       const k = st.k === 'vid' && st.gif ? 'img' : st.k;
       if (k === 'vid' && !st.f && st.link && !st.yt) return void api.toast('Este link não é de um vídeo do YouTube');
-      if (k !== 'item' && !st.f && !st.yt) return void api.toast(k === 'vid' ? 'Escolha um vídeo ou cole um link do YouTube' : 'Escolha uma imagem');
+      if (k !== 'item' && !st.f && !st.yt) return void api.toast(k === 'aud' ? 'Escolha um áudio' : k === 'vid' ? 'Escolha um vídeo ou cole um link do YouTube' : 'Escolha uma imagem');
       if (k === 'item' && !st.t.trim()) return void api.toast('Escreva o nome do item');
       if (k === 'vid' && st.z && st.z <= st.a) return void api.toast('O fim do trecho precisa vir depois do começo');
       if (!st.all && !st.to.size) return void api.toast('Escolha quem vê, ou use "Todos"');
@@ -371,7 +379,7 @@ export function installTela(T) {
       prev.hidden = !st.f && !st.yt;
       if (k === prevKey) return;
       prevKey = k;
-      fill(prev, !prev.hidden && media({ k: st.k === 'vid' && !st.gif ? 'vid' : 'img', f: st.f, yt: st.yt, a: st.a, by: me.id }, { edit: true }));
+      fill(prev, !prev.hidden && media({ k: st.k === 'aud' ? 'aud' : st.k === 'vid' && !st.gif ? 'vid' : 'img', f: st.f, yt: st.yt, a: st.a, by: me.id }, { edit: true }));
     };
     // começo e fim do trecho: digita o tempo ou toca o vídeo até o ponto e marca
     const timeRow = (key, label, empty) => {
@@ -403,7 +411,7 @@ export function installTela(T) {
       if (name) name.setAttribute('list', 'rtTelaItens'); // "list" é só leitura como propriedade
       drawPrev();
       fill(head,
-        seg([['img', 'Imagem'], ['vid', 'Vídeo'], ['item', 'Item']], st.k, (v) => { if (v !== st.k) { Object.assign(st, { k: v, f: '', yt: '', link: '', a: 0, z: 0, gif: false }); draw(); } }),
+        seg([['img', 'Imagem'], ['vid', 'Vídeo'], ['item', 'Item'], ...(app ? [['aud', 'Áudio']] : [])], st.k, (v) => { if (v !== st.k) { Object.assign(st, { k: v, f: '', yt: '', link: '', a: 0, z: 0, gif: false }); draw(); } }),
         name && field('Item', name),
         st.k === 'item' && h('datalist', { id: 'rtTelaItens' }, [...book.values()].map((i) => h('option', { value: i.n }))),
         st.k === 'vid' && seg([['file', 'Arquivo do computador'], ['yt', 'Link do YouTube']], st.src, (v) => { if (v !== st.src) { Object.assign(st, { src: v, f: '', yt: '', link: '', a: 0, z: 0, gif: false }); draw(); } }),
@@ -420,9 +428,10 @@ export function installTela(T) {
         st.k === 'vid' && !st.gif && (st.f || st.yt) && h('div', 'rt-tela-cut', timeRow('a', 'Começa em', '0:00'), timeRow('z', 'Termina em', 'até o fim'), note('Toque o vídeo acima até o ponto certo e marque, ou escreva o tempo. Dá para usar décimos: 1:23,5.')),
         st.k === 'vid' && !st.gif && h('label', 'rt-check', h('input', { type: 'checkbox', checked: st.lp, onchange: (e) => (st.lp = e.target.checked) }), 'Repetir sem parar (bom para animações curtas)'),
         st.k === 'vid' && st.src === 'file' && note('O arquivo vai direto do seu PC para o de cada jogador, então um vídeo grande demora um pouco: use "Guardar para depois" antes da sessão e ele abre mais rápido na hora.'),
+        st.k === 'aud' && h('label', 'rt-check', h('input', { type: 'checkbox', checked: st.lp, onchange: (e) => (st.lp = e.target.checked) }), 'Repetir sem parar'),
         st.k !== 'item' && field('Título (opcional)', h('input', { class: 'rt-in', value: st.t, maxLength: 80, oninput: (e) => (st.t = e.target.value) })),
         field(st.k === 'item' ? 'Descrição' : 'Texto', text),
-        h('div', 'rt-f', h('span', null, 'Quem vê'),
+        h('div', 'rt-f', h('span', null, st.k === 'aud' ? 'Quem ouve' : 'Quem vê'),
           seg([[true, 'Todos'], [false, 'Só alguns']], st.all, (v) => { st.all = v; draw(); }),
           !st.all && h('div', 'rt-chips', pl.length ? pl.map((p) => h('label', { class: 'rt-chip' + (st.to.has(p.uid) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.to.has(p.uid), onchange: (e) => { e.target.checked ? st.to.add(p.uid) : st.to.delete(p.uid); draw(); } }), p.label)) : note('Nenhum jogador tem ficha nesta campanha ainda.'))),
         st.k === 'item' && T.chars().length > 0 && field('Entregar também na ficha de', h('select', { class: 'rt-sel', onchange: (e) => (st.give = e.target.value) }, h('option', { value: '' }, 'Ninguém, só mostrar'), T.chars().map((c) => h('option', { value: c.id, selected: st.give === c.id }, c.d.name || 'Sem nome')))),

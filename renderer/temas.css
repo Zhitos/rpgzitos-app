@@ -217,3 +217,23 @@ body.tema-el :is(.st-page h2, dialog h2, .lobby h2) { font-family: var(--f-app);
 /* as faixas de cima e de baixo não ficam direto sobre o fundo: o texto precisa ser lido */
 html:not(.mobile) body.tema-el #toolbar { background: var(--titlebar) !important; margin: 0 !important; } /* style.css zera com !important */
 body.tema-el #statusBar { background: var(--titlebar); }
+
+/* ---------------------------------------------------------------- temas de cor do Tenebra no app inteiro (temas-app.js)
+   el e esc: as cores principais; luz: a segunda cor. Fundo: brilho das duas cores e a silhueta da Baía. */
+[data-el="tnb-roxo"] { --el: #b54dff; --esc: #7b2cff; --luz: #3dff7a; --tnb-bg: #0c0911; }
+[data-el="tnb-ciano"] { --el: #ff3d9a; --esc: #b0186a; --luz: #29f0ff; --tnb-bg: #0c0a10; }
+[data-el="tnb-ferrugem"] { --el: #ff7a1a; --esc: #a8410f; --luz: #d4ff3a; --tnb-bg: #0f0b08; }
+[data-el="tnb-sangue"] { --el: #ff2e4d; --esc: #a3122b; --luz: #d9e4f0; --tnb-bg: #0e0809; }
+[data-el="tnb-toxico"] { --el: #9cff1f; --esc: #4a9a0a; --luz: #ffe11a; --tnb-bg: #080b06; }
+[data-el="tnb-gelo"] { --el: #2f8bff; --esc: #1747b8; --luz: #7dfcff; --tnb-bg: #060912; }
+[data-el="tnb-ouro"] { --el: #ffc21f; --esc: #a87a08; --luz: #3df0ff; --tnb-bg: #0c0b08; }
+[data-el="tnb-vinho"] { --el: #e0306f; --esc: #8a1038; --luz: #5affc8; --tnb-bg: #0e070b; }
+[data-el="tnb-pantano"] { --el: #2fffb0; --esc: #128a5a; --luz: #ff9a3d; --tnb-bg: #06100d; }
+[data-el="tnb-synth"] { --el: #ff5ac8; --esc: #9a1fa8; --luz: #ffd23f; --tnb-bg: #0d0718; }
+[data-el="tnb-xerox"] { --el: #f2f2f2; --esc: #7a7a7a; --luz: #ff2a2a; --tnb-bg: #0b0b0b; }
+#bgLayer[data-el^="tnb-"] { background: radial-gradient(ellipse at 18% 0, color-mix(in srgb, var(--el) 34%, transparent), transparent 55%), radial-gradient(ellipse at 88% 100%, color-mix(in srgb, var(--luz) 20%, transparent), transparent 50%), var(--tnb-bg); --dim: .12; }
+#bgLayer[data-el^="tnb-"]::before { right: 0; left: 0; bottom: 0; width: auto; height: 46vh; aspect-ratio: auto; opacity: .55; background: linear-gradient(var(--el), var(--esc)); -webkit-mask: url(rpg-tenebra/arte/baia.svg) bottom / cover no-repeat; mask: url(rpg-tenebra/arte/baia.svg) bottom / cover no-repeat; }
+.theme-tile[data-el^="tnb-"] .theme-swatch { background: radial-gradient(circle at 80% 15%, var(--luz) 0 7px, transparent 8px), linear-gradient(160deg, color-mix(in srgb, var(--el) 45%, var(--tnb-bg)), var(--tnb-bg) 75%); }
+.theme-tile[data-el^="tnb-"] .theme-swatch::after { inset: 12px 0 0; background: linear-gradient(90deg, var(--el), var(--luz)); -webkit-mask: url(rpg-tenebra/arte/baia.svg) bottom / cover no-repeat; mask: url(rpg-tenebra/arte/baia.svg) bottom / cover no-repeat; }
+.theme-tile[data-el^="tnb-"] > span:last-child { font: 400 14px/18px 'Permanent Marker', cursive; }
+body[data-tema-el^="tnb-"] { --f-app: 'Permanent Marker', 'Segoe Print', cursive; }

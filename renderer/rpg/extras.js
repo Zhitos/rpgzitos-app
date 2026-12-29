@@ -314,6 +314,7 @@ export function installExtras(T) {
       if (!temaDoSistema(sys.id, st.el)) st.el = '';
       if (st.el) m.el.dataset.el = st.el; else delete m.el.dataset.el;
       box.replaceChildren(...[ // sem o filtro, um item desligado (false) viraria o texto "false" na janela
+        sys.id === 'tenebra' && h('div', 'tnb-prev', h('small', null, 'Baía-Estilhaço, 2326'), h('b', null, 'Tene', h('i', null, 'b'), 'ra'), h('span', null, 'Rebele-se no fim do mundo: ficha, tabuleiro 3D, mapa e trilha próprios.')),
         TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : null,
         !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : null,
         !cp && !sys.app && h('button', { type: 'button', class: 'rt-misopt', onclick: () => { m.close(); T.missoesDialog(st.sys); } }, ic('bookmark'), h('span', null, h('b', null, 'Usar uma missão pronta'), h('small', null, 'Cenas, mapas, fichas, pistas e músicas já no lugar: é só entrar e mestrar.')), ic('chevron-right')),
@@ -455,6 +456,7 @@ export function installExtras(T) {
   };
   // jogadores da campanha (um por usuário, com o nome do personagem)
   T.playerList = () => {
+    if (T.sys?.app) return T.tenebraJogadores();
     const seen = new Map();
     for (const c of T.chars()) if (c.uid && !T.isGmUid(c.uid) && !seen.has(c.uid)) seen.set(c.uid, `${c.d.name || 'Agente'} · ${T.userName(c.uid)}`);
     return [...seen].map(([uid, label]) => ({ uid, label }));

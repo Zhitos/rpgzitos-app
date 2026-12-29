@@ -8,6 +8,7 @@ const ESPERA = 2500; // quanto a tela espera por uma imagem antes de mostrar o d
 
 export function installTenebra(T) {
   const { api, S, h, me } = T;
+  let pausa = false;
   let app = null; // { cp, sig, frame, host }
 
   function mkHost(cp, { gm, soFicha, semCriar, travada }) {
@@ -115,6 +116,13 @@ export function installTenebra(T) {
       nome: (uid) => T.userName(uid),
       jogadores: () => { const c = T.cp(); return api.users().filter((u) => !T.isGmUid(u.id) && (!c?.pl?.length || c.pl.includes(u.id))).map((u) => u.id); },
       toast: api.toast,
+      tema: () => api.tema?.() || '', // tema do Tenebra escolhido na tela Aparência
+      // o que o Mestre está mostrando ou tocando agora, e os botões da Mesa do Mestre (tela.js e aluc.js)
+      mostrando: () => [...T.telaLive().map((e) => ({ ...e, tipo: 'tela' })), ...T.alucLive().map((e) => ({ ...e, tipo: 'som' }))],
+      mostrar: (k) => (k === 'som' ? T.alucDialog() : T.telaDialog({ k })),
+      tirar: (tipo, id) => (tipo === 'som' ? T.alucTake(id) : T.telaTake(id)),
+      fechar: () => T.closeTela(),
+      pausado: false,
       saida: (ctx) => api.toOut?.(ctx), // o som sai no aparelho escolhido nas configurações do RPGzitos
       baixar: (nome, data) => api.download(nome, new Blob([data], { type: /\.html$/.test(nome) ? 'text/html' : 'application/json' })),
       async get(p) { p = real(p); await pronto((x) => x === p); return dado(p); },
@@ -144,6 +152,18 @@ export function installTenebra(T) {
     };
     return {
       host, sync,
+      // quem joga: os que estão no servidor e os que já têm ficha, com o nome dela
+      jogadores() {
+        const nomes = new Map(host.jogadores().map((u) => [u, '']));
+        for (const [p, d] of docs) {
+          const m = /^jog\/([^/]+)(\/fichas\/[^/]+)?$/.exec(p);
+          if (!m || T.isGmUid(m[1])) continue;
+          let f = null;
+          try { f = m[2] && JSON.parse(d.raw); } catch { /* ficha ainda chegando */ }
+          if (!nomes.get(m[1])) nomes.set(m[1], (f && !f.npc && String(f.nome || '').slice(0, 60)) || '');
+        }
+        return [...nomes].map(([uid, n]) => ({ uid, label: n ? `${n} · ${T.userName(uid)}` : T.userName(uid) }));
+      },
       cam(d) { docs.set('vtt/cam', { v: 0, raw: '', txt: JSON.stringify(d), n: 0, solto: true }); avisar('vtt/cam'); },
       fim() { if (camT && gm && camUlt) { clearTimeout(camT); gravar('vtt/cam', camUlt); } vivo = false; subs.clear(); },
     };
@@ -166,11 +186,25 @@ export function installTenebra(T) {
     T.dropTenebra();
     const hd = mkHost(S.cp, o);
     const frame = h('iframe', { class: 'rt-tenebra', title: 'Tenebra', allow: 'autoplay; clipboard-write; clipboard-read; fullscreen' });
+    hd.host.pausado = pausa;
     frame.__tnb = hd.host;
     app = { cp: S.cp, sig, frame, h: hd };
     hd.sync();
     frame.src = 'rpg-tenebra/index.html';
     body.replaceChildren(frame);
+  };
+  T.tenebraJogadores = () => app?.h.jogadores() || [];
+  T.tenebraTela = () => {
+    if (!app) return;
+    app.h.host.aoMostrar?.();
+    T.root.querySelector('.tnb-tela')?.classList.toggle('on', T.telaLive().length + T.alucLive().length > 0);
+  };
+  // um vídeo ou áudio do Mestre está tocando: a trilha da página espera
+  T.tenebraPausa = (on) => {
+    pausa = on;
+    if (!app) return;
+    app.h.host.pausado = on;
+    app.h.host.pausar?.();
   };
   T.tenebraRecs = (kinds) => { if (app && kinds.has(K)) app.h.sync(); };
   T.tenebraCam = (d, uid) => {

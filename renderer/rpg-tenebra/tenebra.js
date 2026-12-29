@@ -2531,6 +2531,7 @@ function mesaHTML(){
  return `<section class="band" data-tab="mesa"><div class="wrap">
  <div class="hero"><div><p class="kicker">Painel do mestre</p><h2 class="hbig">Mesa do Mestre</h2><p class="small" style="margin:6px 0 0">Todo mundo da cena num lugar só: gotas, Fadiga, Feridas, Intoxicação, turnos e descansos.</p></div>
   <div class="row heroact">${fora.length?`<select id="madd" aria-label="Escolher ficha para a mesa">${fora.map(x=>`<option value="${esc(x.id)}">${esc(x.nome||'Sem nome')}${x.npc?' · NPC':''}</option>`).join('')}</select><button class="solid" data-a="m_add">Pôr na mesa</button>`:''}${fichas.some(x=>!x.npc&&!x.mesa)?'<button data-a="m_addjog">Todos os jogadores</button>':''}${M.length?'<button data-a="m_clear">Esvaziar mesa</button>':''}</div></div>
+ ${tnbMestreHTML()}
  ${M.length?`<div class="mesagrid">${M.map(mcardHTML).join('')}</div>`:`<p class="vazio-msg">A mesa está vazia. Escolha fichas acima, ou use "Todos os jogadores". Ameaças salvas na aba Geradores também podem vir para cá.</p>`}
  <div class="grid" style="margin-top:28px">
   <div class="c6 card mbox"><h3>Combate</h3>
