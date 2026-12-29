@@ -6,6 +6,7 @@ import { temaDoSistema } from './op/temas.js';
 import { cleanEnt } from './op2/compendio.js';
 import { cleanPoi } from './op2/quadro.js';
 import { cleanFicha } from './op2/criatura-dados.js';
+import { cleanPi } from './op/pontos-dados.js';
 import { blkHid, portas } from './fog.js';
 import { relogios } from './relogio.js';
 import { alOf } from './aluc.js';
@@ -59,7 +60,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     exported: new Date().toISOString(),
     sys,
     campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined, nf: cp?.nf === true || undefined, np: cp?.np === true || undefined },
-    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
+    state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv, key), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}), ...(s.free ? { free: true } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined, ...invPics(c.d, key) } })),
     tokens: tokens.map((t) => ({
@@ -68,7 +69,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined, ban: e.d?.ban ? key(e.d.ban) : undefined, ...(e.d?.imf ? { imf: key(e.d.imf), imu: undefined } : {}), ...(e.d?.nel && (e.d.nel.sym || e.d.nel.ban) ? { nel: { ...e.d.nel, sym: e.d.nel.sym ? key(e.d.nel.sym) : undefined, symu: undefined, ban: e.d.nel.ban ? key(e.d.nel.ban) : undefined, banu: undefined } } : {}) } })),
     ...(st.o2inv && typeof st.o2inv === 'object' ? { o2inv: cleanO2inv(st.o2inv) } : {}),
     ...(tnb.length ? { tnb: empacotar(tnb, key, tnbOp) } : {}), // documentos do Tenebra
-    diary: diary.map((e) => (EXTRA.includes(e.t) ? extraOut(e, key) : { id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
+    diary: diary.map((e) => (EXTRA.includes(e.t) ? extraOut(e, key) : { id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: { ...clone(e.cl || {}), ...(e.cl?.pi ? { pi: cleanPi(e.cl.pi, key) } : {}) } } : {}) })),
   };
 }
 
@@ -122,6 +123,18 @@ const cleanNpc = (n) => ({
   ab: (Array.isArray(n?.ab) ? n.ab : []).slice(0, 12).map((x) => str(x, 60)).filter(Boolean),
 });
 
+// ameaça do Ordem Paranormal (ver threatToNpc): testes e ataques são pares [dados, bônus]
+const par = (v, d = 1) => [num(v?.[0], -10, 30, d), num(v?.[1], -30, 99)];
+const cleanNpcOp = (n) => ({
+  n: str(n?.n, 60) || 'Ameaça', src: str(n?.src, 60), op: 1, vd: num(n?.vd, 0, 999), el: /^[a-z0-9-]{1,24}$/.test(n?.el || '') ? n.el : '', pg: num(n?.pg, 0, 9999),
+  at: Object.fromEntries(['a', 'f', 'i', 'p', 'v'].map((k) => [k, num(n?.at?.[k], 0, 30, 1)])),
+  pv: num(n?.pv, 0, 9999), pvMax: num(n?.pvMax, 1, 9999, 1), pm: num(n?.pm, 0, 9999), pmMax: num(n?.pmMax, 0, 9999), df: num(n?.df, 0, 99, 10), rd: num(n?.rd, 0, 99), ds: num(n?.ds, 0, 60, 9), mach: num(n?.mach, 0, 9999),
+  ...Object.fromEntries(['ini', 'perc', 'fort', 'ref', 'von'].map((k) => [k, par(n?.[k])])),
+  res: str(n?.res, 80), vul: str(n?.vul, 60), imu: str(n?.imu, 60), pp: [num(n?.pp?.[0], 0, 999), str(n?.pp?.[1], 40)],
+  atk: (Array.isArray(n?.atk) ? n.atk : []).slice(0, 6).map((a) => ({ n: str(a?.n, 40), t: a?.t === 'dist' ? 'dist' : 'cc', m: num(a?.m, 1, 10, 2), cm: num(a?.cm, 1, 20, 20), a: par(a?.a), d: str(a?.d, 24) || '1d6', tp: str(a?.tp, 20) })),
+  ab: (Array.isArray(n?.ab) ? n.ab : []).slice(0, 14).map((x) => str(x, 40)).filter(Boolean),
+});
+
 // NPC do Ordem 2: dados no lugar dos números (atributo e perícia de d4 a d20)
 const D2 = [4, 6, 8, 10, 12, 20];
 const cleanNpc2 = (n) => ({
@@ -161,7 +174,7 @@ export function cleanClue(cl, idMap = null) {
   const pos = (v, lo, hi) => (v === null || v === '' || !Number.isFinite(+v) || +v < 0 ? -1 : Math.round(Math.min(hi, Math.max(lo, +v)) * 1000) / 1000);
   return {
     st, once: !!cl?.once, sk: /^[a-z]{3,20}$/.test(cl?.sk || '') ? cl.sk : '', df: num(cl?.df, 0, 99, 0), hide: !!cl?.hide,
-    lk, lkx, cat: str(cl?.cat, 24), f, layer,
+    lk, lkx, cat: str(cl?.cat, 24), f, layer, ...(cl?.pi && typeof cl.pi === 'object' ? { pi: cleanPi(cl.pi) } : {}), // pi: ponto de investigação
     bd: /^[a-z0-9]{1,12}$/.test(cl?.bd || '') ? cl.bd : '', gp: str(cl?.gp, 30).trim(),
     x: pos(cl?.x, 0, 1), y: pos(cl?.y, 0, 6000),
   };
@@ -169,11 +182,12 @@ export function cleanClue(cl, idMap = null) {
 const LINE_COLORS = ['#b5121b', '#c99a12', '#2f6f8f', '#2f8f4f'];
 
 // quadros de uma cena de investigação (nome e lista de quadros; o quadro "main" é sempre o principal)
-export function cleanInv(inv) {
+export function cleanInv(inv, file = () => '') {
+  const bg = (v) => { const f = typeof v === 'string' && /^[\w:.-]{1,100}$/.test(v) ? file(v) || '' : ''; return f ? { bg: f } : {}; }; // imagem no lugar da cortiça
   const boards = (Array.isArray(inv?.boards) ? inv.boards : []).slice(0, 12)
-    .map((b) => ({ id: /^[a-z0-9]{1,12}$/.test(b?.id || '') && b.id !== 'main' ? b.id : '', name: str(b?.name, 40).trim(), hid: !!b?.hid }))
+    .map((b) => ({ id: /^[a-z0-9]{1,12}$/.test(b?.id || '') && b.id !== 'main' ? b.id : '', name: str(b?.name, 40).trim(), hid: !!b?.hid, ...bg(b?.bg) }))
     .filter((b) => b.id && b.name);
-  return { title: str(inv?.title, 60), intro: str(inv?.intro, 400), boards, mainHid: !!inv?.mainHid };
+  return { title: str(inv?.title, 60), intro: str(inv?.intro, 400), boards, mainHid: !!inv?.mainHid, ...(bg(inv?.mainBg).bg ? { mainBg: bg(inv.mainBg).bg } : {}) };
 }
 
 // ctx: { rid, cleanChar, sysOk(id), uidOk(uid), me, imgId(chave)->idDoArquivoNovoOu'' }
@@ -193,7 +207,7 @@ export function buildImport(data, ctx) {
   scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog, uidOk), mist: cleanMist(s?.mist), dark: cleanDark(s?.dark), blk: cleanBlk(s?.blk), ...(s?.open != null ? { open: !!s.open } : {}), ...(s?.free ? { free: true } : {}) }));
 
   const st = data.state || {};
-  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv, imgId), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
 
   for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
     const id = 'rpgc:' + rid(12);
@@ -221,7 +235,7 @@ export function buildImport(data, ctx) {
       if (!cid) continue;
       recs.push({ ...base, uid: charUid.get(cid) || me, cid });
     } else if (t?.npc && typeof t.npc === 'object') {
-      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: data.sys === 'op2' ? cleanNpc2(t.npc) : cleanNpc(t.npc) });
+      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: data.sys === 'op2' ? cleanNpc2(t.npc) : data.sys === 'op' ? cleanNpcOp(t.npc) : cleanNpc(t.npc) });
     }
   }
 
@@ -241,6 +255,7 @@ export function buildImport(data, ctx) {
     const rec = { k: 'rpgd', id: dIds.get(String(e?.id)) || 'rpgd:' + rid(10), cp: cpId, t, n: num(e?.n, 0, 9999), title: str(e?.title, 80) || 'Sem título', text: str(e?.text, 6000), rev: !!e?.rev, to: okUids(e?.to), ts: num(e?.ts, 0, 8.64e15, now + i) };
     if (t === 'pista') {
       rec.cl = cleanClue(e?.cl, dIds);
+      if (rec.cl.pi) rec.cl.pi = cleanPi(rec.cl.pi, imgId, uidOk);
       rec.rev = rec.cl.st === 'rev';
     }
     if (typeof e?.img === 'string' && e.img) {

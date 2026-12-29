@@ -361,6 +361,12 @@ aba Mestre em uma campanha que já existe. Depois, **Exportar como missão pront
 **Ficha da criatura (Ordem 2, só o Mestre).** Habilidades com botões que rolam testes e danos, fases da luta com dado extra automático e
 tipos de dano que passam pela RD. Abre na aba Missão, na mesa com a criatura selecionada ou em **Mestre > Fichas das criaturas**.
 
+**Missões prontas no Ordem Paranormal (Ordem 1).** Tudo acima vale também nele: a aba Missão, montar, exportar e importar, com arsenal
+nas regras da ficha (categoria, dano, defesa). No quadro de investigação, o botão **Ponto de investigação** cria um cartão com o quadro
+detalhado: perícias, DTs, o que se descobre, contexto, imagens e notas do Mestre. A chave **Quadro de pistas | Investigação** alterna entre
+os cartões e a tela detalhada. O jogador vê só as perícias e rola uma vez em cada; o Mestre vê quem alcançou e decide mostrar, segurar ou
+revelar sem teste. Na missão, cada bloco de investigação escolhe o quadro e em qual das duas telas abre. (`renderer/rpg/op/pontos.js`)
+
 **Atualizar uma campanha começada.** Em **Editar a missão > Atualizar por um pacote**, o roteiro e as fichas das criaturas recebem a versão
 nova. Personagens, itens, pistas, PV e o andamento ficam como estão.
 

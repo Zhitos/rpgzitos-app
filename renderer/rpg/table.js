@@ -2397,6 +2397,7 @@ function mount(root, api) {
       else if (d?.t === 'goto' && d.tab === 'mesa' && typeof d.sc === 'string' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby) T.lookScene(d.sc);
       else if (d?.t === 'goto' && d.fim === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby) { if (S.tab === 'invest') { api.toast('O Mestre encerrou a investigação'); T.go('mesa'); } }
       else if (d?.t === 'goto' && d.tab === 'invest' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('invest')) { api.toast('O Mestre abriu a cena de investigação'); if (typeof d.bd === 'string' && /^[a-z0-9]{1,12}$/.test(d.bd)) S.invBd = d.bd;
+        S.invModo = d.pt === 1 ? 'pts' : '';
         // o Mestre também manda a região e o zoom que ele está vendo (cx, cy, w, h no "mundo" do quadro)
         const v = d.v, ok = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
         S.invFocus = v && ok(v.cx, -500, 4000) && ok(v.cy, -500, 9000) && ok(v.w, 60, 30000) && ok(v.h, 60, 30000) ? { bd: S.invBd || 'main', cx: v.cx, cy: v.cy, w: v.w, h: v.h } : null;

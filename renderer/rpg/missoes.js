@@ -193,7 +193,8 @@ export function installMissoes(T) {
     const chars = inCp('rpgc', cp.id);
     const pcs = chars.filter((c) => !T.isGmUid(c.uid));
     const state = api.get(cp.id === T.MAIN ? 'rpgs' : 'rpgs:' + cp.id) || {};
-    const st = { name: String(cp.name || '').slice(0, 60), desc: String(cp.desc || '').slice(0, 600), info: '', sheets: true, nf: cp.nf === true, np: cp.np === true, cover: state.map?.img || inCp('rpgn', cp.id).find((s) => s.map?.img)?.map.img || '' };
+    const pistasRev = cp.sys === 'op' ? inCp('rpgd', cp.id).filter((e) => e.t === 'pista' && !e.cl?.pi && e.cl?.st === 'rev').length : 0;
+    const st = { rev: false, name: String(cp.name || '').slice(0, 60), desc: String(cp.desc || '').slice(0, 600), info: '', sheets: true, nf: cp.nf === true, np: cp.np === true, cover: state.map?.img || inCp('rpgn', cp.id).find((s) => s.map?.img)?.map.img || '' };
     const cover = h('div', 'rt-miscover');
     const drawCover = () => { fill(cover, ic('bookmark')); if (st.cover) api.fileUrl(st.cover, api.gm()).then((u) => u && cover.replaceChildren(h('img', { src: u, alt: 'Capa' }))); };
     const status = h('small', { class: 'muted', role: 'status' });
@@ -205,7 +206,7 @@ export function installMissoes(T) {
         const keys = new Map();
         const key = (id) => { if (typeof id !== 'string' || !id) return ''; if (!keys.has(id)) keys.set(id, 'a' + (keys.size + 1)); return keys.get(id); };
         const pack = B.packCampaign({ cp: { ...cp, nf: st.nf, np: st.np }, sys: cp.sys, state, scenes: inCp('rpgn', cp.id), chars: chars.map((r) => ({ id: r.id, uid: r.uid, d: sys.cleanChar(r.d) })), tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => r.d), tnb: inCp('rpgt', cp.id), tnbOp: { missao: true, fichas: st.sheets } }, key);
-        const campaign = M.toMission(pack, { sheets: st.sheets, players: pcs.map((c) => c.uid) });
+        const campaign = M.toMission(pack, { sheets: st.sheets, players: pcs.map((c) => c.uid), rev: st.rev });
         const capa = st.cover ? key(st.cover) : '';
         const used = JSON.stringify(campaign);
         const blobs = {};
@@ -237,6 +238,7 @@ export function installMissoes(T) {
       field('Linha curta (opcional)', h('input', { class: 'rt-in', placeholder: 'Ex.: 3 a 5 jogadores, nível 6', maxLength: 120, oninput: (e) => (st.info = e.target.value) })),
       h('div', 'rt-f', h('span', null, 'Capa'), cover, h('div', 'rt-row', btn('rt-btn ghost sm', 'image', 'Trocar a capa', () => T.pickImage((id) => { st.cover = id; drawCover(); }, 8)))),
       pcs.length ? h('label', 'rt-check', h('input', { type: 'checkbox', checked: true, onchange: (e) => (st.sheets = e.target.checked) }), `Levar as fichas dos jogadores como personagens prontos (${pcs.length})`) : null,
+      pistasRev ? h('label', 'rt-check', h('input', { type: 'checkbox', onchange: (e) => (st.rev = e.target.checked) }), `As ${pistasRev} pista(s) já reveladas continuam à vista quando o quadro delas abrir`) : null,
       h('div', 'rt-f', h('span', null, 'Fichas, para quem jogar esta missão'), ...T.sheetRules(cp.sys, st)),
       h('div', 'rt-row', go, status)));
     drawCover();
@@ -244,8 +246,8 @@ export function installMissoes(T) {
 
   // ------------------------------------------------------------ roteiro (aba Missão)
   const steps = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'rot').map((e) => ({ ...M.cleanStep(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
-  // só o Mestre tem esta aba. No Ordem 2 ela aparece sempre; nos outros sistemas, quando há roteiro ou o Mestre pediu para montar um
-  T.missaoOn = () => !!S.cp && !S.lobby && gm() && (T.sys?.id === 'op2' || S.misOn === S.cp || T.recs('rpgd').some((e) => !e.del && e.t === 'rot'));
+  // só o Mestre tem esta aba. No Ordem 1 e no Ordem 2 ela aparece sempre; nos outros sistemas, quando há roteiro ou o Mestre pediu para montar um
+  T.missaoOn = () => !!S.cp && !S.lobby && gm() && (['op', 'op2'].includes(T.sys?.id) || S.misOn === S.cp || T.recs('rpgd').some((e) => !e.del && e.t === 'rot'));
   T.missaoBtn = () => btn('rt-btn ghost', 'bookmark', steps().length ? 'Editar a missão' : 'Montar uma missão', () => { S.misOn = S.cp; S.misEd = steps().length > 0; T.go('missao'); }, 'O roteiro do Mestre, passo a passo');
   const curStep = (l) => l.find((s) => s.id === mis().cur) || l[0];
   // o passo aberto e o próximo já vão baixando nos aparelhos dos jogadores
@@ -312,6 +314,7 @@ export function installMissoes(T) {
       return card('tri', 'list-music', b.h || 'Trilha', b.f ? h('div', 'rt-row', on ? btn('rt-btn ghost sm', 'square', 'Parar a música', () => { T.clearTrilha(); redraw(); }) : btn('rt-btn primary sm', 'play', 'Tocar para todos', () => { T.putState({ trilha: { f: b.f, by: me.id, t: b.h, v: 0.5, at: Date.now() } }); redraw(); }), on && h('span', 'rt-tag ok', 'Tocando, sem parar')) : note('Esta música não veio no pacote.'), on ? ouvintes() : null);
     }
     const go = (icon, text, fn) => h('div', 'rt-row', btn('rt-btn primary sm', icon, text, fn));
+    if (b.t === 'inv' && T.sysx?.fecharInvest) { const on = T.sysx.investAberta(b.gp); return card('go', 'search', b.h || b.gp, b.x ? paras(b.x) : null, h('div', 'rt-row', btn('rt-btn primary sm', 'search', on ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest(b.h ? { ...b, title: b.h } : b)), on ? btn('rt-btn ghost sm', 'x', 'Fechar para os jogadores', () => { T.sysx.fecharInvest(b.gp); redraw(); }, 'O quadro some para eles. O que foi descoberto fica guardado') : btn('rt-btn ghost sm', 'eye-off', 'Ver só eu', () => T.sysx.prepararInvest(b.gp, b.md)))); }
     if (b.t === 'inv') return card('go', 'search', b.h || 'Investigação', b.x ? paras(b.x) : null, T.sysx?.abrirInvest ? go('search', T.state().o2inv?.gp === b.gp && !T.state().o2inv.off ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest({ gp: b.gp, title: b.h, amb: b.amb })) : null);
     if (b.t === 'des') return card('go', 'dices', b.h || 'Desafio', b.x ? paras(b.x) : null, T.sysx?.abrirDesafio ? go('dices', 'Abrir o desafio para todos', () => T.sysx.abrirDesafio({ ty: b.ty, n: b.h, p: b.p })) : null);
     if (b.t === 'sc') { const here = T.activeId() === b.sc && T.isOpen(b.sc); return card('go', 'map', b.h || 'Cena', b.x ? paras(b.x) : null, h('div', 'rt-row', here ? h('span', 'rt-tag ok', 'Esta cena está aberta') : btn('rt-btn primary sm', 'map', 'Levar todos para esta cena', () => { T.switchScene(b.sc); setTimeout(() => { if (T.activeId() === b.sc) enterAll(b.sc); redraw(); }, 60); }, 'Os personagens que ainda não estão no mapa entram aqui'), here ? null : btn('rt-btn ghost sm', 'eye', 'Só mostrar', () => { T.showScene(b.sc); setTimeout(redraw, 60); }, 'Os jogadores veem a cena, mas os tokens ficam onde estão'), btn('rt-btn ghost sm', 'swords', 'Ver na mesa', () => T.go('mesa')))); }
@@ -324,7 +327,8 @@ export function installMissoes(T) {
       return card('go', 'crosshair', b.h || b.n, b.x ? paras(b.x) : null, toks.length ? h('div', 'rt-row',
         pv ? btn('rt-btn primary sm', 'heart', same ? `Encher os PV (${pv})` : `Começar com ${pv} PV`, () => { for (const t of toks) T.putTok(t, { npc: { ...t.npc, pv, pvMax: pv, ...(b.fa && t.npc.fs ? { fi: Math.min(t.npc.fs.length, b.fa) - 1 } : {}) } }); api.toast(`${b.n}: ${pv} PV`); redraw(); }, `Para ${players()} jogador(es) com personagem`) : null,
         h('span', 'rt-tag', `PV ${toks[0].npc.pv}/${toks[0].npc.pvMax}`),
-        T.fichaCriatura ? btn('rt-btn ghost sm', 'scroll', 'Ficha e habilidades', () => T.fichaCriatura(toks[0].id), 'Só você abre') : null,
+        T.sysx?.verAmeaca?.(b.n) ? btn('rt-btn ghost sm', 'scroll', 'Ver a ficha', () => T.sysx.verAmeaca(b.n)(), 'Só você abre') : null,
+        T.fichaCriatura && T.sys?.id === 'op2' ? btn('rt-btn ghost sm', 'scroll', 'Ficha e habilidades', () => T.fichaCriatura(toks[0].id), 'Só você abre') : null,
         btn('rt-btn ghost sm', toks[0].hid ? 'eye' : 'eye-off', toks[0].hid ? 'Fazer aparecer no mapa' : 'Esconder do mapa', () => { const hid = !toks[0].hid; for (const t of toks) T.putTok(t, { hid }); redraw(); })) : note('A criatura não está em nenhuma cena.'));
     }
     if (b.t === 'fichas') return card('go', 'users', b.h || 'Personagens', b.x ? paras(b.x) : null, castList());
@@ -354,10 +358,11 @@ export function installMissoes(T) {
     redraw();
   }
   function castList() {
+    const sub = (d) => d.voc || (T.sys?.id === 'op' ? (d.cls === 'Sobrevivente' ? `Sobrevivente, estágio ${d.est}` : `${d.cls}, NEX ${d.nex}%`) : '');
     const users = api.users().filter((u) => !T.isGmUid(u.id));
     const chars = T.chars();
     const extra = T.recs('rpgk').filter((t) => t.cid && T.isGmUid(T.charById(t.cid)?.uid));
-    return [h('div', 'rt-miscast', chars.map((c) => h('label', 'rt-miscast-i', T.portrait(c, 'md'), h('span', null, h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', c.d.voc || '')),
+    return [h('div', 'rt-miscast', chars.map((c) => h('label', 'rt-miscast-i', T.portrait(c, 'md'), h('span', null, h('b', null, c.d.name || 'Sem nome'), h('small', 'muted', sub(c.d))),
       h('select', { class: 'rt-sel', 'aria-label': `Quem joga com ${c.d.name}`, onchange: (e) => giveChar(c, e.target.value) }, h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Ninguém ainda'), users.map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))))),
       h('div', 'rt-row', btn('rt-btn ghost sm', 'lock', 'O que os jogadores podem fazer com fichas', () => T.accessDialog(T.cp()), 'Permitir ou não que eles criem fichas ou escolham as prontas')),
       !users.length ? note('Quando seus jogadores entrarem no servidor, os nomes deles aparecem aqui.') : null,
@@ -406,27 +411,36 @@ export function installMissoes(T) {
   // ------------------------------------------------------------ arsenal da missão
   const arsAll = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'ars').map((e) => ({ ...M.cleanArs(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
   const arsSee = () => arsAll().filter((e) => gm() || e.rev);
-  T.arsenalBtn = (c) => (arsSee().length || (gm() && T.sys?.id === 'op2') ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
+  T.arsenalBtn = (c) => (arsSee().length || (gm() && ['op', 'op2'].includes(T.sys?.id)) ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
   const taken = (n) => T.chars().reduce((t, c) => t + (c.d.inv || []).filter((x) => R.norm(x.n) === R.norm(n)).length, 0);
+  // Ordem 1: o item do arsenal vira um item da ficha dele, a carga é a da ficha e o livro serve de lista
+  const O1 = () => T.sysx?.arsenal;
+  const paraFicha = (it) => (O1() ? O1().item(it) : { m: 0, w: false, rg: 'cac', ...it });
+  const catSel = (f) => h('label', 'rt-f', h('span', null, 'Categoria'), h('select', { class: 'rt-sel', onchange: (e) => (f.o1 = { ...f.o1, cat: e.target.value }) }, ['0', 'I', 'II', 'III', 'IV'].map((c) => h('option', { value: c, selected: (f.o1?.cat || '0') === c }, c))));
   // o Mestre entrega um item seu, com imagem, na ficha de alguém ou no arsenal
   const OWN = 'Itens do Mestre';
   function newItem(cid, done, part = '') {
     const f = { n: '', x: '', esp: 1, img: '', to: cid || '', show: !part };
     const pic = h('div', 'o2-itview');
+    const inN = h('input', { class: 'rt-in', maxLength: 60, oninput: (e) => (f.n = e.target.value) }), inX = h('textarea', { class: 'rt-in', rows: 2, maxLength: 300, oninput: (e) => (f.x = e.target.value) }), inE = h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, step: 0.5, value: 1, oninput: (e) => (f.esp = Math.min(20, Math.max(0, +e.target.value || 0))) });
+    const cat = h('div');
+    if (O1()) { f.o1 = { k: 'i', cat: '0' }; fill(cat, catSel(f)); }
+    const doLivro = () => O1().livro((it) => { Object.assign(f, it); inN.value = it.n; inX.value = it.x; inE.value = it.esp; fill(cat, catSel(f)); });
     const dlg = T.modal('Item novo', h('div', 'rt-wiz', pic,
-      h('div', 'rt-row', btn('rt-btn ghost', 'image', 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8))),
-      h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', maxLength: 60, oninput: (e) => (f.n = e.target.value) })),
-      h('label', 'rt-f', h('span', null, 'Descrição (opcional)'), h('textarea', { class: 'rt-in', rows: 2, maxLength: 300, oninput: (e) => (f.x = e.target.value) })),
-      h('label', 'rt-f', h('span', null, 'Espaços'), h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, step: 0.5, value: 1, oninput: (e) => (f.esp = Math.min(20, Math.max(0, +e.target.value || 0))) })),
+      h('div', 'rt-row', btn('rt-btn ghost', 'image', 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8)), O1() ? btn('rt-btn ghost', 'book', 'Escolher do livro', doLivro, 'Traz dano, categoria e espaços. Depois você pode mudar o nome e a descrição') : null),
+      h('label', 'rt-f', h('span', null, 'Nome'), inN),
+      h('label', 'rt-f', h('span', null, 'Descrição (opcional)'), inX),
+      h('label', 'rt-f', h('span', null, 'Espaços'), inE), cat,
       h('label', 'rt-f', h('span', null, 'Para'), h('select', { class: 'rt-sel', onchange: (e) => (f.to = e.target.value) }, h('option', { value: '' }, 'O arsenal: quem quiser pega'), T.chars().map((c) => h('option', { value: c.id, selected: c.id === f.to }, `A ficha de ${c.d.name || 'Sem nome'}`)))),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: f.show, onchange: (e) => (f.show = e.target.checked) }), 'Mostrar na tela de todos'),
       h('div', 'rt-row', btn('rt-btn primary', 'check', 'Entregar', () => {
         if (!f.n.trim()) return api.toast('Dê um nome ao item');
-        const it = { n: f.n.trim(), x: f.x.trim(), esp: f.esp, pr: 0, ...(f.img ? { img: f.img } : {}) };
+        const it = { n: f.n.trim(), x: f.x.trim(), esp: f.esp, pr: 0, ...(f.o1 ? { o1: f.o1 } : {}), ...(f.img ? { img: f.img } : {}) };
         const c = f.to && T.charById(f.to);
         if (c) {
-          if ((c.d.inv || []).length >= 40) return api.toast('Esta ficha já tem 40 itens');
-          T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), { m: 0, w: false, rg: 'cac', ...it }] });
+          const max = O1() ? 90 : 40;
+          if ((c.d.inv || []).length >= max) return api.toast(`Esta ficha já tem ${max} itens`);
+          T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), paraFicha(it)] });
           T.note(`${c.d.name || 'Personagem'} recebeu: ${it.n}.`, 'sys');
         } else {
           const box = arsAll().find((a) => (part ? a.id === part : a.title === OWN) && a.items.length < 60);
@@ -452,7 +466,7 @@ export function installMissoes(T) {
       h('div', 'rt-row', btn('rt-btn ghost', 'image', f.img ? 'Trocar a imagem' : 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8)), f.img ? btn('rt-btn ghost', 'x', 'Tirar a imagem', () => { delete f.img; pic.replaceChildren(); }) : null),
       h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', value: f.n, maxLength: 60, oninput: (ev) => (f.n = ev.target.value) })),
       h('label', 'rt-f', h('span', null, 'Descrição'), h('textarea', { class: 'rt-in', rows: 3, maxLength: 300, oninput: (ev) => (f.x = ev.target.value) }, f.x || '')),
-      h('div', 'o2-grid3 rt-mispv', num('esp', 'Espaços', 20, 0.5), num('pr', 'Preço (0 a 6)', 6), num('q', 'Quantos existem (0 = à vontade)', 99), f.w ? num('m', 'Bônus de ataque', 30) : null),
+      h('div', 'o2-grid3 rt-mispv', num('esp', 'Espaços', 20, 0.5), O1() ? catSel(f) : num('pr', 'Preço (0 a 6)', 6), num('q', 'Quantos existem (0 = à vontade)', 99), f.w ? num('m', 'Bônus de ataque', 30) : null),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.off, onchange: (ev) => (f.off = ev.target.checked) }), 'Não disponível por enquanto'),
       h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
         f.n = f.n.trim();
@@ -485,21 +499,23 @@ export function installMissoes(T) {
     const cats = h('div', 'rt-arscats'), bag = h('div', 'rt-arsbag');
     const price = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI'][n];
     const num = (v) => String(v).replace('.', ',');
-    const load = (d) => { const used = (d.inv || []).reduce((t, i) => t + (i.esp || 0), 0), free = d.at?.fis || 0; return { used, free }; };
+    const load = (d) => {
+      if (O1()) return O1().carga(d);
+      const used = (d.inv || []).reduce((t, i) => t + (i.esp || 0), 0), free = d.at?.fis || 0; return { used, free }; };
     const take = (it) => {
       const c = T.charById(who);
       if (!c || !T.canEditChar(c)) return api.toast('Escolha um personagem');
       if (it.q && taken(it.n) >= it.q) return api.toast('Alguém já pegou este item');
       const { q: _, off, ...item } = it;
-      T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), { m: 0, w: false, rg: 'cac', ...item }] });
+      T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), paraFicha(item)] });
       draw();
     };
-    const drop = (i) => { const c = T.charById(who); if (c && T.canEditChar(c)) { T.putChar(c, { ...c.d, inv: c.d.inv.filter((_, j) => j !== i) }); draw(); } };
+    const drop = (i) => { const c = T.charById(who); if (c && T.canEditChar(c)) { T.putChar(c, { ...c.d, inv: O1() && c.d.inv[i]?.q > 1 ? c.d.inv.map((x, j) => (j === i ? { ...x, q: x.q - 1 } : x)) : c.d.inv.filter((_, j) => j !== i) }); draw(); } };
     function draw() {
       const c = T.charById(who);
       const L = c ? load(c.d) : null;
-      fill(bag, c ? [h('div', 'rt-row', h('b', null, `${c.d.name || 'Personagem'} carrega`), h('span', 'rt-tag ' + (L.used > L.free * 2 ? 'bad' : L.used > L.free ? 'mid' : 'ok'), `${num(L.used)} de ${L.free} espaços`), L.used > L.free * 2 ? h('small', null, 'Peso demais: não consegue carregar tudo.') : L.used > L.free ? h('small', null, 'Vai ficar lento.') : null),
-        h('div', 'rt-chips', (c.d.inv || []).length ? c.d.inv.map((x, i) => h('button', { class: 'rt-chip', title: 'Devolver', onclick: () => drop(i) }, x.n, ic('x'))) : h('small', 'muted', 'Nada ainda.'))] : h('small', 'muted', 'Crie ou receba um personagem para pegar equipamentos.'));
+      fill(bag, c ? [h('div', 'rt-row', h('b', null, `${c.d.name || 'Personagem'} carrega`), h('span', 'rt-tag ' + (L.used > L.free * 2 || L.over ? 'bad' : L.used > L.free ? 'mid' : 'ok'), `${num(L.used)} de ${L.free} espaços`), O1() ? (L.over ? h('small', null, 'Sobrecarregado.') : null) : L.used > L.free * 2 ? h('small', null, 'Peso demais: não consegue carregar tudo.') : L.used > L.free ? h('small', null, 'Vai ficar lento.') : null),
+        h('div', 'rt-chips', (c.d.inv || []).length ? c.d.inv.map((x, i) => h('button', { class: 'rt-chip', title: 'Devolver', onclick: () => drop(i) }, x.q > 1 ? `${x.q}x ${x.n}` : x.n, ic('x'))) : h('small', 'muted', 'Nada ainda.'))] : h('small', 'muted', 'Crie ou receba um personagem para pegar equipamentos.'));
       const nq = R.norm(q);
       fill(cats, arsSee().map((a) => {
         const its = a.items.filter((x) => !nq || R.norm(`${x.n} ${x.x}`).includes(nq));
@@ -507,7 +523,7 @@ export function installMissoes(T) {
           gm() ? h('div', 'rt-row', btn('rt-chip', 'plus', 'Item nesta parte', () => newItem('', draw, a.id)), btn('rt-chip', 'pencil', 'Editar parte', () => editPart(a.id, draw))) : null,
           its.map((it) => {
             const gone = it.off || (it.q && taken(it.n) >= it.q);
-            return h('div', 'rt-arsit' + (gone ? ' gone' : '') + (it.img ? ' pic' : ''), it.img ? h('button', { type: 'button', class: 'o2-itpic', title: 'Ver a imagem', onclick: () => T.modal(it.n, h('div', 'rt-wiz o2-itview', thumb(it.img), it.x ? h('p', null, it.x) : null)) }, thumb(it.img)) : null, h('div', null, h('b', null, it.n), it.pr ? h('span', 'rt-tag', `Preço ${price(it.pr)}`) : null, h('span', 'rt-tag', it.esp ? `${num(it.esp)} esp.` : 'sem espaço'), it.w ? h('span', 'rt-tag', it.m || it.tp ? `RA +${it.m}` : 'arma', it.rg === 'dist' ? ' à distância' : '') : null, it.x ? h('p', null, it.x) : null),
+            return h('div', 'rt-arsit' + (gone ? ' gone' : '') + (it.img ? ' pic' : ''), it.img ? h('button', { type: 'button', class: 'o2-itpic', title: 'Ver a imagem', onclick: () => T.modal(it.n, h('div', 'rt-wiz o2-itview', thumb(it.img), it.x ? h('p', null, it.x) : null)) }, thumb(it.img)) : null, h('div', null, h('b', null, it.n), it.o1 ? O1()?.tags(it).map((t) => h('span', 'rt-tag', t)) : null, it.pr ? h('span', 'rt-tag', `Preço ${price(it.pr)}`) : null, h('span', 'rt-tag', it.esp ? `${num(it.esp)} esp.` : 'sem espaço'), it.w ? h('span', 'rt-tag', it.m || it.tp ? `RA +${it.m}` : 'arma', it.rg === 'dist' ? ' à distância' : '') : null, it.x ? h('p', null, it.x) : null),
               gm() ? h('span', 'rt-arsgm', btn('rt-ib', 'image', null, () => T.pickImage((id) => { const e = api.get(a.id); api.put({ ...e, items: e.items.map((y) => (y.n === it.n ? { ...y, img: id } : y)) }); draw(); }, 8), it.img ? 'Trocar a imagem do item' : 'Pôr imagem no item'), btn('rt-ib', 'pencil', null, () => editItem(a.id, it.n, draw), 'Editar ou apagar este item')) : null,
               gone ? h('small', 'muted', it.off ? 'Não disponível' : 'Já pegaram') : c ? btn('rt-btn ghost sm', 'plus', 'Pegar', () => take(it)) : null);
           })) : null;

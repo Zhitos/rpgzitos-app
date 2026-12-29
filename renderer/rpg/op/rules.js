@@ -221,6 +221,7 @@ const cleanItem = (it) => {
   }
   if (Array.isArray(it.mods)) o.mods = it.mods.slice(0, 6).map((m) => cut(m, 30)).filter(Boolean);
   if (it?.x) o.x = cut(it.x, 160);
+  if (typeof it?.img === 'string' && /^[\w:.-]{6,60}$/.test(it.img)) o.img = it.img; // imagem entregue pelo Mestre
   return o;
 };
 const cleanPod = (p) => (p && p.n ? { n: cut(p.n, 60), k: cut(p.k, 14), x: cut(p.x, 400) } : null);
