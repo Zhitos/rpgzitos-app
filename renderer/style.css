@@ -1111,6 +1111,16 @@ img.cemoji { width: 22px; height: 22px; object-fit: contain; vertical-align: -5p
 .role-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .role-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--panel-3); font-size: 12px; }
 .role-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rc); }
+button.role-add { border: 1px dashed var(--line); background: none; color: var(--text); cursor: pointer; }
+button.role-add:hover { background: var(--panel-3); }
+button.role-add::before { content: none; }
+.pc-roles:not([hidden]) { display: flex; flex-direction: column; gap: 4px; }
+.pc-role-pick { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; margin-top: 4px; padding: 4px; border-radius: 10px; background: var(--panel-3); font-size: 13px; }
+.pc-role-pick .role-toggle { flex-direction: row; justify-content: flex-start; gap: 8px; margin: 0; padding: 6px; border-radius: 6px; cursor: pointer; }
+.pc-role-pick .role-toggle:hover { background: var(--panel-2); }
+.pc-role-pick .role-toggle:has(:disabled) { opacity: .5; cursor: default; }
+.pc-role-pick input { flex: none; width: auto; margin: 0; }
+.pc-role-pick span { min-width: 0; overflow-wrap: anywhere; }
 .pc-mod { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .adm-sec { margin-top: 6px; }
 .perm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13px; margin: 6px 0; }
