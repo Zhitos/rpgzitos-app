@@ -149,6 +149,8 @@ export function installAluc(T) {
   const tirar = (id) => put({ l: list().filter((x) => x.id !== id) });
   // no aviso do mapa ("na tela de..."): o que continua até o Mestre tirar
   T.alucRows = () => (gm() ? alucAtivas(list()).filter(fica).map((e) => h('div', 'rt-telarow', ic('brain'), h('span', null, h('b', null, titulo(e)), ` só para ${quem(e.to)}${e.to.every((u) => chegou[e.id]?.has(u)) ? '' : ' (chegando)'}`), btn('rt-link', null, 'Tirar', () => tirar(e.id)))) : []);
+  T.alucTake = (id) => gm() && tirar(id);
+  T.alucLive = () => (gm() ? alucAtivas(list()).filter(fica).map((e) => ({ id: e.id, t: titulo(e), quem: quem(e.to) })) : []);
   const disparar = (e) => put({ l: [...alucAtivas(list()).filter((o) => fica(o) || Date.now() - o.ts < 3 * 60e3), e].slice(-MAX) });
 
   const kept = () => (read('rpgz.alucKept.' + S.cp, []) || []).map(cleanGuardado).filter(Boolean);
@@ -199,7 +201,8 @@ export function installAluc(T) {
   T.alucDialog = ({ tok = '' } = {}) => {
     if (!gm()) return;
     const cur0 = tok && api.get(tok);
-    const st = { tab: 'cri', to: new Set(cur0 ? alOf(cur0) || [] : T.playerList().length === 1 ? [T.playerList()[0].uid] : []), base: '', n: '', sz: 1, f: '', fname: '', vd: false, x: '', m: 'susto', d: 3, s: '', v: 0.8, lp: false };
+    const app = !!T.sys?.app; // o Tenebra tem o próprio tabuleiro: aqui ficam só imagem, frase e som
+    const st = { tab: app ? 'efe' : 'cri', to: new Set(cur0 ? alOf(cur0) || [] : T.playerList().length === 1 ? [T.playerList()[0].uid] : []), base: '', n: '', sz: 1, f: '', fname: '', vd: false, x: '', m: 'susto', d: 3, s: '', v: 0.8, lp: false };
     const box = h('div', 'rt-wiz rt-teladlg rt-alucdlg');
     let m = null, busy = false;
     const field = (l, el) => h('label', 'rt-f', h('span', null, l), el);
@@ -230,7 +233,7 @@ export function installAluc(T) {
     const quemVe = () => {
       const pl = T.playerList();
       return h('div', 'rt-f', h('span', null, 'Quem percebe'),
-        h('div', 'rt-chips', pl.length ? pl.map((p) => h('label', { class: 'rt-chip' + (st.to.has(p.uid) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.to.has(p.uid), onchange: (e) => { e.target.checked ? st.to.add(p.uid) : st.to.delete(p.uid); draw(); } }), p.label)) : note('Nenhum jogador tem ficha nesta campanha ainda.')));
+        h('div', 'rt-chips', app && pl.length > 1 && btn('rt-chip', 'users', 'Todos', () => set({ to: new Set(pl.map((p) => p.uid)) })), pl.length ? pl.map((p) => h('label', { class: 'rt-chip' + (st.to.has(p.uid) ? ' on' : '') }, h('input', { type: 'checkbox', checked: st.to.has(p.uid), onchange: (e) => { e.target.checked ? st.to.add(p.uid) : st.to.delete(p.uid); draw(); } }), p.label)) : note('Nenhum jogador tem ficha nesta campanha ainda.')));
     };
     // uma criatura já escolhida (veio do botão dela)
     const umaCriatura = () => {
@@ -279,7 +282,7 @@ export function installAluc(T) {
           btn('rt-btn primary', 'brain', 'Fazer acontecer', () => { const to = alvo(), e = to && montar(to); if (!e) return; disparar(e); api.toast(`Só para ${quem(to)}`); draw(); }),
           btn('rt-btn ghost', 'eye', 'Ver prévia', () => { const e = montar([me.id]); if (e) mostrar({ ...e, m: st.m, d: e.d || 4, lp: false }); }, 'Acontece só na sua tela'),
           btn('rt-btn ghost', 'bookmark', 'Guardar', () => { const e = montar([...st.to]); if (!e) return; setKept([e, ...kept()]); set({ f: '', fname: '', vd: false, x: '', s: '', lp: false }); api.toast('Guardado para depois'); }, 'Deixa pronto; os jogadores já vão baixando o arquivo, sem saber')),
-        note('Quem percebe não recebe nenhum aviso de que é alucinação. Você é avisado quando chega na tela da pessoa.'),
+        note(app ? 'Só acontece para quem você marcou, sem nenhum aviso. Você é avisado quando chega na pessoa. Para tocar um arquivo do computador, use "Áudio" em Mostrar na tela.' : 'Quem percebe não recebe nenhum aviso de que é alucinação. Você é avisado quando chega na tela da pessoa.'),
         on.length > 0 && h('div', 'rt-telalist', h('h4', null, 'Acontecendo agora'), on.map((e) => h('div', 'rt-telarow', ic('brain'), h('span', null, h('b', null, titulo(e)), ` · ${quem(e.to)}`), btn('rt-chip danger', 'x', 'Tirar', () => { tirar(e.id); draw(); })))),
         saved.length > 0 && h('div', 'rt-telalist', h('h4', null, 'Guardadas'), saved.map((e) => h('div', 'rt-telarow', ic(e.f ? (e.vd ? 'video' : 'image') : e.x ? 'scroll' : 'volume-2'), h('span', null, h('b', null, titulo(e))),
           btn('rt-chip', 'play', 'Usar', () => { st.to = new Set(e.to.length ? e.to : st.to); set({ f: e.f, fname: '', vd: e.vd, x: e.x, m: e.m, d: e.d, s: e.s, v: e.v, lp: e.lp }); box.scrollTop = 0; }, 'Traz para cima, para você conferir e fazer acontecer'),
@@ -289,10 +292,10 @@ export function installAluc(T) {
     function draw() {
       if (tok) return umaCriatura();
       const top = box.scrollTop;
-      fill(box, seg([['cri', 'Criatura no mapa'], ['efe', 'Imagem, frase ou som']], st.tab, (tab) => set({ tab, f: '', fname: '', vd: false })), quemVe(), st.tab === 'cri' ? criatura() : efeito());
+      fill(box, !app && seg([['cri', 'Criatura no mapa'], ['efe', 'Imagem, frase ou som']], st.tab, (tab) => set({ tab, f: '', fname: '', vd: false })), quemVe(), st.tab === 'cri' ? criatura() : efeito());
       box.scrollTop = top;
     }
-    m = T.modal('Alucinação', box);
+    m = T.modal(app ? 'Som, frase ou susto' : 'Alucinação', box);
     draw();
   };
 }
