@@ -42,6 +42,12 @@ troca(' hdup(f,e){const x=', " hdup(f,e){if(!tnbPodeCriar())return 'x';const x="
 // Mesa do Mestre: o bloco "Mostrar para os jogadores" (ponte.js) logo abaixo do título
 troca(' ${M.length?`<div class="mesagrid">${M.map(mcardHTML)', ' ${tnbMestreHTML()}\n ${M.length?`<div class="mesagrid">${M.map(mcardHTML)');
 
+// "Suas músicas" também na trilha do tabuleiro. Uma música de cada vez: ligar a da página para a do Mestre, e o contrário
+troca(' ${musCardHTML(true)}', ' ${musCardHTML(true)}${tnbTrilhaHTML()}');
+troca('else{somMesa.mus={k,', 'else{tnbCalar();somMesa.mus={k,');
+troca('v_mudo(){', 'v_mudo(){tnbCalar();');
+troca('let somPrim=true;', 'let somPrim=true;\nwindow.tnbSemMusica=()=>{if(somMesa.mus){somMesa.mus=null;somSalvar();musSync();render()}};');
+
 // entregar uma ficha: no RPGzitos é tocar no nome da pessoa, sem e-mail
 troca("function entregarHTML(f){if(papel!=='mestre'||!f||f._dono)return '';const ids=Object.keys(jogDocs);", "function entregarHTML(f){if(papel!=='mestre'||!f||f._dono)return '';const ids=tnbJogadores(Object.keys(jogDocs));");
 entre('<p class="small">Digite o e-mail da conta do Claude do jogador.', '</details>`}\nfunction entPendHTML', `<p class="small">Toque em quem vai jogar com ela. A ficha sai da sua lista e passa a ser dessa pessoa, e você continua vendo e editando pela Mesa.</p>

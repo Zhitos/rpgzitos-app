@@ -404,6 +404,8 @@ mapa das cidades, gangue, geradores e trilha ficam todos nela, e a página ocupa
 - **Mostrar para os jogadores** (Mesa do Mestre e topo da mesa): imagem, vídeo, item, áudio do computador, som do soundboard, frase ou
   susto, para todos ou só para alguns. São as janelas dos outros sistemas (`tela.js` e `aluc.js`); a trilha da página para enquanto
   um vídeo ou áudio do Mestre toca.
+- **Suas músicas** (Mesa do Mestre, trilha do tabuleiro e topo da mesa): o Mestre junta até 20 arquivos do computador e toca, troca ou para,
+  sem o bot. É a mesma trilha das missões prontas (`missoes.js`); a música gerada pela página dá lugar a ela, e os sons de ambiente se misturam.
 - Os 11 temas de cor da página também estão em **Aparência** (`TEMAS_TENEBRA`, em `renderer/temas-app.js`), para o app inteiro.
 - Todos na mesa precisam da 1.6.43 ou mais nova. Teste: `npm run test:tenebra`.
 

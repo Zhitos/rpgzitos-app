@@ -12,3 +12,8 @@
 .tnbmostra li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--g); padding: 6px 10px; }
 .tnbmostra li span { min-width: 0; overflow-wrap: anywhere; }
 .tnbmostra li.nada { border-color: var(--line); color: var(--soft); font-size: 14px; }
+.tnbmostra li.on { background: color-mix(in srgb, var(--g) 14%, transparent); }
+.tnbmostra li:not(.on):not(.nada):has([data-tnb=tocar]) { border-color: var(--line); }
+.tnbtrilha li span { flex: 1; }
+.tnbtrilha .row { margin-top: 10px; }
+.somcard .tnbtrilha { margin: 14px 0 0; }

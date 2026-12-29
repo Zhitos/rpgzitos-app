@@ -1201,7 +1201,7 @@ function somCardHTML(M){const amb=somMesa.amb||{};const on=Object.keys(amb);cons
  return `<div class="card somcard"><h3>Trilha da mesa ${eqHTML((on.length||(somMesa.mus&&somMesa.mus.k))&&prefs.som)}</h3>
   <p class="small" style="margin:0 0 8px">${papel==='mestre'?'O que você ligar aqui toca para todos os jogadores. Cada um ajusta o próprio volume.':'Sem conta conectada: toca só neste aparelho.'} Dá para misturar vários.</p>
   <div class="sgrid">${SONS.map(([k,n])=>`<div class="snd${k in amb?' on':''}"><button data-a="v_som" data-k="${k}" aria-pressed="${k in amb}">${eqHTML(k in amb)}${esc(n)}</button>${k in amb?`<input type="range" data-snd="${k}" min="5" max="100" value="${amb[k]}" aria-label="Volume de ${esc(n)}">`:''}</div>`).join('')}</div>
-  ${musCardHTML(true)}
+  ${musCardHTML(true)}${tnbTrilhaHTML()}
   <h4 class="sfxh">Efeitos na hora</h4><div class="sfxrow">${SFX.map(([k,n])=>`<button data-a="v_sfx" data-k="${k}">${esc(n)}</button>`).join('')}</div>
   ${on.length||(somMesa.mus&&somMesa.mus.k)?`<button class="ghost" data-a="v_mudo" style="margin-top:8px;width:100%">Silenciar tudo</button>`:''}
   ${prefs.som?'':'<p class="small" style="margin:6px 0 0;color:var(--pink)">Seu som está desligado (botão Som, no topo). Os jogadores ainda ouvem.</p>'}</div>`}
@@ -2199,6 +2199,7 @@ function somSel(){const s=$('#amb');if(!s)return;const ouv=ouvinte();const amb=s
  s.innerHTML=(ouv?`<option value="@">Som do mestre</option>`:'')+`<option value="">Ambiente: nenhum</option>`+(!ouv&&ks.length>1?`<option value="*">Mistura (${ks.length})</option>`:'')+SONS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
  s.value=ouv?(prefs.seguir!==false?'@':(prefs.amb||'')):(ks.length>1?'*':(ks[0]||''))}
 let somPrim=true;
+window.tnbSemMusica=()=>{if(somMesa.mus){somMesa.mus=null;somSalvar();musSync();render()}};
 function subSom(){db.doc('vtt/som').onSnapshot(sn=>{if(!sn.exists){somPrim=false;return}const d=JSON.parse(JSON.stringify(sn.data()||{}));
  if(papel==='mestre'&&(d.upd||0)<somMesa.upd)return;somMesa.amb=d.amb||{};somMesa.mus=d.mus||null;somMesa.upd=d.upd||0;const s=d.sfx;
  if(s&&s.id&&s.id!==somSfxVisto){somSfxVisto=s.id;if(!somPrim&&ouvinte()&&prefs.seguir!==false&&prefs.som)tocarSfx(s.k)}
@@ -3098,8 +3099,8 @@ const A={
   for(let n=1;n<=q;n++){const id=rid()+n;last=id;vtt.tokens[id]={nome:q>1?base+' '+n:base,ic:vttIc,foto:'',cor:FACC[vttCor],tipo:vttCor==='aliado'?'pj':'npc',tam:big?'g':'',fer:0,casa:vttCor==='aliado'?0:4,x:Math.min(92,40+n*7),y:50}}
   vttUpd=Date.now();vttSalvar();vttSel=last;render();toast(q>1?q+' tokens no tabuleiro.':base+' está no tabuleiro.')},
  v_som(f,e){const k=e.dataset.k;if(k in somMesa.amb)delete somMesa.amb[k];else{somMesa.amb[k]=60;if(!prefs.som){prefs.som=true;savePrefs();applyPrefs()}}somSalvar();ambSync();somSel();render()},
- v_mudo(){somMesa.amb={};somMesa.mus=null;somSalvar();ambSync();somSel();render()},
- v_mus(f,e){const k=e.dataset.k;const m=somMesa.mus;if(m&&m.k===k)somMesa.mus=null;else{somMesa.mus={k,i:m&&m.i!=null?m.i:.55,ab:false};if(!prefs.som){prefs.som=true;savePrefs();applyPrefs()}}somSalvar();musSync();render()},
+ v_mudo(){tnbCalar();somMesa.amb={};somMesa.mus=null;somSalvar();ambSync();somSel();render()},
+ v_mus(f,e){const k=e.dataset.k;const m=somMesa.mus;if(m&&m.k===k)somMesa.mus=null;else{tnbCalar();somMesa.mus={k,i:m&&m.i!=null?m.i:.55,ab:false};if(!prefs.som){prefs.som=true;savePrefs();applyPrefs()}}somSalvar();musSync();render()},
  v_musi(f,e){if(!somMesa.mus)return;somMesa.mus.i=+e.dataset.k;somSalvar();musSync();render()},
  v_musab(){if(!somMesa.mus)return;somMesa.mus.ab=!somMesa.mus.ab;somSalvar();musSync();render()},
  v_musx(){somMesa.mus=null;somSalvar();musSync();render()},
