@@ -832,6 +832,16 @@ function kickedOut(uid, pid, voice) {
 const canKick = (by, uid) => by !== uid && uid !== groupOwner() && can(by, P.KickMembers) && outranks(by, uid);
 const amMuted = () => C.muted || !!hushOf(me.id);
 const amDeaf = () => C.deafened || hushOf(me.id) === 'all';
+// quem dá e tira este cargo desta pessoa: só cargos abaixo do seu, e só de quem está abaixo (as mesmas regras do registro 'mem')
+const canGiveRole = (by, uid, role) =>
+  !!groupOwner() && can(by, P.ManageRole) && (by === groupOwner() || (rankOf(by) < (role.order ?? 0) && (uid === by || outranks(by, uid))));
+// parte sempre dos cargos de agora, para não desfazer o que outra pessoa mudou enquanto a janela estava aberta
+function setRole(uid, roleId, on) {
+  const cur = recs.get('mem:' + uid);
+  const next = new Set(cur && !cur.del && Array.isArray(cur.roles) ? cur.roles : []);
+  on ? next.add(roleId) : next.delete(roleId);
+  put({ k: 'mem', id: 'mem:' + uid, uid, roles: [...next] });
+}
 const roleColorOf = (uid) => rolesOf(uid).find((r) => cleanHex(r.color))?.color || '';
 // ----- canais privados: um canal (ou a categoria dele) pode exigir cargos -----
 // Sem cargos marcados, é público. O dono e quem pode "Gerenciar permissões de todos" veem tudo.
@@ -1174,6 +1184,7 @@ function onRecsChanged(list) {
     renderPresence();
     for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
     if ($('#serverDlg').open) renderAdmin();
+    if (!pop.hidden) pop.querySelector('.pc-roles')?.redraw();
   }
   if (kinds.has('kc') || kinds.has('grp')) onKick();
   if (kinds.has('vm') || kinds.has('grp')) onHush(list.find((r) => r.k === 'vm' && r.uid === me.id));
@@ -6167,17 +6178,7 @@ function profileCard(user, prof = profileOf(user.id), opts = {}) {
   const vch = user.id === me.id ? C.ch : live?.voice.ch;
   if (vch && channel(vch)) body.append(el('div', 'pc-sec', 'Na call'), el('div', 'pc-call', channel(vch).name));
   // cargos (e, para quem pode, botões de moderação)
-  const userRoles = rolesOf(user.id);
-  if (userRoles.length && !opts.preview) {
-    body.append(el('div', 'pc-sec', 'Cargos'));
-    const chips = el('div', 'role-chips');
-    for (const r of userRoles) {
-      const chip = el('span', 'role-chip', r.name);
-      chip.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
-      chips.append(chip);
-    }
-    body.append(chips);
-  }
+  if (!opts.preview) body.append(profileRoles(user));
   if (!opts.preview && user.id !== me.id && groupOwner() && outranks(me.id, user.id) && (iCan(P.KickMembers) || iCan(P.BanMembers))) {
     const mod = el('div', 'pc-mod');
     if (iCan(P.KickMembers)) {
@@ -6262,6 +6263,81 @@ function profileCard(user, prof = profileOf(user.id), opts = {}) {
   }
   card.append(body);
   return card;
+}
+// é do servidor: está online nele, já escreveu ou já tem cargo (um amigo de fora aberto pelas mensagens diretas não é)
+const isMember = (uid) =>
+  uid === me.id || uid === groupOwner() || recs.has('mem:' + uid) || [...peers.values()].some((p) => p.user?.id === uid && !p.user.bot && !p.user.fake) || all('msg').some((m) => m.uid === uid && !m.bot);
+// cargos no cartão: os que a pessoa tem e, para quem pode gerenciar, o botão que abre a lista para dar e tirar
+function profileRoles(user) {
+  const sec = el('div', 'pc-roles');
+  let open = false;
+  const draw = () => {
+    const have = rolesOf(user.id);
+    const manage = !!groupOwner() && iCan(P.ManageRole) && !user.bot && !banOf(user.id) && isMember(user.id);
+    const list = manage ? roleList() : [];
+    const give = list.filter((r) => canGiveRole(me.id, user.id, r));
+    const canEdit = manage && (give.length > 0 || !list.length);
+    sec.hidden = !have.length && !canEdit;
+    if (sec.hidden) return sec.replaceChildren();
+    const chips = el('div', 'role-chips');
+    for (const r of have) {
+      const chip = el('span', 'role-chip', r.name);
+      chip.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
+      chips.append(chip);
+    }
+    const parts = [el('div', 'pc-sec', 'Cargos'), chips];
+    if (canEdit) {
+      const b = el('button', 'role-chip role-add');
+      b.type = 'button';
+      b.setAttribute('aria-expanded', String(open));
+      b.append(icon(open ? 'check' : 'plus', 'sm'), document.createTextNode(open ? 'Pronto' : list.length ? 'Adicionar cargo' : 'Criar cargo'));
+      b.onclick = () => {
+        if (!list.length) {
+          pop.hidden = true;
+          return openServerDialog();
+        }
+        open = !open;
+        draw();
+        sec.querySelector('.role-add')?.focus();
+        keepPopIn();
+      };
+      chips.append(b);
+      if (open && list.length) {
+        const pick = el('div', 'pc-role-pick');
+        for (const r of list) {
+          const l = el('label', 'role-toggle');
+          l.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
+          const cb = el('input');
+          cb.type = 'checkbox';
+          cb.dataset.role = r.id;
+          cb.checked = have.some((x) => x.id === r.id);
+          cb.disabled = !give.includes(r);
+          if (cb.disabled) l.title = 'Este cargo não fica abaixo do seu';
+          cb.onchange = () => setRole(user.id, r.id, cb.checked);
+          l.append(cb, el('span', '', r.name));
+          pick.append(l);
+        }
+        parts.push(pick);
+      }
+    }
+    // redesenha a cada mudança sem perder a rolagem nem o foco do teclado
+    const top = sec.querySelector('.pc-role-pick')?.scrollTop || 0;
+    const focus = sec.contains(document.activeElement) && document.activeElement.dataset.role;
+    sec.replaceChildren(...parts);
+    const pick = sec.querySelector('.pc-role-pick');
+    if (pick) pick.scrollTop = top;
+    if (focus) [...sec.querySelectorAll('input')].find((i) => i.dataset.role === focus)?.focus({ preventScroll: true });
+  };
+  sec.redraw = () => {
+    draw();
+    keepPopIn();
+  };
+  draw();
+  return sec;
+}
+// o cartão cresceu: sobe o que for preciso para continuar inteiro na tela
+function keepPopIn() {
+  if (!pop.hidden) pop.style.top = Math.max(8, Math.min(parseFloat(pop.style.top) || 0, innerHeight - pop.offsetHeight - 8)) + 'px';
 }
 const anchorOf = (node) => {
   const r = node.getBoundingClientRect();
@@ -7854,7 +7930,7 @@ function renderAdmin() {
     sr.append(add);
   }
   // membros
-  const sm = sec('Membros', 'Marque os cargos de cada um. Quem tem permissão também expulsa ou bane pelo perfil da pessoa.');
+  const sm = sec('Membros', 'Marque os cargos de cada um. Quem tem permissão também dá cargos, expulsa ou bane pelo perfil da pessoa.');
   for (const u of knownUsers()) {
     if (banOf(u.id)) continue;
     const row = el('div', 'mem-row');
@@ -7864,18 +7940,13 @@ function renderAdmin() {
     const cur = recs.get('mem:' + u.id);
     const have = new Set(cur && !cur.del ? cur.roles || [] : []);
     for (const r of roleList()) {
-      const can2 = canRoles && (owner === me.id || rankOf(me.id) < (r.order ?? 0)) && (u.id === me.id || outranks(me.id, u.id));
       const l = el('label', 'role-toggle');
       l.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
       const cb = el('input');
       cb.type = 'checkbox';
       cb.checked = have.has(r.id);
-      cb.disabled = !can2;
-      cb.onchange = () => {
-        const next = new Set(have);
-        cb.checked ? next.add(r.id) : next.delete(r.id);
-        put({ k: 'mem', id: 'mem:' + u.id, uid: u.id, roles: [...next] });
-      };
+      cb.disabled = !canGiveRole(me.id, u.id, r);
+      cb.onchange = () => setRole(u.id, r.id, cb.checked);
       l.append(cb, document.createTextNode(' ' + r.name));
       chips.append(l);
     }
