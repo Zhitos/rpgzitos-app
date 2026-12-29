@@ -1,7 +1,7 @@
 'use strict';
 // Diferença entre a hora certa (cabeçalho Date de um servidor) e o relógio deste PC, em ms. 0 = não deu para saber.
 // Relógio errado impede de achar os amigos: os servidores de sinal descartam o que parece antigo.
-const URLS = ['https://www.google.com/generate_204', 'https://www.cloudflare.com/cdn-cgi/trace', 'https://github.com/robots.txt', 'http://www.gstatic.com/generate_204'];
+const URLS = ['https://www.google.com/generate_204', 'https://www.cloudflare.com/cdn-cgi/trace', 'https://www.googleapis.com/generate_204', 'http://www.gstatic.com/generate_204'];
 module.exports = async (fetchFn = fetch, urls = URLS, ms = 2500) => {
   const ask = async (url) => {
     const t0 = Date.now();
