@@ -10,6 +10,7 @@ import { blkHid, portas } from './fog.js';
 import { relogios } from './relogio.js';
 import { alOf } from './aluc.js';
 import { cleanStep, cleanArs, stepFiles } from './missao-dados.js';
+import { empacotar, desempacotar } from './tenebra/dados.js';
 
 export const APP = 'rpgzitos';
 export const BACKUP_V = 1;
@@ -44,7 +45,7 @@ export function packCharacter({ sys, d, imgKey = '', bodyKey = '', key = () => '
 }
 
 // key(idDoArquivo) devolve a chave da imagem dentro do backup ("img:3"), ou '' se a imagem não vai junto
-export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb = [] }, key = () => '') {
+export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb = [], tnb = [], tnbOp = {} }, key = () => '') {
   const st = state || {};
   const mapOut = (m) => {
     const o = clone(m || {});
@@ -66,6 +67,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     })),
     hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined, ban: e.d?.ban ? key(e.d.ban) : undefined, ...(e.d?.imf ? { imf: key(e.d.imf), imu: undefined } : {}), ...(e.d?.nel && (e.d.nel.sym || e.d.nel.ban) ? { nel: { ...e.d.nel, sym: e.d.nel.sym ? key(e.d.nel.sym) : undefined, symu: undefined, ban: e.d.nel.ban ? key(e.d.nel.ban) : undefined, banu: undefined } } : {}) } })),
     ...(st.o2inv && typeof st.o2inv === 'object' ? { o2inv: cleanO2inv(st.o2inv) } : {}),
+    ...(tnb.length ? { tnb: empacotar(tnb, key, tnbOp) } : {}), // documentos do Tenebra
     diary: diary.map((e) => (EXTRA.includes(e.t) ? extraOut(e, key) : { id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: clone(e.cl || {}) } : {}) })),
   };
 }
@@ -297,9 +299,12 @@ export function buildImport(data, ctx) {
     recs.push({ k: 'rpgh', id: 'rpgh:' + rid(12), cp: cpId, uid: clean.sym || clean.nel?.sym || clean.nel?.ban ? me : '', t: e.t, st: e.st === 'ok' ? 'ok' : 'pend', d: clean, ts: now }); // o símbolo é um arquivo de quem importou
   });
 
+  const tnb = data.sys === 'tenebra' ? desempacotar(data.tnb, { cp: cpId, me, uidOk, imgId }) : [];
+  recs.push(...tnb);
+
   const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };
   if (temaDoSistema(data.sys, data.campaign?.el)) cp.el = data.campaign.el;
-  return { cp, recs: [cp, ...recs], counts: { scenes: scenes.length, chars: charIds.size, tokens: recs.filter((r) => r.k === 'rpgk').length, diary: recs.filter((r) => r.k === 'rpgd').length } };
+  return { cp, recs: [cp, ...recs], counts: { scenes: scenes.length, chars: charIds.size + tnb.filter((r) => r.d.disp).length, tokens: recs.filter((r) => r.k === 'rpgk').length, diary: recs.filter((r) => r.k === 'rpgd').length } };
 }
 
 // uma ficha avulsa: devolve a ficha limpa (com o sprite já trocado pelo id novo, se veio um)

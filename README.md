@@ -378,6 +378,20 @@ aguardando e recebe um aviso se seguir para a próxima rodada antes disso.
 
 Testes: `npm run test:op` e `npm run test:temas`.
 
+### Tenebra
+
+O **Tenebra** (campanhas na Baía-Estilhaço de 2326) é um sistema com página própria: ficha, Mesa do Mestre, tabuleiro 3D,
+mapa das cidades, gangue, geradores e trilha ficam todos nela, e a página ocupa a mesa inteira.
+
+- `renderer/rpg-tenebra/`: a página. `index.html`, `tenebra.css`, `tenebra.js`, `som.js` e `m3d/` são gerados; `ponte.js` e
+  `mesa.css` são escritos à mão e ligam a página ao RPGzitos.
+- Para trocar a página por uma versão nova: `node scripts/importar-tenebra.mjs <pasta com o index.html>`. Se algum trecho que
+  precisa ser adaptado mudou, o script para e diz qual.
+- Os dados são registros `rpgt`, um por documento (`renderer/rpg/tenebra/dados.js`). Documentos do Mestre, de cada jogador e da
+  mesa têm permissões separadas; as imagens viram arquivos do grupo.
+- Acesso dos jogadores (fechada, só fichas, aberta, fichas travadas) e exportar ou importar campanha valem como nos outros sistemas.
+- Todos na mesa precisam da 1.6.43 ou mais nova. Teste: `npm run test:tenebra`.
+
 ### Acrescentar outro sistema de RPG
 
 Os sistemas ficam registrados em [`renderer/rpg/systems.js`](renderer/rpg/systems.js). Hoje existem o **d2Trinities V1.2**

@@ -41,6 +41,16 @@ export const SYSTEMS = {
     features: { sheet: true, book: true, bestiary: false, encounters: false, combat: true },
     cleanChar: OP2.cleanChar,
   },
+  tenebra: {
+    id: 'tenebra',
+    name: 'Tenebra',
+    version: '',
+    desc: 'Tenebra, a Baía-Estilhaço de 2326: testes com d6 e Gotas de Fôlego, Equilíbrio, Raciocínio e Lucidez, Estirpes, Cernes e Estilos, trecos, Biosucatas e máquinas de guerra. Vem com ficha completa, mesa do Mestre, tabuleiro 3D, mapa das cidades, bestiário, geradores, trilha e sons próprios.',
+    app: true, // uma página própria ocupa a mesa inteira (renderer/rpg-tenebra), sem as abas do RPGzitos
+    tabs: ['tenebra'],
+    features: {},
+    cleanChar: (d) => ({ name: String(d?.name || '').slice(0, 60) }), // não usa as fichas comuns; as dele são registros rpgt
+  },
 };
 
 export const DEFAULT_SYSTEM = 'd2t';

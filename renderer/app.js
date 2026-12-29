@@ -656,7 +656,7 @@ const sfx = {
 //   grp  nome do grupo            ch  canal (texto/voz)       msg  mensagem
 //   q    música na fila de um canal de voz                   pb   o que está tocando num canal de voz
 //   snd  som do soundboard (o áudio em si vai pelo armazenamento de arquivos)
-const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'vm', 'kc', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh']);
+const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'vm', 'kc', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'rpgm', 'rpgn', 'rpgd', 'rpgx', 'rpgh', 'rpgt']);
 const recs = new Map();
 let clock = 0;
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
@@ -664,7 +664,7 @@ const newer = (a, b) => !b || a.v > b.v || (a.v === b.v && String(a.by) > String
 
 function validRec(r) {
   if (!r || typeof r !== 'object' || !KINDS.has(r.k) || typeof r.id !== 'string' || r.id.length > 80 || !Number.isFinite(r.v)) return false;
-  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgn' || r.k === 'rpgx' ? 24000 : r.k === 'rpgk' ? 16000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
+  return JSON.stringify(r).length < (r.k === 'rpgc' ? 40000 : r.k === 'rpgs' || r.k === 'rpgn' || r.k === 'rpgx' ? 24000 : r.k === 'rpgk' ? 16000 : r.k === 'rpgt' ? 130000 : r.k === 'rpgd' || r.k === 'rpgh' ? 12000 : 8000); // ficha de RPG é maior
 }
 function seed() {
   merge(
@@ -1016,6 +1016,13 @@ function permitted(r, cur) {
       return gmOfRec(by, r, cur) || (r.uid === by && (!cur || cur.uid === by) && (!!r.del || r.st === 'pend'));
     case 'rpgc': // o jogador edita a própria ficha, mas o NEX (ou estágio) depois de criada só o Mestre muda
       return gmOfRec(by, r, cur) || (cur ? cur.uid === by && r.uid === by && (!!r.del || (r.d?.nex === cur.d?.nex && r.d?.est === cur.d?.est)) : r.uid === by);
+    case 'rpgt': { // documento do Tenebra (ver rpg/tenebra/dados.js): o jogador só escreve nas gavetas dele e no veículo do bando
+      if (gmOfRec(by, r, cur)) return true;
+      if (cur && (r.cp !== cur.cp || r.p !== cur.p)) return false;
+      const c = recs.get(r.cp), p = String(r.p || '');
+      if (!c || c.del || (c.pl?.length && !c.pl.includes(by))) return false;
+      return p === 'grupo/veiculo' || p === 'jog/' + by || p === 'rol/' + by || p === 'vttj/' + by || p.startsWith(`jog/${by}/fichas/`) || p.startsWith(`priv/${by}/`);
+    }
     case 'rpgk':
       return gmOfRec(by, r, cur) || (!!r.uid && r.uid === by && (!cur || cur.uid === by) && !r.npc);
     case 'rpgr':
@@ -1233,7 +1240,7 @@ function onRecsChanged(list) {
   if (kinds.has('kc') || kinds.has('grp')) onKick();
   if (kinds.has('vm') || kinds.has('grp')) onHush(list.find((r) => r.k === 'vm' && r.uid === me.id));
   if (kinds.has('rekey')) onRekey(list.find((r) => r.k === 'rekey'));
-  if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('rpgh') || kinds.has('grp')) onRpgRecs(list);
+  if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('rpgm') || kinds.has('rpgn') || kinds.has('rpgd') || kinds.has('rpgx') || kinds.has('rpgh') || kinds.has('rpgt') || kinds.has('grp')) onRpgRecs(list);
   if (kinds.has('emo') || kinds.has('pin')) for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
   if (kinds.has('rx')) refreshReactions(new Set(list.filter((r) => r.k === 'rx').map((r) => r.msg)));
   if (kinds.has('msg')) {

@@ -4435,3 +4435,10 @@ body .mh-tabs button[aria-pressed=true] { color: var(--accent); background: var(
 /* painel estreito: o volume desce para a linha de baixo em vez de empurrar o player para fora */
 .pl-buttons { flex-wrap: wrap; }
 .pl-buttons > button { flex: none; }
+
+/* ---------- Tenebra: a página própria do sistema ocupa a mesa (renderer/rpg-tenebra) ---------- */
+.rt-tenebra { flex: 1; width: 100%; min-height: 0; border: 0; background: #0c0911; color-scheme: dark; }
+.rt[data-sys="tenebra"] .rt-top { background: #0c0911; border-bottom-color: #4a2d6e; --text: #f3edff; --muted: #b4a7cb; --panel-2: #18111f; --panel-3: #231833; --line: #4a2d6e; color: #f3edff; }
+.rt[data-sys="tenebra"] .rt-lobbytitle { font: 400 20px/1 'Permanent Marker', cursive; color: #3dff7a; }
+.rt-cpcard.sys-tenebra { border-color: #4a2d6e; background: linear-gradient(160deg, #1d1229, #0c0911 70%); --text: #f3edff; --muted: #b4a7cb; --panel-2: #231833; --panel-3: #2d1f42; --line: #4a2d6e; color: #f3edff; }
+.rt-cpcard.sys-tenebra .rt-cpcard-h b { color: #3dff7a; }

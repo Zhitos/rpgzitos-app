@@ -20,6 +20,9 @@ const FONTS = [
   ['caveat-brush', [400]],
   ['metamorphous', [400]],
   ['almendra', [700]],
+  // Tenebra
+  ['archivo', [400, 600, 800]],
+  ['bungee', [400]],
 ];
 const items = [...FONTS.flatMap(([n, ws]) => ws.map((w) => `${n}-latin-${w}-normal.woff2`)), 'crimson-pro-latin-400-italic.woff2'];
 mkdirSync(OUT, { recursive: true });

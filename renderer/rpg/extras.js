@@ -100,7 +100,7 @@ export function installExtras(T) {
     const bag = imageBag(withImages);
     const sys = systemOf(cp.sys);
     const chars = inCp('rpgc', cp.id).map((r) => ({ id: r.id, uid: r.uid, ownerName: userName(r.uid), d: sys.cleanChar(r.d) }));
-    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => !r.del && r.d) }, bag.key);
+    const pack = B.packCampaign({ cp, sys: cp.sys, state: api.get(stateIdOf(cp.id)), scenes: inCp('rpgn', cp.id), chars, tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => !r.del && r.d), tnb: inCp('rpgt', cp.id) }, bag.key);
     const { images, missing } = await bag.collect();
     pack.images = images;
     const text = JSON.stringify(pack);
@@ -177,7 +177,7 @@ export function installExtras(T) {
   // ------------------------------------------------------------ lobby de campanhas
   function campaignCard(c) {
     const sys = systemOf(c.sys);
-    const chars = inCp('rpgc', c.id).length;
+    const chars = inCp('rpgc', c.id).length + inCp('rpgt', c.id).filter((r) => r.d?.disp).length; // no Tenebra a ficha é um documento
     const sessions = inCp('rpgd', c.id).filter((e) => e.t === 'sessao').length;
     const scenes = inCp('rpgn', c.id).length + 1;
     const who = c.pl?.length ? c.pl.map(userName).join(', ') : 'Todos do servidor';
@@ -188,7 +188,7 @@ export function installExtras(T) {
     return h('div', { class: 'rt-cpcard sys-' + sys.id, 'data-el': temaDoSistema(sys.id, c.el) || null },
       h('div', 'rt-cpcard-h', h('b', null, c.name), h('span', 'rt-tag', systemTitle(sys))),
       c.desc && h('p', 'muted', c.desc),
-      h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
+      h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, sys.app ? `${chars} ficha(s)` : `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
       mine && h('div', 'rt-opline' + (ac ? ' open' : ''), ic(ac ? 'eye' : 'eye-off'),
         h('span', null, ac === 2 ? 'Aberta: os jogadores podem entrar (se algum Mestre estiver online)' : ac === 1 ? 'Só fichas: os jogadores entram apenas para criar o personagem' : 'Fechada: só quem mestra entra, para organizar cenas e sessões', c.lk ? ' · fichas travadas' : ''),
         btn('rt-chip', 'pencil', 'Acesso…', () => T.accessDialog(c))),
@@ -308,7 +308,7 @@ export function installExtras(T) {
       box.replaceChildren(...[ // sem o filtro, um item desligado (false) viraria o texto "false" na janela
         TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : null,
         !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : null,
-        !cp && h('button', { type: 'button', class: 'rt-misopt', onclick: () => { m.close(); T.missoesDialog(st.sys); } }, ic('bookmark'), h('span', null, h('b', null, 'Usar uma missão pronta'), h('small', null, 'Cenas, mapas, fichas, pistas e músicas já no lugar: é só entrar e mestrar.')), ic('chevron-right')),
+        !cp && !sys.app && h('button', { type: 'button', class: 'rt-misopt', onclick: () => { m.close(); T.missoesDialog(st.sys); } }, ic('bookmark'), h('span', null, h('b', null, 'Usar uma missão pronta'), h('small', null, 'Cenas, mapas, fichas, pistas e músicas já no lugar: é só entrar e mestrar.')), ic('chevron-right')),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
         field('Sistema de RPG', cp
           ? h('div', null, h('b', null, systemTitle(sys)), h('small', 'muted', '  (não dá para trocar o sistema depois de criada)'))
@@ -352,9 +352,9 @@ export function installExtras(T) {
     draw();
   };
   async function deleteCampaign(c) {
-    const n = ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr', 'rpgh'].reduce((s, k) => s + inCp(k, c.id).length, 0);
+    const n = ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr', 'rpgh', 'rpgt'].reduce((s, k) => s + inCp(k, c.id).length, 0);
     if (!(await window.askConfirm(`Apagar a campanha "${c.name}"?\n\nSomem para todos: ${n} registro(s) entre fichas, tokens, cenas, diário e rolagens. Não dá para desfazer: exporte antes se quiser guardar.`, { ok: 'Apagar tudo', danger: true }))) return;
-    for (const k of ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr', 'rpgh']) for (const r of inCp(k, c.id)) api.put({ k, id: r.id, del: true });
+    for (const k of ['rpgc', 'rpgk', 'rpgn', 'rpgd', 'rpgr', 'rpgh', 'rpgt']) for (const r of inCp(k, c.id)) api.put({ k, id: r.id, del: true });
     if (api.get(stateIdOf(c.id))) api.put({ k: 'rpgs', id: stateIdOf(c.id), del: true });
     if (!c.synthetic) api.put({ k: 'rpgm', id: c.id, del: true });
     if (api.cp() === c.id) api.setCp('');
