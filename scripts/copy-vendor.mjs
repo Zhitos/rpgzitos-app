@@ -13,6 +13,9 @@ const inter = 'node_modules/@fontsource-variable/inter/files';
 copyFileSync(`${inter}/inter-latin-wght-normal.woff2`, 'renderer/vendor/inter-latin.woff2');
 copyFileSync(`${inter}/inter-latin-ext-wght-normal.woff2`, 'renderer/vendor/inter-latin-ext.woff2');
 
+// three.js r128 (a versão da página do Tenebra), carregado só quando o tabuleiro 3D abre
+mkdirSync('renderer/vendor/three128', { recursive: true });
+for (const f of ['build/three.min.js', 'examples/js/controls/OrbitControls.js', 'examples/js/loaders/GLTFLoader.js']) copyFileSync(`node_modules/three128/${f}`, `renderer/vendor/three128/${f.split('/').pop()}`);
 
 // Chave do servidor TURN (Cloudflare) que retransmite a call quando a conexão direta falha (CGNAT, 4G...).
 // Não fica no repositório: vem das variáveis TURN_KEY_ID/TURN_API_TOKEN (GitHub Actions) ou de turn.json local.

@@ -161,7 +161,7 @@ export function installMissoes(T) {
     };
     // missão própria: uma campanha nova, com o primeiro passo do roteiro aberto para editar
     const nova = h('input', { class: 'rt-in grow', maxLength: 60, placeholder: 'Nome da missão', 'aria-label': 'Nome da missão' });
-    const novaSys = h('select', { class: 'rt-sel', 'aria-label': 'Sistema' }, systemList().map((y) => h('option', { value: y.id, selected: y.id === (sys || 'op2') }, systemTitle(y))));
+    const novaSys = h('select', { class: 'rt-sel', 'aria-label': 'Sistema' }, systemList().filter((y) => !y.app).map((y) => h('option', { value: y.id, selected: y.id === (sys && !systemOf(sys).app ? sys : 'op2') }, systemTitle(y))));
     const criar = () => {
       const name = nova.value.trim();
       if (!name) return api.toast('Dê um nome à missão');
@@ -204,7 +204,7 @@ export function installMissoes(T) {
       try {
         const keys = new Map();
         const key = (id) => { if (typeof id !== 'string' || !id) return ''; if (!keys.has(id)) keys.set(id, 'a' + (keys.size + 1)); return keys.get(id); };
-        const pack = B.packCampaign({ cp: { ...cp, nf: st.nf, np: st.np }, sys: cp.sys, state, scenes: inCp('rpgn', cp.id), chars: chars.map((r) => ({ id: r.id, uid: r.uid, d: sys.cleanChar(r.d) })), tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => r.d) }, key);
+        const pack = B.packCampaign({ cp: { ...cp, nf: st.nf, np: st.np }, sys: cp.sys, state, scenes: inCp('rpgn', cp.id), chars: chars.map((r) => ({ id: r.id, uid: r.uid, d: sys.cleanChar(r.d) })), tokens: inCp('rpgk', cp.id), diary: inCp('rpgd', cp.id).filter((e) => e.t !== 'pn'), hb: inCp('rpgh', cp.id).filter((r) => r.d), tnb: inCp('rpgt', cp.id), tnbOp: { missao: true, fichas: st.sheets } }, key);
         const campaign = M.toMission(pack, { sheets: st.sheets, players: pcs.map((c) => c.uid) });
         const capa = st.cover ? key(st.cover) : '';
         const used = JSON.stringify(campaign);

@@ -9,6 +9,7 @@
 //   rpgn  cena        { cp, name, ord, map, fog }        só o Mestre
 //   rpgd  diário      { cp, t: sessao|handout, title, text, img, rev, to }   só o Mestre
 //   rpgr  rolagem     { cp, uid, ts, d }                 cada um as suas
+//   rpgt  Tenebra     { cp, uid, p, d }                  ver tenebra/dados.js
 // Registros sem "cp" são da mesa antiga (antes das campanhas) e pertencem à campanha 'rpgm:main'.
 import * as R from './rules.js';
 import { installPanels } from './panels.js';
@@ -24,6 +25,7 @@ import { installMissoes } from './missoes.js';
 import { installOp } from './op/index.js';
 import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
+import { installTenebra } from './tenebra/index.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
 const MAIN = 'rpgm:main'; // campanha da mesa antiga
@@ -751,7 +753,7 @@ function mount(root, api) {
     resetSession();
     S.cp = id;
     S.lobby = false;
-    S.tab = T.sheetsOnly(cp) ? 'ficha' : tab || 'mesa';
+    S.tab = systemOf(cp.sys).app ? cp.sys : T.sheetsOnly(cp) ? 'ficha' : tab || 'mesa';
     S.cpSig = cpSig(cp);
     T.gmDirty();
     T.sys = systemOf(cp.sys);
@@ -763,7 +765,7 @@ function mount(root, api) {
     api.voz?.sentar(id); // está nesta mesa (voz por proximidade)
     renderTop();
     renderTab();
-    Promise.all([api.loadData(T.sys.data), T.sys.homebrew ? api.loadData(T.sys.homebrew).catch(() => null) : null]).then(([D, HB]) => {
+    Promise.all([T.sys.data ? api.loadData(T.sys.data) : {}, T.sys.homebrew ? api.loadData(T.sys.homebrew).catch(() => null) : null]).then(([D, HB]) => {
       if (S.cp !== id) return;
       // homebrew (comunidade): o arquivo é a base; o que o Mestre mudou (registros rpgx:hb) entra por cima em T.sysx.sync
       if (!D._hbw) {
@@ -835,7 +837,7 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
+        ? T.sys?.app ? h('div', 'rt-lobbytitle', ic('dices'), T.sys.name) : h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.trilhaBar?.(),
@@ -870,7 +872,9 @@ function mount(root, api) {
     T.syncAnuncio();
     T.syncTrilha();
     T.syncTela(); // imagem, vídeo ou item que o Mestre pôs na tela: aparece por cima de qualquer aba
+    if (S.lobby || !S.cp || !T.sys?.app) T.dropTenebra();
     if (S.lobby || !S.cp) return T.renderLobby(body);
+    if (T.sys?.app) { root.dataset.tab = S.tab = T.sys.id; return T.renderTenebra(body); }
     if (!T.D) return body.replaceChildren(h('div', 'rt-empty', 'Abrindo o livro…'));
     T.sysx?.sync?.(); // junta o que os jogadores criaram e o Mestre aprovou aos dados do sistema
     const ok = [...(T.sys?.tabs || ['mesa']), ...(T.missaoOn() ? ['missao'] : [])];
@@ -2301,6 +2305,7 @@ function mount(root, api) {
   installMissoes(T);
   const opHooks = installOp(T);
   const op2Hooks = installOp2(T);
+  installTenebra(T);
   const ctl = {
     T,
     // mudou quem está na call ou na mesa: o painel do som mostra na hora
@@ -2312,6 +2317,7 @@ function mount(root, api) {
       T.fogDirty();
       T.sysx?.onRecs?.(kinds); // o sistema reage ao que chegou (o Mestre abre pistas que alguém desvendou)
       if (kinds.has('rpgm') || kinds.has('rpgx')) T.gmDirty();
+      T.tenebraRecs(kinds);
       if (kinds.has('rpgs')) (T.syncTela(), T.syncAluc(), T.syncAnuncio(), T.syncTrilha());
       if (kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgn')) trackMemory(); // vale em qualquer aba: o Mestre guarda o que os personagens já viram
       if (kinds.has('rpgm') || kinds.has('rpgx')) {
@@ -2331,12 +2337,12 @@ function mount(root, api) {
             if (!T.isGm() && T.access(cp) === 1 && T.access(cp) !== +S.cpSig.split('|')[0]) api.toast('O Mestre liberou só as fichas por enquanto');
             S.cpSig = sig;
             renderTop();
-            return T.sheetsOnly(cp) && S.tab !== 'ficha' ? T.go('ficha') : renderTab();
+            return T.sheetsOnly(cp) && S.tab !== 'ficha' && !T.sys?.app ? T.go('ficha') : renderTab();
           }
           renderTop();
         } else autoEnter();
       }
-      if (S.lobby) return ['rpgm', 'rpgx', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
+      if (S.lobby) return ['rpgt', 'rpgm', 'rpgx', 'rpgc', 'rpgn', 'rpgd', 'rpgk', 'rpgs'].some((k) => kinds.has(k)) && T.renderLobby(body);
       if (kinds.has('rpgr')) collectInits();
       // homebrew do grupo mudou (Mestre editou, criou ou importou): as abas que mostram listas se refazem
       if (kinds.has('rpgx') && ['homebrew', 'mestre', 'livro', 'grimorio'].includes(S.tab) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) renderTab();
@@ -2377,6 +2383,7 @@ function mount(root, api) {
     },
     onNet(d, uid) {
       if (d?.t === 'trilha') T.onTrilha(d, uid);
+      else if (d?.t === 'tnbcam') T.tenebraCam(d, uid);
       else if (d?.t === 'ping' && Number.isFinite(d.x) && Number.isFinite(d.y)) showPing(d.x, d.y, String(d.c || '#fff').slice(0, 9));
       else if (d?.t === 'aluc') {
         if (d.cp === S.cp && !S.lobby && typeof d.id === 'string') T.onAluc(d.id, uid);
@@ -2399,6 +2406,7 @@ function mount(root, api) {
     // botão voltar do Android: true se havia algo para fechar
     back: () => T.closeTela() || !!T.invFull?.(false),
     destroy() {
+      T.dropTenebra();
       T.invFull?.(false);
       T.dropTela();
       T.dropTrilha();

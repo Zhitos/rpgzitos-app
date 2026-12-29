@@ -30,6 +30,7 @@
     "test:missao": "node tests/missao-unit.mjs",
     "test:assets": "node tests/assets-unit.mjs",
     "test:op2": "node tests/op2-unit.mjs",
+    "test:tenebra": "node tests/tenebra-unit.mjs",
     "test:homebrew": "node tests/homebrew-unit.mjs",
     "test:estudio": "node tests/estudio-unit.mjs",
     "test:abrir-studio": "node tests/abrir-studio-unit.mjs",
@@ -63,6 +64,7 @@
       "renderer/rpg-op2.json",
       "renderer/rpg-op-homebrew.json",
       "renderer/rpg-op/**",
+      "renderer/rpg-tenebra/**",
       "renderer/gate-worklet.js",
       "renderer/pcm-worklet.js",
       "renderer/icon.png",
@@ -156,6 +158,7 @@
     "esbuild": "^0.28.2",
     "lucide": "^1.63.0",
     "motion": "^14.7.1",
+    "three128": "npm:three@^0.128.0",
     "trystero": "^0.26.0"
   },
   "repository": "https://github.com/Zhitos/rpgzitos-app",

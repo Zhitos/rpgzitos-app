@@ -1,0 +1,88 @@
+// Ponte entre a página do Tenebra e a mesa do RPGzitos. A página foi feita para guardar tudo por window.claude (banco de
+// documentos, usuário e downloads); aqui essas três peças usam os registros do grupo. A outra ponta: renderer/rpg/tenebra/index.js.
+(() => {
+  const H = window.frameElement && window.frameElement.__tnb;
+  if (!H) { // aberta sozinha: funciona só neste aparelho
+    window.tnbAdiar = (p, dados, fn, ms) => setTimeout(fn, ms);
+    window.tnbJogadores = (ids) => ids;
+    window.tnbNome = () => '';
+    window.tnbPodeCriar = () => true;
+    return;
+  }
+  const html = document.documentElement;
+  html.classList.add('na-mesa');
+  html.classList.toggle('so-ficha', H.soFicha);
+  html.classList.toggle('sem-criar', H.semCriar);
+  html.classList.toggle('travada', H.travada);
+
+  // Preferências ficam separadas por campanha. O que já está guardado no grupo não vai para o localStorage, que é
+  // dividido com o resto do app e tem pouco espaço: nesta tela fica só na memória.
+  const GRUPO = /^tenebra\.(fichas|camps|vtt|achados|monstros|cid|veic|som|segs|mnomes)(\.|$)/;
+  const mem = new Map(), ls = window.localStorage, pre = `tnb:${H.cp}:`;
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => (GRUPO.test(k) ? mem.get(k) ?? null : ls.getItem(pre + k)),
+      setItem: (k, v) => void (GRUPO.test(k) ? mem.set(k, String(v)) : ls.setItem(pre + k, v)),
+      removeItem: (k) => void (GRUPO.test(k) ? mem.delete(k) : ls.removeItem(pre + k)),
+    },
+  });
+
+  const doc = (id, d) => ({ id, exists: !!d, data: () => (d ? JSON.parse(d.txt) : undefined) });
+  const lista = (l, mud) => ({ docs: l.map((d) => doc(d.id, d)), docChanges: () => mud.map((m) => ({ type: m.type, doc: doc(m.id, m) })), metadata: { fromCache: false } });
+  const fim = (p) => p.slice(p.lastIndexOf('/') + 1);
+  const db = {
+    doc: (p) => ({
+      get: async () => doc(fim(p), await H.get(p)),
+      set: (d) => H.set(p, JSON.stringify(d)),
+      delete: () => H.del(p),
+      onSnapshot: (fn) => H.ouvir(p, false, (d) => fn(doc(fim(p), d))),
+    }),
+    collection: (p) => ({
+      get: async () => { const l = await H.lista(p); return lista(l, l.map((d) => ({ type: 'added', ...d }))); },
+      onSnapshot: (fn) => H.ouvir(p, true, (l, mud) => fn(lista(l, mud))),
+    }),
+  };
+  const user = {
+    id: async () => H.me.id,
+    isOwner: async () => H.gm,
+    email: async () => '',
+    search: async () => [],
+    profiles: async (ids) => Object.fromEntries(ids.map((i) => [i, { name: H.nome(i) }])),
+  };
+  const downloads = { save: async ({ filename, data }) => H.baixar(filename, data) };
+  window.claude = { use: async (n) => ({ db, user, downloads })[n] };
+
+  // o que a página ia salvar daqui a pouco: se a mesa fechar antes, é gravado na hora
+  const pend = new Map();
+  window.tnbAdiar = (p, dados, fn, ms) => { pend.set(p, dados); return setTimeout(() => { pend.delete(p); fn(); }, ms); };
+  window.__tnbSalvar = () => { for (const [p, dados] of pend) H.set(p, JSON.stringify(dados())); pend.clear(); };
+
+  window.tnbJogadores = (ids) => [...new Set([...ids, ...H.jogadores()])];
+  window.tnbNome = (i) => H.nome(i);
+  window.tnbPodeCriar = () => { if (H.semCriar) H.toast('O Mestre não liberou a criação de fichas nesta campanha'); return !H.semCriar; };
+
+  const AC = window.AudioContext;
+  if (AC) window.AudioContext = class extends AC { constructor(o) { super(o); H.saida(this); } };
+
+  // atalhos do RPGzitos continuam valendo com o foco aqui dentro
+  addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || !(['k', '/', ';', ','].includes(k) || (e.shiftKey && 'md'.includes(k)))) return;
+    e.preventDefault();
+    parent.document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, bubbles: true }));
+  }, true);
+
+  // fichas travadas pelo Mestre: o jogador lê tudo, rola os testes e joga pela aba Sessão, mas não muda atributos nem habilidades
+  if (H.travada) {
+    const fixo = '#app section[data-tab=sobrevivente], #app section[data-tab=habilidades], #del';
+    let aviso = 0;
+    const barra = (e) => {
+      if (!e.target.closest?.(fixo) || e.target.closest('summary') || /^Rolar teste/.test(e.target.closest('.card')?.querySelector('h2')?.textContent || '') || (e.type === 'keydown' && ['Tab', 'Escape'].includes(e.key))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type !== 'pointerdown' && Date.now() - aviso > 4000) { aviso = Date.now(); H.toast('O Mestre travou as fichas. Use a aba Sessão para jogar.'); }
+    };
+    for (const t of ['pointerdown', 'mousedown', 'click', 'keydown', 'beforeinput', 'input', 'change']) addEventListener(t, barra, true);
+  }
+})();

@@ -1,0 +1,8 @@
+/* Tenebra dentro do RPGzitos: letras que vão junto com o app e o que não faz sentido na mesa */
+@font-face { font-family: Archivo; font-weight: 400; src: url(../rpg-op/fonts/archivo-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Archivo; font-weight: 600; src: url(../rpg-op/fonts/archivo-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Archivo; font-weight: 800; src: url(../rpg-op/fonts/archivo-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: Bungee; src: url(../rpg-op/fonts/bungee-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Permanent Marker'; src: url(../rpg-op/fonts/permanent-marker-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Special Elite'; src: url(../rpg-op/fonts/special-elite-latin-400-normal.woff2) format('woff2'); }
+.sem-criar :is(#novo, #dup, [data-a=criar], [data-a=exemplo], [data-a=importar], [data-a=gerar], [data-a=hdup]), .so-ficha .hnav { display: none; }

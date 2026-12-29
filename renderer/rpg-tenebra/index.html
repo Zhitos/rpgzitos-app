@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:; font-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tenebra</title>
+<link rel="stylesheet" href="tenebra.css">
+<link rel="stylesheet" href="mesa.css">
+<script src="ponte.js"></script>
+</head>
+<body data-tab="inicio" class="intro-on">
+<div id="intro" role="dialog" aria-label="Abertura: Sejam bem-vindos à Baía-Estilhaço">
+ <div class="ilayer">
+  <span class="itape a"></span><span class="itape b"></span>
+  <div class="ibars"><i></i><i></i><i></i></div>
+  <div class="icore">
+   <p class="iwel">Sejam Bem-vindos à</p>
+   <h1 class="ibaia" data-t="Baía-Estilhaço">Baía-Estilhaço</h1><br>
+   <span class="istamp">Rebele-se no fim do mundo</span>
+   <div class="ienter">Toque para entrar ›</div>
+  </div>
+  <div class="imarq" aria-hidden="true"><span>TENEBRA ✦ BAÍA-ESTILHAÇO ✦ SOBREVIVA ✦ MONTE SEUS TRECOS ✦ NÃO CONFIE NA PRAGA ✦ DIESEL É OURO ✦ TENEBRA ✦ BAÍA-ESTILHAÇO ✦ SOBREVIVA ✦ MONTE SEUS TRECOS ✦ NÃO CONFIE NA PRAGA ✦ DIESEL É OURO ✦&nbsp;</span></div>
+  <svg class="icrack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+ </div>
+ <button class="iskip" type="button">Entrar ›</button>
+</div>
+<header>
+ <div class="wrap">
+  <div class="logo"><h1><a href="#inicio" class="logolink" aria-label="Tenebra: ir para o início">Tene<b>b</b>ra</a></h1><span>ficha de sobrevivente</span></div>
+  <div class="bar">
+   <select id="pick" aria-label="Escolher ficha"></select>
+   <button id="novo" class="solid">+ Nova ficha</button>
+   <button id="dup">Duplicar</button>
+   <button id="undo" title="Desfazer (Ctrl+Z)">Desfazer</button>
+   <span class="status" id="status">Carregando…</span>
+   <span class="prefs"><button id="som" class="pref" aria-pressed="true" title="Ligar ou desligar sons">Som: ligado</button><select id="tema" aria-label="Tema de cores"><option value="roxo">Roxo e verde</option><option value="ciano">Rosa e ciano</option><option value="ferrugem">Ferrugem e óleo</option><option value="sangue">Sangue e cromo</option><option value="toxico">Lodo tóxico</option><option value="gelo">Gelo e neon</option><option value="ouro">Ouro e asfalto</option><option value="vinho">Vinho e menta</option><option value="pantano">Pântano e brasa</option><option value="synth">Fita cassete</option><option value="xerox">Xerox (preto e branco)</option></select><select id="amb" aria-label="Som ambiente"><option value="">Ambiente: nenhum</option></select><input type="range" id="vol" min="0" max="100" aria-label="Volume do ambiente" title="Meu volume"><label class="pref toggle mtog"><input type="checkbox" id="mestre">Modo mestre</label></span>
+  </div>
+ </div>
+</header>
+<nav class="tabs hnav" aria-label="Seções"><div class="wrap"><button data-tab="inicio">Fichas</button><button data-tab="mesa">Mesa do Mestre</button><button data-tab="campanha">Campanhas</button><button data-tab="tabuleiro">Tabuleiro</button><button data-tab="mapa">Mapa</button><button data-tab="gangue">Gangue</button><button data-tab="geradores">Geradores</button></div></nav>
+<nav class="tabs fichanav" aria-label="Abas da ficha"><div class="wrap fnav">
+ <div class="fvolta"><button data-tab="inicio" class="thome" aria-label="Voltar para todas as fichas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>Fichas</button><span class="fatual" id="fatual"></span></div>
+ <div class="ftabs" role="tablist"><button data-tab="sessao">Sessão</button><button data-tab="sobrevivente">Sobrevivente</button><button data-tab="equipamento">Equipamento</button><button data-tab="habilidades">Habilidades</button><button data-tab="maquina">Máquina</button></div>
+</div></nav>
+
+<main id="app"></main>
+<div class="fabs"><button class="fab fabesc" data-t="escudo" aria-label="Escudo do mestre">Escudo</button><button class="fab" data-t="rolar" aria-label="Rolar dados livres">Dados</button><button class="fab" data-t="regras" aria-label="Consultar regras">Regras</button></div>
+<div id="tools" class="hidden" role="dialog" aria-modal="false" aria-label="Ferramentas rápidas"></div>
+<div id="wipe" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i><b class="wlabel"></b></div>
+
+<section class="band sec" id="arquivo">
+ <div class="wrap grid">
+  <div class="c6">
+   <h2>Exportar e importar</h2>
+   <p class="small">Salve a ficha em arquivo para guardar uma cópia ou passar para outra pessoa.</p>
+   <div class="row"><button id="exp" class="solid">Baixar ficha (.json)</button><button id="cpy">Copiar como texto</button><button id="del" class="red">Excluir esta ficha</button></div>
+   <div class="row" style="margin-top:10px"><button id="codigo">Copiar código para o mestre</button><button id="prtdl">Baixar ficha para imprimir ou salvar em PDF</button><button id="kcard">Cartão para compartilhar</button></div><p class="small" style="margin:6px 0 0">Abra o arquivo baixado no navegador e use Imprimir (ou "Salvar como PDF").</p>
+  </div>
+  <div class="c6">
+   <label class="l" for="imp">Importar ficha de arquivo</label>
+   <input type="file" id="imp" accept=".json,application/json">
+   <details><summary>Ou cole o texto da ficha</summary><textarea id="paste" placeholder="Cole aqui o texto copiado"></textarea><button id="pasteGo" style="margin-top:8px">Importar texto</button></details>
+  </div>
+ </div>
+</section>
+
+<script src="som.js"></script>
+<script src="tenebra.js"></script>
+</body>
+</html>
