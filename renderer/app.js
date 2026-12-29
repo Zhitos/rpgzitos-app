@@ -6,6 +6,7 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
+import { findMentions, atOf, atPeople, mentions, mentionQuery } from './mencoes.js';
 import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
 import { alucLoops } from './rpg/aluc.js';
 import { TEMAS_APP } from './temas-app.js';
@@ -1212,10 +1213,18 @@ function onRecsChanged(list) {
     }
     for (const box of rerender) renderChat(box, boxes.find((b) => b.box === box).ch, true);
     renderCallBadge();
-    const notifyMsgs = fresh.filter((m) => !m.del && !m.edited && m.uid !== me.id && Date.now() - m.ts < 60_000 && myStatus() !== 'dnd' && (!settings.mutedCh[m.ch] || pingsMe(m)));
+    // marcaram você enquanto o app estava fechado (ou o relógio do amigo está atrasado): avisa se você ainda não leu
+    const isFresh = (m) => Date.now() - m.ts < 60_000 || (pingsMe(m) && !m.imp && Date.now() - m.ts < 86_400_000 && m.ts > (readAt[m.ch] || 0));
+    const notifyMsgs = fresh.filter((m) => !m.del && !m.edited && m.uid !== me.id && isFresh(m) && myStatus() !== 'dnd' && (!settings.mutedCh[m.ch] || pingsMe(m)));
     if (textChatCh() && document.hasFocus()) markRead(textChatCh());
     for (const m of notifyMsgs) pluginEmit('message', m);
-    if (notifyMsgs.some((m) => pingsMe(m) || (plug('mentions') && mentionsMe(m.text)))) {
+    const pings = notifyMsgs.filter(pingsMe);
+    if (pings.length) {
+      // o plugin "Sem som de mensagem" vem ligado para todo mundo: ele cala as mensagens comuns, não quem te chamou
+      sfx.msg();
+      window.desk?.flash();
+      notifyPing(pings.sort((a, b) => a.ts - b.ts).pop(), boxes);
+    } else if (notifyMsgs.some((m) => plug('mentions') && mentionsMe(m.text))) {
       if (!plug('noTypingSounds')) sfx.msg();
       window.desk?.flash();
     } else if (notifyMsgs.length && (!document.hasFocus() || notifyMsgs.some((m) => !boxes.some((b) => b.ch === m.ch)) || (currentTab !== 'chat' && notifyMsgs.some((m) => m.ch === callChatCh())))) {
@@ -5200,7 +5209,7 @@ function timeTag(sec, f) {
   else text = d.toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
   return `<time class="md-time" title="${escapeHtml(full)}">${escapeHtml(text)}</time>`;
 }
-function format(text) {
+function format(text, at) {
   const keep = [];
   const hold = (h) => `\u0000${keep.push(h) - 1}\u0000`;
   let s = escapeHtml(text.replace(/\u0000/g, ''));
@@ -5210,6 +5219,11 @@ function format(text) {
   // [texto](link): o endereço aparece ao passar o mouse
   s = s.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)<]+)\)/g, (_, t, u) => hold(`<a href="${u}" target="_blank" title="${u}">${t}</a>`));
   s = s.replace(/https?:\/\/[^\s<]+[^\s<.,:;"')\]!?]/g, (u) => hold(`<a href="${u}" target="_blank">${u}</a>`));
+  // @Nome de gente conhecida, com o nome inteiro; o que não marca ninguém fica como texto comum (antes do itálico: o nome pode ter * ou _)
+  if (s.includes('@')) {
+    const people = [...atPeople(at), ...mentionable()].map((u) => ({ id: u.id, name: escapeHtml(String(u.name || '').trim()) }));
+    for (const m of findMentions(s, people).reverse()) s = s.slice(0, m.start) + hold(`<span class="mention-tag">${s.slice(m.start, m.end)}</span>`) + s.slice(m.end);
+  }
   // :nome: = emoji do grupo
   const emo = emojiMap();
   s = s.replace(/:([a-z0-9_]{2,32}):/g, (m0, n) => {
@@ -5219,7 +5233,6 @@ function format(text) {
   // lista com "* " vira "- " antes do itálico (senão o * vira itálico)
   s = s.replace(/^\* /gm, '- ');
   s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/~~(.+?)~~/g, '<s>$1</s>');
-  s = s.replace(/(^|\s)@([^\s@<&]{1,32})/g, '$1<span class="mention-tag">@$2</span>');
   s = s.replace(/\|\|(.+?)\|\|/g, '<span class="spoiler" title="Spoiler: clique para ver">$1</span>');
   s = s.replace(/^&gt; ?(.*)$/gm, '<span class="quote">$1</span>'); // "> citação"
   // títulos, texto pequeno e listas (cada um é uma linha inteira)
@@ -5251,7 +5264,7 @@ const isJumbo = (t) => {
   return t.length <= 220 && rest.length <= 16 && (rest.trim() !== '' || rest !== t) && /^(\p{Extended_Pictographic}|️|‍|\s)*$/u.test(rest);
 };
 const repliedToMe = (m) => !!m.reply && recs.get(m.reply)?.uid === me.id;
-const pingsMe = (m) => mentionedMe(m.text) || repliedToMe(m);
+const pingsMe = (m) => mentions(m, me) || repliedToMe(m);
 // mensagens fixadas (registros "pin:<id da mensagem>")
 const pinOf = (msgId) => {
   const p = recs.get('pin:' + msgId);
@@ -5396,7 +5409,7 @@ function messageEl(m, prev) {
     if (ref && !ref.del) {
       r.append(nameEl(ref.bot && !ref.via ? 'DJ' : ref.name, ref.color, ref.bot && !ref.via ? null : ref.uid, 'reply-name'));
       const snip = el('span', 'reply-text');
-      snip.innerHTML = format(String(ref.text || (ref.att?.length ? '[anexo]' : '')).replace(/\s+/g, ' ').slice(0, 120));
+      snip.innerHTML = format(String(ref.text || (ref.att?.length ? '[anexo]' : '')).replace(/\s+/g, ' ').slice(0, 120), ref.at);
       r.append(hydrateEmojis(snip));
       r.onclick = () => jumpTo(ref.id);
     } else r.append(el('span', 'reply-text muted', 'mensagem apagada'));
@@ -5430,7 +5443,7 @@ function messageEl(m, prev) {
   if (plug('messageLogger') && editLog[m.id]) for (const old of editLog[m.id]) body.append(el('div', 'edit-old', old));
   if (m.text) {
     const text = el('div', 'text' + (isJumbo(m.text) ? ' jumbo' : ''));
-    text.innerHTML = format(String(m.text));
+    text.innerHTML = format(String(m.text), m.at);
     hydrateEmojis(text);
     if (m.edited) text.append(el('span', 'edited', '(editado)'));
     if (m.ghost) text.append(el('span', 'edited', '(apagada)'));
@@ -5665,7 +5678,10 @@ function startEdit(m, node) {
       const text = ta.value.trim();
       close();
       if (!text) return deleteMessage(m);
-      if (text !== m.text) put({ ...m, text: text.slice(0, 2000), edited: true });
+      if (text !== m.text) {
+        const { at, ...rest } = m;
+        put({ ...rest, text: text.slice(0, 2000), edited: true, ...withAt(text) });
+      }
     }
   };
 }
@@ -5748,7 +5764,7 @@ async function sendMessage() {
     att.push({ id, name: (f.name || 'imagem.png').slice(0, 200), size: f.size, type: (f.type || 'application/octet-stream').slice(0, 100) });
   }
   const reply = takeReply('messages');
-  put({ k: 'msg', id: 'm:' + randId(), ch: S.view, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}) });
+  put({ k: 'msg', id: 'm:' + randId(), ch: S.view, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
 }
 
 // ----- chat da call (aba Chat da direita) -----
@@ -5767,7 +5783,7 @@ callInput.addEventListener('keydown', (e) => {
   callInput.style.height = 'auto';
   if (isCommand(text)) return runCommand(text, ch, $('#callMessages'));
   const reply = takeReply('callMessages');
-  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att: [], ts: Date.now(), ...(reply ? { reply } : {}) });
+  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att: [], ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
 });
 input.addEventListener('keydown', (e) => editLast(input, $('#messages'), e));
 callInput.addEventListener('keydown', (e) => editLast(callInput, $('#callMessages'), e));
@@ -8095,7 +8111,7 @@ function openPins(anchor) {
     const top = el('div', 'pin-top');
     top.append(nameEl(m.bot && !m.via ? 'DJ' : m.name, m.color, m.bot && !m.via ? null : m.uid), el('time', 'muted small', fullTime.format(m.ts)));
     const text = el('div', 'pin-text');
-    text.innerHTML = format(String(m.text || (m.att?.length ? '[anexo]' : '')).slice(0, 300));
+    text.innerHTML = format(String(m.text || (m.att?.length ? '[anexo]' : '')).slice(0, 300), m.at);
     hydrateEmojis(text);
     const go = el('button', 'ghost sm', 'Ir até ela');
     go.type = 'button';
@@ -8798,7 +8814,7 @@ const BUILTIN_PLUGINS = [
   { id: 'silentTyping', name: 'Digitação silenciosa', desc: 'Os outros não veem "está digitando…" quando você escreve.' },
   { id: 'hideBot', name: 'Esconder o DJ', desc: 'Esconde as mensagens do DJ no chat (os comandos continuam funcionando).' },
   { id: 'callTimer', name: 'Tempo de call', desc: 'Mostra há quanto tempo você está na call, embaixo do nome do canal.' },
-  { id: 'noTypingSounds', name: 'Sem som de mensagem', desc: 'Não toca som quando chega mensagem (a janela ainda pisca).' },
+  { id: 'noTypingSounds', name: 'Sem som de mensagem', desc: 'Não toca som quando chega mensagem comum (a janela ainda pisca). Quando marcam ou respondem você, o som toca.' },
 ];
 // v1.12: liga todos os plugins de uma vez para todo mundo (uma vez só; depois cada um desliga o que quiser)
 if ((settings.pluginsVersion || 0) < 2) {
@@ -8970,7 +8986,7 @@ function pluginApi(pid) {
     send(text, ch) {
       const target = ch || textChatCh() || callChatCh();
       if (!target || !channel(target)) throw new Error('Nenhum canal aberto');
-      put({ k: 'msg', id: 'm:' + randId(), ch: target, uid: me.id, name: me.name, color: me.color, text: String(text).slice(0, 2000), att: [], ts: Date.now() });
+      put({ k: 'msg', id: 'm:' + randId(), ch: target, uid: me.id, name: me.name, color: me.color, text: String(text).slice(0, 2000), att: [], ts: Date.now(), ...withAt(text) });
     },
     messages: (ch = S.view) => messagesOf(ch).map(msgOut),
     onMessage: (fn) => on('message', (m) => fn(msgOut(m))),
@@ -9634,14 +9650,9 @@ document.body.append(mentionBox);
 let mentionState = null;
 function updateMentions(field) {
   const before = field.value.slice(0, field.selectionStart);
-  const m = before.match(/(^|\s)@([^\s@]{0,32})$/);
+  const m = before.includes('@') && mentionQuery(before, knownNames(), plainText);
   if (!m) return hideMentions();
-  const q = plainText(m[2]);
-  const list = knownNames()
-    .filter((u) => plainText(u.name).includes(q))
-    .slice(0, 6);
-  if (!list.length) return hideMentions();
-  mentionState = { field, start: before.length - m[2].length - 1, list, sel: 0 };
+  mentionState = { field, start: before.length - m.len - 1, list: m.list.slice(0, 6), sel: 0 };
   renderMentions();
 }
 const plainText = (s) =>
@@ -9708,10 +9719,39 @@ for (const field of [input, callInput]) {
     true,
   );
 }
-const mentionedMe = (text) => {
-  const n = me.name?.trim();
-  return !!n && String(text || '').toLowerCase().includes('@' + n.toLowerCase());
+// quem o chat reconhece depois do "@" (guardado por 2 s: cada mensagem na tela pergunta isso)
+let mentionableCache = null;
+function mentionable() {
+  if (!mentionableCache || Date.now() - mentionableCache.t > 2000 || mentionableCache.hash !== R?.hash)
+    mentionableCache = { t: Date.now(), hash: R?.hash, list: [...knownNames(), { id: me.id, name: me.name }] };
+  return mentionableCache.list;
+}
+const withAt = (text) => {
+  const at = atOf(String(text).slice(0, 2000), knownNames());
+  return at.length ? { at } : {};
 };
+
+// ----- marcaram ou responderam você: aviso do sistema (ou no app, se ele está na frente em outro canal) -----
+let pingNote = null; // guardado para o clique continuar valendo
+function notifyPing(m, boxes) {
+  const visible = boxes.some((b) => b.ch === m.ch && b.box.offsetParent);
+  if (document.hasFocus() && visible) return; // já está lendo: só o som
+  const c = channel(m.ch);
+  const title = `${m.name || 'Alguém'} ${mentions(m, me) ? 'marcou' : 'respondeu'} você em ${c?.type === 'text' ? '#' : ''}${c?.name || 'um canal'}`;
+  if (document.hasFocus() || !('Notification' in window)) return toast(title);
+  try {
+    pingNote?.close();
+    pingNote = new Notification(title, { body: String(m.text || '[anexo]').slice(0, 180), icon: 'icon.png', silent: true }); // o som é o do app
+    pingNote.onclick = () => {
+      window.desk?.win('show');
+      window.focus();
+      if (c?.type === 'voice' && m.ch === callChatCh()) selectTab('chat');
+      else openView(m.ch);
+    };
+  } catch {
+    toast(title);
+  }
+}
 
 // ----- "novas mensagens": onde você parou de ler -----
 const readAt = store.get('readAt', {}); // canal -> horário da última mensagem vista
