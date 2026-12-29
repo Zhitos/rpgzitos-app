@@ -326,13 +326,13 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; margin: 22px 0
 
 /* ---------- anexos ---------- */
 .view { position: relative; }
-#pending { display: flex; gap: 8px; flex-wrap: wrap; }
-#pending:not(:empty) { padding: 4px 4px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.pending { display: flex; gap: 8px; flex-wrap: wrap; }
+.pending:not(:empty) { padding: 4px 4px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .chip { display: flex; align-items: center; gap: 8px; background: var(--panel-3); border-radius: 8px; padding: 4px 4px 4px 4px; max-width: 220px; font-size: 12px; }
 .chip img, .chip .chip-ic { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--input); color: var(--muted); }
 .chip .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-#dropHint { position: absolute; inset: 8px; border: 2px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); display: grid; place-content: center; justify-items: center; gap: 8px; font-weight: 700; font-size: 16px; pointer-events: none; }
-#dropHint svg.lucide { width: 36px; height: 36px; color: var(--accent); }
+.drop-hint { position: absolute; z-index: 6; inset: 8px; border: 2px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); display: grid; place-content: center; justify-items: center; gap: 8px; font-weight: 700; font-size: 16px; pointer-events: none; }
+.drop-hint svg.lucide { width: 36px; height: 36px; color: var(--accent); }
 .atts { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
 .att-img { max-width: min(420px, 100%); max-height: 320px; border-radius: 8px; cursor: zoom-in; display: block; background: #0c0d0f; }
 .atts video { max-width: min(460px, 100%); max-height: 320px; border-radius: 8px; background: #000; }
@@ -347,7 +347,7 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; margin: 22px 0
 .att-wait svg.lucide { flex: none; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-#lightbox { position: fixed; inset: 34px 0 0; background: rgba(0,0,0,.88); display: grid; place-items: center; z-index: 80; cursor: zoom-out; }
+#lightbox { position: fixed; inset: 34px 0 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0,0,0,.88); display: grid; place-items: center; z-index: 80; cursor: zoom-out; }
 #lightbox img { max-width: 92vw; max-height: 86vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 #lightboxClose { position: absolute; top: 14px; right: 14px; color: #fff; }
 
@@ -430,9 +430,13 @@ img.logo { width: 22px; height: 22px; border-radius: 6px; }
 #callMessages .msg.grouped { margin-top: 0; }
 #callMessages .msg > .avatar { width: 28px; height: 28px; font-size: 12px; }
 #callMessages .att-img { max-width: 100%; max-height: 200px; }
-.call-composer { display: flex; align-items: flex-end; gap: 4px; margin: 8px 10px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 4px 10px; }
+.call-composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; margin: 8px 10px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.call-composer > .pending, .call-composer > .reply-bar, .dm-form > .pending { flex: 1 0 100%; min-width: 0; }
+.call-composer label.icon-btn, .dm-form label.icon-btn { margin: 0; cursor: pointer; color: var(--muted); }
+.dm-form label.icon-btn:has(input:disabled) { opacity: .4; pointer-events: none; }
 .call-composer:focus-within { border-color: #4a4f57; }
-#callInput { flex: 1; resize: none; border: 0; outline: 0; background: none; padding: 6px 0; max-height: 120px; user-select: text; font-size: 13px; }
+#callInput { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: none; padding: 6px 0; max-height: 120px; user-select: text; font-size: 13px; }
+#callInput:focus { box-shadow: none; }
 
 .msg { position: relative; }
 .msg-actions { position: absolute; top: -12px; right: 14px; display: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
@@ -1246,7 +1250,7 @@ body.style-bolha ::-webkit-scrollbar-track { background: transparent; }
 .dm-gav svg { width: 14px; height: 14px; }
 .dm-unread { background: var(--danger, #f05454); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; }
 .dm-row .icon-btn.ok { color: var(--ok, #4fd18b); }
-.dm-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dm-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .dm-head-row { display: flex; align-items: center; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--line); min-height: 56px; }
 #dmBack { display: none; }
 .dm-head { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
@@ -1261,8 +1265,8 @@ body.style-bolha ::-webkit-scrollbar-track { background: transparent; }
 .dm-msg .dm-del { position: absolute; right: 8px; top: 4px; opacity: 0; }
 .dm-msg:hover .dm-del { opacity: 1; }
 .dm-typing { min-height: 18px; padding: 0 18px; }
-.dm-form { padding: 0 14px 14px; }
-.dm-form input { width: 100%; }
+.dm-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 14px 14px; }
+#dmInput { flex: 1; min-width: 0; width: auto; }
 .dm-newgroup { display: flex; flex-direction: column; gap: 8px; max-width: 420px; margin: 10px auto; width: 100%; padding: 0 8px; }
 .dm-newgroup h3 { margin: 0; }
 .dm-newgroup label.check { display: flex; align-items: center; gap: 8px; }

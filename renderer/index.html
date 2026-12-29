@@ -109,14 +109,13 @@
         <div id="messages" class="chat-scroll"></div>
         <div id="typing"></div>
         <form id="composer" autocomplete="off">
-          <div id="pending"></div>
+          <div id="pending" class="pending"></div>
           <div class="composer-row">
             <label class="icon-btn" title="Anexar arquivo"><i data-icon="paperclip"></i><input type="file" id="fileInput" multiple hidden></label>
             <textarea id="input" rows="1" maxlength="2000"></textarea>
             <button type="button" class="icon-btn" id="btnEmoji" title="Emoji"><i data-icon="face-slightly-smiling-plus"></i></button>
           </div>
         </form>
-        <div id="dropHint" hidden><i data-icon="upload"></i>Solte para anexar</div>
       </section>
 
       <section id="voiceView" class="view" hidden>
@@ -169,7 +168,9 @@
         <div class="call-chat-head" id="callChatHead"></div>
         <div id="callMessages" class="chat-scroll"></div>
         <form id="callComposer" class="call-composer" autocomplete="off">
-          <textarea id="callInput" rows="1" maxlength="2000" placeholder="Mensagem para a call · /play música"></textarea>
+          <div id="callPending" class="pending"></div>
+          <label class="icon-btn" title="Enviar imagem ou arquivo"><i data-icon="paperclip"></i><input type="file" id="callFile" multiple hidden></label>
+          <textarea id="callInput" rows="1" maxlength="2000" placeholder="Mensagem · /play música"></textarea>
           <button type="button" class="icon-btn" id="callEmoji" title="Emoji"><i data-icon="face-slightly-smiling-plus"></i></button>
         </form>
       </section>
@@ -326,7 +327,11 @@
         </div>
         <div id="dmMsgs" class="dm-msgs"></div>
         <div id="dmTyping" class="dm-typing muted small"></div>
-        <form id="dmForm" class="dm-form"><input id="dmInput" maxlength="2000" autocomplete="off" placeholder="Escolha uma conversa" disabled></form>
+        <form id="dmForm" class="dm-form">
+          <div id="dmPending" class="pending"></div>
+          <label class="icon-btn" title="Enviar imagem ou arquivo"><i data-icon="paperclip"></i><input type="file" id="dmFile" multiple hidden disabled></label>
+          <input id="dmInput" maxlength="2000" autocomplete="off" placeholder="Escolha uma conversa" disabled>
+        </form>
       </section>
     </div>
   </dialog>
@@ -909,7 +914,7 @@
   </dialog>
 
 
-  <div id="lightbox" hidden><img id="lightboxImg" alt=""><button class="icon-btn" id="lightboxClose" title="Fechar"><i data-icon="x"></i></button></div>
+  <div id="lightbox" popover="manual" hidden><img id="lightboxImg" alt=""><button class="icon-btn" id="lightboxClose" title="Fechar"><i data-icon="x"></i></button></div>
   <div id="popover" hidden></div>
   <div id="toast" hidden></div>
 

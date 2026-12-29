@@ -733,6 +733,7 @@ async function initIdentity() {
   hiSig = await ident.signText(`rpgzitos-hi:${me.id}:${selfId}`);
   dm = initDM({
     me, store, el, icon, avatar, nameEl, toast, sfx, format, hydrateEmojis, openDialog, randId, getMic, turnServers,
+    fileTray, saveAtts, validAtt, attachmentEl, blobGet, blobDel, onFileData, onFileProgress,
     myStatus: () => myStatus(),
     keyOf: (uid) => ident.keyOf(uid),
     pidsOf: (uid) => [...peers.values()].filter((p) => p.user?.id === uid && p.user.verified).map((p) => p.pid),
@@ -1995,26 +1996,35 @@ async function blobPut(id, blob) {
   }
 }
 
+async function blobDel(id) {
+  URL.revokeObjectURL(blobUrls.get(id));
+  blobUrls.delete(id);
+  try {
+    (await idb()).transaction('f', 'readwrite').objectStore('f').delete(id);
+  } catch {}
+}
+
 const fileWait = new Map(); // id -> pedido em andamento
 const fileFetches = new Map(); // id -> Promise<Blob|null>
 const missingFiles = new Set();
 const fileLate = new Set(); // pedidos que passaram do prazo: se o arquivo chegar depois, ainda serve
-function getFile(id, ownerUid) {
+// via: { pids(), ask(pid) } quando o arquivo é de uma conversa privada, que tem a própria sala (ver dm.js). Sem via, é do grupo.
+function getFile(id, ownerUid, via) {
   if (fileFetches.has(id)) return fileFetches.get(id);
   const p = (async () => {
     const local = await blobGet(id);
     if (local) return local;
-    const candidates = [...peers.values()].filter((x) => x.user).sort((a, b) => (b.user.id === ownerUid) - (a.user.id === ownerUid));
-    for (const peer of candidates) {
-      if (!peers.has(peer.pid)) continue;
-      const blob = await askPeer(id, peer.pid);
+    const candidates = via ? via.pids() : [...peers.values()].filter((x) => x.user).sort((a, b) => (b.user.id === ownerUid) - (a.user.id === ownerUid)).map((x) => x.pid);
+    for (const pid of candidates) {
+      if (via ? !via.pids().includes(pid) : !peers.has(pid)) continue;
+      const blob = await askPeer(id, pid, via?.ask);
       if (blob) {
         await blobPut(id, blob);
         missingFiles.delete(id);
         return (await blobGet(id)) || blob; // a cópia do disco: a que chegou pela rede fica livre para sair da RAM
       }
     }
-    missingFiles.add(id);
+    if (!via) missingFiles.add(id);
     return null;
   })();
   fileFetches.set(id, p);
@@ -2023,7 +2033,7 @@ function getFile(id, ownerUid) {
   p.finally(() => fileFetches.get(id) === p && fileFetches.delete(id));
   return p;
 }
-function askPeer(id, pid) {
+function askPeer(id, pid, ask = (to) => A.freq.send({ id }, { target: to })) {
   return new Promise((resolve) => {
     const w = { pid, timer: null };
     w.finish = (blob) => {
@@ -2040,7 +2050,7 @@ function askPeer(id, pid) {
     };
     fileWait.set(id, w);
     w.arm();
-    A.freq.send({ id }, { target: pid });
+    ask(pid);
   });
 }
 function onFileData(data, meta, peerId) {
@@ -2061,9 +2071,9 @@ function onFileProgress(id, pct, pid) {
   for (const w of fileWait.values()) if (w.pid === pid) w.arm();
   $$(`[data-wait="${id}"] .pct`).forEach((e) => (e.textContent = Math.round(pct * 100) + '%'));
 }
-async function fileUrl(id, ownerUid) {
+async function fileUrl(id, ownerUid, via) {
   if (blobUrls.has(id)) return blobUrls.get(id);
-  const blob = await getFile(id, ownerUid);
+  const blob = await getFile(id, ownerUid, via);
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
   blobUrls.set(id, url);
@@ -2073,6 +2083,7 @@ function retryMissingFiles() {
   if (!missingFiles.size) return;
   missingFiles.clear();
   if (channel(S.view)?.type === 'text') renderMessages(true);
+  if (callChatCh()) renderChat($('#callMessages'), callChatCh(), true);
   renderSounds();
 }
 function fmtSize(n) {
@@ -5494,7 +5505,7 @@ function messageEl(m, prev) {
     const url = !m.bot && !m.ghost && firstUrl(m.text);
     if (url) body.append(previewEl(url));
   }
-  const atts = Array.isArray(m.att) ? m.att.filter(validAtt).slice(0, 10) : [];
+  const atts = Array.isArray(m.att) ? m.att.filter((a) => validAtt(a)).slice(0, 10) : [];
   if (atts.length) {
     const box = el('div', 'atts');
     atts.forEach((a) => box.append(attachmentEl(a, m.uid)));
@@ -5504,20 +5515,21 @@ function messageEl(m, prev) {
   d.append(body);
   return d;
 }
-const validAtt = (a) => a && FILE_ID.test(a.id) && typeof a.name === 'string' && Number.isFinite(a.size) && typeof a.type === 'string';
+const validAtt = (a, re = FILE_ID) => a && re.test(a.id) && typeof a.name === 'string' && Number.isFinite(a.size) && typeof a.type === 'string';
 
-function attachmentEl(a, ownerUid) {
+function attachmentEl(a, ownerUid, via) {
   const wrap = el('div');
   const wait = el('div', 'att-wait');
   wait.dataset.wait = a.id;
   wait.append(icon('loader', 'spin'), el('span', '', a.name.slice(0, 80)), el('span', 'pct', ''));
   wrap.append(wait);
-  fileUrl(a.id, ownerUid).then((url) => {
+  fileUrl(a.id, ownerUid, via).then((url) => {
     if (!url) {
+      wrap.dataset.miss = '1';
       wait.replaceChildren(icon('circle-x'), el('span', '', `${a.name.slice(0, 80)}: ninguém online tem esse arquivo agora`));
       return;
     }
-    const box = wrap.closest('.chat-scroll') || $('#messages');
+    const box = wrap.closest('.chat-scroll, .dm-msgs') || $('#messages');
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     const kind = a.type.split('/')[0];
     let node;
@@ -5555,15 +5567,20 @@ function attachmentEl(a, ownerUid) {
 function openLightbox(url) {
   const lb = $('#lightbox');
   $('#lightboxImg').src = url;
+  // com uma janela aberta (Amigos), a imagem abre dentro dela: o que fica fora não aparece por cima nem recebe clique
+  ($$('dialog[open]').pop() || document.body).append(lb);
   lb.hidden = false;
+  lb.showPopover();
   animate(lb, { opacity: [0, 1] }, { duration: 0.15 });
   animate($('#lightboxImg'), { scale: [0.94, 1] }, { type: 'spring', stiffness: 400, damping: 30 });
 }
 $('#lightbox').onclick = async () => {
   await animate($('#lightbox'), { opacity: 0 }, { duration: 0.12 });
   $('#lightbox').hidden = true;
+  if ($('#lightbox').matches(':popover-open')) $('#lightbox').hidePopover();
 };
 document.addEventListener('keydown', (e) => e.key === 'Escape' && !$('#lightbox').hidden && $('#lightbox').click());
+document.addEventListener('cancel', (e) => !$('#lightbox').hidden && e.preventDefault(), true); // Esc fecha só a imagem, não a janela atrás
 
 // ----- os dois chats na tela: o do canal de texto aberto e o da call (aba Chat) -----
 const textChatCh = () => (channel(S.view)?.type === 'text' ? S.view : null);
@@ -5782,33 +5799,38 @@ input.addEventListener('keydown', (e) => {
     sendMessage();
   }
 });
+// guarda os arquivos neste PC e devolve o que vai na mensagem
+async function saveAtts(files, prefix = 'f:') {
+  const att = [];
+  for (const f of files) {
+    const id = prefix + randId(12);
+    await blobPut(id, f);
+    att.push({ id, name: (f.name || 'imagem.png').slice(0, 120), size: f.size, type: (f.type || 'application/octet-stream').slice(0, 100) });
+  }
+  return att;
+}
 async function sendMessage() {
   const text = input.value.trim();
-  if (!pendingFiles.length && isCommand(text)) {
+  if (!tray.files.length && isCommand(text)) {
     input.value = '';
     autosize();
     return runCommand(text, S.view, $('#messages'));
   }
-  if ((text || pendingFiles.length) && channel(S.view)) {
+  if ((text || tray.files.length) && channel(S.view)) {
     const c = channel(S.view);
     if (!chCan(me.id, c.id, P.SendMessage)) return toast('Você não tem permissão para mandar mensagens neste canal');
     const wait = slowWait(c);
     if (wait > 0) return toast(`Modo lento: espere ${Math.ceil(wait / 1000)} s para mandar outra mensagem`);
   }
-  const files = pendingFiles.splice(0);
+  const files = tray.take();
   if ((!text && !files.length) || !channel(S.view)) return;
   input.value = '';
   autosize();
-  renderPending();
   lastTyping = 0;
-  const att = [];
-  for (const f of files) {
-    const id = 'f:' + randId(12);
-    await blobPut(id, f);
-    att.push({ id, name: (f.name || 'imagem.png').slice(0, 200), size: f.size, type: (f.type || 'application/octet-stream').slice(0, 100) });
-  }
+  const ch = S.view;
   const reply = takeReply('messages');
-  put({ k: 'msg', id: 'm:' + randId(), ch: S.view, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
+  const att = await saveAtts(files);
+  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
 }
 
 // ----- chat da call (aba Chat da direita) -----
@@ -5817,17 +5839,18 @@ callInput.addEventListener('input', () => {
   callInput.style.height = 'auto';
   callInput.style.height = Math.min(120, callInput.scrollHeight) + 'px';
 });
-callInput.addEventListener('keydown', (e) => {
+callInput.addEventListener('keydown', async (e) => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   e.preventDefault();
   const text = callInput.value.trim();
   const ch = callChatCh();
-  if (!text || !ch) return;
+  if ((!text && !callTray.files.length) || !ch) return;
   callInput.value = '';
   callInput.style.height = 'auto';
-  if (isCommand(text)) return runCommand(text, ch, $('#callMessages'));
+  if (!callTray.files.length && isCommand(text)) return runCommand(text, ch, $('#callMessages'));
   const reply = takeReply('callMessages');
-  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att: [], ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
+  const att = await saveAtts(callTray.take());
+  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
 });
 input.addEventListener('keydown', (e) => editLast(input, $('#messages'), e));
 callInput.addEventListener('keydown', (e) => editLast(callInput, $('#callMessages'), e));
@@ -6011,92 +6034,104 @@ async function runCommand(text, ch, box) {
 }
 
 // ----- anexos esperando envio -----
-let pendingFiles = [];
+// Cada campo de mensagem tem a sua bandeja: o do canal de texto, o da call e o do privado (dm.js).
+// box: onde aparecem as miniaturas · pick: o <input type=file> · zone: onde dá para soltar arquivos
 const previewUrls = new WeakMap();
-function addPending(files) {
-  for (const f of files) {
-    if (f.size > MAX_ATTACH) {
-      toast(`"${f.name}" passa de ${MAX_ATTACH / 1024 / 1024} MB`);
-      continue;
-    }
-    if (pendingFiles.length >= 10) {
-      toast('No máximo 10 anexos por mensagem');
-      break;
-    }
-    pendingFiles.push(f);
-  }
-  renderPending();
-  input.focus();
-}
-function renderPending() {
-  const box = $('#pending');
-  const before = box.children.length;
-  box.replaceChildren(
-    ...pendingFiles.map((f, i) => {
-      const chip = el('div', 'chip');
-      if (f.type.startsWith('image/')) {
-        const img = el('img');
-        if (!previewUrls.has(f)) previewUrls.set(f, URL.createObjectURL(f));
-        img.src = previewUrls.get(f);
-        chip.append(img);
-      } else {
-        const ic = el('span', 'chip-ic');
-        ic.append(icon('file'));
-        chip.append(ic);
+function fileTray({ box, field, pick, zone }) {
+  const files = [];
+  const add = (list) => {
+    if (field.disabled) return;
+    for (const f of list) {
+      if (f.size > MAX_ATTACH) {
+        toast(`"${f.name}" passa de ${MAX_ATTACH / 1024 / 1024} MB`);
+        continue;
       }
-      chip.append(el('span', 'chip-name', f.name || 'imagem colada'));
-      const x = el('button', 'icon-btn sm');
-      x.type = 'button';
-      x.title = 'Remover';
-      x.append(icon('x', 'sm'));
-      x.onclick = () => {
-        pendingFiles.splice(i, 1);
-        renderPending();
-      };
-      chip.append(x);
-      return chip;
-    }),
-  );
-  if (box.children.length > before) springIn([...box.children].slice(before));
-}
-$('#fileInput').onchange = (e) => {
-  addPending([...e.target.files]);
-  e.target.value = '';
-};
-input.addEventListener('paste', (e) => {
-  const files = [...(e.clipboardData?.files || [])];
-  if (files.length) {
-    e.preventDefault();
-    addPending(files);
+      if (files.length >= 10) {
+        toast('No máximo 10 anexos por mensagem');
+        break;
+      }
+      files.push(f);
+    }
+    render();
+    field.focus();
+  };
+  const take = () => {
+    const out = files.splice(0);
+    render();
+    return out;
+  };
+  function render() {
+    const before = box.children.length;
+    box.replaceChildren(
+      ...files.map((f, i) => {
+        const chip = el('div', 'chip');
+        if (f.type.startsWith('image/')) {
+          const img = el('img');
+          if (!previewUrls.has(f)) previewUrls.set(f, URL.createObjectURL(f));
+          img.src = previewUrls.get(f);
+          chip.append(img);
+        } else {
+          const ic = el('span', 'chip-ic');
+          ic.append(icon('file'));
+          chip.append(ic);
+        }
+        chip.append(el('span', 'chip-name', f.name || 'imagem colada'));
+        const x = el('button', 'icon-btn sm');
+        x.type = 'button';
+        x.title = 'Remover';
+        x.append(icon('x', 'sm'));
+        x.onclick = () => {
+          files.splice(i, 1);
+          render();
+        };
+        chip.append(x);
+        return chip;
+      }),
+    );
+    if (box.children.length > before) springIn([...box.children].slice(before));
   }
-});
-{
-  const view = $('#textView');
-  const hint = $('#dropHint');
+  pick.onchange = (e) => {
+    add([...e.target.files]);
+    e.target.value = '';
+  };
+  field.addEventListener('paste', (e) => {
+    const pasted = [...(e.clipboardData?.files || [])];
+    if (pasted.length) {
+      e.preventDefault();
+      add(pasted);
+    }
+  });
+  const hint = el('div', 'drop-hint');
+  hint.hidden = true;
+  hint.append(icon('upload'), document.createTextNode('Solte para anexar'));
+  zone.append(hint);
   let depth = 0;
-  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  view.addEventListener('dragenter', (e) => {
+  const hasFiles = (e) => !field.disabled && [...(e.dataTransfer?.types || [])].includes('Files');
+  zone.addEventListener('dragenter', (e) => {
     if (!hasFiles(e)) return;
     if (depth++ === 0) {
       hint.hidden = false;
       animate(hint, { opacity: [0, 1], scale: [0.98, 1] }, { duration: 0.15 });
     }
   });
-  view.addEventListener('dragleave', () => {
+  zone.addEventListener('dragleave', () => {
     if (--depth <= 0) {
       depth = 0;
       hint.hidden = true;
     }
   });
-  view.addEventListener('dragover', (e) => hasFiles(e) && e.preventDefault());
-  view.addEventListener('drop', (e) => {
+  zone.addEventListener('dragover', (e) => hasFiles(e) && e.preventDefault());
+  zone.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
     hint.hidden = true;
-    addPending([...e.dataTransfer.files]);
+    add([...e.dataTransfer.files]);
   });
+  return { files, add, take };
 }
+const tray = fileTray({ box: $('#pending'), field: input, pick: $('#fileInput'), zone: $('#textView') });
+const callTray = fileTray({ box: $('#callPending'), field: callInput, pick: $('#callFile'), zone: $('#paneChat') });
 $('#btnEmoji').onclick = (e) =>
   openEmoji(e.currentTarget, (emoji) => {
     const pos = input.selectionStart ?? input.value.length;
