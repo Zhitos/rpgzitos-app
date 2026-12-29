@@ -209,9 +209,19 @@
             <ul id="searchResults" class="results" hidden></ul>
           </div>
 
-          <div class="queue-head"><span>Próximas</span><span id="queueCount"></span></div>
-          <ul id="queue"></ul>
-          <p class="hint" id="queueEmpty">A fila está vazia.</p>
+          <div class="queue-head"><span id="queueTitle">Próximas</span><span id="queueCount"></span><button type="button" class="ghost sm" id="histBtn" title="Músicas que já tocaram e mensagens do bot de música" aria-expanded="false"><i data-icon="history" class="sm"></i>Histórico</button></div>
+          <div id="queueBox">
+            <ul id="queue"></ul>
+            <p class="hint" id="queueEmpty">A fila está vazia.</p>
+          </div>
+          <div id="musicHist" hidden>
+            <div class="mh-tabs">
+              <button type="button" class="ghost sm" data-mh="songs" aria-pressed="true">Tocadas</button>
+              <button type="button" class="ghost sm" data-mh="bot" aria-pressed="false">Mensagens</button>
+            </div>
+            <ul id="histList"></ul>
+            <p class="hint" id="histEmpty" hidden></p>
+          </div>
         </div>
       </section>
 

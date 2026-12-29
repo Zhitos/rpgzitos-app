@@ -134,8 +134,16 @@ export function createGateway(rpgzitos, { port, host = '127.0.0.1', token, log =
     if (Object.keys(rx).length) o.reactions = rx;
     if (J.get('pin:' + m.id)) o.pinned = true;
     // menções: o rpgzitos escreve "@Nome"; o Stoat lista os ids
-    const names = nameToId();
-    const ids = [...(m.text || '').matchAll(/@([\p{L}\p{N}_.\- ]{1,32}?)(?=$|[\s,.!?:;])/gu)].map((x) => names.get(x[1].toLowerCase())).filter(Boolean);
+    // (o `at` já traz os ids; mensagem antiga: procura os nomes conhecidos, do mais comprido para o mais curto)
+    const ids = Array.isArray(m.at) ? m.at.map((x) => x?.[0]).filter((x) => typeof x === 'string') : [];
+    let rest = String(m.text || '').toLowerCase();
+    if (!ids.length && rest.includes('@'))
+      for (const [n, id] of [...nameToId()].sort((a, b) => b[0].length - a[0].length)) {
+        const re = new RegExp(`(?<![\\p{L}\\p{N}_])@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'gu');
+        const cut = rest.replace(re, ' ');
+        if (cut !== rest) ids.push(id);
+        rest = cut;
+      }
     if (ids.length) o.mentions = [...new Set(ids)];
     if (m.bot && !m.via) o.masquerade = { name: m.name, colour: m.color || undefined };
     if (m.att?.length) o.content += (o.content ? '\n' : '') + m.att.map((a) => `[anexo: ${a.name || 'arquivo'}]`).join(' ');

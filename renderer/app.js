@@ -6,6 +6,7 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
+import { findMentions, atOf, atPeople, mentions, mentionQuery } from './mencoes.js';
 import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
 import { alucLoops } from './rpg/aluc.js';
 import { TEMAS_APP } from './temas-app.js';
@@ -65,6 +66,7 @@ import {
   Headphones,
   Link,
   ListMusic,
+  History as HistoryIcon,
   Maximize,
   Maximize2,
   Minimize2,
@@ -196,6 +198,7 @@ const ICONS = {
   headphones: Headphones,
   link: Link,
   'list-music': ListMusic,
+  history: HistoryIcon,
   maximize: Maximize,
   'maximize-2': Maximize2,
   'minimize-2': Minimize2,
@@ -830,6 +833,16 @@ function kickedOut(uid, pid, voice) {
 const canKick = (by, uid) => by !== uid && uid !== groupOwner() && can(by, P.KickMembers) && outranks(by, uid);
 const amMuted = () => C.muted || !!hushOf(me.id);
 const amDeaf = () => C.deafened || hushOf(me.id) === 'all';
+// quem dá e tira este cargo desta pessoa: só cargos abaixo do seu, e só de quem está abaixo (as mesmas regras do registro 'mem')
+const canGiveRole = (by, uid, role) =>
+  !!groupOwner() && can(by, P.ManageRole) && (by === groupOwner() || (rankOf(by) < (role.order ?? 0) && (uid === by || outranks(by, uid))));
+// parte sempre dos cargos de agora, para não desfazer o que outra pessoa mudou enquanto a janela estava aberta
+function setRole(uid, roleId, on) {
+  const cur = recs.get('mem:' + uid);
+  const next = new Set(cur && !cur.del && Array.isArray(cur.roles) ? cur.roles : []);
+  on ? next.add(roleId) : next.delete(roleId);
+  put({ k: 'mem', id: 'mem:' + uid, uid, roles: [...next] });
+}
 const roleColorOf = (uid) => rolesOf(uid).find((r) => cleanHex(r.color))?.color || '';
 // ----- canais privados: um canal (ou a categoria dele) pode exigir cargos -----
 // Sem cargos marcados, é público. O dono e quem pode "Gerenciar permissões de todos" veem tudo.
@@ -1172,6 +1185,7 @@ function onRecsChanged(list) {
     renderPresence();
     for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
     if ($('#serverDlg').open) renderAdmin();
+    if (!pop.hidden) pop.querySelector('.pc-roles')?.redraw();
   }
   if (kinds.has('kc') || kinds.has('grp')) onKick();
   if (kinds.has('vm') || kinds.has('grp')) onHush(list.find((r) => r.k === 'vm' && r.uid === me.id));
@@ -1199,10 +1213,18 @@ function onRecsChanged(list) {
     }
     for (const box of rerender) renderChat(box, boxes.find((b) => b.box === box).ch, true);
     renderCallBadge();
-    const notifyMsgs = fresh.filter((m) => !m.del && !m.edited && m.uid !== me.id && Date.now() - m.ts < 60_000 && myStatus() !== 'dnd' && (!settings.mutedCh[m.ch] || pingsMe(m)));
+    // marcaram você enquanto o app estava fechado (ou o relógio do amigo está atrasado): avisa se você ainda não leu
+    const isFresh = (m) => Date.now() - m.ts < 60_000 || (pingsMe(m) && !m.imp && Date.now() - m.ts < 86_400_000 && m.ts > (readAt[m.ch] || 0));
+    const notifyMsgs = fresh.filter((m) => !m.del && !m.edited && m.uid !== me.id && isFresh(m) && myStatus() !== 'dnd' && (!settings.mutedCh[m.ch] || pingsMe(m)));
     if (textChatCh() && document.hasFocus()) markRead(textChatCh());
     for (const m of notifyMsgs) pluginEmit('message', m);
-    if (notifyMsgs.some((m) => pingsMe(m) || (plug('mentions') && mentionsMe(m.text)))) {
+    const pings = notifyMsgs.filter(pingsMe);
+    if (pings.length) {
+      // o plugin "Sem som de mensagem" vem ligado para todo mundo: ele cala as mensagens comuns, não quem te chamou
+      sfx.msg();
+      window.desk?.flash();
+      notifyPing(pings.sort((a, b) => a.ts - b.ts).pop(), boxes);
+    } else if (notifyMsgs.some((m) => plug('mentions') && mentionsMe(m.text))) {
       if (!plug('noTypingSounds')) sfx.msg();
       window.desk?.flash();
     } else if (notifyMsgs.length && (!document.hasFocus() || notifyMsgs.some((m) => !boxes.some((b) => b.ch === m.ch)) || (currentTab !== 'chat' && notifyMsgs.some((m) => m.ch === callChatCh())))) {
@@ -1213,11 +1235,10 @@ function onRecsChanged(list) {
   }
   if (kinds.has('q') || kinds.has('pb')) {
     checkDj();
-    renderPresence();
     syncMusic();
-    renderMusic();
-    renderNowPlaying();
+    paintMusicSoon();
   }
+  if (kinds.has('msg') && MH.open) renderMusicHist();
   if (kinds.has('snd')) renderSounds();
 }
 
@@ -3915,6 +3936,26 @@ const queueOf = (ch) => {
     .sort((a, b) => !!a.auto - !!b.auto || a.at - b.at);
 };
 
+// ----- histórico do bot de música -----
+// A música que sai do player continua guardada como registro apagado; "pl" é a hora em que ela terminou de tocar.
+// As que saíram antes desta versão (ou pelo app antigo de um amigo) não têm "pl": valem se estão no histórico do autoplay.
+const HIST_MAX = 100;
+function playedOf(ch) {
+  const pb = recs.get('pb:' + ch);
+  const old = new Set(pb?.hist || []);
+  return [...recs.values()]
+    .filter((q) => q.k === 'q' && q.del && q.ch === ch && q.ref && q.id !== pb?.item && !q.broken && (q.pl || old.has(q.ref)))
+    .map((q) => ({ ...q, pl: q.pl || q.v }))
+    .sort((a, b) => b.pl - a.pl)
+    .slice(0, HIST_MAX);
+}
+// o que o bot escreveu nos chats que eu posso ver
+const botLog = () =>
+  all('msg')
+    .filter((m) => m.bot && !m.via && m.name === 'DJ' && canSeeChannel(me.id, m.ch))
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, HIST_MAX);
+
 async function syncMusic() {
   if (Y.syncing) return;
   Y.syncing = true;
@@ -4012,7 +4053,7 @@ function advance(fromId, broken) {
   const { pb } = pbOf(ch);
   if (!pb || pb.item !== fromId) return;
   const cur = recs.get(fromId);
-  if (cur && !cur.del) put({ ...cur, del: true, ...(broken ? { broken: true } : {}) });
+  if (cur && !cur.del) put({ ...cur, del: true, ...(broken ? { broken: true } : { pl: Date.now() }) });
   const next = queueOf(ch).find((q) => q.id !== fromId);
   const hist = [...(pb.hist || []), cur?.ref].filter(Boolean).slice(-40);
   // fila acabou: o DJ continua com músicas parecidas (só um PC da call busca, para não repetir)
@@ -4172,6 +4213,20 @@ const MUSIC_LINK = /(open\.spotify\.com\/|spotify:(track|album|playlist):|spotif
 const SRC_NAME = { spotify: 'Spotify', deezer: 'Deezer', youtube: 'YouTube' };
 // Lê as músicas do link e acha cada uma no YouTube Music. Procura 3 por vez, mas entra na fila na ordem
 // do link; a primeira já começa a tocar enquanto as outras ainda estão sendo procuradas.
+// Uma playlist grande muda a fila centenas de vezes seguidas: desenha uma vez só depois do lote (redesenhar a cada
+// música travava o app por segundos).
+let musicPaint = 0;
+function paintMusicSoon() {
+  musicPaint ||= setTimeout(() => {
+    musicPaint = 0;
+    renderPresence();
+    renderMusic();
+    renderNowPlaying();
+  }, 40);
+}
+// a playlist é maior do que o que cabe por link: diz que foi cortada, em vez de parar sem avisar
+const cutNote = (info) =>
+  !info.cut ? '' : info.src === 'spotify' ? '. O Spotify só mostra as 100 primeiras: se a playlist for maior, divida em partes' : `. Entraram só as ${info.tracks.length} primeiras${info.total ? ` de ${info.total}` : ''}, o limite por link`;
 let linkBusy = false;
 async function addMusicLink(text) {
   if (!C.ch) return toast('Entre em um canal de voz primeiro');
@@ -4207,8 +4262,9 @@ async function addMusicLink(text) {
       const item = enqueue({ ref: m.id, title: m.title || PLACEHOLDER, artist: m.artist || '', dur: m.dur || 0, thumb: m.thumb || '' }, n > 1);
       first ||= item;
       added++;
+      if (added % 25 === 0) await new Promise((ok) => setTimeout(ok)); // deixa a tela respirar
     }
-    if (n > 1 || missing) toast(added ? `${added} música${added > 1 ? 's' : ''} de "${info.name}" na fila${missing ? ` (${missing} não achei no YouTube)` : ''}` : 'Não achei essas músicas no YouTube');
+    if (n > 1 || missing) toast(added ? `${added} música${added > 1 ? 's' : ''} de "${info.name}" na fila${missing ? ` (${missing} não achei no YouTube)` : ''}${cutNote(info)}` : 'Não achei essas músicas no YouTube');
     return { first, added, name: info.name, from, many: n > 1 };
   } finally {
     linkBusy = false;
@@ -4514,6 +4570,72 @@ function endQueueDrag(e) {
 addEventListener('pointerup', endQueueDrag);
 addEventListener('pointercancel', endQueueDrag);
 
+// histórico: ocupa o lugar da fila enquanto está aberto
+const MH = { open: false, tab: 'songs', sig: '' };
+function histDay(ts) {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 864e5);
+  return days <= 0 ? 'Hoje' : days === 1 ? 'Ontem' : new Date(ts).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+}
+function playedRow(x) {
+  const li = trackRow(x, false);
+  li.querySelector('.trk span').textContent = [x.auto ? 'pelo autoplay' : 'por ' + x.addedBy, x.artist].filter(Boolean).join(' · ');
+  const again = el('button', 'icon-btn sm');
+  again.type = 'button';
+  again.title = 'Pôr na fila de novo';
+  again.append(icon('plus', 'sm'));
+  again.onclick = () => enqueue({ ref: x.ref, title: x.title, artist: x.artist, dur: x.dur || 0, thumb: x.thumb });
+  li.append(el('time', '', histTime(x.pl)), again);
+  return li;
+}
+const histTime = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function botRow(m) {
+  const li = el('li', 'mh-msg');
+  const text = el('span', 'mh-text');
+  text.innerHTML = format(m.text);
+  const where = m.ch !== C.ch && channel(m.ch)?.name;
+  li.append(el('time', '', histTime(m.ts)), text);
+  if (where) li.append(el('span', 'mh-where', where));
+  return li;
+}
+function renderMusicHist() {
+  const on = MH.open;
+  $('#musicHist').hidden = !on;
+  $('#queueBox').hidden = on;
+  $('#queueTitle').textContent = on ? 'Histórico' : 'Próximas';
+  $('#queueCount').hidden = on;
+  const b = $('#histBtn');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-expanded', String(on));
+  b.lastChild.textContent = on ? 'Voltar à fila' : 'Histórico';
+  if (!on) return (MH.sig = '');
+  for (const t of $('#musicHist').querySelectorAll('[data-mh]')) t.setAttribute('aria-pressed', String(t.dataset.mh === MH.tab));
+  const songs = MH.tab === 'songs';
+  const list = songs ? playedOf(C.ch) : botLog();
+  const sig = [C.ch, MH.tab, new Date().toDateString(), ...list.map((x) => x.id + x.v)].join();
+  if (sig === MH.sig) return;
+  MH.sig = sig;
+  const nodes = [];
+  let day = '';
+  for (const x of list) {
+    const d = histDay(songs ? x.pl : x.ts);
+    if (d !== day) nodes.push(el('li', 'queue-sep', (day = d)));
+    nodes.push(songs ? playedRow(x) : botRow(x));
+  }
+  $('#histList').replaceChildren(...nodes);
+  $('#histEmpty').hidden = list.length > 0;
+  $('#histEmpty').textContent = songs ? 'Nenhuma música tocou nesta call ainda.' : 'O bot de música ainda não escreveu nada.';
+}
+$('#histBtn').onclick = () => {
+  MH.open = !MH.open;
+  renderMusicHist();
+};
+for (const t of $('#musicHist').querySelectorAll('[data-mh]'))
+  t.onclick = () => {
+    MH.tab = t.dataset.mh;
+    renderMusicHist();
+    $('#histList').scrollTop = 0;
+  };
+
 let lastQueueIds = '';
 function renderMusic() {
   $('#musicOff').hidden = !!C.ch;
@@ -4560,6 +4682,7 @@ function renderMusic() {
   }
   $('#queueEmpty').hidden = q.length > 0;
   $('#queueCount').textContent = q.length ? String(q.length) : '';
+  renderMusicHist();
   renderProgress();
 }
 function renderProgress() {
@@ -5086,7 +5209,7 @@ function timeTag(sec, f) {
   else text = d.toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
   return `<time class="md-time" title="${escapeHtml(full)}">${escapeHtml(text)}</time>`;
 }
-function format(text) {
+function format(text, at) {
   const keep = [];
   const hold = (h) => `\u0000${keep.push(h) - 1}\u0000`;
   let s = escapeHtml(text.replace(/\u0000/g, ''));
@@ -5096,6 +5219,11 @@ function format(text) {
   // [texto](link): o endereço aparece ao passar o mouse
   s = s.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)<]+)\)/g, (_, t, u) => hold(`<a href="${u}" target="_blank" title="${u}">${t}</a>`));
   s = s.replace(/https?:\/\/[^\s<]+[^\s<.,:;"')\]!?]/g, (u) => hold(`<a href="${u}" target="_blank">${u}</a>`));
+  // @Nome de gente conhecida, com o nome inteiro; o que não marca ninguém fica como texto comum (antes do itálico: o nome pode ter * ou _)
+  if (s.includes('@')) {
+    const people = [...atPeople(at), ...mentionable()].map((u) => ({ id: u.id, name: escapeHtml(String(u.name || '').trim()) }));
+    for (const m of findMentions(s, people).reverse()) s = s.slice(0, m.start) + hold(`<span class="mention-tag">${s.slice(m.start, m.end)}</span>`) + s.slice(m.end);
+  }
   // :nome: = emoji do grupo
   const emo = emojiMap();
   s = s.replace(/:([a-z0-9_]{2,32}):/g, (m0, n) => {
@@ -5105,7 +5233,6 @@ function format(text) {
   // lista com "* " vira "- " antes do itálico (senão o * vira itálico)
   s = s.replace(/^\* /gm, '- ');
   s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/~~(.+?)~~/g, '<s>$1</s>');
-  s = s.replace(/(^|\s)@([^\s@<&]{1,32})/g, '$1<span class="mention-tag">@$2</span>');
   s = s.replace(/\|\|(.+?)\|\|/g, '<span class="spoiler" title="Spoiler: clique para ver">$1</span>');
   s = s.replace(/^&gt; ?(.*)$/gm, '<span class="quote">$1</span>'); // "> citação"
   // títulos, texto pequeno e listas (cada um é uma linha inteira)
@@ -5137,7 +5264,7 @@ const isJumbo = (t) => {
   return t.length <= 220 && rest.length <= 16 && (rest.trim() !== '' || rest !== t) && /^(\p{Extended_Pictographic}|️|‍|\s)*$/u.test(rest);
 };
 const repliedToMe = (m) => !!m.reply && recs.get(m.reply)?.uid === me.id;
-const pingsMe = (m) => mentionedMe(m.text) || repliedToMe(m);
+const pingsMe = (m) => mentions(m, me) || repliedToMe(m);
 // mensagens fixadas (registros "pin:<id da mensagem>")
 const pinOf = (msgId) => {
   const p = recs.get('pin:' + msgId);
@@ -5282,7 +5409,7 @@ function messageEl(m, prev) {
     if (ref && !ref.del) {
       r.append(nameEl(ref.bot && !ref.via ? 'DJ' : ref.name, ref.color, ref.bot && !ref.via ? null : ref.uid, 'reply-name'));
       const snip = el('span', 'reply-text');
-      snip.innerHTML = format(String(ref.text || (ref.att?.length ? '[anexo]' : '')).replace(/\s+/g, ' ').slice(0, 120));
+      snip.innerHTML = format(String(ref.text || (ref.att?.length ? '[anexo]' : '')).replace(/\s+/g, ' ').slice(0, 120), ref.at);
       r.append(hydrateEmojis(snip));
       r.onclick = () => jumpTo(ref.id);
     } else r.append(el('span', 'reply-text muted', 'mensagem apagada'));
@@ -5316,7 +5443,7 @@ function messageEl(m, prev) {
   if (plug('messageLogger') && editLog[m.id]) for (const old of editLog[m.id]) body.append(el('div', 'edit-old', old));
   if (m.text) {
     const text = el('div', 'text' + (isJumbo(m.text) ? ' jumbo' : ''));
-    text.innerHTML = format(String(m.text));
+    text.innerHTML = format(String(m.text), m.at);
     hydrateEmojis(text);
     if (m.edited) text.append(el('span', 'edited', '(editado)'));
     if (m.ghost) text.append(el('span', 'edited', '(apagada)'));
@@ -5551,7 +5678,10 @@ function startEdit(m, node) {
       const text = ta.value.trim();
       close();
       if (!text) return deleteMessage(m);
-      if (text !== m.text) put({ ...m, text: text.slice(0, 2000), edited: true });
+      if (text !== m.text) {
+        const { at, ...rest } = m;
+        put({ ...rest, text: text.slice(0, 2000), edited: true, ...withAt(text) });
+      }
     }
   };
 }
@@ -5634,7 +5764,7 @@ async function sendMessage() {
     att.push({ id, name: (f.name || 'imagem.png').slice(0, 200), size: f.size, type: (f.type || 'application/octet-stream').slice(0, 100) });
   }
   const reply = takeReply('messages');
-  put({ k: 'msg', id: 'm:' + randId(), ch: S.view, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}) });
+  put({ k: 'msg', id: 'm:' + randId(), ch: S.view, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att, ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
 }
 
 // ----- chat da call (aba Chat da direita) -----
@@ -5653,7 +5783,7 @@ callInput.addEventListener('keydown', (e) => {
   callInput.style.height = 'auto';
   if (isCommand(text)) return runCommand(text, ch, $('#callMessages'));
   const reply = takeReply('callMessages');
-  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att: [], ts: Date.now(), ...(reply ? { reply } : {}) });
+  put({ k: 'msg', id: 'm:' + randId(), ch, uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), att: [], ts: Date.now(), ...(reply ? { reply } : {}), ...withAt(text) });
 });
 input.addEventListener('keydown', (e) => editLast(input, $('#messages'), e));
 callInput.addEventListener('keydown', (e) => editLast(callInput, $('#callMessages'), e));
@@ -5812,7 +5942,7 @@ async function runCommand(text, ch, box) {
     }
     case 'stop':
       queueOf(C.ch).forEach((x) => put({ ...x, del: true }));
-      if (item) put({ ...item, del: true });
+      if (item) put({ ...item, del: true, pl: Date.now() });
       writePb(C.ch, { item: null });
       return botSay(ch, `${who} parou a música e limpou a fila`);
     case 'remove': {
@@ -6064,17 +6194,7 @@ function profileCard(user, prof = profileOf(user.id), opts = {}) {
   const vch = user.id === me.id ? C.ch : live?.voice.ch;
   if (vch && channel(vch)) body.append(el('div', 'pc-sec', 'Na call'), el('div', 'pc-call', channel(vch).name));
   // cargos (e, para quem pode, botões de moderação)
-  const userRoles = rolesOf(user.id);
-  if (userRoles.length && !opts.preview) {
-    body.append(el('div', 'pc-sec', 'Cargos'));
-    const chips = el('div', 'role-chips');
-    for (const r of userRoles) {
-      const chip = el('span', 'role-chip', r.name);
-      chip.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
-      chips.append(chip);
-    }
-    body.append(chips);
-  }
+  if (!opts.preview) body.append(profileRoles(user));
   if (!opts.preview && user.id !== me.id && groupOwner() && outranks(me.id, user.id) && (iCan(P.KickMembers) || iCan(P.BanMembers))) {
     const mod = el('div', 'pc-mod');
     if (iCan(P.KickMembers)) {
@@ -6159,6 +6279,81 @@ function profileCard(user, prof = profileOf(user.id), opts = {}) {
   }
   card.append(body);
   return card;
+}
+// é do servidor: está online nele, já escreveu ou já tem cargo (um amigo de fora aberto pelas mensagens diretas não é)
+const isMember = (uid) =>
+  uid === me.id || uid === groupOwner() || recs.has('mem:' + uid) || [...peers.values()].some((p) => p.user?.id === uid && !p.user.bot && !p.user.fake) || all('msg').some((m) => m.uid === uid && !m.bot);
+// cargos no cartão: os que a pessoa tem e, para quem pode gerenciar, o botão que abre a lista para dar e tirar
+function profileRoles(user) {
+  const sec = el('div', 'pc-roles');
+  let open = false;
+  const draw = () => {
+    const have = rolesOf(user.id);
+    const manage = !!groupOwner() && iCan(P.ManageRole) && !user.bot && !banOf(user.id) && isMember(user.id);
+    const list = manage ? roleList() : [];
+    const give = list.filter((r) => canGiveRole(me.id, user.id, r));
+    const canEdit = manage && (give.length > 0 || !list.length);
+    sec.hidden = !have.length && !canEdit;
+    if (sec.hidden) return sec.replaceChildren();
+    const chips = el('div', 'role-chips');
+    for (const r of have) {
+      const chip = el('span', 'role-chip', r.name);
+      chip.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
+      chips.append(chip);
+    }
+    const parts = [el('div', 'pc-sec', 'Cargos'), chips];
+    if (canEdit) {
+      const b = el('button', 'role-chip role-add');
+      b.type = 'button';
+      b.setAttribute('aria-expanded', String(open));
+      b.append(icon(open ? 'check' : 'plus', 'sm'), document.createTextNode(open ? 'Pronto' : list.length ? 'Adicionar cargo' : 'Criar cargo'));
+      b.onclick = () => {
+        if (!list.length) {
+          pop.hidden = true;
+          return openServerDialog();
+        }
+        open = !open;
+        draw();
+        sec.querySelector('.role-add')?.focus();
+        keepPopIn();
+      };
+      chips.append(b);
+      if (open && list.length) {
+        const pick = el('div', 'pc-role-pick');
+        for (const r of list) {
+          const l = el('label', 'role-toggle');
+          l.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
+          const cb = el('input');
+          cb.type = 'checkbox';
+          cb.dataset.role = r.id;
+          cb.checked = have.some((x) => x.id === r.id);
+          cb.disabled = !give.includes(r);
+          if (cb.disabled) l.title = 'Este cargo não fica abaixo do seu';
+          cb.onchange = () => setRole(user.id, r.id, cb.checked);
+          l.append(cb, el('span', '', r.name));
+          pick.append(l);
+        }
+        parts.push(pick);
+      }
+    }
+    // redesenha a cada mudança sem perder a rolagem nem o foco do teclado
+    const top = sec.querySelector('.pc-role-pick')?.scrollTop || 0;
+    const focus = sec.contains(document.activeElement) && document.activeElement.dataset.role;
+    sec.replaceChildren(...parts);
+    const pick = sec.querySelector('.pc-role-pick');
+    if (pick) pick.scrollTop = top;
+    if (focus) [...sec.querySelectorAll('input')].find((i) => i.dataset.role === focus)?.focus({ preventScroll: true });
+  };
+  sec.redraw = () => {
+    draw();
+    keepPopIn();
+  };
+  draw();
+  return sec;
+}
+// o cartão cresceu: sobe o que for preciso para continuar inteiro na tela
+function keepPopIn() {
+  if (!pop.hidden) pop.style.top = Math.max(8, Math.min(parseFloat(pop.style.top) || 0, innerHeight - pop.offsetHeight - 8)) + 'px';
 }
 const anchorOf = (node) => {
   const r = node.getBoundingClientRect();
@@ -7751,7 +7946,7 @@ function renderAdmin() {
     sr.append(add);
   }
   // membros
-  const sm = sec('Membros', 'Marque os cargos de cada um. Quem tem permissão também expulsa ou bane pelo perfil da pessoa.');
+  const sm = sec('Membros', 'Marque os cargos de cada um. Quem tem permissão também dá cargos, expulsa ou bane pelo perfil da pessoa.');
   for (const u of knownUsers()) {
     if (banOf(u.id)) continue;
     const row = el('div', 'mem-row');
@@ -7761,18 +7956,13 @@ function renderAdmin() {
     const cur = recs.get('mem:' + u.id);
     const have = new Set(cur && !cur.del ? cur.roles || [] : []);
     for (const r of roleList()) {
-      const can2 = canRoles && (owner === me.id || rankOf(me.id) < (r.order ?? 0)) && (u.id === me.id || outranks(me.id, u.id));
       const l = el('label', 'role-toggle');
       l.style.setProperty('--rc', cleanHex(r.color) || '#8a8f98');
       const cb = el('input');
       cb.type = 'checkbox';
       cb.checked = have.has(r.id);
-      cb.disabled = !can2;
-      cb.onchange = () => {
-        const next = new Set(have);
-        cb.checked ? next.add(r.id) : next.delete(r.id);
-        put({ k: 'mem', id: 'mem:' + u.id, uid: u.id, roles: [...next] });
-      };
+      cb.disabled = !canGiveRole(me.id, u.id, r);
+      cb.onchange = () => setRole(u.id, r.id, cb.checked);
       l.append(cb, document.createTextNode(' ' + r.name));
       chips.append(l);
     }
@@ -7921,7 +8111,7 @@ function openPins(anchor) {
     const top = el('div', 'pin-top');
     top.append(nameEl(m.bot && !m.via ? 'DJ' : m.name, m.color, m.bot && !m.via ? null : m.uid), el('time', 'muted small', fullTime.format(m.ts)));
     const text = el('div', 'pin-text');
-    text.innerHTML = format(String(m.text || (m.att?.length ? '[anexo]' : '')).slice(0, 300));
+    text.innerHTML = format(String(m.text || (m.att?.length ? '[anexo]' : '')).slice(0, 300), m.at);
     hydrateEmojis(text);
     const go = el('button', 'ghost sm', 'Ir até ela');
     go.type = 'button';
@@ -8624,7 +8814,7 @@ const BUILTIN_PLUGINS = [
   { id: 'silentTyping', name: 'Digitação silenciosa', desc: 'Os outros não veem "está digitando…" quando você escreve.' },
   { id: 'hideBot', name: 'Esconder o DJ', desc: 'Esconde as mensagens do DJ no chat (os comandos continuam funcionando).' },
   { id: 'callTimer', name: 'Tempo de call', desc: 'Mostra há quanto tempo você está na call, embaixo do nome do canal.' },
-  { id: 'noTypingSounds', name: 'Sem som de mensagem', desc: 'Não toca som quando chega mensagem (a janela ainda pisca).' },
+  { id: 'noTypingSounds', name: 'Sem som de mensagem', desc: 'Não toca som quando chega mensagem comum (a janela ainda pisca). Quando marcam ou respondem você, o som toca.' },
 ];
 // v1.12: liga todos os plugins de uma vez para todo mundo (uma vez só; depois cada um desliga o que quiser)
 if ((settings.pluginsVersion || 0) < 2) {
@@ -8796,7 +8986,7 @@ function pluginApi(pid) {
     send(text, ch) {
       const target = ch || textChatCh() || callChatCh();
       if (!target || !channel(target)) throw new Error('Nenhum canal aberto');
-      put({ k: 'msg', id: 'm:' + randId(), ch: target, uid: me.id, name: me.name, color: me.color, text: String(text).slice(0, 2000), att: [], ts: Date.now() });
+      put({ k: 'msg', id: 'm:' + randId(), ch: target, uid: me.id, name: me.name, color: me.color, text: String(text).slice(0, 2000), att: [], ts: Date.now(), ...withAt(text) });
     },
     messages: (ch = S.view) => messagesOf(ch).map(msgOut),
     onMessage: (fn) => on('message', (m) => fn(msgOut(m))),
@@ -9460,14 +9650,9 @@ document.body.append(mentionBox);
 let mentionState = null;
 function updateMentions(field) {
   const before = field.value.slice(0, field.selectionStart);
-  const m = before.match(/(^|\s)@([^\s@]{0,32})$/);
+  const m = before.includes('@') && mentionQuery(before, knownNames(), plainText);
   if (!m) return hideMentions();
-  const q = plainText(m[2]);
-  const list = knownNames()
-    .filter((u) => plainText(u.name).includes(q))
-    .slice(0, 6);
-  if (!list.length) return hideMentions();
-  mentionState = { field, start: before.length - m[2].length - 1, list, sel: 0 };
+  mentionState = { field, start: before.length - m.len - 1, list: m.list.slice(0, 6), sel: 0 };
   renderMentions();
 }
 const plainText = (s) =>
@@ -9534,10 +9719,39 @@ for (const field of [input, callInput]) {
     true,
   );
 }
-const mentionedMe = (text) => {
-  const n = me.name?.trim();
-  return !!n && String(text || '').toLowerCase().includes('@' + n.toLowerCase());
+// quem o chat reconhece depois do "@" (guardado por 2 s: cada mensagem na tela pergunta isso)
+let mentionableCache = null;
+function mentionable() {
+  if (!mentionableCache || Date.now() - mentionableCache.t > 2000 || mentionableCache.hash !== R?.hash)
+    mentionableCache = { t: Date.now(), hash: R?.hash, list: [...knownNames(), { id: me.id, name: me.name }] };
+  return mentionableCache.list;
+}
+const withAt = (text) => {
+  const at = atOf(String(text).slice(0, 2000), knownNames());
+  return at.length ? { at } : {};
 };
+
+// ----- marcaram ou responderam você: aviso do sistema (ou no app, se ele está na frente em outro canal) -----
+let pingNote = null; // guardado para o clique continuar valendo
+function notifyPing(m, boxes) {
+  const visible = boxes.some((b) => b.ch === m.ch && b.box.offsetParent);
+  if (document.hasFocus() && visible) return; // já está lendo: só o som
+  const c = channel(m.ch);
+  const title = `${m.name || 'Alguém'} ${mentions(m, me) ? 'marcou' : 'respondeu'} você em ${c?.type === 'text' ? '#' : ''}${c?.name || 'um canal'}`;
+  if (document.hasFocus() || !('Notification' in window)) return toast(title);
+  try {
+    pingNote?.close();
+    pingNote = new Notification(title, { body: String(m.text || '[anexo]').slice(0, 180), icon: 'icon.png', silent: true }); // o som é o do app
+    pingNote.onclick = () => {
+      window.desk?.win('show');
+      window.focus();
+      if (c?.type === 'voice' && m.ch === callChatCh()) selectTab('chat');
+      else openView(m.ch);
+    };
+  } catch {
+    toast(title);
+  }
+}
 
 // ----- "novas mensagens": onde você parou de ler -----
 const readAt = store.get('readAt', {}); // canal -> horário da última mensagem vista

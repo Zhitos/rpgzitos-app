@@ -1111,6 +1111,16 @@ img.cemoji { width: 22px; height: 22px; object-fit: contain; vertical-align: -5p
 .role-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .role-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--panel-3); font-size: 12px; }
 .role-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rc); }
+button.role-add { border: 1px dashed var(--line); background: none; color: var(--text); cursor: pointer; }
+button.role-add:hover { background: var(--panel-3); }
+button.role-add::before { content: none; }
+.pc-roles:not([hidden]) { display: flex; flex-direction: column; gap: 4px; }
+.pc-role-pick { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; margin-top: 4px; padding: 4px; border-radius: 10px; background: var(--panel-3); font-size: 13px; }
+.pc-role-pick .role-toggle { flex-direction: row; justify-content: flex-start; gap: 8px; margin: 0; padding: 6px; border-radius: 6px; cursor: pointer; }
+.pc-role-pick .role-toggle:hover { background: var(--panel-2); }
+.pc-role-pick .role-toggle:has(:disabled) { opacity: .5; cursor: default; }
+.pc-role-pick input { flex: none; width: auto; margin: 0; }
+.pc-role-pick span { min-width: 0; overflow-wrap: anywhere; }
 .pc-mod { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .adm-sec { margin-top: 6px; }
 .perm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13px; margin: 6px 0; }
@@ -4404,3 +4414,24 @@ html.mobile #rpgCall { flex-wrap: wrap; }
   .o2-lv-i { grid-template-columns: minmax(0, 1fr); }
   .o2-lv-i h4 small { display: inline; margin-left: 6px; }
 }
+
+/* histórico do bot de música (no lugar da fila) */
+.queue-head { align-items: center; gap: 8px; }
+#histBtn { margin-left: auto; text-transform: none; letter-spacing: 0; }
+body #histBtn.on { color: var(--accent); }
+#queueBox, #musicHist { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.mh-tabs { display: flex; gap: 6px; padding: 0 16px 6px; }
+.mh-tabs button { flex: 1 1 0; min-width: 0; padding: 0 6px !important; justify-content: center; }
+body .mh-tabs button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+#histList { list-style: none; margin: 0; padding: 0 8px 8px; overflow-y: auto; flex: 0 1 auto; min-height: 0; }
+#histList li { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--radius); }
+#histList li:not(.queue-sep):hover { background: var(--panel-3); }
+#histList img:not(.cemoji) { width: 36px; height: 36px; border-radius: 4px; object-fit: cover; background: #000; flex: none; }
+#histList .queue-sep { padding: 10px 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+#histList .mh-msg { align-items: baseline; font-size: 13px; }
+#histList time, .mh-where { flex: none; font-size: 11px; color: var(--muted); }
+.mh-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mh-where { max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* painel estreito: o volume desce para a linha de baixo em vez de empurrar o player para fora */
+.pl-buttons { flex-wrap: wrap; }
+.pl-buttons > button { flex: none; }

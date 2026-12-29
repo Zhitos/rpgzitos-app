@@ -341,6 +341,9 @@ app.on('second-instance', (e, argv) => {
   deliverInvite(inviteFrom(argv));
 });
 
+// sem isto o Windows não mostra as notificações do app instalado (tem que ser o mesmo appId do instalador)
+if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId('app.rpgzitos');
+
 app.whenReady().then(async () => {
   setTimeout(() => hwInfo().catch(() => {}), 1200); // com a janela já aberta; a reabertura (se precisar) acontece antes de entrar na call
   const allowed = new Set(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen']);
@@ -893,7 +896,11 @@ ipcMain.on('open-external', (e, url) => {
 
 ipcMain.on('win', (e, cmd) => {
   if (!win) return;
-  if (cmd === 'min') win.minimize();
+  if (cmd === 'show') {
+    // clique num aviso: se ele é da página de baixo, o servidor aberto por cima sai da frente
+    if (visit && e.sender === win.webContents) closeVisit();
+    showWindow();
+  } else if (cmd === 'min') win.minimize();
   else if (cmd === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
   else if (cmd === 'close') win.close();
   else if (cmd === 'relaunch') {
