@@ -87,6 +87,16 @@ ok(mi.diary.filter((e) => e.t === 'o2poi').every((e) => e.hid && !e.rows[0].un) 
 ok(!mi.o2inv.off && mi.o2inv.rd === 1 && !mi.o2inv.gp && !mi.o2inv.k, 'missão exportada: a investigação volta ao começo');
 ok(mi.chars.length === 2 && !JSON.stringify(mi).includes('Fulano') && mi.chars.every((x) => !('uid' in x)) && solo.chars.length === 1, 'missão exportada: sem o nome de quem jogou, com ou sem as fichas');
 
+// o que os jogadores podem fazer com fichas vai junto na missão
+const regra = async (cp) => {
+  const p = packCampaign({ cp: { name: 'F', ...cp }, sys: 'op2', state: {}, scenes: [], chars: [], tokens: [], diary: [] });
+  const lida = await M.readMission(M.packMission({ ...man, campaign: M.toMission(p) }, {}));
+  const c = buildImport({ ...lida.man.campaign, sys: 'op2' }, ctx(() => '')).cp;
+  return [c.nf, c.np];
+};
+ok(JSON.stringify([await regra({ nf: true, np: true }), await regra({ nf: true }), await regra({ np: true })]) === '[[true,true],[true,null],[null,true]]', 'missão exportada leva se os jogadores criam fichas e se escolhem as prontas');
+ok((await regra({})).every((x) => x === undefined) && (await regra({ nf: 'sim', np: 1 })).every((x) => x === undefined) && out.cp.nf === undefined, 'missão sem a escolha (ou com valor estranho) deixa tudo liberado');
+
 const auto = M.autoSteps({ state: { sceneName: 'Praia' }, scenes: [{ id: 'b', name: 'Torre', ord: 2 }], chars: [], diary: [{ t: 'o2poi', gp: 'Farol' }] });
 ok(auto.length === 4 && auto[1].bl[0].sc === 'main' && auto[2].bl[0].sc === 'b' && auto[3].bl[0].gp === 'Farol' && auto.every((e) => M.cleanStep(e).bl.length), 'roteiro montado a partir das cenas e dos locais da campanha');
 ok(!M.cleanStep({ title: 'P', bl: [{ t: 'ler', x: '' }, { t: 'inv', gp: '' }, { t: 'cnt', n: 5 }] }).bl.some((b) => b.t !== 'cnt'), 'bloco incompleto do editor não entra no roteiro');

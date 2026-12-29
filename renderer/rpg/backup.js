@@ -58,7 +58,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     v: BACKUP_V,
     exported: new Date().toISOString(),
     sys,
-    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined },
+    campaign: { name: str(cp?.name, 60), desc: str(cp?.desc, 400), el: temaDoSistema(sys, cp?.el) || undefined, nf: cp?.nf === true || undefined, np: cp?.np === true || undefined },
     state: { map: mapOut(st.map), fog: clone(st.fog || {}), mist: clone(st.mist || {}), dark: clone(st.dark || {}), blk: clone(st.blk || {}), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: st.sc || 'main', inv: cleanInv(st.inv), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}) },
     scenes: scenes.map((s) => ({ id: s.id, name: s.name, ord: s.ord || 0, map: mapOut(s.map), fog: clone(s.fog || {}), mist: clone(s.mist || {}), dark: clone(s.dark || {}), blk: clone(s.blk || {}), ...(s.open != null ? { open: !!s.open } : {}), ...(s.free ? { free: true } : {}) })),
     chars: chars.map((c) => ({ id: c.id, uid: c.uid, owner: c.ownerName || '', d: { ...clone(c.d), img: c.d?.img ? key(c.d.img) : undefined, body: c.d?.body ? key(c.d.body) : undefined, ...invPics(c.d, key) } })),
@@ -304,6 +304,7 @@ export function buildImport(data, ctx) {
 
   const cp = { k: 'rpgm', id: cpId, name: str(data.campaign?.name, 60) || 'Campanha importada', sys: data.sys, desc: str(data.campaign?.desc, 400), pl: [], ts: now };
   if (temaDoSistema(data.sys, data.campaign?.el)) cp.el = data.campaign.el;
+  for (const k of ['nf', 'np']) if (data.campaign?.[k] === true) cp[k] = true; // jogadores não criam fichas; não escolhem as prontas
   return { cp, recs: [cp, ...recs], counts: { scenes: scenes.length, chars: charIds.size + tnb.filter((r) => r.d.disp).length, tokens: recs.filter((r) => r.k === 'rpgk').length, diary: recs.filter((r) => r.k === 'rpgd').length } };
 }
 

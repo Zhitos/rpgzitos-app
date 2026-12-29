@@ -135,8 +135,9 @@ export function installExtras(T) {
     return res.data;
   }
   T.importCharFile = async () => {
+    if (!T.mayNewChar()) return;
     const data = await readBackup();
-    if (!data) return;
+    if (!data || !T.mayNewChar()) return;
     if (data.type !== 'character') return api.toast('Esse arquivo é de uma campanha. Importe pela lista de campanhas.');
     if (data.sys !== T.sys.id) return api.toast(`Essa ficha é do sistema "${String(data.sys).slice(0, 30)}", e esta campanha usa ${T.sys.name}`);
     const imgs = await importImages(data.images);
@@ -190,11 +191,11 @@ export function installExtras(T) {
       c.desc && h('p', 'muted', c.desc),
       h('div', 'rt-cpmeta', h('span', null, ic('crown'), 'Mestre' + (gms.length > 1 ? 's' : '') + ': ' + gms.join(', ')), h('span', null, ic('users'), who), h('span', null, sys.app ? `${chars} ficha(s)` : `${chars} personagem(ns) · ${scenes} cena(s) · ${sessions} sessão(ões)`)),
       mine && h('div', 'rt-opline' + (ac ? ' open' : ''), ic(ac ? 'eye' : 'eye-off'),
-        h('span', null, ac === 2 ? 'Aberta: os jogadores podem entrar (se algum Mestre estiver online)' : ac === 1 ? 'Só fichas: os jogadores entram apenas para criar o personagem' : 'Fechada: só quem mestra entra, para organizar cenas e sessões', c.lk ? ' · fichas travadas' : ''),
+        h('span', null, ac === 2 ? 'Aberta: os jogadores podem entrar (se algum Mestre estiver online)' : ac === 1 ? 'Só fichas: os jogadores entram apenas para criar o personagem' : 'Fechada: só quem mestra entra, para organizar cenas e sessões', c.lk ? ' · fichas travadas' : '', c.nf ? ' · sem criar fichas' : '', c.np && sys.ready ? ' · sem fichas prontas' : ''),
         btn('rt-chip', 'pencil', 'Acesso…', () => T.accessDialog(c))),
       h('div', 'rt-row',
         T.canEnter(c)
-          ? btn('rt-btn primary', only ? 'scroll' : 'swords', only ? 'Criar minha ficha' : 'Entrar', () => T.enter(c.id))
+          ? btn('rt-btn primary', only ? 'scroll' : 'swords', only ? (c.nf && (c.np || !sys.ready) ? 'Ver minha ficha' : 'Criar minha ficha') : 'Entrar', () => T.enter(c.id))
           : h('button', { class: 'rt-btn ghost', disabled: true, title: T.cpWhyNot(c) }, ic('x'), T.cpWhyNot(c) || 'Indisponível'),
         mine && (T.coCan(c, 'ed') || T.coCan(c, 'co')) && btn('rt-btn ghost', 'pencil', 'Editar', () => T.campaignDialog(c)),
         mine && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportCampaignDialog(c)),
@@ -212,10 +213,15 @@ export function installExtras(T) {
         ? h('div', 'rt-cards', list.map(campaignCard))
         : h('div', 'rt-empty big', h('b', null, make ? 'Nenhuma campanha ainda.' : 'O Mestre ainda não te colocou em nenhuma campanha.'), h('span', null, make ? 'Crie a primeira: você escolhe o sistema de RPG, quem joga e a história do mundo.' : `Você está no servidor "${api.serverName()}" e o Mestre aqui é ${api.gm() ? userName(api.gm()) : 'ninguém ainda'}. Se não é a mesa que você procura, peça os dados de novo.`), !make && h('div', 'rt-row', btn('rt-btn ghost', 'refresh', 'Procurar de novo', () => api.resync())), make && h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Criar campanha', () => T.campaignDialog()), btn('rt-btn ghost', 'bookmark', 'Missões prontas', () => T.missoesDialog())))));
   };
+  // as duas escolhas do Mestre sobre fichas novas (nesta janela e na de exportar a missão); st: { nf, np }
+  T.sheetRules = (sysId, st, draw = () => {}) => {
+    const chk = (k, label) => h('label', 'rt-check', h('input', { type: 'checkbox', checked: !st[k], onchange: (e) => { st[k] = !e.target.checked; draw(); } }), label);
+    return [chk('nf', 'Os jogadores podem criar e importar fichas'), systemOf(sysId).ready ? chk('np', 'Os jogadores podem escolher as fichas prontas') : null].filter(Boolean);
+  };
   // ---- acesso dos jogadores a uma campanha
   T.accessDialog = (c) => {
     if (!c || !T.isGm(c)) return;
-    const st = { ac: T.access(c), lk: c.lk === true };
+    const st = { ac: T.access(c), lk: c.lk === true, nf: c.nf === true, np: c.np === true };
     const box = h('div', 'rt-wiz');
     const m = T.modal('Acesso dos jogadores', box);
     const opt = (v, title, sub) =>
@@ -224,13 +230,15 @@ export function installExtras(T) {
       box.replaceChildren(
         h('p', 'muted', `Campanha "${c.name}". Vale na hora para quem já está nela.`),
         opt(0, 'Fechada', 'Só quem mestra entra. Use para organizar cenas, sessões e fichas sem ninguém na sala.'),
-        opt(1, 'Só fichas', 'Os jogadores entram só para criar a ficha do personagem. Não veem mapa, livro de regras nem diário.'),
+        opt(1, 'Só fichas', 'Os jogadores entram só na ficha do personagem. Não veem mapa, livro de regras nem diário.'),
         opt(2, 'Mesa aberta', 'Os jogadores entram e jogam (o Mestre ou um co-mestre precisa estar online).'),
-        h('label', 'rt-check', h('input', { type: 'checkbox', checked: !st.lk, onchange: (e) => (st.lk = !e.target.checked) }), 'Os jogadores podem alterar a ficha deles'),
-        note(st.lk ? 'Travadas: os jogadores só criam a ficha; depois, quem altera é o Mestre. Vida, mana e condições continuam mudando nas rolagens e no combate.' : 'Liberadas: cada jogador edita a própria ficha quando quiser.'),
+        h('b', null, 'Fichas'),
+        ...T.sheetRules(c.sys, st, draw),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: !st.lk, onchange: (e) => { st.lk = !e.target.checked; draw(); } }), 'Os jogadores podem alterar a ficha deles'),
+        note(st.lk ? 'Travadas: depois de pronta, quem altera a ficha é o Mestre. Vida, mana e condições continuam mudando nas rolagens e no combate.' : 'Liberadas: cada jogador edita a própria ficha quando quiser.'),
         btn('rt-btn primary', 'check', 'Salvar', () => {
           m.close();
-          T.setAccess(c, st.ac, { lk: st.lk });
+          T.setAccess(c, st.ac, { lk: st.lk, nf: st.nf, np: st.np });
         }),
       );
     draw();

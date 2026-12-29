@@ -126,6 +126,11 @@ depois só o Mestre a altera (vida, mana e condições continuam mudando nas rol
 numa campanha liberada e com o Mestre online; se o Mestre fechar ou sair da mesa, a campanha volta a ficar fechada. Quem
 tem uma única campanha liberada entra direto nela.
 
+Na mesma janela, o Mestre decide se os jogadores **podem criar e importar fichas** e, no Ordem 2, se **podem escolher as fichas
+prontas**. Desmarcadas as duas, só o Mestre distribui os personagens (Ficha > Joga com, ou "Quem joga com quem" na aba Missão).
+As fichas que já existem continuam. A escolha vai junto na missão exportada (`.rpgmissao`) e no backup da campanha, e vale para
+quem importar. (`T.canNewChar` em `renderer/rpg/table.js`)
+
 **Encerrar mesa** (no alto da mesa e na aba Mestre, em qualquer sistema): só o dono do servidor vê. Pede confirmação e fecha a mesa
 para todos os jogadores, em todas as campanhas do servidor. Nada se perde: o dono abre de novo pelo botão da mesa de RPG.
 **Sair da mesa** só tira você.

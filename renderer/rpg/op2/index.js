@@ -415,7 +415,7 @@ export function installOp2(T) {
     const col2 = h('div', 'rt-dk acts');
     const col3 = h('div', 'rt-dk mods');
     const redraw = () => T.renderDock();
-    if (!actor && !c) col1.append(h('div', 'rt-empty', gm() ? 'Clique num token para agir com ele.' : 'Crie o seu personagem na aba Ficha e peça para o Mestre pôr você no mapa.'), !gm() ? btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha')) : '');
+    if (!actor && !c) col1.append(h('div', 'rt-empty', gm() ? 'Clique num token para agir com ele.' : T.noCharMsg('Crie o seu personagem na aba Ficha e peça para o Mestre pôr você no mapa.')), !gm() ? btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha')) : '');
     else {
       const can = actor ? T.canCtl(actor.tok) : true;
       const st = actor || hooks.info({ cid: c.id }, { id: '', tok: null });
@@ -499,7 +499,7 @@ export function installOp2(T) {
         d.total = d.r.total;
         d.ok = d.r.ok;
         T.log(d);
-      }) : h('span', 'muted', 'Crie sua ficha para rolar.'),
+      }) : h('span', 'muted', T.noCharMsg('Crie sua ficha para rolar.')),
     );
   };
 
@@ -513,6 +513,7 @@ export function installOp2(T) {
   }
   hooks.setOwner = setOwner;
   function newChar(set, ready) {
+    if (!T.mayNewChar(!!ready)) return T.renderTab();
     const d = ready ? O.cleanChar(P.readyChar(ready)) : O.newChar('', set || setOf());
     d.on = !T.myChars().some((x) => x.d.on);
     d.player = gm() ? '' : me.name;
@@ -537,15 +538,15 @@ export function installOp2(T) {
     const head = h('div', 'rt-fhead o2-fhead',
       c && T.portrait(c, 'md'),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm() ? ' — ' + (T.isGmUid(x.uid) ? 'NPC' : T.userName(x.uid)) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum personagem)')]),
-      btn('rt-btn primary', 'plus', 'Novo personagem', () => newChar()),
+      T.canNewChar() && btn('rt-btn primary', 'plus', 'Novo personagem', () => newChar()),
       T.arsenalBtn(c),
-      btn('rt-btn ghost', 'users', 'Fichas prontas', () => { S.o2ready = !S.o2ready; T.renderTab(); }, 'Raven, Heitor, Amanda, Antônio e Val'),
+      T.canNewChar(true) && btn('rt-btn ghost', 'users', 'Fichas prontas', () => { S.o2ready = !S.o2ready; T.renderTab(); }, 'Raven, Heitor, Amanda, Antônio e Val'),
       gm() && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', onchange: (e) => setOwner(c, e.target.value) },
         h('option', { value: me.id, selected: T.isGmUid(c.uid) }, 'Mestre (NPC)'),
         api.users().filter((u) => !T.isGmUid(u.id)).map((u) => h('option', { value: u.id, selected: c.uid === u.id }, u.name)))),
       c && c.uid === me.id && T.canEditChar(c) && h('span', 'o2-imgslot'),
       c && btn('rt-btn ghost', 'download', 'Exportar', () => T.exportChar(c)),
-      btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile()),
+      T.canNewChar() && btn('rt-btn ghost', 'upload', 'Importar', () => T.importCharFile()),
       c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
       c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => {
         if (!(await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true }))) return;
@@ -558,9 +559,9 @@ export function installOp2(T) {
     if (!c) {
       return fill(body, h('div', 'rt-ficha o2-ficha', head, h('div', 'o2-empty',
         h('div', 'o2-seal', ic('fingerprint', 'md')), h('b', null, 'Você ainda não tem um personagem.'),
-        h('span', null, 'Em Ordem 2 você começa como um sobrevivente: uma pessoa comum diante do paranormal. Escolha o perfil, os dados dos atributos e das perícias, e anote PV e PD.'),
-        h('div', 'rt-row', btn('rt-btn primary big', 'plus', 'Criar personagem (moderno)', () => newChar('mod')), btn('rt-btn ghost', 'plus', 'Criar personagem (medieval)', () => newChar('vig'))),
-        btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile())), readyBox()));
+        ...(T.canNewChar() ? [h('span', null, 'Em Ordem 2 você começa como um sobrevivente: uma pessoa comum diante do paranormal. Escolha o perfil, os dados dos atributos e das perícias, e anote PV e PD.'),
+          h('div', 'rt-row', btn('rt-btn primary big', 'plus', 'Criar personagem (moderno)', () => newChar('mod')), btn('rt-btn ghost', 'plus', 'Criar personagem (medieval)', () => newChar('vig'))),
+          btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile())] : [T.noCharBox()])), T.canNewChar(true) ? readyBox() : null));
     }
     const can = T.canEditChar(c);
     const cur = () => T.charById(c.id)?.d || c.d;
@@ -787,7 +788,7 @@ export function installOp2(T) {
     const rollBar = h('div', 'o2-sh-roll', modPanel(() => T.renderTab(), c));
     const edit = h('details', { class: 'o2-edit', open: !!S.o2edit, ontoggle: (e) => (S.o2edit = e.target.open) }, h('summary', null, ic('pencil'), 'Editar a ficha: perfil, dados, PV, PD, perícias'),
       h('div', 'o2-col', id, h('div', 'o2-cols', ats, vit), sks));
-    fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready ? readyBox() : null, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
+    fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready && T.canNewChar(true) ? readyBox() : null, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
   };
 
   // ------------------------------------------------------------ mestre
