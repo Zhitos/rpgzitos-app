@@ -7,6 +7,7 @@
 import * as O from './rules.js';
 import { cleanClue } from '../backup.js';
 import { semMarcas } from '../marcas.js';
+import { installPontos, PONTO } from './pontos.js';
 
 const CATS = ['Pessoa', 'Local', 'Objeto', 'Documento', 'Testemunho', 'Símbolo'];
 // campos extras de cada tipo: [chave guardada, rótulo mostrado]
@@ -74,7 +75,7 @@ export function installInvest(T, hooks, V, U) {
     set.add(e.id);
     try { localStorage.setItem(seenKey(), JSON.stringify([...set].slice(-400))); } catch { /* sem armazenamento */ }
   }
-  hooks.investBadge = () => (gm() ? 0 : visible().filter((e) => (st(e) === 'lock' && !mine(e).length) || isNew(e)).length);
+  hooks.investBadge = () => (gm() ? P.total() : visible().filter((e) => (st(e) === 'lock' && !mine(e).length) || isNew(e)).length);
   // testes da pista (a camada extra tem as tentativas dela, marcadas à parte)
   const attempts = (e) => T.recs('rpgr').filter((r) => r.d?.clue === e.id && !r.d.layer && (r.ts || 0) > (clean(e.cl).lt || 0));
   const mine = (e) => attempts(e).filter((r) => r.uid === me.id);
@@ -157,6 +158,49 @@ export function installInvest(T, hooks, V, U) {
     if (bd === 'main') { T.putState({ inv: { ...sceneOf(), mainBg: id } }); T.renderTab(); } else saveBoards((sceneOf().boards || []).map((b) => (b.id === bd ? { ...b, bg: id } : b)));
   };
 
+  // ---------------------------------------------------------- o roteiro da missão abre os quadros pelo nome
+  const gpOf = (id) => boardsOf().find((b) => b.id === id)?.name || '';
+  const byGp = (gp) => boardsOf().find((b) => b.name === gp);
+  const setHid = (id, hid, more = {}) => {
+    const s = { ...sceneOf(), ...more };
+    T.putState({ inv: id === 'main' ? { ...s, mainHid: hid } : { ...s, boards: (s.boards || []).map((b) => (b.id === id ? { ...b, hid } : b)) } });
+  };
+  hooks.investGrupos = () => boardsOf().map((b) => b.name);
+  hooks.investModos = [['', 'Quadro de pistas'], ['pts', PONTO + ' (perícias e dificuldades)']];
+  hooks.investAberta = (gp) => { const b = byGp(gp); return !!b && !b.hid; };
+  hooks.abrirInvest = ({ gp, title = '', md = '' }) => {
+    if (!gm()) return;
+    const b = byGp(gp);
+    if (!b) return api.toast(`O quadro "${gp}" não existe mais. Escolha outro em Editar a missão`);
+    S.invBd = b.id;
+    S.invModo = md === 'pts' ? 'pts' : '';
+    // o nome da cena acompanha o quadro aberto, menos quando o Mestre escreveu um nome próprio
+    const now = sceneOf().title || '', auto = new Set([...boardsOf().map((x) => x.name), ...T.recs('rpgd').filter((r) => !r.del && r.t === 'rot').flatMap((r) => (r.bl || []).filter((x) => x.t === 'inv' && x.h).map((x) => x.h.slice(0, 60)))]);
+    const nome = String(title || gp).slice(0, 60), troca = nome !== now && (!now || auto.has(now));
+    if (b.hid || troca) setHid(b.id, false, troca ? { title: nome } : {});
+    api.send({ t: 'goto', tab: 'invest', bd: b.id, ...(md === 'pts' ? { pt: 1 } : {}) });
+    T.go('invest');
+  };
+  hooks.fecharInvest = (gp) => {
+    const b = byGp(gp);
+    if (!b) return;
+    setHid(b.id, true);
+    api.send({ t: 'goto', fim: 'invest' });
+    api.toast('O quadro fechou para os jogadores');
+  };
+  // só para o Mestre: um quadro novo nasce escondido
+  hooks.prepararInvest = (gp, md = '') => {
+    let b = byGp(gp);
+    if (!b) {
+      if ((sceneOf().boards || []).length >= 12) return api.toast('Já existem 12 quadros. Apague um ou use outro');
+      b = { id: Math.random().toString(36).slice(2, 8), name: gp.slice(0, 40), hid: true };
+      T.putState({ inv: { ...sceneOf(), boards: [...(sceneOf().boards || []), b] } });
+    }
+    S.invBd = b.id;
+    S.invModo = md === 'pts' ? 'pts' : '';
+    T.go('invest');
+  };
+
   // ---------------------------------------------------------- salvar, revelar, trancar
   const put = (e, patch, clPatch = {}) => {
     const cl = clean({ ...e.cl, ...clPatch });
@@ -207,9 +251,13 @@ export function installInvest(T, hooks, V, U) {
     if (d.ok === false) api.toast('Não deu desta vez');
   }
 
+  // pontos de investigação: cartões do quadro com perícias, dificuldades e o que se descobre (pontos.js)
+  const P = installPontos(T, hooks, { clean, st, bdOf, visible, curBd: () => curBd(), boardsOf, bdHidden, put });
+
   // ---------------------------------------------------------- editor da pista (Mestre)
   function edit(e) {
     const cl0 = clean(e?.cl);
+    if (cl0.pi) return P.edit(e);
     const v = {
       title: e?.title || '', text: e?.text || '', img: e?.img || '', cat: cl0.cat, st: cl0.st, sk: cl0.sk || 'investigacao', df: cl0.df || 12,
       hide: cl0.hide, once: cl0.once, lk: new Set(cl0.lk), lkx: { ...cl0.lkx }, bd: cl0.bd || curBd(), gp: cl0.gp, f: { ...cl0.f },
@@ -288,6 +336,7 @@ export function installInvest(T, hooks, V, U) {
   // o que a janela da pista (Diário e "Abrir") mostra além do texto: campos do tipo e a camada extra
   hooks.clueExtra = (e) => {
     const cl = clean(e.cl);
+    if (cl.pi) return P.extra(e);
     const fs = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), T.rico(cl.f[k])));
     const lay = cl.layer;
     const open = lay && layerOpen(e);
@@ -368,7 +417,7 @@ export function installInvest(T, hooks, V, U) {
     if (gm() && lay) metas.push(`Camada: ${laySk?.n || '—'} DT ${lay.df}${layerAtt(e).length ? ` · ${layerAtt(e).length} tentativa(s)` : ''}${open ? ' · aberta' : ''}`);
     const tags = [cl.cat && h('span', 'op-clue-cat', cl.cat), isNew(e) && h('span', 'op-clue-new', 'Novo'), gm() && cl.st === 'hid' && h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê'), gm() && locked && h('span', 'op-clue-stamp lock', ic('lock'), 'Trancada')].filter(Boolean);
     const fields = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), T.rico(cl.f[k])));
-    const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
+    const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}${cl.pi ? ' op-pt' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
       h('i', 'op-pin'),
       tags.length ? h('div', 'op-clue-tags', tags) : null,
       locked && !gm()
@@ -378,6 +427,7 @@ export function installInvest(T, hooks, V, U) {
           h('b', 'op-clue-t', e.title),
           fields.length ? h('div', 'op-clue-fs', fields) : null,
           e.text && h('p', 'op-clue-x', T.ricoCurto(e.text, 150)),
+          cl.pi && P.resumo(e),
           open && h('div', 'op-clue-layer', h('small', null, 'Mais a descobrir'), h('p', 'op-clue-x', T.rico(lay.text)))),
       metas.length ? h('small', 'op-clue-meta', ic('search'), metas.join(' · ')) : null,
       ...notesOf(e).map(([uid, t]) => h('div', { class: 'op-pnote', style: { '--pc': userColor(uid) } }, gm() && h('b', null, T.userName(uid)), h('span', null, T.rico(t)))),
@@ -385,10 +435,12 @@ export function installInvest(T, hooks, V, U) {
         locked && !gm() && btn('rt-btn primary sm', 'search', tries.length ? 'Tentar de novo' : 'Investigar', () => investigate(e), cl.once ? 'Só uma tentativa por agente' : ''),
         locked && !gm() && tries.length ? h('span', { class: 'rt-tag ' + (tries[tries.length - 1].d.ok ? 'good' : 'bad') }, tries[tries.length - 1].d.ok ? 'Passou' : 'Falhou') : null,
         lay && !gm() && !open && btn('rt-btn sm', 'search', 'Aprofundar', () => investigate(e, true), `Teste de ${laySk?.n || '—'} · DT ${lay.df}`),
-        cl.st === 'rev' && btn('rt-chip', 'book', 'Abrir', () => T.showHandout?.(e.id)),
-        gm() && cl.st !== 'rev' && btn('rt-chip', 'eye', 'Revelar', () => reveal(e), 'Abre a pista para todos agora'),
-        gm() && cl.st === 'rev' && btn('rt-chip', 'eye-off', 'Esconder', () => put(e, {}, { st: 'hid' }), 'Volta a ficar só com você'),
-        gm() && cl.st === 'hid' && btn('rt-chip', 'lock', 'Trancar', () => put(e, {}, { st: 'lock', sk: cl.sk || 'investigacao', df: cl.df || 12, lt: Date.now() }), 'Os jogadores passam a ver o cartão fechado'),
+        cl.pi && btn(gm() ? 'rt-chip' : 'rt-btn primary sm', 'search', gm() ? 'Abrir' : 'Investigar', () => P.abrir(e), 'Ver as perícias e o que já foi descoberto'),
+        gm() && cl.pi && btn('rt-chip', cl.st === 'rev' ? 'eye-off' : 'eye', cl.st === 'rev' ? 'Esconder' : 'Mostrar', () => P.visivel(e, cl.st !== 'rev'), 'Mostra ou esconde este ponto dos jogadores'),
+        !cl.pi && cl.st === 'rev' && btn('rt-chip', 'book', 'Abrir', () => T.showHandout?.(e.id)),
+        !cl.pi && gm() && cl.st !== 'rev' && btn('rt-chip', 'eye', 'Revelar', () => reveal(e), 'Abre a pista para todos agora'),
+        !cl.pi && gm() && cl.st === 'rev' && btn('rt-chip', 'eye-off', 'Esconder', () => put(e, {}, { st: 'hid' }), 'Volta a ficar só com você'),
+        !cl.pi && gm() && cl.st === 'hid' && btn('rt-chip', 'lock', 'Trancar', () => put(e, {}, { st: 'lock', sk: cl.sk || 'investigacao', df: cl.df || 12, lt: Date.now() }), 'Os jogadores passam a ver o cartão fechado'),
         !gm() && btn('rt-chip', 'pencil', myPn().n[e.id] ? 'Nota' : 'Anotar', () => noteBox(e), 'Sua anotação sobre esta pista (só você vê)'),
         !gm() && btn('rt-chip' + (S.invLink === e.id ? ' on' : ''), 'link', S.invLink === e.id ? 'Escolha a outra' : 'Ligar', () => { S.invLink = S.invLink === e.id ? '' : e.id; T.renderTab(); }, 'Ligar esta pista a outra com um fio seu'),
         gm() && btn('rt-chip', 'pencil', null, () => edit(e), 'Editar')));
@@ -402,7 +454,7 @@ export function installInvest(T, hooks, V, U) {
     if (S.invLink === e.id) el.classList.add('linksrc');
     // abrir ou investigar um cartão tira o selo "novo" (o quadro não se redesenha: só some o selo)
     el.addEventListener('click', () => { if (isNew(e) && !el.closest('.op-board')?.dataset.moved) { markSeen(e); el.classList.remove('isnew'); el.querySelector('.op-clue-new')?.remove(); } });
-    if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved && !panned()) T.showHandout?.(e.id); });
+    if (cl.st === 'rev' || gm()) el.querySelector('.op-clue-body')?.addEventListener('click', (ev) => { if (!ev.target.closest('button') && !el.dataset.moved && !panned()) cl.pi ? P.abrir(e) : T.showHandout?.(e.id); });
     return el;
   }
 
@@ -894,13 +946,19 @@ export function installInvest(T, hooks, V, U) {
         const hid = !bdHidden(bd);
         if (bd === 'main') { T.putState({ inv: { ...sceneOf(), mainHid: hid } }); T.renderTab(); } else saveBoards((sceneOf().boards || []).map((b) => (b.id === bd ? { ...b, hid } : b)));
       }, 'Escolhe se os jogadores veem este quadro (as pistas trancadas e reveladas dele)'),
-      gm() && bd !== 'main' && btn('rt-chip', 'pencil', null, () => askName('Renomear quadro', boardsOf().find((b) => b.id === bd)?.name, (name) => saveBoards((sceneOf().boards || []).map((b) => (b.id === bd ? { ...b, name } : b)))), 'Renomear este quadro'),
+      gm() && bd !== 'main' && btn('rt-chip', 'pencil', null, () => askName('Renomear quadro', boardsOf().find((b) => b.id === bd)?.name, (name) => {
+        const was = gpOf(bd);
+        saveBoards((sceneOf().boards || []).map((b) => (b.id === bd ? { ...b, name } : b)));
+        // o roteiro da missão aponta para o quadro pelo nome
+        for (const r of T.recs('rpgd')) if (!r.del && r.t === 'rot' && r.bl?.some((x) => x.t === 'inv' && x.gp === was)) api.put({ ...r, bl: r.bl.map((x) => (x.t === 'inv' && x.gp === was ? { ...x, gp: name } : x)) });
+      }), 'Renomear este quadro'),
       gm() && bd !== 'main' && btn('rt-chip', 'trash-2', null, async () => {
         if (all().some((e) => bdOf(e) === bd)) return api.toast('Mova ou apague as pistas deste quadro antes');
         if (!(await window.askConfirm('Apagar este quadro?', { ok: 'Apagar', danger: true }))) return;
         S.invBd = 'main';
         saveBoards((sceneOf().boards || []).filter((b) => b.id !== bd));
       }, 'Apagar este quadro (precisa estar vazio)'));
+    if (S.invModo === 'pts') return P.render(body, { bar: boardRow, title: sc.title });
     const full = isFull(), slim = full || isMin();
     // na faixa fina, os botões menos usados ficam só com o ícone (o nome aparece ao passar o mouse)
     const tool = (icn, label, fn, tip, short = null) => btn('rt-btn ghost', icn, slim ? short : label, fn, slim ? `${label}: ${tip}` : tip);
@@ -915,6 +973,7 @@ export function installInvest(T, hooks, V, U) {
           : [h('b', 'op-inv-title ro', sc.title || 'Investigação'), sc.intro ? h('p', 'op-inv-intro ro', T.rico(sc.intro)) : null]),
       h('div', 'op-inv-btns',
         gm() && btn('rt-btn primary', 'plus', 'Nova pista', () => edit(null)),
+        gm() && btn('rt-btn primary', 'search', 'Ponto de investigação', () => P.edit(), 'Um lugar, objeto ou pessoa com perícias, dificuldades e o que se descobre'),
         gm() && tool('sticky-note', 'Nova nota', () => noteEdit(null), 'Post-it solto no quadro (texto curto e cor), para os jogadores ou só para você'),
         gm() && (() => { const n = undoCount(bd); const b = tool('corner-up-left', n ? `Desfazer (${n})` : 'Desfazer', () => undo(bd), 'Desfaz o último movimento de cartões neste quadro (Ctrl+Z)', n ? String(n) : null); b.disabled = !n; return b; })(),
         !gm() && allList.some(isNew) && tool('check', 'Marcar tudo como visto', () => { allList.forEach(markSeen); T.renderTab(); }, 'Tira o selo "Novo" de todos os cartões'),
@@ -930,7 +989,8 @@ export function installInvest(T, hooks, V, U) {
         gm() && pnRecs().length ? h('select', { class: 'rt-sel op-peek', title: 'Ver as anotações e os fios que os jogadores fizeram', onchange: (ev) => { S.invPeek = ev.target.value; T.renderTab(); } },
           h('option', { value: '' }, 'Anotações dos jogadores: não mostrar'), h('option', { value: '*', selected: S.invPeek === '*' }, 'Anotações de todos'),
           pnRecs().map((r) => h('option', { value: r.uid, selected: S.invPeek === r.uid }, `Anotações de ${T.userName(r.uid)}`))) : null,
-        h('span', 'op-inv-count', `${allList.filter((x) => st(x) === 'rev').length} revelada(s)${allList.some((x) => st(x) === 'lock') ? ` · ${allList.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)),
+        P.troca(),
+        h('span', 'op-inv-count', `${allList.filter((x) => st(x) === 'rev' && !clean(x.cl).pi).length} revelada(s)${allList.some((x) => st(x) === 'lock') ? ` · ${allList.filter((x) => st(x) === 'lock').length} trancada(s)` : ''}`)),
       winBtns,
       list.length && !slim ? h('small', 'op-inv-hint', gm()
         ? 'Arraste o fundo para mover e use a roda (ou a pinça) para dar zoom. Arraste os cartões para organizar (no celular, segure e arraste) e o nome de um grupo para mover o grupo. Todos veem os cartões onde você deixar.'
@@ -972,7 +1032,7 @@ export function installInvest(T, hooks, V, U) {
       ic('search'),
       h('input', { class: 'rt-in', type: 'search', placeholder: 'Buscar pista, pessoa, lugar…', value: F().q, maxLength: 60, oninput: (ev) => { F().q = ev.target.value; applyFilter(); drawMini(); } }),
       h('select', { class: 'rt-sel', title: 'Filtrar pelo tipo', onchange: (ev) => { F().cat = ev.target.value; applyFilter(); drawMini(); } },
-        h('option', { value: '' }, 'Todos os tipos'), [...CATS, NOTE].map((c) => h('option', { value: c, selected: F().cat === c }, c))),
+        h('option', { value: '' }, 'Todos os tipos'), [...CATS, PONTO, NOTE].map((c) => h('option', { value: c, selected: F().cat === c }, c))),
       gm() && h('select', { class: 'rt-sel', title: 'Filtrar pelo estado', onchange: (ev) => { F().st = ev.target.value; applyFilter(); drawMini(); } },
         [['', 'Todos os estados'], ['hid', 'Ocultas'], ['lock', 'Trancadas'], ['rev', 'Reveladas']].map(([k, n]) => h('option', { value: k, selected: F().st === k }, n))),
       countEl,

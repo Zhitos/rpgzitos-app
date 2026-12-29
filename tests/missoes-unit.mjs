@@ -125,5 +125,46 @@ const cais = pr((x) => x.k === 'rpgn');
 ok(cais.length === 1 && cais[0].open === false && cais[0].cp === out.cp.id && pr((x) => x.npc?.n === 'Gaivota')[0].sc === cais[0].id && pr((x) => x.npc?.n === 'Gaivota')[0].hid, 'atualizar: cena e criatura que faltavam entram escondidas');
 ok(pr((x) => x.del).length === 1 && pr((x) => x.del)[0].id === by('rpgk').find((t) => t.cid).id && !pr((x) => x.k === 'rpgc').length && !M.planUpdate(nv.recs, { cp: 'a', scenes: [], tokens: by('rpgk'), diary: [] }).recs.some((x) => x.del), 'atualizar: tokens saem da cena inicial só quando pedido, e as fichas ficam');
 
+// Ordem 1: quadros de investigação, pontos e arsenal, com outra missão inventada
+{
+  const D = await import(P + 'op/pontos-dados.js');
+  const pi = D.cleanPi({ gx: 'Só o Mestre.', rows: [
+    { sk: 'percepcao', df: 15, x: 'A tranca foi forçada.', to: ['u1'], fs: [{ f: 'mapa', k: 'img', n: 'Foto' }, { f: '../x' }] },
+    { sk: 'ocultismo', df: 300, x: 'É de Morte.', ctx: 'Depois da gaveta', un: 1, all: 1 },
+    { sk: '<b>', x: 'Sem teste.', sg: ['u1', 'u1', 7] }, { sk: 'luta', x: ' ' }] });
+  ok(pi.rows.length === 3 && pi.rows[0].fs.length === 1 && pi.rows[1].df === 99 && pi.rows[2].sk === '' && pi.rows[2].sg.length === 1, 'ponto: só entra o que é válido');
+  ok(D.piSkills(pi).join() === 'percepcao,ocultismo' && D.piSkills(D.piZero(pi)).join() === 'percepcao', 'ponto: a perícia com contexto só aparece depois de liberada');
+  const z = D.piZero(pi), rl = [{ uid: 'u1', sk: 'percepcao', total: 15 }, { uid: 'u2', sk: 'percepcao', total: 14 }];
+  ok(JSON.stringify(D.piPend(z, rl)) === '[{"i":0,"uid":"u1"}]' && !D.rowSeen(z.rows[0], 'u1'), 'ponto: quem alcança a DT espera o Mestre, sem ver nada');
+  const com = (r) => ({ ...z, rows: [r, ...z.rows.slice(1)] });
+  const v = D.rowShow(z.rows[0], 'u1'), se = D.rowHold(z.rows[0], 'u1');
+  ok(D.rowSeen(v, 'u1') && !D.rowSeen(v, 'u2') && !D.piPend(com(v), rl).length && !D.rowSeen(se, 'u1') && !D.piPend(com(se), rl).length && D.rowSeen(D.rowShow(se, 'u1'), 'u1') && !D.rowShow(se, 'u1').sg, 'ponto: mostrar a um, segurar e mostrar depois');
+  const es = D.rowHide(D.rowShow(v), ['u1']);
+  ok(!D.rowSeen(es, 'u1') && !D.rowSeen(es, 'u2') && !D.piPend(com(es), rl).length, 'ponto: esconder tira de todos e não volta para a fila');
+
+  const amea = { n: 'Sombra', op: 1, vd: 40, el: 'morte', at: { a: 2, f: 1, i: 0, p: 2, v: 2 }, pv: 7, pvMax: 60, df: 18, rd: 5 };
+  const jogada = { app: 'rpgzitos', type: 'campaign', v: 1, sys: 'op', campaign: { name: 'A escola vazia' },
+    state: { map: { cols: 10, rows: 10 }, sceneName: 'Pátio', sc: 'main', inv: { title: 'Escola', boards: [{ id: 'b1', name: 'Diretoria' }] } }, scenes: [], chars: [],
+    tokens: [{ id: 't1', x: 1, y: 1, sz: 1, sc: 'main', side: 'e', npc: amea }],
+    diary: [
+      { id: 'k1', t: 'pista', title: 'Escrivaninha', cl: { ty: 'Investigação', st: 'rev', bd: 'b1', pi } },
+      { id: 'k2', t: 'pista', title: 'Carta', cl: { st: 'rev', bd: 'main', sk: 'investigacao', dt: 15 } },
+      { id: 'k3', t: 'pista', title: 'Boato', cl: { st: 'rev', bd: 'main' } },
+      { id: 'a1', t: 'ars', ord: 1, title: 'Armário', items: [{ n: 'Taco', esp: 1, o1: { k: 'a', cat: 'II', g: 'cc', d: '1d8', c: 'x2', t: 'I', pf: 's' } }, { n: 'Colete', esp: 2, o1: { k: 'p', cat: 'X', df: 99 } }] },
+    ] };
+  const m1 = M.toMission(jogada), k = (id, c = m1) => c.diary.find((e) => e.id === id);
+  ok(!JSON.stringify(k('k1').cl.pi).match(/"(all|to|sg|un)"/) && k('k1').cl.pi.rows.length === 3, 'missão do Ordem 1: o ponto volta ao começo com todas as informações');
+  ok(k('k2').cl.st === 'lock' && k('k3').cl.st === 'hid' && k('k2', M.toMission(jogada, { rev: true })).cl.st === 'rev', 'missão do Ordem 1: pista revelada volta a escondida, ou fica se o Mestre quiser');
+  ok(m1.state.inv.mainHid && m1.state.inv.boards[0].hid, 'missão do Ordem 1: os quadros começam fechados');
+  const bi = m1.diary.filter((e) => e.t === 'rot').flatMap((e) => e.bl).filter((b) => b.t === 'inv');
+  ok(bi.length === 2 && bi[0].gp === 'Principal' && !bi[0].md && bi[1].gp === 'Diretoria' && bi[1].md === 'pts', 'roteiro automático: um passo por quadro, e o de pontos abre na investigação');
+  const lida = await M.readMission(M.packMission({ ...man, sys: 'op', campaign: m1 }, { mapa: { type: 'image/png', name: 'm.png', data: enc('X') } }));
+  const o1 = buildImport({ ...lida.man.campaign, app: 'rpgzitos', type: 'campaign', v: 1, sys: 'op' }, { ...ctx((x) => (x === 'mapa' ? 'f:' + 'a'.repeat(24) : '')), cleanChar: systemOf('op').cleanChar });
+  const di = o1.recs.filter((x) => x.k === 'rpgd'), np = o1.recs.find((x) => x.k === 'rpgk')?.npc, ar = di.find((x) => x.t === 'ars');
+  ok(di.find((x) => x.title === 'Escrivaninha').cl.pi.rows[0].fs[0].f === 'f:' + 'a'.repeat(24), 'importada: a imagem da informação aponta para o arquivo novo');
+  ok(np?.vd === 40 && np.df === 18 && np.at.a === 2 && np.el === 'morte', 'importada: a ameaça mantém a ficha');
+  ok(ar.items[0].o1.d === '1d8' && ar.items[0].o1.cat === 'II' && ar.items[1].o1.cat === '0' && ar.items[1].o1.df === 30, 'importada: armas e proteções do arsenal do Ordem 1, com limites');
+}
+
 console.log(fails ? `\n${fails} falha(s)` : '\nTudo certo');
 process.exit(fails ? 1 : 0);

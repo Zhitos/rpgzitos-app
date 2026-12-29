@@ -275,7 +275,7 @@ export function installTela(T) {
     else if (T.sys.id === 'op') {
       const same = inv.find((x) => R.norm(x.n) === R.norm(name) && x.k === 'i');
       if (same) same.q = (same.q || 1) + 1;
-      else inv.push({ ...(hit?.src ? T.sysx.U.toItem(hit.src) : { n: name.slice(0, 60), q: 1, e: 1, cat: '0', k: 'i', x: text.slice(0, 160) }), eq: 0 });
+      else inv.push({ ...(hit?.src ? T.sysx.U.toItem(hit.src) : { n: name.slice(0, 60), q: 1, e: 1, cat: '0', k: 'i', x: text.slice(0, 160) }), eq: 0, ...(img ? { img } : {}) });
     } else {
       const same = inv.find((x) => R.norm(x.n) === R.norm(name));
       if (same) same.q += 1;

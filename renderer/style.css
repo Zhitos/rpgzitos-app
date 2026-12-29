@@ -4446,3 +4446,37 @@ body .mh-tabs button[aria-pressed=true] { color: var(--accent); background: var(
 .rt[data-sys="tenebra"] .rt-lobbytitle { font: 400 20px/1 'Permanent Marker', cursive; color: #3dff7a; }
 .rt-cpcard.sys-tenebra { border-color: #4a2d6e; background: linear-gradient(160deg, #1d1229, #0c0911 70%); --text: #f3edff; --muted: #b4a7cb; --panel-2: #231833; --panel-3: #2d1f42; --line: #4a2d6e; color: #f3edff; }
 .rt-cpcard.sys-tenebra .rt-cpcard-h b { color: #3dff7a; }
+
+/* ---- Ordem 1: investigação detalhada dentro do quadro de pistas (op/pontos.js) ---- */
+.op-pts { --o2-blood: var(--sangue); --o2-bone: var(--text); display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
+.op-pts > * { flex: none; }
+.op-pts > .o2-invhead { color: var(--text); }
+.op-pts .op-invmodo { margin-right: auto; }
+.op-invmodo .op-segb { display: inline-flex; align-items: center; gap: 6px; }
+.op-invmodo svg { width: 15px; height: 15px; }
+.op-invmodo em { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #f1c84b; color: #1d1810; font: 700 12px/18px var(--f-num); text-align: center; }
+.op-pts .o2-poi { color: #1d1810; --tinta: #1d1810; --tinta2: #3f3625; --text: #1d1810; --muted: #5a503d; --borda: #1d181080; --claro: #fff9; }
+.op-pts .o2-poi header p { text-transform: none; font: 400 14.5px/1.4 var(--f-txt); }
+.op-pts .o2-info-x > span, .op-pts .o2-poigx > div { font: 400 15px/1.4 var(--f-txt); }
+.op-pts .o2-poi.hid { outline-color: #e9dcb8; }
+.op-pt-sks { display: flex; flex-direction: column; gap: 6px; }
+.op-pt-sks small { color: #3f3625; font-size: 13px; }
+.op-pt-sk { min-height: 36px; padding: 4px 10px; cursor: pointer; }
+.op-pt-sk:hover:not(:disabled), .op-pt-sk:focus-visible { outline: 2px solid #1d1810; }
+.op-pt-sk:disabled { cursor: default; opacity: .55; }
+.op-pts-vazio { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 20px; text-align: center; color: #f1ece0; }
+.op-pts-vazio span { max-width: 460px; line-height: 1.45; }
+.op-pts-vazio svg { width: 30px; height: 30px; }
+.op-clue.op-pt .o2-skchip { padding: 2px 6px; font-size: 11px; }
+.op-pt-n { color: #3f3625; font-size: 12px; }
+.op-pt-w { align-self: flex-start; padding: 2px 8px; border-radius: 3px; background: #f1c84b; color: #1d1810; font: 700 12px var(--f-lbl); }
+.op-item > .o2-itpic { align-self: center; }
+.op-clform .o2-poirow > label.o2-qctx { display: flex; flex-direction: row; align-items: center; }
+.op-clform .o2-poirow > label.o2-qctx .rt-in { flex: 1; min-width: 0; }
+.op-clform .o2-qctx > svg { flex: none; }
+/* a aba Missão no Ordem 1: o título e os botões soltos ficam sobre papel, não sobre o fundo de textura */
+.rt[data-sys="op"] .rt-mishead { padding: 12px 16px; border-radius: 12px; background: var(--panel); color: var(--text); align-items: center; }
+.rt[data-sys="op"] .rt-mismain > .rt-row .rt-btn.ghost { background: var(--panel); }
+.rt[data-sys="op"] .rt-mismain > p.muted { padding: 8px 14px; border-radius: 8px; background: var(--panel); }
+.rt .rt-misb .rt-row { flex-wrap: wrap; }
+.rt .rt-misb .rt-btn { white-space: normal !important; text-align: left; max-width: 100%; height: auto !important; line-height: 1.25; flex-shrink: 1; }

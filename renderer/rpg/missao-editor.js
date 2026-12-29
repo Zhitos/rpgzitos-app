@@ -11,7 +11,7 @@ const KINDS = {
   aud: ['volume-2', 'Áudio', 'Toca para os jogadores uma vez'],
   tri: ['list-music', 'Música', 'Toca para todos, sem parar'],
   sc: ['map', 'Cena do mapa', 'Leva todos para uma cena'],
-  inv: ['search', 'Investigação', 'Abre os pontos de interesse de um local'],
+  inv: ['search', 'Investigação', 'Abre o quadro ou os pontos de um local'],
   des: ['dices', 'Desafio', 'Abre um desafio já configurado'],
   npc: ['crosshair', 'Criatura', 'Faz aparecer e ajusta a vida'],
   fichas: ['users', 'Personagens', 'Quem joga com quem'],
@@ -19,7 +19,7 @@ const KINDS = {
   cnt: ['timer', 'Contador', 'De 1 a 12, para prazos e tentativas'],
   aba: ['arrow-right', 'Ir para uma aba', 'Um atalho para você'],
 };
-const TABS = [['mesa', 'Mesa'], ['invest', 'Investigação'], ['compendio', 'Compêndio'], ['desafio', 'Desafios'], ['ficha', 'Ficha'], ['diario', 'Diário'], ['livro', 'Livro'], ['mestre', 'Mestre']];
+const TABS = [['mesa', 'Mesa'], ['invest', 'Investigação'], ['compendio', 'Compêndio'], ['desafio', 'Desafios'], ['ficha', 'Ficha'], ['diario', 'Diário'], ['livro', 'Livro'], ['grimorio', 'Grimório'], ['homebrew', 'Homebrew'], ['mestre', 'Mestre']];
 const FILES = { img: ['image/png,image/jpeg,image/webp,image/gif', 'uma imagem'], vid: ['video/mp4,video/webm', 'um vídeo'], aud: ['audio/*', 'um áudio'], tri: ['audio/*', 'uma música'] };
 const LIMITE = 11500; // o registro inteiro cabe na sincronização
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -90,8 +90,8 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
   // ------------------------------------------------------------ blocos
   const scenes = () => [['main', T.state().sceneName || 'Cena inicial'], ...T.scenes().map((x) => [x.id, x.name])];
   const beasts = () => [...new Set(T.recs('rpgk').filter((t) => !t.del && t.npc).map((t) => t.npc.src || t.npc.n).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
-  const blank = (t) => ({ t, h: '', x: '', ...({ sc: { sc: 'main' }, inv: { gp: '', amb: '' }, des: { ty: T.sysx?.desafioTipos?.[0]?.id || 'ext', p: {} }, npc: { n: beasts()[0] || '', pv: [] }, cnt: { n: 3 }, aba: { tab: 'mesa' } }[t]) });
-  const missing = (b) => (['img', 'vid', 'aud', 'tri'].includes(b.t) && !b.f ? 'Falta escolher o arquivo.' : M.cleanBlock(b) ? '' : { ler: 'Falta o texto.', gm: 'Falta o texto.', inv: 'Falta o nome do local.', npc: 'Falta a criatura.', sc: 'Falta a cena.' }[b.t] || 'Falta completar.') || (b.t === 'sc' && !scenes().some(([id]) => id === b.sc) ? 'Esta cena foi apagada. Escolha outra.' : '');
+  const blank = (t) => ({ t, h: '', x: '', ...({ sc: { sc: 'main' }, inv: { gp: '', amb: '', ...(T.sysx?.investModos ? { md: '' } : {}) }, des: { ty: T.sysx?.desafioTipos?.[0]?.id || 'ext', p: {} }, npc: { n: beasts()[0] || '', pv: [] }, cnt: { n: 3 }, aba: { tab: 'mesa' } }[t]) });
+  const missing = (b) => (['img', 'vid', 'aud', 'tri'].includes(b.t) && !b.f ? 'Falta escolher o arquivo.' : M.cleanBlock(b) ? '' : { ler: 'Falta o texto.', gm: 'Falta o texto.', inv: T.sysx?.investModos ? 'Falta escolher o quadro.' : 'Falta o nome do local.', npc: 'Falta a criatura.', sc: 'Falta a cena.' }[b.t] || 'Falta completar.') || (b.t === 'sc' && !scenes().some(([id]) => id === b.sc) ? 'Esta cena foi apagada. Escolha outra.' : '');
   function pickFile(b) {
     const inp = h('input', { type: 'file', accept: FILES[b.t][0] });
     inp.onchange = async () => {
@@ -123,6 +123,12 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
     if (b.t === 'sc') return [field('Cena', sel('sc', scenes())), title, about, note('Cenas novas e mapas: aba Mestre, em Cenas e mapa.')];
     if (b.t === 'inv') {
       const gs = T.sysx?.investGrupos?.() || [];
+      if (T.sysx?.investModos) { // Ordem 1: um quadro, aberto nas pistas ou na investigação detalhada
+        const novo = h('input', { class: 'rt-in grow', maxLength: 40, placeholder: 'Nome de um quadro novo', 'aria-label': 'Nome de um quadro novo' });
+        return [field('Quadro', sel('gp', gs.map((g) => [g, g]))), field('Abre em', sel('md', T.sysx.investModos)), title, about,
+          h('div', 'rt-row', b.gp && gs.includes(b.gp) ? btn('rt-btn ghost sm', 'pencil', 'Editar este quadro', () => { flush(); T.sysx.prepararInvest(b.gp, b.md); }, 'Abre o quadro para você montar as pistas e os pontos de investigação') : null),
+          h('div', 'rt-row', novo, btn('rt-btn ghost sm', 'plus', 'Criar quadro', () => { const n = novo.value.trim(); if (!n) return api.toast('Dê um nome ao quadro'); if (T.sysx.investGrupos().includes(n)) return api.toast('Já existe um quadro com este nome'); b.gp = n; S.misDraft.dirty = true; flush(); T.sysx.prepararInvest(n, b.md); }, 'Nasce escondido dos jogadores'))];
+      }
       return [field('Local (o nome do grupo de pontos de interesse)', h('input', { class: 'rt-in', value: b.gp || '', maxLength: 60, list: 'rt-misgps', placeholder: 'Ex.: Farol', oninput: (e) => { b.gp = e.target.value; touch(); }, onchange: () => change() })), h('datalist', { id: 'rt-misgps' }, gs.map((g) => h('option', { value: g }))),
         T.sysx?.sobrecargas ? field('Ambiente', sel('amb', [['', 'Sem sobrecarga'], ...T.sysx.sobrecargas.map((o) => [o.id, `${o.n} (${o.x})`])])) : null, title, about,
         b.gp?.trim() && T.sysx?.prepararInvest ? h('div', 'rt-row', btn('rt-btn ghost sm', 'pencil', gs.includes(b.gp.trim()) ? 'Editar os pontos deste local' : 'Criar os pontos deste local', () => { flush(); T.sysx.prepararInvest(b.gp.trim()); }, 'Abre o quadro só para você')) : null];
@@ -140,7 +146,7 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
       const bicho = T.recs('rpgk').find((t) => !t.del && t.npc && (t.npc.src === b.n || t.npc.n === b.n)), fases = bicho?.npc.fs || [];
       return [l.length ? field('Criatura', sel('n', l.map((n) => [n, n]))) : note('Ponha a criatura em uma cena primeiro, na aba Mestre ou na Mesa. Pode ficar escondida.'), title, h('div', 'o2-grid3 rt-mispv', pv(0, 'PV com até 3 jogadores'), pv(1, 'PV com 4'), pv(2, 'PV com 5 ou mais')),
         h('div', 'rt-row', fases.length ? field('Ao começar, vai para', h('select', { class: 'rt-sel', onchange: (e) => { if (+e.target.value) b.fa = +e.target.value; else delete b.fa; touch(); } }, h('option', { value: 0 }, 'a fase em que estiver'), fases.map((x, i) => h('option', { value: i + 1, selected: b.fa === i + 1 }, x.n)))) : null,
-          bicho && T.fichaCriatura ? btn('rt-btn ghost sm', 'pencil', 'Editar a ficha da criatura', () => T.fichaCriatura(bicho.id, { edit: true })) : null), about];
+          bicho && T.fichaCriatura && T.sys?.id === 'op2' ? btn('rt-btn ghost sm', 'pencil', 'Editar a ficha da criatura', () => T.fichaCriatura(bicho.id, { edit: true })) : null), about];
     }
     if (b.t === 'cnt') return [title, field('Começa em', h('input', { class: 'rt-in sm', type: 'number', min: 1, max: 12, value: b.n, oninput: (e) => { b.n = R.clamp(R.int(e.target.value, 3), 1, 12); touch(); } })), about];
     if (b.t === 'aba') return [field('Aba', sel('tab', TABS.filter(([id]) => (T.sys?.tabs || []).includes(id)))), title, about];
@@ -171,7 +177,7 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
   T.misAddStep = addStep;
   // campanha sem roteiro
   T.misEmpty = () => h('div', 'rt-mismain', h('section', 'rt-misb', h('h4', null, ic('bookmark'), 'Monte a sua missão'),
-    h('p', null, 'O roteiro é uma lista de passos. Em cada passo você põe textos, imagens, músicas e botões que abrem cenas, investigações e desafios. Só você vê esta aba.'),
+    h('p', null, 'O roteiro é uma lista de passos. Em cada passo você põe textos, imagens, músicas e botões que abrem cenas e investigações' + (T.sysx?.desafioTipos ? ' e desafios' : '') + '. Só você vê esta aba.'),
     h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Começar do zero', () => addStep(null, { ep: 'Preparação', title: 'Antes de começar' })),
       btn('rt-btn ghost', 'map', 'Usar o que já está na campanha', () => { const auto = M.autoSteps({ state: T.state(), scenes: T.scenes(), chars: T.chars(), diary: T.recs('rpgd').filter((e) => !e.del), o2inv: T.state().o2inv }); for (const { id: _, ...e } of auto) quiet({ k: 'rpgd', id: 'rpgd:' + R.rid(10), cp: S.cp, ts: Date.now(), ...M.cleanStep(e) }); S.misEd = true; T.renderTab(); }, 'Um passo para cada cena e para cada local de investigação'))));
 }

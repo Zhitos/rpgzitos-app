@@ -341,6 +341,7 @@ export function installSheet(T, hooks, V, U) {
         const mods = it.k === 'a' ? O.MOD_WEAPON : it.k === 'p' ? O.MOD_PROT : null;
         return h('div', 'op-item' + (it.eq ? ' eq' : ''),
           it.k !== 'i' ? h('label', { class: 'op-eq', title: it.k === 'a' ? 'Empunhando' : 'Vestindo' }, h('input', { type: 'checkbox', checked: !!it.eq, disabled: !can, onchange: (e) => set({ eq: e.target.checked ? 1 : 0 }) }), it.k === 'a' ? 'Empunha' : 'Veste') : h('span', 'op-eq'),
+          it.img && h('button', { type: 'button', class: 'o2-itpic', title: 'Ver a imagem', onclick: () => T.modal(it.n, h('div', 'rt-wiz o2-itview', V.fileImg(it.img, api.gm(), '', it.n), it.x ? h('p', null, it.x) : null)) }, V.fileImg(it.img, api.gm(), '', '')),
           h('div', 'op-item-n', h('b', null, it.n), h('small', null, [it.cat && it.cat !== '—' && `Cat. ${it.cat}`, it.k === 'a' && `${it.d} · crít. ${it.c}${it.t ? ' · ' + it.t : ''}`, it.k === 'p' && `Defesa +${it.df}`, ...(it.mods || [])].filter(Boolean).join(' · ')), it.x && h('em', null, it.x)),
           T.stepper(it.q, (v) => set({ q: O.clamp(v, 1, 999) }), 'Quantidade'),
           h('span', 'op-item-e', h('input', { class: 'rt-in sm', type: 'number', min: 0, step: 1, value: it.e, disabled: !can, title: 'Espaços', onchange: (e) => set({ e: O.clamp(+e.target.value || 0, 0, 20) }) }), h('small', null, 'esp.')),
@@ -350,7 +351,7 @@ export function installSheet(T, hooks, V, U) {
       return h('div', 'op-inv-tab',
         h('div', 'op-lims', ['I', 'II', 'III', 'IV'].map((cc, i) => h('span', { class: 'op-lim' + (cnt[i] > lim[i] ? ' bad' : ''), title: 'Itens dessa categoria que a patente permite' }, `Cat. ${cc}: ${cnt[i]}/${lim[i]}`))),
         bar,
-        h('div', 'op-row', can && btn('rt-btn primary', 'plus', 'Adicionar do livro', () => addItem()), can && btn('rt-btn ghost', 'pencil', 'Item livre', () => customItem())),
+        h('div', 'op-row', can && btn('rt-btn primary', 'plus', 'Adicionar do livro', () => addItem()), can && btn('rt-btn ghost', 'pencil', 'Item livre', () => customItem()), can && T.arsenalBtn?.(c)),
         d.inv.length ? rows : h('div', 'rt-empty', 'Mochila vazia.'));
     }
     function addItem() {
