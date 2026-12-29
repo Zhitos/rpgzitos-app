@@ -65,6 +65,7 @@ import {
   Headphones,
   Link,
   ListMusic,
+  History as HistoryIcon,
   Maximize,
   Maximize2,
   Minimize2,
@@ -196,6 +197,7 @@ const ICONS = {
   headphones: Headphones,
   link: Link,
   'list-music': ListMusic,
+  history: HistoryIcon,
   maximize: Maximize,
   'maximize-2': Maximize2,
   'minimize-2': Minimize2,
@@ -1218,6 +1220,7 @@ function onRecsChanged(list) {
     renderMusic();
     renderNowPlaying();
   }
+  if (kinds.has('msg') && MH.open) renderMusicHist();
   if (kinds.has('snd')) renderSounds();
 }
 
@@ -3915,6 +3918,26 @@ const queueOf = (ch) => {
     .sort((a, b) => !!a.auto - !!b.auto || a.at - b.at);
 };
 
+// ----- histórico do bot de música -----
+// A música que sai do player continua guardada como registro apagado; "pl" é a hora em que ela terminou de tocar.
+// As que saíram antes desta versão (ou pelo app antigo de um amigo) não têm "pl": valem se estão no histórico do autoplay.
+const HIST_MAX = 100;
+function playedOf(ch) {
+  const pb = recs.get('pb:' + ch);
+  const old = new Set(pb?.hist || []);
+  return [...recs.values()]
+    .filter((q) => q.k === 'q' && q.del && q.ch === ch && q.ref && q.id !== pb?.item && !q.broken && (q.pl || old.has(q.ref)))
+    .map((q) => ({ ...q, pl: q.pl || q.v }))
+    .sort((a, b) => b.pl - a.pl)
+    .slice(0, HIST_MAX);
+}
+// o que o bot escreveu nos chats que eu posso ver
+const botLog = () =>
+  all('msg')
+    .filter((m) => m.bot && !m.via && m.name === 'DJ' && canSeeChannel(me.id, m.ch))
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, HIST_MAX);
+
 async function syncMusic() {
   if (Y.syncing) return;
   Y.syncing = true;
@@ -4012,7 +4035,7 @@ function advance(fromId, broken) {
   const { pb } = pbOf(ch);
   if (!pb || pb.item !== fromId) return;
   const cur = recs.get(fromId);
-  if (cur && !cur.del) put({ ...cur, del: true, ...(broken ? { broken: true } : {}) });
+  if (cur && !cur.del) put({ ...cur, del: true, ...(broken ? { broken: true } : { pl: Date.now() }) });
   const next = queueOf(ch).find((q) => q.id !== fromId);
   const hist = [...(pb.hist || []), cur?.ref].filter(Boolean).slice(-40);
   // fila acabou: o DJ continua com músicas parecidas (só um PC da call busca, para não repetir)
@@ -4514,6 +4537,72 @@ function endQueueDrag(e) {
 addEventListener('pointerup', endQueueDrag);
 addEventListener('pointercancel', endQueueDrag);
 
+// histórico: ocupa o lugar da fila enquanto está aberto
+const MH = { open: false, tab: 'songs', sig: '' };
+function histDay(ts) {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 864e5);
+  return days <= 0 ? 'Hoje' : days === 1 ? 'Ontem' : new Date(ts).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+}
+function playedRow(x) {
+  const li = trackRow(x, false);
+  li.querySelector('.trk span').textContent = [x.auto ? 'pelo autoplay' : 'por ' + x.addedBy, x.artist].filter(Boolean).join(' · ');
+  const again = el('button', 'icon-btn sm');
+  again.type = 'button';
+  again.title = 'Pôr na fila de novo';
+  again.append(icon('plus', 'sm'));
+  again.onclick = () => enqueue({ ref: x.ref, title: x.title, artist: x.artist, dur: x.dur || 0, thumb: x.thumb });
+  li.append(el('time', '', histTime(x.pl)), again);
+  return li;
+}
+const histTime = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function botRow(m) {
+  const li = el('li', 'mh-msg');
+  const text = el('span', 'mh-text');
+  text.innerHTML = format(m.text);
+  const where = m.ch !== C.ch && channel(m.ch)?.name;
+  li.append(el('time', '', histTime(m.ts)), text);
+  if (where) li.append(el('span', 'mh-where', where));
+  return li;
+}
+function renderMusicHist() {
+  const on = MH.open;
+  $('#musicHist').hidden = !on;
+  $('#queueBox').hidden = on;
+  $('#queueTitle').textContent = on ? 'Histórico' : 'Próximas';
+  $('#queueCount').hidden = on;
+  const b = $('#histBtn');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-expanded', String(on));
+  b.lastChild.textContent = on ? 'Voltar à fila' : 'Histórico';
+  if (!on) return (MH.sig = '');
+  for (const t of $('#musicHist').querySelectorAll('[data-mh]')) t.setAttribute('aria-pressed', String(t.dataset.mh === MH.tab));
+  const songs = MH.tab === 'songs';
+  const list = songs ? playedOf(C.ch) : botLog();
+  const sig = [C.ch, MH.tab, new Date().toDateString(), ...list.map((x) => x.id + x.v)].join();
+  if (sig === MH.sig) return;
+  MH.sig = sig;
+  const nodes = [];
+  let day = '';
+  for (const x of list) {
+    const d = histDay(songs ? x.pl : x.ts);
+    if (d !== day) nodes.push(el('li', 'queue-sep', (day = d)));
+    nodes.push(songs ? playedRow(x) : botRow(x));
+  }
+  $('#histList').replaceChildren(...nodes);
+  $('#histEmpty').hidden = list.length > 0;
+  $('#histEmpty').textContent = songs ? 'Nenhuma música tocou nesta call ainda.' : 'O bot de música ainda não escreveu nada.';
+}
+$('#histBtn').onclick = () => {
+  MH.open = !MH.open;
+  renderMusicHist();
+};
+for (const t of $('#musicHist').querySelectorAll('[data-mh]'))
+  t.onclick = () => {
+    MH.tab = t.dataset.mh;
+    renderMusicHist();
+    $('#histList').scrollTop = 0;
+  };
+
 let lastQueueIds = '';
 function renderMusic() {
   $('#musicOff').hidden = !!C.ch;
@@ -4560,6 +4649,7 @@ function renderMusic() {
   }
   $('#queueEmpty').hidden = q.length > 0;
   $('#queueCount').textContent = q.length ? String(q.length) : '';
+  renderMusicHist();
   renderProgress();
 }
 function renderProgress() {
@@ -5812,7 +5902,7 @@ async function runCommand(text, ch, box) {
     }
     case 'stop':
       queueOf(C.ch).forEach((x) => put({ ...x, del: true }));
-      if (item) put({ ...item, del: true });
+      if (item) put({ ...item, del: true, pl: Date.now() });
       writePb(C.ch, { item: null });
       return botSay(ch, `${who} parou a música e limpou a fila`);
     case 'remove': {
