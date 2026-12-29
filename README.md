@@ -401,6 +401,10 @@ mapa das cidades, gangue, geradores e trilha ficam todos nela, e a página ocupa
 - Os dados são registros `rpgt`, um por documento (`renderer/rpg/tenebra/dados.js`). Documentos do Mestre, de cada jogador e da
   mesa têm permissões separadas; as imagens viram arquivos do grupo.
 - Acesso dos jogadores (fechada, só fichas, aberta, fichas travadas) e exportar ou importar campanha valem como nos outros sistemas.
+- **Mostrar para os jogadores** (Mesa do Mestre e topo da mesa): imagem, vídeo, item, áudio do computador, som do soundboard, frase ou
+  susto, para todos ou só para alguns. São as janelas dos outros sistemas (`tela.js` e `aluc.js`); a trilha da página para enquanto
+  um vídeo ou áudio do Mestre toca.
+- Os 11 temas de cor da página também estão em **Aparência** (`TEMAS_TENEBRA`, em `renderer/temas-app.js`), para o app inteiro.
 - Todos na mesa precisam da 1.6.43 ou mais nova. Teste: `npm run test:tenebra`.
 
 ### Acrescentar outro sistema de RPG
@@ -425,7 +429,7 @@ Tudo em **Configurações** (engrenagem embaixo à esquerda):
   fonte e efeito do nome, cores do cartão de perfil, decoração do avatar e efeito de partículas. Os amigos veem
   tudo ao clicar em você.
 - **Imagens no chat da call e no privado**: clipe ao lado do campo, colar (Ctrl+V) ou arrastar, até 25 MB por arquivo e 10 por mensagem. No privado o arquivo passa só pela sala da conversa (`renderer/dm.js`) e, ao apagar a mensagem, sai do disco dos dois.
-- **Aparência**: 9 temas e os 9 **temas do RPG** (os elementos de Ordem Paranormal, com fundo, símbolo e letra, em `renderer/temas-app.js`), cor de destaque, imagem/GIF de fundo com transparência, tamanho e fonte do texto,
+- **Aparência**: 9 temas e os 9 **temas do RPG** (os elementos de Ordem Paranormal, com fundo, símbolo e letra, em `renderer/temas-app.js`), os 11 **temas do Tenebra**, cor de destaque, imagem/GIF de fundo com transparência, tamanho e fonte do texto,
   cantos, mensagens compactas e menos animações.
 - **Plugins**: plugins embutidos que ligam e desligam na hora (mensagens apagadas, volume até 300%, zoom nas
   imagens, clique duplo, digitação silenciosa, tempo de call…).

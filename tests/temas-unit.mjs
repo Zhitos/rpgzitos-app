@@ -20,14 +20,16 @@ const baixa = fs.readFileSync(ROOT + 'scripts/fetch-fonts.mjs', 'utf8');
 ok([...css.matchAll(/fonts\/([a-z0-9-]+)-latin-(\d+)/g)].every(([, n, w]) => baixa.includes(`['${n}', [${w}]]`)), 'as letras dos temas são baixadas no build');
 
 // --- os mesmos elementos na tela Aparência (o app inteiro)
-const { TEMAS_APP } = await import(ROOT + 'renderer/temas-app.js');
+const { TEMAS_APP, TEMAS_TENEBRA } = await import(ROOT + 'renderer/temas-app.js');
 eq(Object.keys(TEMAS_APP), Object.keys(TEMAS), 'Aparência tem os nove elementos');
 const luz = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-for (const [id, t] of Object.entries(TEMAS_APP)) {
+const pagina = fs.readFileSync(ROOT + 'renderer/rpg-tenebra/index.html', 'utf8').match(/<select id="tema".*?<\/select>/)[0];
+eq(Object.values(TEMAS_TENEBRA).map((t) => [t.tnb, t.name]), [...pagina.matchAll(/value="(\w+)">([^<]+)/g)].map((m) => [m[1], m[2]]), 'Aparência tem os mesmos temas da página do Tenebra');
+for (const [id, t] of Object.entries({ ...TEMAS_APP, ...TEMAS_TENEBRA })) {
   ok(['accent', 'bg', 'panel', 'panel2', 'panel3', 'line', 'text', 'muted', 'faint', 'input', 'code'].every((k) => /^#[0-9a-f]{6}$/.test(t[k])), `${id}: todas as cores do app`);
   ok(contraste(t.text, t.panel2) >= 7 && contraste(t.muted, t.panel2) >= 4.5 && contraste(t.accent, t.panel) >= 4, `${id}: texto legível`);
-  ok(css.includes(`body[data-tema-el="${id}"]`), `${id}: letra dos títulos do app`);
+  ok(css.includes(t.tnb ? `[data-el="${id}"] {` : `body[data-tema-el="${id}"]`), `${id}: letra dos títulos do app`);
 }
 
 // --- marcas

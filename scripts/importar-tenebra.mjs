@@ -39,6 +39,9 @@ troca('function novo(f){', 'function novo(f){if(!tnbPodeCriar())return;');
 troca(' gerar(){const n=', ' gerar(){if(!tnbPodeCriar())return;const n=');
 troca(' hdup(f,e){const x=', " hdup(f,e){if(!tnbPodeCriar())return 'x';const x=");
 
+// Mesa do Mestre: o bloco "Mostrar para os jogadores" (ponte.js) logo abaixo do título
+troca(' ${M.length?`<div class="mesagrid">${M.map(mcardHTML)', ' ${tnbMestreHTML()}\n ${M.length?`<div class="mesagrid">${M.map(mcardHTML)');
+
 // entregar uma ficha: no RPGzitos é tocar no nome da pessoa, sem e-mail
 troca("function entregarHTML(f){if(papel!=='mestre'||!f||f._dono)return '';const ids=Object.keys(jogDocs);", "function entregarHTML(f){if(papel!=='mestre'||!f||f._dono)return '';const ids=tnbJogadores(Object.keys(jogDocs));");
 entre('<p class="small">Digite o e-mail da conta do Claude do jogador.', '</details>`}\nfunction entPendHTML', `<p class="small">Toque em quem vai jogar com ela. A ficha sai da sua lista e passa a ser dessa pessoa, e você continua vendo e editando pela Mesa.</p>

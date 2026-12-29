@@ -7,6 +7,7 @@
     window.tnbJogadores = (ids) => ids;
     window.tnbNome = () => '';
     window.tnbPodeCriar = () => true;
+    window.tnbMestreHTML = () => '';
     return;
   }
   const html = document.documentElement;
@@ -22,7 +23,7 @@
   Object.defineProperty(window, 'localStorage', {
     configurable: true,
     value: {
-      getItem: (k) => (GRUPO.test(k) ? mem.get(k) ?? null : ls.getItem(pre + k)),
+      getItem: (k) => (GRUPO.test(k) ? mem.get(k) ?? null : ls.getItem(pre + k) ?? (k === 'tenebra.prefs' && H.tema() ? JSON.stringify({ tema: H.tema() }) : null)),
       setItem: (k, v) => void (GRUPO.test(k) ? mem.set(k, String(v)) : ls.setItem(pre + k, v)),
       removeItem: (k) => void (GRUPO.test(k) ? mem.delete(k) : ls.removeItem(pre + k)),
     },
@@ -62,8 +63,29 @@
   window.tnbNome = (i) => H.nome(i);
   window.tnbPodeCriar = () => { if (H.semCriar) H.toast('O Mestre não liberou a criação de fichas nesta campanha'); return !H.semCriar; };
 
+  // "Mostrar para os jogadores" na Mesa do Mestre: as mesmas janelas do Ordem, abertas pelo RPGzitos por cima da página
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const agora = () => H.mostrando().map((e) => `<li><span><b>${esc(e.t)}</b> · ${esc(e.quem)}</span><button data-tnb="tirar" data-tipo="${e.tipo}" data-id="${esc(e.id)}">Tirar</button></li>`).join('') || '<li class="nada">Nada na tela dos jogadores agora.</li>';
+  window.tnbMestreHTML = () => (H.gm ? `<div class="card mbox tnbmostra"><h3>Mostrar para os jogadores</h3>
+   <p class="small" style="margin-top:0">Aparece por cima de tudo, para todos ou só para quem você escolher.</p>
+   <div class="row">${[['img', 'Imagem'], ['vid', 'Vídeo'], ['item', 'Item'], ['aud', 'Áudio'], ['som', 'Som, frase ou susto']].map(([k, n]) => `<button class="${k === 'img' ? 'solid' : ''}" data-tnb="${k}">${n}</button>`).join('')}</div>
+   <ul id="tnbagora">${agora()}</ul></div>` : '');
+  H.aoMostrar = () => { const u = document.getElementById('tnbagora'); if (u) u.innerHTML = agora(); };
+  addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-tnb]');
+    if (!b) return;
+    e.stopPropagation();
+    b.dataset.tnb === 'tirar' ? H.tirar(b.dataset.tipo, b.dataset.id) : H.mostrar(b.dataset.tnb);
+  }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && H.fechar()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+  const sons = new Set();
   const AC = window.AudioContext;
-  if (AC) window.AudioContext = class extends AC { constructor(o) { super(o); H.saida(this); } };
+  if (AC) window.AudioContext = class extends AC {
+    constructor(o) { super(o); H.saida(this); sons.add(this); if (H.pausado) super.suspend(); }
+    resume() { return H.pausado ? Promise.resolve() : super.resume(); }
+  };
+  H.pausar = () => { for (const c of sons) if (c.state !== 'closed') (H.pausado ? c.suspend() : c.resume()).catch(() => {}); };
 
   // atalhos do RPGzitos continuam valendo com o foco aqui dentro
   addEventListener('keydown', (e) => {

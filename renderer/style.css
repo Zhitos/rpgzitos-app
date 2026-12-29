@@ -4480,3 +4480,23 @@ body .mh-tabs button[aria-pressed=true] { color: var(--accent); background: var(
 .rt[data-sys="op"] .rt-mismain > p.muted { padding: 8px 14px; border-radius: 8px; background: var(--panel); }
 .rt .rt-misb .rt-row { flex-wrap: wrap; }
 .rt .rt-misb .rt-btn { white-space: normal !important; text-align: left; max-width: 100%; height: auto !important; line-height: 1.25; flex-shrink: 1; }
+
+.rt-cpcard.sys-tenebra, .tnb-prev { position: relative; isolation: isolate; overflow: hidden; }
+.rt-cpcard.sys-tenebra::after, .tnb-prev::after { content: ''; position: absolute; inset: auto 0 0; height: 62%; z-index: -1; pointer-events: none; opacity: .3; background: linear-gradient(#b54dff, #4a1a9e); -webkit-mask: url(rpg-tenebra/arte/baia.svg) bottom / cover no-repeat; mask: url(rpg-tenebra/arte/baia.svg) bottom / cover no-repeat; }
+/* banner da escolha do sistema */
+.tnb-prev { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 20px 18px 24px; border: 1px solid #7b2cff; border-radius: 3px; color: #f3edff; background: radial-gradient(ellipse at 85% 0, #3dff7a38, transparent 45%), radial-gradient(ellipse at 10% 0, #b54dff66, transparent 60%), #0c0911; }
+.tnb-prev::before { content: ''; position: absolute; right: -14px; top: 14px; width: 92px; height: 20px; background: #3dff7acc; transform: rotate(8deg); }
+.tnb-prev::after { height: 78%; opacity: .75; -webkit-mask-size: 100% auto; mask-size: 100% auto; }
+.tnb-prev small { font: 800 11px Archivo, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #3dff7a; }
+.tnb-prev b { font: 400 46px/1 'Permanent Marker', cursive; color: #fff; text-shadow: 0 0 6px #b54dff, 0 0 22px #b54dff, 3px 3px 0 #7b2cff; transform: rotate(-2deg); transform-origin: left; }
+.tnb-prev b i { font-style: normal; color: #3dff7a; text-shadow: 0 0 6px #3dff7a, 0 0 20px #3dff7a; }
+.tnb-prev span { max-width: 34ch; font-size: 14px; line-height: 1.4; text-shadow: 0 0 4px #000, 0 1px 8px #000; }
+/* janelas abertas pela mesa do Tenebra */
+:is(.rt[data-sys="tenebra"] .rt-ov, .rt-ov[data-sys="tenebra"]) {
+  --bg: #0c0911; --panel: #18111f; --panel-2: #231833; --panel-3: #2d1f42; --line: #4a2d6e; --text: #f3edff; --muted: #b4a7cb; --faint: #8577a0; --input: #100b16; --code: #100b16;
+  --accent: #b54dff; --accent-2: #d9a8ff; --accent-soft: #b54dff26; --on-accent: #0c0911; color: var(--text); color-scheme: dark;
+}
+:is(.rt[data-sys="tenebra"] .rt-ov, .rt-ov[data-sys="tenebra"]) .rt-modal { border: 2px solid #7b2cff; border-radius: 3px; box-shadow: 6px 6px 0 #3dff7a55, 0 20px 60px #000c; }
+:is(.rt[data-sys="tenebra"] .rt-ov, .rt-ov[data-sys="tenebra"]) .rt-modal-h b, .rt[data-sys="tenebra"] > .rt-telaov .rt-tela-txt b, .rt[data-sys="tenebra"] > .rt-aluc p { font-family: 'Permanent Marker', cursive; font-weight: 400; }
+:is(.rt[data-sys="tenebra"] .rt-ov, .rt-ov[data-sys="tenebra"]) .rt-modal-h b { color: #3dff7a; }
+.rt .tnb-tela.on { color: #0c0911; background: #3dff7a; }
