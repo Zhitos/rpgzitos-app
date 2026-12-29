@@ -4,6 +4,8 @@
 //   dois, então só os dois entram e leem. As mensagens ficam guardadas nos dois PCs e se sincronizam quando
 //   os dois estão online (a que ninguém recebeu ainda espera no PC de quem mandou).
 // - Grupo de DM (até 10): quem cria sorteia uma chave e manda pelas DMs de cada um.
+// - Imagens e arquivos: ficam no disco dos dois e passam pela sala da conversa, só para quem está nela. O id começa
+//   com "d:", que a sala do grupo não atende.
 // - Ligação na DM: só voz, 1 para 1.
 import { joinRoom, selfId } from 'trystero';
 import { relayConfig } from './relays.js';
@@ -11,6 +13,7 @@ import * as ident from './identity.js';
 
 const DM_APP = 'rpgzitos-dm-v1';
 const MAX_GDM = 10;
+const DM_FILE = /^d:[0-9a-f]{24}$/;
 const DM_KINDS = new Set(['msg', 'rx', 'gdm']);
 
 export function initDM(ctx) {
@@ -168,7 +171,7 @@ export function initDM(ctx) {
     c.typing = new Map();
     c.room = joinRoom({ appId: DM_APP, password: c.password, relayConfig, turnConfig: ctx.turnServers }, c.roomId);
     const A = (c.A = {});
-    for (const n of ['hi', 'sum', 'recs', 'ring', 'typ']) A[n] = c.room.makeAction(n);
+    for (const n of ['hi', 'sum', 'recs', 'ring', 'typ', 'freq', 'fdat']) A[n] = c.room.makeAction(n);
     c.room.onPeerJoin = async (pid) => {
       A.hi.send({ uid: me.id, name: me.name, color: me.color, sig: await ident.signText(`rpgzitos-dmhi:${me.id}:${selfId}:${c.roomId}`) }, { target: pid });
     };
@@ -191,6 +194,8 @@ export function initDM(ctx) {
       }
       if (f && d.name) f.name = String(d.name).slice(0, 32);
       A.sum.send([...c.recs.values()].map((r) => [r.id, r.v]), { target: peerId });
+      // quem entrou pode ter o arquivo que faltava
+      for (const [id, node] of attNodes) if (node.dataset.miss) attNodes.delete(id);
       renderAll();
     };
     A.sum.onMessage = (sum, { peerId }) => {
@@ -211,11 +216,42 @@ export function initDM(ctx) {
       c.typing.set(uid, Date.now() + 4000);
       if (current === c.id) renderTyping();
     };
+    // pedido de arquivo: só de quem está na conversa, e só dos arquivos das mensagens dela
+    A.freq.onMessage = async (d, { peerId }) => {
+      if (!c.peers.has(peerId) || typeof d?.id !== 'string') return;
+      const blob = [...c.recs.values()].some((r) => attsOf(r).some((a) => a.id === d.id)) && (await ctx.blobGet(d.id));
+      if (blob) Promise.resolve(A.fdat.send(blob, { target: peerId, metadata: { id: d.id, type: blob.type } })).catch((err) => console.warn('não mandei o arquivo', err));
+      else A.fdat.send(new Uint8Array(0), { target: peerId, metadata: { id: d.id, miss: true } });
+    };
+    A.fdat.onMessage = (data, { metadata, peerId }) => c.peers.has(peerId) && ctx.onFileData(data, metadata, peerId);
+    A.fdat.onReceiveProgress = (pct, { metadata, peerId }) => ctx.onFileProgress(metadata?.id, pct, peerId);
     A.ring.onMessage = (d, { peerId }) => onRing(c, d, peerId);
     c.room.onPeerStream = (stream, pid) => onCallStream(c, stream, pid);
     convs.set(c.id, c);
     return c;
   }
+  const attsOf = (r) => (r.k === 'msg' && !r.del && Array.isArray(r.att) ? r.att.filter((a) => ctx.validAtt(a, DM_FILE)).slice(0, 10) : []);
+  // a lista é refeita a cada mensagem: a imagem que já abriu é reaproveitada, sem piscar
+  const attNodes = new Map(); // id do arquivo -> elemento na tela
+  function attNode(c, a, uid) {
+    if (!attNodes.has(a.id))
+      attNodes.set(a.id, ctx.attachmentEl(a, uid, {
+        pids: () => [...c.peers].sort((x, y) => (y[1] === uid) - (x[1] === uid)).map(([pid]) => pid),
+        ask: (pid) => c.A.freq.send({ id: a.id }, { target: pid }),
+      }));
+    return attNodes.get(a.id);
+  }
+  function dropFiles(r) {
+    for (const a of attsOf(r)) {
+      attNodes.delete(a.id);
+      ctx.blobDel(a.id);
+    }
+  }
+  const summary = (m) => {
+    if (m.text) return String(m.text).slice(0, 60);
+    const a = attsOf(m);
+    return !a.length ? '' : a.every((x) => x.type.startsWith('image/')) ? (a.length > 1 ? 'mandou imagens' : 'mandou uma imagem') : 'mandou um arquivo';
+  };
   async function validRemote(c, r) {
     if (!r || typeof r !== 'object' || !DM_KINDS.has(r.k) || typeof r.id !== 'string' || r.id.length > 80 || !Number.isFinite(r.v)) return false;
     if (JSON.stringify(r).length > 8000) return false;
@@ -230,6 +266,7 @@ export function initDM(ctx) {
     for (const r of list) {
       const cur = c.recs.get(r.id);
       if (cur && !(r.v > cur.v || (r.v === cur.v && String(r.by) > String(cur.by)))) continue;
+      if (r.del && cur) dropFiles(cur); // apagada para os dois: o arquivo sai do disco também
       c.recs.set(r.id, r);
       clock = Math.max(clock, r.v);
       if (!cur && r.k === 'msg' && r.uid !== me.id && !r.del) fresh.push(r);
@@ -246,7 +283,7 @@ export function initDM(ctx) {
         if (ctx.myStatus() !== 'dnd') {
           sfx.msg();
           window.desk?.flash();
-          if (!$('#dmDlg').open) toast(`${m.name}: ${String(m.text || '').slice(0, 60)}`);
+          if (!$('#dmDlg').open) toast(`${m.name}: ${summary(m)}`);
         }
       }
       for (const m of fresh) c.typing.delete(m.uid);
@@ -306,7 +343,10 @@ export function initDM(ctx) {
     closeConv('g:' + gid);
     delete gdms[gid];
     store.set('gdms', gdms);
-    if (c) store.del?.('dm:' + c.roomId);
+    if (c) {
+      for (const r of c.recs.values()) dropFiles(r);
+      store.del?.('dm:' + c.roomId);
+    }
     current = null;
     renderAll();
   }
@@ -521,12 +561,18 @@ export function initDM(ctx) {
       const t = el('div', 'text');
       t.innerHTML = ctx.format(m.text || '');
       if (m.edited) t.append(el('span', 'edited', '(editado)'));
-      body.append(t);
+      if (m.text) body.append(t);
+      const atts = attsOf(m);
+      if (atts.length) {
+        const box = el('div', 'atts');
+        box.append(...atts.map((a) => attNode(c, a, m.uid)));
+        body.append(box);
+      }
       if (m.uid === me.id) {
         const del = el('button', 'icon-btn sm dm-del');
         del.title = 'Apagar';
         del.append(icon('trash-2'));
-        del.onclick = async () => (await window.askConfirm('Apagar a mensagem para os dois?', { ok: 'Apagar', danger: true })) && put(c, { ...m, del: true, text: '' });
+        del.onclick = async () => (await window.askConfirm('Apagar a mensagem para os dois?', { ok: 'Apagar', danger: true })) && put(c, { ...m, del: true, text: '', att: [] });
         d.append(del);
       }
       d.append(body);
@@ -556,6 +602,10 @@ export function initDM(ctx) {
     renderBadge();
   }
   function select(id) {
+    if (id !== current) {
+      tray.take(); // a imagem escolhida era para a outra conversa
+      attNodes.clear();
+    }
     current = id;
     delete unread[id];
     saveUnread();
@@ -566,6 +616,7 @@ export function initDM(ctx) {
     const f = id.startsWith('u:') && friends[id.slice(2)];
     input.disabled = !!f && f.state !== 'friend';
     input.placeholder = input.disabled ? 'Esperando aceitar o pedido de amizade' : `Mensagem para ${convName(id)}`;
+    $('#dmFile').disabled = input.disabled;
     input.focus();
     document.querySelector('#dmDlg').classList.add('has-conv');
   }
@@ -578,14 +629,16 @@ export function initDM(ctx) {
     else renderAll();
   }
   // enviar
-  $('#dmForm').onsubmit = (e) => {
+  const tray = ctx.fileTray({ box: $('#dmPending'), field: $('#dmInput'), pick: $('#dmFile'), zone: $('.dm-main') });
+  $('#dmForm').onsubmit = async (e) => {
     e.preventDefault();
     const input = $('#dmInput');
     const text = input.value.trim();
     const c = current && convs.get(current);
-    if (!text || !c || input.disabled) return;
+    if ((!text && !tray.files.length) || !c || input.disabled) return;
     input.value = '';
-    put(c, { k: 'msg', id: 'd:' + ctx.randId(), uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), ts: Date.now() });
+    const att = await ctx.saveAtts(tray.take(), 'd:');
+    put(c, { k: 'msg', id: 'd:' + ctx.randId(), uid: me.id, name: me.name, color: me.color, text: text.slice(0, 2000), ...(att.length ? { att } : {}), ts: Date.now() });
   };
   let lastTyp = 0;
   $('#dmInput').oninput = () => {
