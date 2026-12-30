@@ -847,7 +847,7 @@ function mount(root, api) {
         cp && T.isGm() && h('button', { class: 'rt-opchip' + (T.cpOpen(cp) ? ' open' : ''), title: 'Mudar quem pode entrar: fechada, só fichas ou mesa aberta', onclick: () => T.accessDialog(cp) }, ic(T.cpOpen(cp) ? 'eye' : 'eye-off'), ACCESS_CHIP[T.access(cp)]),
         cp && !T.isGm() && T.sheetsOnly(cp) && h('span', 'rt-badge', ic('scroll'), 'Só fichas'),
         cp && h('button', { class: 'rt-cpchip', title: 'Trocar de campanha', onclick: T.openLobby }, ic('users'), h('b', null, cp.name), h('small', null, T.sys ? `${T.sys.name}` : '')),
-        cp && T.sys?.app && T.isGm() && [btn('rt-ib tnb-tela', 'tv', null, () => T.telaDialog(), 'Mostrar na tela: imagem, vídeo, item ou áudio, para todos ou só para alguns jogadores'), btn('rt-ib', 'audio-lines', null, () => T.alucDialog(), 'Som, frase ou susto só para quem você escolher')],
+        cp && T.sys?.app && T.isGm() && [btn('rt-ib tnb-tela', 'tv', null, () => T.telaDialog(), 'Mostrar na tela: imagem, vídeo, item ou áudio, para todos ou só para alguns jogadores'), btn('rt-ib', 'audio-lines', null, () => T.alucDialog(), 'Som, frase ou susto só para quem você escolher'), btn('rt-ib', 'list-music', null, () => T.trilhaDialog(), 'Trilha da mesa: músicas do seu computador, para todos')],
         cp && T.canTema(cp) && btn('rt-temabtn', 'palette', 'Tema', T.temaDialog, 'Trocar o tema da campanha para todos'),
         cp && c && h('button', { class: 'rt-mechip', title: 'Abrir a minha ficha', onclick: () => ((S.cid = c.id), T.go('ficha')) },
           h('b', null, c.d.name || 'Sem nome'),

@@ -3,6 +3,7 @@
 //
 // Na mesa (rpgs):
 //   trilha = { f, by, t, v, at }        música em repetição para todos (v 0 a 1; at: quando começou)
+//   mus = [{ id, f, by, t, n }]         no Tenebra: as músicas que o Mestre trouxe do computador (n: tamanho em bytes)
 //   mis = { cur, ok: [ids], cnt: { 'passo:bloco': n }, pre: [arquivos do passo atual e do próximo, para já ir baixando] }
 import * as B from './backup.js';
 import * as M from './missao-dados.js';
@@ -566,12 +567,73 @@ export function installMissoes(T) {
   T.dropTrilha = () => { tri?.off(); tri = null; earStop(); };
   T.trilhaBar = () => tri?.bar || null;
   T.clearTrilha = () => gm() && T.state().trilha && T.putState({ trilha: null });
+  T.trilhaToque = () => tri?.toque(); // o toque dentro da página do Tenebra não chega a este documento
+
+  // ---- as músicas do Mestre no Tenebra: ele junta arquivos do computador e toca, troca ou para quando quiser
+  const MAX_MUS = 20, MAX_MB = 25, PRE_MB = 60;
+  const musicas = () => (S.cp && !S.lobby && Array.isArray(T.state().mus) ? T.state().mus : []).filter((m) => m && typeof m.id === 'string' && FILE.test(m.f || '')).slice(0, MAX_MUS);
+  T.trilhaLista = () => (gm() ? musicas() : []).map((m) => ({ id: m.id, t: String(m.t || 'Música').slice(0, 80), on: trilhaOf()?.f === m.f }));
+  T.trilhaTocar = (id) => {
+    const m = gm() && musicas().find((x) => x.id === id);
+    if (!m) return;
+    T.putState({ trilha: { f: m.f, by: m.by, t: m.t, v: 0.5, at: Date.now() } });
+    T.tenebraSemMusica(); // a música gerada pela página dá lugar a esta
+  };
+  T.trilhaTirar = (id) => {
+    const m = gm() && musicas().find((x) => x.id === id);
+    if (m) T.putState({ mus: musicas().filter((x) => x.id !== id), ...(trilhaOf()?.f === m.f ? { trilha: null } : {}) });
+  };
+  async function juntar(files) {
+    const cp = S.cp, novas = [];
+    for (const f of files) {
+      if (musicas().length + novas.length >= MAX_MUS) { api.toast(`Cabem ${MAX_MUS} músicas. Tire alguma para pôr outra`); break; }
+      if (!/^audio\//.test(f.type)) { api.toast(`"${f.name}" não é uma música. Use MP3, OGG, WAV ou M4A`); continue; }
+      if (f.size > MAX_MB * 1024 * 1024) { api.toast(`"${f.name}" passa de ${MAX_MB} MB`); continue; }
+      try { novas.push({ id: T.R.rid(10), f: await api.addFile(f), by: me.id, t: f.name.replace(/\.\w{2,4}$/, '').replace(/_+/g, ' ').trim().slice(0, 80) || 'Música', n: f.size }); } catch { api.toast(`Não consegui abrir "${f.name}"`); }
+    }
+    if (novas.length && gm() && S.cp === cp) T.putState({ mus: [...musicas(), ...novas].slice(0, MAX_MUS) });
+  }
+  T.trilhaJuntar = () => {
+    if (!gm()) return;
+    const inp = h('input', { type: 'file', accept: 'audio/*', multiple: true });
+    inp.onchange = () => juntar([...inp.files]);
+    inp.click();
+  };
+  let janela = null; // a lista aberta por cima da mesa
+  T.trilhaDialog = () => {
+    if (!gm()) return;
+    const box = h('div', 'rt-wiz rt-trilhadlg');
+    janela = () => {
+      const l = T.trilhaLista();
+      box.replaceChildren(
+        h('p', 'muted rt-note-s', 'Toca para todos na mesa e repete até você parar ou trocar. Cada um ajusta o próprio volume no alto da mesa.'),
+        l.length ? h('div', 'rt-telalist', l.map((m) => h('div', 'rt-telarow', ic('list-music'), h('span', null, h('b', null, m.t), m.on ? ' · tocando' : ''),
+          m.on ? btn('rt-chip on', 'square', 'Parar', () => T.clearTrilha()) : btn('rt-chip', 'play', 'Tocar', () => T.trilhaTocar(m.id)),
+          btn('rt-chip danger', 'x', null, () => T.trilhaTirar(m.id), 'Tirar da lista')))) : '',
+        h('div', 'rt-row', btn('rt-btn primary', 'upload', 'Adicionar músicas', T.trilhaJuntar)),
+        h('p', 'muted rt-note-s', `MP3, OGG, WAV ou M4A do seu aparelho, até ${MAX_MB} MB cada e ${MAX_MUS} no total.`),
+        ...(trilhaOf() ? [h('h4', null, 'Quem está ouvindo'), ouvintes()] : []));
+      janela.box = box;
+    };
+    T.modal('Trilha da mesa', box);
+    janela();
+  };
   T.syncTrilha = () => {
+    if (janela) janela.box?.isConnected ? janela() : (janela = null);
     if (!S.cp || S.lobby || T.sheetsOnly(T.cp())) return tri || ear ? T.dropTrilha() : undefined;
     for (const f of (Array.isArray(mis().pre) ? mis().pre : []).slice(0, 24)) {
       if (!FILE.test(f || '') || got.has(f)) continue;
       got.add(f);
       queue = queue.then(() => api.getBlob(f, api.gm())).then((b) => b || got.delete(f), () => got.delete(f));
+    }
+    // as músicas do Tenebra também vão chegando antes, para a troca ser na hora; o que passar do limite vem ao tocar
+    let mb = 0;
+    if (T.sys?.app) for (const m of musicas()) {
+      mb += (Number(m.n) || 0) / 1048576;
+      if (mb > PRE_MB) break;
+      if (got.has(m.f)) continue;
+      got.add(m.f);
+      queue = queue.then(() => api.getBlob(m.f, String(m.by || ''))).then((b) => b || got.delete(m.f), () => got.delete(m.f));
     }
     const t = trilhaOf(), sig = t ? `${S.cp}|${t.f}|${t.at}` : '';
     if (tri && tri.sig !== sig) { tri.off(); tri = null; }
@@ -599,7 +661,7 @@ export function installMissoes(T) {
       tell(tap ? 'tap' : 'erro');
       if (tap) document.addEventListener('pointerdown', play, { once: true });
     });
-    tri = { sig, a, vol, bar, off() { a.pause(); a.removeAttribute('src'); bar.remove(); clearTimeout(again); document.removeEventListener('pointerdown', play); } };
+    tri = { sig, a, vol, bar, toque: () => state === 'tap' && play(), off() { a.pause(); a.removeAttribute('src'); bar.remove(); clearTimeout(again); document.removeEventListener('pointerdown', play); } };
     const mine = tri;
     let again = 0;
     tell();

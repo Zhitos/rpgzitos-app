@@ -122,6 +122,9 @@ export function installTenebra(T) {
       mostrar: (k) => (k === 'som' ? T.alucDialog() : T.telaDialog({ k })),
       tirar: (tipo, id) => (tipo === 'som' ? T.alucTake(id) : T.telaTake(id)),
       fechar: () => T.closeTela(),
+      // as músicas do computador do Mestre (missoes.js)
+      trilha: { lista: T.trilhaLista, tocar: T.trilhaTocar, parar: T.clearTrilha, tirar: T.trilhaTirar, juntar: T.trilhaJuntar, abrir: T.trilhaDialog },
+      toque: () => T.trilhaToque(),
       pausado: false,
       saida: (ctx) => api.toOut?.(ctx), // o som sai no aparelho escolhido nas configurações do RPGzitos
       baixar: (nome, data) => api.download(nome, new Blob([data], { type: /\.html$/.test(nome) ? 'text/html' : 'application/json' })),
@@ -199,6 +202,7 @@ export function installTenebra(T) {
     app.h.host.aoMostrar?.();
     T.root.querySelector('.tnb-tela')?.classList.toggle('on', T.telaLive().length + T.alucLive().length > 0);
   };
+  T.tenebraSemMusica = () => app?.h.host.semMusica?.();
   // um vídeo ou áudio do Mestre está tocando: a trilha da página espera
   T.tenebraPausa = (on) => {
     pausa = on;

@@ -7,7 +7,8 @@
     window.tnbJogadores = (ids) => ids;
     window.tnbNome = () => '';
     window.tnbPodeCriar = () => true;
-    window.tnbMestreHTML = () => '';
+    window.tnbMestreHTML = window.tnbTrilhaHTML = () => '';
+    window.tnbCalar = () => {};
     return;
   }
   const html = document.documentElement;
@@ -69,12 +70,29 @@
   window.tnbMestreHTML = () => (H.gm ? `<div class="card mbox tnbmostra"><h3>Mostrar para os jogadores</h3>
    <p class="small" style="margin-top:0">Aparece por cima de tudo, para todos ou só para quem você escolher.</p>
    <div class="row">${[['img', 'Imagem'], ['vid', 'Vídeo'], ['item', 'Item'], ['aud', 'Áudio'], ['som', 'Som, frase ou susto']].map(([k, n]) => `<button class="${k === 'img' ? 'solid' : ''}" data-tnb="${k}">${n}</button>`).join('')}</div>
-   <ul id="tnbagora">${agora()}</ul></div>` : '');
-  H.aoMostrar = () => { const u = document.getElementById('tnbagora'); if (u) u.innerHTML = agora(); };
+   <ul id="tnbagora">${agora()}</ul></div>${window.tnbTrilhaHTML('card mbox tnbmostra')}` : '');
+  // músicas do computador do Mestre: na Mesa do Mestre e junto da trilha do tabuleiro
+  const trilha = () => {
+    const l = H.trilha.lista();
+    return `<ul>${l.map((m) => `<li class="${m.on ? 'on' : ''}"><span><b>${esc(m.t)}</b>${m.on ? ' · tocando para todos' : ''}</span><button data-tnb="${m.on ? 'calar' : 'tocar'}" data-id="${esc(m.id)}">${m.on ? 'Parar' : 'Tocar'}</button><button class="ghost" data-tnb="delmus" data-id="${esc(m.id)}" aria-label="Tirar ${esc(m.t)} da lista" title="Tirar da lista">×</button></li>`).join('') || '<li class="nada">Nenhuma música ainda.</li>'}</ul>
+   <div class="row"><button class="${l.length ? '' : 'solid'}" data-tnb="addmus">Adicionar músicas</button>${l.some((m) => m.on) ? '<button class="ghost" data-tnb="ouvindo">Quem está ouvindo</button>' : ''}</div>`;
+  };
+  window.tnbTrilhaHTML = (cls = 'tnbmostra') => (H.gm ? `<div class="${cls} tnbtrilha"><h3>Suas músicas</h3>
+   <p class="small" style="margin-top:0">Arquivos do seu computador. Toca para todos e repete até você parar ou trocar.</p><div class="tnblista">${trilha()}</div></div>` : '');
+  window.tnbCalar = () => H.trilha.parar();
+  addEventListener('pointerdown', () => H.toque(), true);
+  const naTrilha = { tocar: (id) => H.trilha.tocar(id), calar: () => H.trilha.parar(), delmus: (id) => H.trilha.tirar(id), addmus: () => H.trilha.juntar(), ouvindo: () => H.trilha.abrir() };
+  H.semMusica = () => window.tnbSemMusica?.();
+  let trAntes = '';
+  H.aoMostrar = () => {
+    const t = H.gm ? trilha() : '';
+    if (t !== trAntes) { trAntes = t; for (const e of document.querySelectorAll('.tnblista')) e.innerHTML = t; }
+    const u = document.getElementById('tnbagora'); if (u) u.innerHTML = agora(); };
   addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-tnb]');
     if (!b) return;
     e.stopPropagation();
+    if (naTrilha[b.dataset.tnb]) return naTrilha[b.dataset.tnb](b.dataset.id);
     b.dataset.tnb === 'tirar' ? H.tirar(b.dataset.tipo, b.dataset.id) : H.mostrar(b.dataset.tnb);
   }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && H.fechar()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);

@@ -89,10 +89,11 @@ export function installTela(T) {
     done[S.cp] = ts;
     write(doneKey(), ts);
   }
+  const abaixa = (e) => e.k === 'aud' || (e.k === 'vid' && !!T.sys?.app);
   const drop = () => {
     if (!cur) return;
     stop(cur.el);
-    if (cur.e.k === 'aud') T.duckTrilha(false);
+    if (abaixa(cur.e)) T.duckTrilha(false);
     T.tenebraPausa(false);
     document.removeEventListener('keydown', onEsc, true);
     cur = null;
@@ -205,7 +206,7 @@ export function installTela(T) {
     T.root.append(el);
     cur = { e, el, close };
     if (e.k === 'aud' || e.k === 'vid') T.tenebraPausa(true); // a trilha própria do Tenebra para enquanto isso
-    if (e.k === 'aud') T.duckTrilha(true); // a música abaixa enquanto o áudio toca
+    if (abaixa(e)) T.duckTrilha(true); // a música abaixa enquanto o áudio toca
     document.addEventListener('keydown', onEsc, true);
   }
   // prévia: só na tela do Mestre, nada é enviado
