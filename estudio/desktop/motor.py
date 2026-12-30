@@ -61,7 +61,6 @@ LUGAR |= {
     "inoportuna": "Cristais e crostas minerais azuladas tomando o chão e as paredes.", "singular": "Flores roxas e azuis enormes por toda parte e árvores que mudaram de forma.",
     "humana": "Trepadeiras nas paredes, remendos de madeira e lona, coisas antigas com uso novo.",
 }
-LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
 # item paranormal: o que o elemento deixa em um objeto. O item normal vem sem elemento
 OBJETO = {
     "sangue": "Ferrugem, manchas de um líquido vermelho e grosso e veias finas na superfície.", "morte": "Rachado e envelhecido, com cinzas, lodo preto escorrendo e marcas em espiral.",
@@ -88,12 +87,10 @@ CORPO = {
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
 ESTILO = {
     "op": "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática.",
-    "d2t": "Pintura digital realista e detalhada, estilo de livro de RPG de fantasia medieval sombria, com roupas, objetos e construções medievais, luz dramática.",
     "assim": "Pintura digital com cara de guache, em manchas de tinta grandes e angulosas, sem contorno, sombras largas em marrom escuro.",
 }
 # o que troca no enquadramento e a frase que situa o mundo quando o estilo é escolhido pela pessoa
 MUNDO = {
-    "d2t": ("RPG de fantasia medieval", "Mundo de fantasia medieval."),
     "assim": ("RPG de sobrevivência", "Mundo pós-apocalíptico no Brasil, onde a natureza tomou as cidades de volta."),
 }
 # quando a pessoa parte de uma imagem pronta que não é de gente
@@ -355,11 +352,11 @@ class Motor:
         if tipo == "busto" and repete and q.get("estilo"):
             q = {**q, "estilo": re.sub(r"\s*\bRoupas?\b[^.]*\.", "", q["estilo"])}
         estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
-        if sis in MUNDO and (sis != "d2t" or estilo != [ESTILO[sis]]):
+        if sis in MUNDO:
             estilo.append(MUNDO[sis][1])
         el, marca = q.get("elemento"), ""
         if q["tipo"] in ("fundo", "momento", "mapa"):
-            marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
+            marca = LUGAR.get(el, "")
         elif tipo == "item":
             marca = OBJETO.get(el, "")
         elif q["tipo"] == "criatura" and not repete:  # com a imagem na frente, falar de carne e garras só faz a IA trocar de corpo

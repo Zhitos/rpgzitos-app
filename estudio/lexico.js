@@ -9,7 +9,7 @@ const c = (n, arte, d, som) => ({ n, arte, d, som });
 
 export const LUGARES = [
   {
-    id: 'hospital', sis: 'op', mapa: 'interno', padrao: ['hospital psiquiátrico desativado', 'm'],
+    id: 'hospital', mapa: 'interno', padrao: ['hospital psiquiátrico desativado', 'm'],
     pal: { hospital: 'm', clinica: 'f', manicomio: 'm', sanatorio: 'm', hospicio: 'm', enfermaria: 'f' },
     nomes: ['São Lázaro', 'Santa Dimpna', 'Bom Repouso', 'Nossa Senhora da Boa Hora'],
     comodos: [
@@ -23,7 +23,7 @@ export const LUGARES = [
     gente: ['enfermeira aposentada', 'vigia noturno', 'psiquiatra', 'ex-paciente', 'técnica de manutenção', 'capelão'],
   },
   {
-    id: 'escola', sis: 'op', mapa: 'interno', padrao: ['colégio interno abandonado', 'm'],
+    id: 'escola', mapa: 'interno', padrao: ['colégio interno abandonado', 'm'],
     pal: { colegio: 'm', escola: 'f', internato: 'm', faculdade: 'f', universidade: 'f', orfanato: 'm', creche: 'f' },
     nomes: ['Dom Aurélio', 'Santa Edwiges', 'Imaculada', 'Professor Teles'],
     comodos: [
@@ -37,7 +37,7 @@ export const LUGARES = [
     gente: ['diretora', 'zelador', 'professor de história', 'ex-aluna', 'inspetora', 'padre confessor'],
   },
   {
-    id: 'pousada', sis: 'op', mapa: 'interno', padrao: ['pousada isolada na serra', 'f'],
+    id: 'pousada', mapa: 'interno', padrao: ['pousada isolada na serra', 'f'],
     pal: { pousada: 'f', hotel: 'm', hospedaria: 'f', motel: 'm', chale: 'm', resort: 'm' },
     nomes: ['Serra Velha', 'Recanto das Brumas', 'Boa Vista', 'Sete Pinheiros'],
     comodos: [
@@ -51,7 +51,7 @@ export const LUGARES = [
     gente: ['dono da pousada', 'cozinheira', 'hóspede que não vai embora', 'guia de trilha', 'camareira', 'motorista da van'],
   },
   {
-    id: 'vila', sis: 'op', mapa: 'externo', padrao: ['vila de pescadores sem sinal de celular', 'f'],
+    id: 'vila', mapa: 'externo', padrao: ['vila de pescadores sem sinal de celular', 'f'],
     pal: { vila: 'f', vilarejo: 'm', aldeia: 'f', cidade: 'f', cidadezinha: 'f', povoado: 'm', praia: 'f', ilha: 'f', litoral: 'm', bairro: 'm' },
     nomes: ['Barra Funda do Sul', 'Ponta do Enforcado', 'Praia da Viúva', 'São Pedro das Pedras'],
     comodos: [
@@ -65,7 +65,7 @@ export const LUGARES = [
     gente: ['pescador', 'dona do bar', 'faroleiro', 'benzedeira', 'agente de saúde', 'padre da vila'],
   },
   {
-    id: 'mansao', sis: '*', mapa: 'interno', padrao: ['casarão antigo de família', 'm'],
+    id: 'mansao', mapa: 'interno', padrao: ['casarão antigo de família', 'm'],
     pal: { casarao: 'm', mansao: 'f', casa: 'f', fazenda: 'f', sitio: 'm', solar: 'm' },
     nomes: ['dos Alvarenga', 'dos Monte Real', 'da Viúva Prado', 'dos Vasconcelos'],
     comodos: [
@@ -79,7 +79,7 @@ export const LUGARES = [
     gente: ['herdeira', 'mordomo', 'advogado da família', 'jardineiro', 'vizinha', 'médico da família'],
   },
   {
-    id: 'floresta', sis: '*', mapa: 'externo', padrao: ['mata fechada', 'f'],
+    id: 'floresta', mapa: 'externo', padrao: ['mata fechada', 'f'],
     pal: { floresta: 'f', mata: 'f', bosque: 'm', selva: 'f', serra: 'f', trilha: 'f', acampamento: 'm', pantano: 'm', montanha: 'f' },
     nomes: ['do Silêncio', 'da Velha Ordem', 'dos Enforcados', 'do Corvo'],
     comodos: [
@@ -93,7 +93,7 @@ export const LUGARES = [
     gente: ['guarda florestal', 'caçadora', 'eremita', 'criança perdida', 'lenhador', 'curandeira'],
   },
   {
-    id: 'igreja', sis: '*', mapa: 'interno', padrao: ['igreja fechada para reforma', 'f'],
+    id: 'igreja', mapa: 'interno', padrao: ['igreja fechada para reforma', 'f'],
     pal: { igreja: 'f', catedral: 'f', mosteiro: 'm', convento: 'm', templo: 'm', capela: 'f', abadia: 'f', santuario: 'm' },
     nomes: ['de Santa Quitéria', 'das Dores', 'de São Bento', 'do Último Sinal'],
     comodos: [
@@ -107,7 +107,7 @@ export const LUGARES = [
     gente: ['padre', 'freira', 'sacristão', 'restauradora', 'coveiro', 'devota'],
   },
   {
-    id: 'cemiterio', sis: '*', mapa: 'externo', padrao: ['cemitério histórico', 'm'],
+    id: 'cemiterio', mapa: 'externo', padrao: ['cemitério histórico', 'm'],
     pal: { cemiterio: 'm', necroterio: 'm', funeraria: 'f', mausoleu: 'm', catacumba: 'f', tumulo: 'm', cripta: 'f' },
     nomes: ['da Saudade', 'das Almas', 'da Consolação Velha', 'dos Esquecidos'],
     comodos: [
@@ -121,7 +121,7 @@ export const LUGARES = [
     gente: ['coveiro', 'viúva', 'administradora', 'florista', 'legista', 'ladrão de túmulos'],
   },
   {
-    id: 'mina', sis: '*', mapa: 'caverna', padrao: ['mina desativada', 'f'],
+    id: 'mina', mapa: 'caverna', padrao: ['mina desativada', 'f'],
     pal: { mina: 'f', caverna: 'f', gruta: 'f', tunel: 'm', metro: 'm', esgoto: 'm', pedreira: 'f', bunker: 'm' },
     nomes: ['Santa Bárbara', 'do Morro Oco', 'Boca Preta', 'da Companhia Velha'],
     comodos: [
@@ -135,7 +135,7 @@ export const LUGARES = [
     gente: ['mineiro veterano', 'engenheira', 'capataz', 'geóloga', 'viúva de mineiro', 'explorador'],
   },
   {
-    id: 'navio', sis: '*', mapa: 'interno', padrao: ['navio atracado há anos', 'm'],
+    id: 'navio', mapa: 'interno', padrao: ['navio atracado há anos', 'm'],
     pal: { navio: 'm', barco: 'm', porto: 'm', cargueiro: 'm', cruzeiro: 'm', submarino: 'm', plataforma: 'f' },
     nomes: ['Estrela do Norte', 'Santa Iria', 'Bom Regresso', 'Leviatã'],
     comodos: [
@@ -149,7 +149,7 @@ export const LUGARES = [
     gente: ['capitã', 'imediato', 'passageiro clandestino', 'mecânica de bordo', 'estivador', 'cozinheiro de bordo'],
   },
   {
-    id: 'teatro', sis: 'op', mapa: 'interno', padrao: ['teatro municipal em reforma', 'm'],
+    id: 'teatro', mapa: 'interno', padrao: ['teatro municipal em reforma', 'm'],
     pal: { teatro: 'm', cinema: 'm', circo: 'm', museu: 'm', shopping: 'm', parque: 'm', estudio: 'm', boate: 'f', galeria: 'f' },
     nomes: ['Carlos Medeiros', 'Aurora', 'Municipal', 'Ipê Roxo'],
     comodos: [
@@ -163,7 +163,7 @@ export const LUGARES = [
     gente: ['atriz', 'produtor', 'iluminadora', 'bilheteiro', 'crítica de arte', 'segurança'],
   },
   {
-    id: 'laboratorio', sis: 'op', mapa: 'interno', padrao: ['laboratório clandestino', 'm'],
+    id: 'laboratorio', mapa: 'interno', padrao: ['laboratório clandestino', 'm'],
     pal: { laboratorio: 'm', fabrica: 'f', usina: 'f', galpao: 'm', armazem: 'm', instituto: 'm' },
     nomes: ['Hélio-9', 'Verne', 'Santa Clara', 'Marca Azul'],
     comodos: [
@@ -177,7 +177,7 @@ export const LUGARES = [
     gente: ['pesquisadora', 'segurança do turno da noite', 'estagiário', 'diretor', 'faxineira', 'investigador particular'],
   },
   {
-    id: 'predio', sis: 'op', mapa: 'interno', padrao: ['conjunto habitacional na periferia', 'm'],
+    id: 'predio', mapa: 'interno', padrao: ['conjunto habitacional na periferia', 'm'],
     pal: { conjunto: 'm', condominio: 'm', predio: 'm', edificio: 'm', apartamento: 'm', residencial: 'm', cortico: 'm', kitnet: 'f' },
     nomes: ['Vista Alegre', 'Boa Esperança', 'das Palmeiras', 'Bloco Sete'],
     comodos: [
@@ -191,7 +191,7 @@ export const LUGARES = [
     gente: ['síndica', 'porteiro', 'zeladora', 'entregador', 'moradora do térreo', 'técnico de elevador'],
   },
   {
-    id: 'reparticao', sis: 'op', mapa: 'interno', padrao: ['delegacia de bairro', 'f'],
+    id: 'reparticao', mapa: 'interno', padrao: ['delegacia de bairro', 'f'],
     pal: { delegacia: 'f', prefeitura: 'f', cartorio: 'm', forum: 'm', reparticao: 'f', escritorio: 'm', empresa: 'f', prisao: 'f', presidio: 'm', rodoviaria: 'f' },
     nomes: ['Central', 'da Zona Norte', 'do Terceiro Distrito', 'Figueira'],
     comodos: [
@@ -203,34 +203,6 @@ export const LUGARES = [
       c('Subsolo', 'corredor', 'As caixas do depósito formam um corredor estreito. No fim dele, alguém deixou uma cadeira virada para a parede.', ['goteira', 'metal']),
     ],
     gente: ['escrivã', 'chefe do setor', 'faxineira do turno da noite', 'segurança terceirizado', 'estagiário', 'advogada'],
-  },
-  {
-    id: 'castelo', sis: 'd2t', mapa: 'interno', padrao: ['castelo em ruínas', 'm'],
-    pal: { castelo: 'm', fortaleza: 'f', torre: 'f', palacio: 'm', reino: 'm', ruina: 'f', ruinas: 'f', forte: 'm', muralha: 'f' },
-    nomes: ['de Pedranegra', 'do Rei Cego', 'de Alvorada', 'da Rainha Muda'],
-    comodos: [
-      c('Ponte levadiça', 'fachada', 'A ponte está baixada e as correntes, partidas. O brasão no portão foi raspado até a pedra.', ['vento', 'metal']),
-      c('Salão do trono', 'nave', 'O trono está virado para a parede. As bandeiras balançam sem vento.', ['fogo', 'sussurros']),
-      c('Corredor das armaduras', 'corredor', 'Uma das armaduras está empoeirada em todos os lugares, menos na mão da espada.', ['passos', 'metal']),
-      c('Biblioteca do mago', 'sala', 'Os livros estão acorrentados às estantes. Um deles puxa a corrente.', ['papel', 'fogo']),
-      c('Masmorra', 'caverna', 'As celas estão abertas. Os prisioneiros preferiram ficar.', ['goteira', 'metal']),
-      c('Cemitério dos reis', 'cemiterio', 'As coroas de pedra foram retiradas dos túmulos e postas em fila, por tamanho.', ['vento', 'corvo']),
-    ],
-    gente: ['capitã da guarda', 'bobo da corte', 'mago exilado', 'princesa herdeira', 'carcereiro', 'cavaleiro sem senhor'],
-  },
-  {
-    id: 'taverna', sis: 'd2t', mapa: 'externo', padrao: ['vila de fronteira', 'f'],
-    pal: { taverna: 'f', estalagem: 'f', vila: 'f', vilarejo: 'm', aldeia: 'f', cidade: 'f', povoado: 'm', feira: 'f', mercado: 'm', fazenda: 'f' },
-    nomes: ['do Javali Manco', 'de Riacho Fundo', 'da Última Vela', 'de Pedra Torta'],
-    comodos: [
-      c('Estrada da vila', 'floresta', 'Os espantalhos foram virados para a estrada. Um deles usa um anel de verdade.', ['vento', 'corvo']),
-      c('Salão da taverna', 'sala', 'O fogo está alto e ninguém fica perto dele. O bardo toca de olhos fechados e não aceita pedidos.', ['multidao', 'fogo']),
-      c('Praça do poço', 'fachada', 'O poço foi coberto com uma porta. A porta tem tranca, do lado de baixo.', ['sino', 'vento']),
-      c('Templo pequeno', 'nave', 'As oferendas são de comida estragada. A sacerdotisa pede que falem baixo.', ['sino', 'sussurros']),
-      c('Celeiro', 'sala', 'O feno está arrumado em ninhos. Os animais se espremem no canto oposto.', ['portabate', 'passos']),
-      c('Túneis sob a vila', 'caverna', 'Os túneis são mais novos que a vila e passam embaixo de cada cama.', ['goteira', 'batimento']),
-    ],
-    gente: ['taverneira', 'ferreiro', 'barda viajante', 'chefe da vila', 'mercador', 'caçador de recompensas'],
   },
 ];
 
@@ -303,16 +275,9 @@ export const TEMAS = [
 ];
 
 export const PESSOAS = {
-  op: {
-    f: ['Helena', 'Marina', 'Dalva', 'Ivone', 'Beatriz', 'Lúcia', 'Rosana', 'Tereza', 'Camila', 'Noêmia', 'Jussara', 'Elisa', 'Conceição', 'Yara', 'Solange', 'Raquel'],
-    m: ['Otávio', 'Rubens', 'Caetano', 'Davi', 'Anselmo', 'Murilo', 'Jonas', 'Valdir', 'Heitor', 'Ícaro', 'Benedito', 'Samuel', 'Tales', 'Aurélio', 'Francisco', 'Nilo'],
-    s: ['Prado', 'Farias', 'Alvarenga', 'Queiroz', 'Teles', 'Moura', 'Brandão', 'Siqueira', 'Lacerda', 'Vilela', 'Nakamura', 'Barreto', 'Assunção', 'Peixoto', 'Rezende', 'Fontoura'],
-  },
-  d2t: {
-    f: ['Isolda', 'Maeve', 'Runa', 'Sigrid', 'Ysolt', 'Nerina', 'Talia', 'Brenna', 'Odalys', 'Freda', 'Kaira', 'Elowen'],
-    m: ['Aldric', 'Borin', 'Cedric', 'Dorvan', 'Eamon', 'Garrick', 'Hrolf', 'Lothar', 'Osric', 'Torvin', 'Ulric', 'Wendell'],
-    s: ['Pedranegra', 'Mãofria', 'do Vau', 'Corvalto', 'Cinzamor', 'Barbarruiva', 'de Riofundo', 'Lança-Curta', 'Folhamansa', 'Meia-Noite', 'Quebra-Gelo', 'da Colina'],
-  },
+  f: ['Helena', 'Marina', 'Dalva', 'Ivone', 'Beatriz', 'Lúcia', 'Rosana', 'Tereza', 'Camila', 'Noêmia', 'Jussara', 'Elisa', 'Conceição', 'Yara', 'Solange', 'Raquel'],
+  m: ['Otávio', 'Rubens', 'Caetano', 'Davi', 'Anselmo', 'Murilo', 'Jonas', 'Valdir', 'Heitor', 'Ícaro', 'Benedito', 'Samuel', 'Tales', 'Aurélio', 'Francisco', 'Nilo'],
+  s: ['Prado', 'Farias', 'Alvarenga', 'Queiroz', 'Teles', 'Moura', 'Brandão', 'Siqueira', 'Lacerda', 'Vilela', 'Nakamura', 'Barreto', 'Assunção', 'Peixoto', 'Rezende', 'Fontoura'],
 };
 export const JEITO = ['fala baixo e olha sempre para a porta', 'responde antes de a pergunta terminar', 'ri nos momentos errados', 'não solta o objeto que tem na mão', 'corrige detalhes sem importância', 'trata todos como velhos conhecidos', 'evita dizer o nome do lugar', 'conta a mesma história duas vezes, com finais diferentes', 'nunca se senta', 'oferece café e não bebe'];
 export const APARENCIA = ['olheiras fundas e roupa bem passada', 'mãos manchadas de tinta', 'um casaco grande demais', 'uma cicatriz fina no queixo', 'cabelo preso às pressas', 'os sapatos cobertos de barro seco', 'óculos remendados com fita', 'um relógio parado no pulso', 'a voz rouca de quem não dormiu', 'um lenço que não tira do pescoço'];

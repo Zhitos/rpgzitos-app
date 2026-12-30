@@ -10,7 +10,7 @@ export const CORES = { evolutiva: ['#c4402f', '#1a0d09', '#f3b27a'], adaptativa:
 // ------------------------------------------------------------ testes: Instinto com Aptidão, em Sucessos
 export const APTIDAO = { Biologia: 'bio', Erudição: 'eru', Engenharia: 'eng', Geografia: 'geo', Medicina: 'med', Segurança: 'seg', Armas: 'arm', Atletismo: 'atl', Expressão: 'exp', Furtividade: 'fur', Manufaturas: 'man', Sobrevivência: 'sob' };
 export const aptidaoDe = (teste) => APTIDAO[String(teste).split(' com ')[1]] || 'sob';
-// "Vontade DT 20" no Ordem e no d2Trinities, "Percepção com Biologia (2 Sucessos)" aqui
+// "Vontade DT 20" no Ordem, "Percepção com Biologia (2 Sucessos)" aqui
 export const textoTeste = (t, sis) => (sis === 'assim' ? `${t.n} (${t.dt} ${t.dt > 1 ? 'Sucessos' : 'Sucesso'})` : `${t.n} DT ${t.dt}`);
 export const TESTES_A = {
   chegada: ['Percepção com Sobrevivência', 'Sagacidade com Geografia'], testemunha: ['Influência com Expressão', 'Percepção com Medicina'], investigacao: ['Sagacidade com Biologia', 'Percepção com Segurança'],

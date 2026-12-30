@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../', import.meta.url)), json = (f) => JSON.parse(fs.readFileSync(ROOT + 'renderer/' + f, 'utf8'));
 const { criarMissao, missaoTexto, lerCampanha, acervo } = await import('../estudio/missao.js'), A = await import('../estudio/assim.js'), E = await import('../estudio/elementos.js'), AM = await import('../estudio/ameacas.js'), I = await import('../estudio/itens.js');
 const { campanha } = await import('../estudio/exportar.js'), B = await import('../renderer/rpg/backup.js'), R = await import('../renderer/rpg/assim/rules.js'), SONS = new Set((await import('../estudio/lexico.js')).LUGARES.flatMap((l) => l.comodos.flatMap((c) => c.som)).concat(['criatura', 'passos', 'portabate']));
-const D = { op: json('rpg-op.json'), hb: json('rpg-op-homebrew.json'), d2t: json('rpg-data.json'), assim: json('rpg-assim.json') }, ids = [...A.TIPOS.map((t) => t[0]), 'humana'];
+const D = { op: json('rpg-op.json'), hb: json('rpg-op-homebrew.json'), assim: json('rpg-assim.json') }, ids = [...A.TIPOS.map((t) => t[0]), 'humana'];
 let fails = 0; const ok = (c, msg) => { if (!c) fails++; console.log(c ? 'ok  ' : 'FALHOU:', msg); };
 const ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\.|\bpor a \b|\bde o \b|\bem o \b|\.\.(?!\.)/.exec(t)?.[0];
 

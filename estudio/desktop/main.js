@@ -119,7 +119,7 @@ async function instalarVoz() {
 }
 
 // ------------------------------------------------------------ o que a tela pode pedir
-const TIPOS = ['npc', 'busto', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), sisBom = (s) => (['d2t', 'assim'].includes(s) ? s : 'op'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
+const TIPOS = ['npc', 'busto', 'criatura', 'item', 'fundo', 'mapa', 'momento'], RITMOS = ['rapido', 'normal', 'caprichado'], tr = () => path.join(pastaIA(), 'treinos'), sisBom = (s) => (s === 'assim' ? s : 'op'), idBom = (id) => /^[\w-]{1,40}$/.test(id);
 const comPasta = async (nome, fn) => { const d = await fsp.mkdtemp(path.join(app.getPath('temp'), nome)); try { return await fn(d); } finally { await fsp.rm(d, { recursive: true, force: true }); } };
 // referências: até duas imagens do que deve se repetir, da tela ou de outra arte do mesmo lote, e no fim até duas de exemplo do estilo
 async function pedidoArte(o, d, n) {
