@@ -109,7 +109,7 @@ export async function produzir(M, ctx, motor) {
     if (motor.demo) for (const x of lista) { if (parar) break; mostra(diz(x), 0.5); await dorme(260); feitos++; }
     else {
       const artes = lista.filter((x) => x.tipo), treinos = await motor.treinos(), treino = (t) => treinos.find((x) => x.tipo === ({ momento: 'fundo', busto: 'npc' }[t] || t) && treinoServe(x, M.sis))?.id || '';
-      await carregarFolha(ctx, M.elemento);
+      if (M.sis !== 'assim') await carregarFolha(ctx, M.elemento);
       const plantas = new Map(); for (const x of artes) if (x.planta) plantas.set(x.planta, await ctx.plantaDe(M, M.cenas.find((c) => c.id === x.planta)));
       if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => { const tr = treino(x.tipo), e = estiloDe(x.tipo, M.sis, tr, M.elemento); return { sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: x.elemento ?? M.elemento, treino: tr, estilo: e.texto, ...(x.cenario === undefined ? {} : { cenario: x.cenario }), exemplos: e.fotos.length, referencias: [...(x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => { if (r.de) return r; const i = ctx.imagem(r.foto); return (x.tipo !== 'busto' && i.busto) || i.b; })), ...e.fotos] }; }) },
         (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { if (apagada) return; const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); motor.estado().then((s) => { uso = textoUso(s.uso); }, () => {}); await ctx.entrou(M, chave, x.nome, blob, !!x.planta, x.cenario !== undefined); });

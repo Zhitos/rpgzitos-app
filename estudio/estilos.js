@@ -3,6 +3,7 @@
 import { h, avisar } from './tela.js';
 import { sistema } from './sistema.js';
 import { amostrasDe } from './bestiario.js';
+import { ESTILO_A } from './assim.js';
 
 const CH = 'rpgzitos-studio-estilos';
 export const TRACO = 'Ilustração em quadrinhos de terror, desenhada à mão com nanquim: contorno preto grosso, muitos riscos e hachuras, sombras pretas chapadas, cores escuras e sujas pintadas em camadas, textura de pele e osso desenhada a pincel.';
@@ -14,6 +15,7 @@ export const TRACO_MAPA = 'Mapa ilustrado com contornos pretos de nanquim, hachu
 export const TRACO_PERSONAGEM = 'Arte conceitual de personagem, pintura a óleo digital semirrealista: pele e roupas modeladas com pinceladas largas e angulosas, sombras quentes e suaves na pele, linhas finas e irregulares de nanquim nas bordas e nas dobras, cores terrosas e dessaturadas, rosto expressivo e cheio de personalidade.';
 export const PRONTOS = [
   ['personagem', 'Personagem pintado, com contorno fino', TRACO_PERSONAGEM],
+  ['assim', 'Guache do Assimilação', ESTILO_A.npc],
   ['traco', 'Traço de quadrinhos, como no livro', TRACO],
   ['pintura', 'Pintura realista', 'Pintura digital realista e detalhada, luz dramática.'],
   ['gravura', 'Gravura antiga', 'Gravura antiga em preto e branco sobre papel envelhecido, feita só de linhas finas e hachuras, como em um livro do século XIX.'],
@@ -42,8 +44,8 @@ export async function juntarEstilos(l) { const n = l.filter((x) => !meus.some((m
 
 // um local tem um estilo só, visto de cima, de frente ou com gente dentro; o busto segue o do personagem
 const chave = (tipo) => (['momento', 'mapa'].includes(tipo) ? 'fundo' : tipo === 'busto' ? 'npc' : tipo);
-// os personagens têm o estilo deles nos dois sistemas. O resto, em Ordem, sai com o traço do livro; no d2Trinities, com a pintura que o motor usa quando nada é pedido
-export const padrao = (tipo, sis = sistema()) => (chave(tipo) === 'npc' ? 'personagem' : sis !== 'd2t' ? 'traco' : '');
+// no Assimilação tudo sai na pintura dele. Nos outros dois, os personagens têm um estilo só deles. O resto, em Ordem, sai com o traço do livro; no d2Trinities, com a pintura que o motor usa quando nada é pedido
+export const padrao = (tipo, sis = sistema()) => (sis === 'assim' ? 'assim' : chave(tipo) === 'npc' ? 'personagem' : sis !== 'd2t' ? 'traco' : '');
 const existe = (id) => PRONTOS.some((p) => p[0] === id) || meus.some((m) => m.id === id);
 export const escolhido = (tipo, sis = sistema()) => { const v = escolhas[sis]?.[chave(tipo)]; return v && existe(v) ? v : ''; };
 export function escolher(tipo, id, sis = sistema()) {
@@ -53,7 +55,7 @@ export function escolher(tipo, id, sis = sistema()) {
 // o que vai no pedido: { texto, fotos }. Com um treino e sem escolha da pessoa, quem manda no estilo é o treino.
 export function estiloDe(tipo, sis = sistema(), treino = '', el = '') {
   const id = escolhido(tipo, sis) || (treino ? '' : padrao(tipo, sis)), m = meus.find((x) => x.id === id), p = PRONTOS.find((x) => x[0] === id);
-  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: id !== 'traco' || tipo === 'criatura' ? p[2] : tipo === 'mapa' ? TRACO_MAPA : TRACO_GERAL, folha: id === 'traco', fotos: id === 'traco' && tipo === 'criatura' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
+  return m ? { texto: m.x, fotos: m.fotos } : p ? { texto: id === 'assim' ? ESTILO_A[tipo === 'busto' ? 'npc' : tipo === 'momento' ? 'fundo' : tipo] || p[2] : id !== 'traco' || tipo === 'criatura' ? p[2] : tipo === 'mapa' ? TRACO_MAPA : TRACO_GERAL, folha: id === 'traco', fotos: id === 'traco' && tipo === 'criatura' && folhas.has(el) ? [folhas.get(el)] : [] } : { texto: '', fotos: [] };
 }
 
 // o campo de escolha de Criar arte; tipo() diz o que está sendo criado

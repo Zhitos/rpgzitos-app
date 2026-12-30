@@ -1,7 +1,6 @@
 // Aba Animar: uma imagem ganha movimento. A cena pode ser criada aqui, com um personagem e uma criatura, ou ser uma imagem pronta.
 import { h, avisar, limpo, baixar } from './tela.js';
-import { escolha, cabeca, tingir, selo } from './visual.js';
-import { ELEMENTOS, SEM_ELEMENTO } from './elementos.js';
+import { escolha, escolhaEl, cabeca, tingir, selo } from './visual.js';
 import { ESTILOS, CAMERAS, MOVIMENTOS, fraseVideo, fraseCena } from './animar.js';
 import { motor, portao, andamento, emFundo } from './aba-ia.js';
 import { textoUso } from './producao.js';
@@ -15,7 +14,9 @@ const campo = (id, n, ...c) => h('div', { class: 'campo' }, h('label', { for: id
 
 export function abaAnimar(raiz, ctx) {
   let feitas = [], quadro = null, ocupado = false, parar = false, el = 'sangue', urls = [];
-  let estilo = 'semi'; try { estilo = ESTILOS[localStorage.getItem(CH)] ? localStorage.getItem(CH) : 'semi'; } catch { /* fica no padrão */ }
+  // o estilo escolhido fica guardado por sistema; o Assimilação começa no dele
+  const chE = () => CH + (sistema() === 'assim' ? '-assim' : ''), lerE = () => { let v; try { v = localStorage.getItem(chE()); } catch { /* fica no padrão */ } return ESTILOS[v] ? v : sistema() === 'assim' ? 'guache' : 'semi'; };
+  let estilo = lerE();
   const pessoa = h('select', { id: 'nPessoa' }), criatura = h('select', { id: 'nCriatura' }), pronta = h('select', { id: 'nPronta', onchange: () => { const i = ctx.imagem(pronta.value); if (i) usar(i.b, i.n); } });
   const onde = h('textarea', { id: 'nOnde', rows: 3, maxlength: 500, placeholder: 'Ex.: pântano à noite, com neblina. O personagem de costas, com uma lanterna, e a criatura atrás de uma árvore' });
   const acao = h('textarea', { id: 'nAcao', rows: 4, maxlength: 600, placeholder: 'Ex.: a criatura vira a cabeça devagar e corre até o personagem, que tropeça e cai' });
@@ -23,7 +24,7 @@ export function abaAnimar(raiz, ctx) {
   const A = andamento(), saida = h('div'), peso = h('p', { class: 'dica', hidden: true }), usoE = h('p', { class: 'dica' });
   const bc = h('button', { type: 'button', onclick: criarCena }, 'Criar a cena'), bt = h('button', { type: 'button', class: 'primary', onclick: animar }, 'Animar'), bp = h('button', { type: 'button', hidden: true, onclick: () => (parar = true) }, 'Parar');
   const arq = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: async () => { const f = arq.files[0]; arq.value = ''; if (!f) return; try { usar((await ctx.lerImagem(f, 'momento')).b, f.name.replace(/\.\w+$/, '')); pronta.value = ''; } catch { avisar('Não consegui ler essa imagem. Use PNG, JPG ou WEBP.'); } } });
-  const criarE = h('div', {}, h('div', { class: 'par' }, campo('nPessoa', 'Personagem', pessoa), campo('nCriatura', 'Criatura', criatura)), campo('nOnde', 'Como a cena começa', onde), escolha('nEl', 'Elemento', [...ELEMENTOS, SEM_ELEMENTO], el, (v) => { el = v; tingir(raiz, el); if (!quadro && !feitas.length) pintar(); }), h('div', { class: 'campo' }, h('div', { class: 'linha' }, bc), h('p', { class: 'dica' }, 'A cena sai parada primeiro. Se não gostar, crie outra antes de animar.')));
+  const criarE = h('div', {}, h('div', { class: 'par' }, campo('nPessoa', 'Personagem', pessoa), campo('nCriatura', 'Criatura', criatura)), campo('nOnde', 'Como a cena começa', onde), escolhaEl('nEl', () => el, (v) => { el = v; tingir(raiz, el); if (!quadro && !feitas.length) pintar(); }), h('div', { class: 'campo' }, h('div', { class: 'linha' }, bc), h('p', { class: 'dica' }, 'A cena sai parada primeiro. Se não gostar, crie outra antes de animar.')));
   const prontaE = h('div', { hidden: true }, campo('nPronta', 'Imagem da Biblioteca', pronta), h('div', { class: 'campo' }, h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Abrir do computador')), arq, h('p', { class: 'dica' }, 'O vídeo segue o desenho da imagem. Escolha acima o estilo que ela já tem.')));
 
   const usar = (b, n) => { quadro = { b, n: n || 'Animação' }; pintar(); };
@@ -79,11 +80,11 @@ export function abaAnimar(raiz, ctx) {
 
   let modo = 'criar'; const trocaModo = (v) => { modo = v; criarE.hidden = v !== 'criar'; prontaE.hidden = v === 'criar'; };
   raiz.append(cabeca('Animar', 'Dê movimento a uma cena. A IA faz um vídeo curto, sem som, no seu computador.'), h('div', { class: 'pagina' }, portao(h('div', { class: 'duas' }, h('div', { class: 'bancada' },
-    escolha('nEstilo', 'Estilo', Object.entries(ESTILOS).map(([k, e]) => [k, e.n]), estilo, (v) => { estilo = v; try { localStorage.setItem(CH, v); } catch { /* vale só até fechar */ } }),
+    escolha('nEstilo', 'Estilo', Object.entries(ESTILOS).map(([k, e]) => [k, e.n]), estilo, (v) => { estilo = v; try { localStorage.setItem(chE(), v); } catch { /* vale só até fechar */ } }),
     escolha('nModo', 'Começar de', [['criar', 'Criar a cena'], ['pronta', 'Imagem pronta']], modo, trocaModo), criarE, prontaE,
     h('div', { class: 'campo' }, h('label', { for: 'nAcao' }, 'O que acontece'), h('div', { class: 'linha ideias' }, MOVIMENTOS.map(([n, t]) => h('button', { type: 'button', onclick: () => { const antes = acao.value; acao.value = t; if (antes.trim() && !MOVIMENTOS.some((m) => m[1] === antes)) avisar('Troquei o texto.', ['Desfazer', () => (acao.value = antes)]); } }, n))), acao, h('p', { class: 'dica' }, 'Um movimento por vez funciona melhor. Para uma cena longa, faça vários vídeos.')),
     campo('nCamera', 'Câmera', camera), h('div', { class: 'par' }, campo('nTempo', 'Duração', tempo), campo('nQual', 'Qualidade', qual)), h('div', { class: 'linha' }, bt, bp), A.e, peso, usoE), h('div', { class: 'parede' }, saida)))));
-  tingir(raiz, el); encher(); pintar(); ver().catch(() => {}); aoTrocarSistema(encher);
+  tingir(raiz, el); encher(); pintar(); ver().catch(() => {}); aoTrocarSistema(() => { estilo = lerE(); raiz.querySelector(`[name=nEstilo][value=${estilo}]`).checked = true; encher(); });
   ctx.idb('readonly', (s) => s.get('animacoes')).then((l) => { if (l?.length) { feitas = [...feitas, ...l]; pintar(); } }).catch(() => {});
   document.querySelector('[data-aba=animar]').addEventListener('click', encher);
   return { imagem(b, n) { raiz.querySelector('[name=nModo][value=pronta]').checked = true; trocaModo('pronta'); encher(); usar(b, n); acao.focus(); } };

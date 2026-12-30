@@ -3,8 +3,9 @@
 import { sorte } from './sorte.js';
 import { h, avisar } from './tela.js';
 import { RASTRO } from './elementos.js';
+import { DOCS_A } from './assim.js';
 
-export const DOCS = { op: [['carta', 'Carta'], ['bilhete', 'Bilhete'], ['diario', 'Página de diário'], ['jornal', 'Jornal'], ['laudo', 'Laudo'], ['ocorrencia', 'Boletim de ocorrência'], ['recibo', 'Recibo'], ['prova', 'Ficha de evidência']], d2t: [['carta', 'Carta selada'], ['bilhete', 'Bilhete'], ['diario', 'Página de diário'], ['cartaz', 'Cartaz'], ['prova', 'Rol de achados']] };
+export const DOCS = { assim: DOCS_A, op: [['carta', 'Carta'], ['bilhete', 'Bilhete'], ['diario', 'Página de diário'], ['jornal', 'Jornal'], ['laudo', 'Laudo'], ['ocorrencia', 'Boletim de ocorrência'], ['recibo', 'Recibo'], ['prova', 'Ficha de evidência']], d2t: [['carta', 'Carta selada'], ['bilhete', 'Bilhete'], ['diario', 'Página de diário'], ['cartaz', 'Cartaz'], ['prova', 'Rol de achados']] };
 const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pri = (n) => n.split(/\s+/)[0], maius = (s) => s.charAt(0).toUpperCase() + s.slice(1), sem = (s) => String(s || '').trim().replace(/[.\s]+$/, '');
 
@@ -33,6 +34,14 @@ export function escrever(M, k, tipo = tipoDe(k, M.sis), vez = 0) {
     prova: () => ({ topo: `Item ${r.int(2, 19)} · Caso ${num}`, titulo: M.sis === 'op' ? 'Ficha de evidência' : 'Rol de achados', corpo: `Encontrado em: ${c.n}, ${nl}\nPor: ${T.n}\nHora: ${hora}\n\nDescrição: ${x}.\n\nEstado: ${r.um(['limpo demais para o lugar', 'ainda morno ao ser recolhido', 'sem poeira, ao contrário do resto'])}.\n\nLiga-se a: ${V.n} e a mais alguém. Conferir ${C.n}.`, assina: '' }),
     cartaz: () => ({ topo: r.um(['Por ordem do conselho', 'Aviso ao povo']), titulo: r.um(['Procura-se', 'Recompensa']), corpo: `${V.n.toUpperCase()}\n${V.oficio}\n\nVist${o(V)} pela última vez perto daqui: ${cita}.\n\n${x}.\n\n${r.int(5, 40) * 10} moedas de ouro a quem trouxer notícia. Falar com ${C.n}.`, assina: '' }),
   };
+  // no Assimilação não há polícia, laudo nem dinheiro: o papel é de quem troca, avisa e procura
+  if (M.sis === 'assim') Object.assign(D, {
+    recibo: () => ({ topo: `Troca ${num}`, titulo: 'Nota de troca', corpo: `Entregue por: ${r.um(['alguém que não quis dizer o nome', V.n])}\nEm troca de: ${r.um(['silêncio por uma lua', 'dois sacos de semente', 'passagem à noite'])}\nLugar: ${c.n}\n\n${x}.\n\nConferido e pesado. Não aceito devolução.`, assina: C.n }),
+    prova: () => ({ topo: `Achado ${r.int(2, 19)}`, titulo: 'Registro de achado', corpo: `Encontrado em: ${c.n}, ${nl}\nPor: ${T.n}, ${T.oficio}\n\nDescrição: ${x}.\n\nEstado: ${r.um(['limpo demais para o lugar', 'ainda morno', 'com terra de outro lugar'])}.\n\nPertence a: ${V.n}, segundo quem viu. Perguntar a ${C.n}.`, assina: '' }),
+    cartaz: () => ({ topo: 'Aviso do conselho', titulo: r.um(['Procura-se', 'Quem viu?']), corpo: `${V.n.toUpperCase()}\n${V.oficio}\n\nVist${o(V)} pela última vez perto daqui: ${cita}.\n\n${x}.\n\nQuem trouxer notícia come de graça por ${r.int(5, 20)} dias. Falar com ${C.n}.`, assina: '' }),
+    diario: () => ({ topo: `Dia ${r.int(12, 340)} depois da chuva`, titulo: '', corpo: `${r.um(['Terceira noite sem dormir.', 'Não contei ao conselho ainda.', 'Escrevo no verso de um mapa porque o papel acabou.'])} ${maius(sinal)} voltou, mais perto daqui: ${cita}.\n\n${x}. Conferi três vezes.\n\n${pri(C.n)} diz que falta pouco e que é para o bem de todos. Ontem ${pri(V.n)} disse a mesma frase, com a mesma voz.\n\nSe eu não voltar, deixem a horta com quem cuida dela.`, assina: '' }),
+    carta: () => ({ topo: `De ${nl}, por mão de carteiro`, titulo: `${pri(V.n)},`, corpo: `Sei que uma carta custa caro, então leia até o fim e queime.\n\n${x}. Eu vi, e ${pri(C.n)} viu que eu vi. Primeiro veio ${sinal}. Depois as pessoas pararam de perguntar.\n\nProcure onde combinamos: ${cita}. Leve luz e não vá só. Se ${pri(C.n)} oferecer companhia, diga que já tem.`, assina: r.um(['Quem ficou', 'Você sabe quem']) }),
+  });
   const doc = { tipo, ...(D[tipo] || D.prova)() }, alfa = { conhecimento: 'sigilo', intencao: 'sigilo', transmissao: 'estrangeiro' }[M.elemento];
   // nos elementos que se manifestam por escrito, quem escreveu deixou o lugar da próxima busca cifrado
   if (alfa && ['carta', 'bilhete', 'diario'].includes(tipo)) doc.corpo += `\n\n[${alfa}]${cita}[/${alfa}]`;

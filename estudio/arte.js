@@ -2,6 +2,7 @@
 // já existem no RPGzitos recortados e iluminados dentro deles. "figura(caminho)" devolve a imagem do pacote (ou null).
 import { sorte, norm } from './sorte.js';
 import { spriteUrl } from '../renderer/rpg/sprites.js';
+import { CORES } from './assim.js';
 
 export const TELA = { cena: [1280, 720], retrato: [640, 800], pista: [800, 1080] };
 const folha = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -12,6 +13,7 @@ const carregar = (src) => new Promise((ok) => { const i = new Image(); i.onload 
 
 // cor: tom do elemento; céu e sombra puxam para ele, a luz é o oposto morno ou frio
 const PALETA = {
+  ...CORES,
   sangue: ['#c3202a', '#1b0a10', '#f0a070'], morte: ['#8fa38c', '#0f1513', '#dfe6c4'], conhecimento: ['#d8a823', '#17120a', '#ffe2a0'], energia: ['#a63fd0', '#120a20', '#8fe6ff'], medo: ['#aebbd2', '#0d1017', '#f2f5ff'],
   transmissao: ['#3aa832', '#07140a', '#e8e58a'], intencao: ['#dc4a26', '#1c0b08', '#ffb27a'], assombracao: ['#1e9fd2', '#07121a', '#b8ecff'], contemplacao: ['#a5503a', '#150c09', '#e3b48a'], realidade: ['#c9b79a', '#12120f', '#ffd9a0'],
 };

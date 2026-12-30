@@ -129,6 +129,20 @@ aqui, na Release ou na prévia. Combate: perto de 123 batidas por minuto, tom me
 O que se repete entre as faixas: a nota grave da casa que sobe meio tom e volta, e uma melodia que sobe três notas vizinhas, desce
 abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as faixas dele e preencha as mesmas três tabelas.
 
+## Assimilação
+
+O terceiro sistema do menu (`assim`). Tudo o que é só dele fica em `assim.js`: 23 ameaças, 9 lugares, 8 tramas, itens, documentos, sons,
+o jeito de falar das vozes e o estilo da arte. Os textos são nossos: do livro vieram só os nomes de regra e as medidas.
+
+- **Mutação no lugar de elemento:** evolutiva, adaptativa, inoportuna e singular, mais o conflito humano (sem mutação). `elementos.js` diz
+  quais valem em cada sistema (`elementosDe`), e trocar de sistema refaz as listas da tela.
+- **Ameaça é conflito:** em vez de defesa e vida, traz dados do Mestre, objetivos em Sucessos (parte fixa e parte por pessoa) e ativações.
+  Vai para a mesa no formato que a aba do Assimilador já lê. A Saúde serve só para o token.
+- **Arte:** pintura com cara de guache, em manchas angulosas e sem contorno (`ESTILO_A`). O personagem continua de corpo inteiro sem fundo
+  (token) e com o rosto no hexágono (ficha), como em Ordem.
+- **Desenhos do repositório:** os selos (`assim/*.svg`) são desenhados por código e as criaturas dos cabeçalhos (`assim/*.webp`) foram
+  feitas pela IA do Studio. Nenhuma arte do livro entra aqui, na Release ou na prévia.
+
 ## Arquivos
 
 | Arquivo | O que faz |
@@ -147,7 +161,8 @@ abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as 
 | `itens.js` | itens normais e paranormais: sorteio, tela de criar, arquivo para a aba Homebrew |
 | `estilos.js` | estilos de arte prontos e os criados pela pessoa |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
-| `sistema.js` | sistema de RPG escolhido no menu (Ordem ou d2Trinities); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
+| `sistema.js` | sistema de RPG escolhido no menu (Ordem, d2Trinities ou Assimilação); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
+| `assim.js`, `assim/` | conteúdo, estilo e desenhos do Assimilação |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |

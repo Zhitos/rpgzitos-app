@@ -1,6 +1,7 @@
 // A aparência das ameaças do livro que têm arte, descrita com palavras próprias a partir da imagem de cada uma.
 // Serve de base para as criaturas: legenda no treino, ponto de partida em Criar arte e traços das que são inventadas.
 import { PARTES } from './elementos.js';
+import { TRACOS_A } from './assim.js';
 
 export const APARENCIA = {
   'Aberração de Carne': 'dois corpos inchados costurados num só, quatro braços, duas cabeças sem pele e uma boca redonda cheia de dentes no meio da barriga',
@@ -58,6 +59,7 @@ export const doLivro = (D) => (D.op?.ameacas || []).filter((a) => a.art && APARE
 
 // detalhes que se repetem nas criaturas de cada elemento: entram nas inventadas para elas parecerem do mesmo mundo
 const TRACOS = {
+  ...TRACOS_A,
   sangue: ['dentes finos onde não devia haver boca', 'músculos vermelhos sem pele', 'espinhos de osso saindo das costas', 'um braço muito maior que o outro', 'costuras abertas na carne'],
   morte: ['espirais marcadas na pele', 'costelas abertas de onde sai lodo', 'dedos de osso compridos demais', 'galhos secos furando os ombros', 'patas de aranha escondidas sob o corpo'],
   conhecimento: ['letras pequenas cobrindo a pele inteira', 'olhos amarelos onde não devia haver olhos', 'uma máscara lisa no lugar do rosto', 'braços finos que se arrastam no chão', 'detalhes de ouro velho'],

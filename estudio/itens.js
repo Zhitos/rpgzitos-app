@@ -2,11 +2,13 @@
 // Um item: { id, n, x: o que é e o que faz, vis: só o que se vê (vai para a arte), tipo: 'normal' | 'paranormal', el, cat, e, cena, foto }
 import { sorte, norm, hash } from './sorte.js';
 import { h, avisar, baixar, limpo } from './tela.js';
-import { ELEMENTOS, SEM_ELEMENTO, PARTES, nomeEl } from './elementos.js';
+import { elementosDe, semElemento, rotuloEl, PARTES, nomeEl } from './elementos.js';
+import { OBJETOS_A, MEDIDA_ITEM_A, VISTO_A, TIPOS, comunsA } from './assim.js';
 
 // [nome, como ele é, o que ele faz, só existe no mundo de hoje]
 // {b} bônus, {pe} custo, {san} preço na mente, {dn} dano: cada sistema tem a sua medida
 const OBJETOS = {
+  ...OBJETOS_A,
   sangue: [
     ['Anel de Dentes', 'Anel de ferro enferrujado com pequenos dentes humanos presos em volta', 'Quem usa causa {dn} a mais enquanto estiver ferido, mas não consegue sair de uma briga por vontade própria.'],
     ['Cutelo que Pulsa', 'Cutelo de açougueiro enferrujado, com veias vermelhas correndo pela lâmina e o cabo coberto de carne viva', 'Depois de ferir alguém, devolve {dn} de vida a quem o segura. Se passar um dia sem ferir ninguém, tira essa vida do dono.'],
@@ -70,16 +72,20 @@ const OBJETOS = {
   ],
 };
 const MEDIDA = {
+  assim: MEDIDA_ITEM_A,
   op: [['{b}', '+5'], ['{pe}', '2 PE'], ['{san}', '1d6 de Sanidade'], ['{dn}', '1d8 de dano'], ['1d8 de dano de vida', '1d8 PV']],
   d2t: [['{b}', '+2'], ['{pe}', '2 PM'], ['{san}', '1d6 PV'], ['{dn}', '1d8 de dano'], ['1d8 de dano de vida', '1d8 PV']],
 };
-const medir = (t, sis) => MEDIDA[sis === 'd2t' ? 'd2t' : 'op'].reduce((x, [a, b]) => x.split(a).join(b), t);
+const medir = (t, sis) => (MEDIDA[sis] || MEDIDA.op).reduce((x, [a, b]) => x.split(a).join(b), t);
 const doElemento = (el, sis) => [...(OBJETOS[el] || []), ...(PARTES[el] || []).filter((e) => e !== el).flatMap((e) => OBJETOS[e] || [])].filter((o) => sis !== 'd2t' || !o[3]);
 
+// no Assimilação, o que não é comum foi mudado pela mutação
+export const raroDe = (sis) => (sis === 'assim' ? 'assimilado' : 'paranormal'), quaisDe = (sis) => QUAIS.map(([v, n]) => [v, n.replace('paranormais', `${raroDe(sis).replace(/l$|$/, (x) => (x ? 'is' : 's'))}`)]);
 export const QUAIS = [['ambos', 'Normais e paranormais'], ['normais', 'Só normais'], ['paranormais', 'Só paranormais'], ['', 'Sem itens']];
 const curto = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); if (s.length <= n) return s; const c = s.slice(0, n), p = c.lastIndexOf('. '); return p > 60 ? c.slice(0, p + 1) : `${c.replace(/\s+\S*$/, '')}…`; };
 // o equipamento comum que o próprio RPGzitos já tem
 export function comuns(D, sis) {
+  if (sis === 'assim') return comunsA(D.assim);
   if (sis === 'd2t') return (D.d2t?.gear || []).filter((g) => g.n && (g.k === 'arma' || g.k === 'armadura' || /Kits|Equipamento Geral|Alquimia/.test(g.g)) && !/Armas Naturais/.test(g.g)).map((g) => ({ n: g.n, x: curto(g.x, 240) || g.g, arma: g.k === 'arma' }));
   const q = D.op?.equip || {};
   return [...(q.armas || []).filter((a) => a.n !== 'Coronhada').map((a) => ({ n: a.n, x: `${a.x ? `${curto(a.x, 200)} ` : ''}Dano ${a.d}.`, cat: a.cat, e: a.e, arma: true })), ...(q.geral || []).filter((g) => g.g !== 'Paranormais').flatMap((g) => g.it).map((i) => ({ n: i.n, x: curto(i.x, 240), cat: i.cat, e: i.e }))];
@@ -88,6 +94,7 @@ export const pedidoItem = (i) => String(i.vis || `${i.n}. ${i.x}`).trim().replac
 const novo = (o) => ({ id: 'i' + hash(`${o.n}${o.x}${o.el}`).toString(36), ...o });
 // nomes que o modelo de imagem confunde (a machadinha saía como faca, a besta como bicho): vai junto o que o objeto é
 const VISTO = [
+  ...VISTO_A,
   [/^Besta|^Balestra/, 'arma que atira flechas, com arco preso numa coronha de madeira'], [/^Machadinha/, 'machado pequeno de cabo curto de madeira, com lâmina larga de um lado só'],
   [/^Acha/, 'machado grande de cabo longo, com lâmina larga'], [/^Maça/, 'arma medieval de cabo de metal com uma cabeça pesada de ferro na ponta'], [/^Mangual|^Flagelo/, 'bola de ferro com pontas presa por corrente a um cabo de madeira'],
   [/^Gadanho|^Foice/, 'foice de cabo longo e lâmina curva'], [/^Montante|^Claymore/, 'espada muito longa, de duas mãos'], [/^Marreta/, 'martelo grande de cabo longo, com cabeça de ferro'], [/^Machete|^Cutelo/, 'lâmina larga de cortar mato'],
@@ -114,7 +121,7 @@ export function itensDaMissao(D, m, quais, usados = []) {
   for (const [tipo, sim, cenas] of [['normal', quais !== 'paranormais', [0, 1]], ['paranormal', quais !== 'normais', [Math.max(1, ult - 1), 1]]]) if (sim) for (const c of cenas) { const i = sortearItem(D, { tipo, el: m.elemento, sis: m.sis }, r, fora); fora.add(norm(i.n)); i.cena = m.cenas[c].id; out.push(i); }
   return out;
 }
-export const rotuloItem = (i, m) => { const c = m?.cenas.find((x) => x.id === i.cena); return [i.tipo === 'paranormal' ? `Item paranormal${i.el && i.el !== 'realidade' ? ` de ${nomeEl(i.el)}` : ''}` : i.tipo === 'normal' ? 'Item normal' : '', c && `Em: ${c.n}`].filter(Boolean).join('. '); };
+export const rotuloItem = (i, m) => { const c = m?.cenas.find((x) => x.id === i.cena); return [i.tipo === 'paranormal' && i.el === 'humana' ? 'Item raro' : i.tipo === 'paranormal' && TIPOS.some(([t]) => t === i.el) ? `Item assimilado, mutação ${nomeEl(i.el).toLowerCase()}` : i.tipo === 'paranormal' ? `Item paranormal${i.el && i.el !== 'realidade' ? ` de ${nomeEl(i.el)}` : ''}` : i.tipo === 'normal' ? 'Item normal' : '', c && `Em: ${c.n}`].filter(Boolean).join('. '); };
 
 // ------------------------------------------------------------ RPGzitos
 const slug = (n) => norm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -126,10 +133,10 @@ export function abrirItem(ctx, velho = null) {
   const dlg = document.getElementById('itemD'), M = ctx.missao(), sis = M.sis; let tipo = velho ? velho.tipo || 'normal' : 'paranormal', vez = 0;
   const cp = (id, rot, e, dica) => h('div', { class: 'campo' }, h('label', { for: id }, rot), e, dica && h('p', { class: 'dica' }, dica));
   const nome = h('input', { id: 'itNome', type: 'text', maxlength: 60, placeholder: 'Ex.: Lanterna do Vigia' }), vis = h('textarea', { id: 'itVis', rows: 3, maxlength: 400, placeholder: 'Ex.: lanterna de ferro com fumaça azul no lugar da chama' }), faz = h('textarea', { id: 'itFaz', rows: 4, maxlength: 900, placeholder: 'Ex.: mostra o que aconteceu ali na noite anterior' });
-  const el = h('select', { id: 'itEl' }, [...ELEMENTOS, SEM_ELEMENTO].map(([v, n]) => h('option', { value: v }, n))), cena = h('select', { id: 'itCena' }, h('option', { value: '' }, 'Nenhuma em especial'), M.cenas.map((c) => h('option', { value: c.id }, c.n)));
+  const el = h('select', { id: 'itEl' }, [...elementosDe(sis), semElemento(sis)].map(([v, n]) => h('option', { value: v }, n))), cena = h('select', { id: 'itCena' }, h('option', { value: '' }, 'Nenhuma em especial'), M.cenas.map((c) => h('option', { value: c.id }, c.n)));
   el.value = velho?.el || M.elemento; if (el.selectedIndex < 0) el.selectedIndex = 0; cena.value = velho?.cena || ''; if (cena.selectedIndex < 0) cena.value = '';
   const por = (i) => { nome.value = i.n; vis.value = i.vis || curto(i.x, 300); faz.value = i.vis && i.x.startsWith(`${i.vis}. `) ? i.x.slice(i.vis.length + 2) : i.x; }; if (velho) por(velho);
-  const cEl = cp('itEl', 'Elemento', el), escolha = h('fieldset', { class: 'escolha' }, h('legend', {}, 'Tipo de item'), [['paranormal', 'Paranormal'], ['normal', 'Normal']].map(([v, n]) => h('label', {}, h('input', { type: 'radio', name: 'itTipo', value: v, checked: v === tipo, onchange: () => { tipo = v; cEl.hidden = v === 'normal'; } }), h('span', {}, n)))); cEl.hidden = tipo === 'normal';
+  const cEl = cp('itEl', rotuloEl(sis), el), escolha = h('fieldset', { class: 'escolha' }, h('legend', {}, 'Tipo de item'), [['paranormal', raroDe(sis).replace(/^./, (c) => c.toUpperCase())], ['normal', 'Normal']].map(([v, n]) => h('label', {}, h('input', { type: 'radio', name: 'itTipo', value: v, checked: v === tipo, onchange: () => { tipo = v; cEl.hidden = v === 'normal'; } }), h('span', {}, n)))); cEl.hidden = tipo === 'normal';
   const sugerir = () => { const a = [nome.value, vis.value, faz.value]; por(sortearItem(ctx.D, { tipo, el: el.value, sis }, sorte(`item${M.semente}${tipo}${el.value}${Date.now()}`), new Set([norm(nome.value), ...(M.itens || []).map((i) => norm(i.n))]))); if (a.some((t) => t.trim()) && !vez++) avisar('Troquei o que estava escrito.', ['Desfazer', () => ([nome.value, vis.value, faz.value] = a)]); };
   const ler = () => {
     if (nome.value.trim().length < 2) { nome.focus(); avisar('Dê um nome ao item.'); return null; } if (vis.value.trim().length < 5) { vis.focus(); avisar('Diga como o item é.'); return null; }
