@@ -101,22 +101,22 @@ export const conflitoDe = (m, a) => {
 const C = (n, el, forca, tam, x, fraco, tipo = 'Criatura') => ({ n, el, forca, tam, x, fraco, tipo });
 export const CATALOGO = [
   C('Guará-Rei', 'evolutiva', 3, 'Enorme', 'Lobo-guará do tamanho de um caminhão, de pernas muito compridas, pelo ruivo e crina de espinhos vermelhos. Corre pelos viadutos e lidera os cães da cidade', 'o território: fora dos viadutos ele não persegue'),
-  C('Matilha do Asfalto', 'evolutiva', 1, 'Médio', 'Matilha de cães magros de couro avermelhado e mandíbula larga, sem coleira há três gerações. Cercam em silêncio e atacam quem fica para trás', 'comida jogada longe, que divide a matilha'),
-  C('Onça-Brasa', 'evolutiva', 4, 'Enorme', 'Onça gigante de couro vermelho-escuro, dois pares de olhos amarelos e garras que riscam o concreto. Salta de telhado em telhado', 'chuva forte, que apaga o faro dela'),
-  C('Gavião de Quatro Garras', 'evolutiva', 2, 'Grande', 'Gavião maior que uma pessoa, de asas abertas marrons e vermelhas, com quatro garras em cada pata. Voa contra o sol e leva o que consegue erguer', 'lugares cobertos, onde ele não abre as asas'),
-  C('Ratazana de Porão', 'evolutiva', 0, 'Pequeno', 'Ratazana do tamanho de um cachorro, de dentes vermelhos e orelhas enormes. Vem em grupo e rói corda, porta e bota', 'luz forte'),
-  C('Jacaré-Coral', 'adaptativa', 3, 'Enorme', 'Jacaré muito comprido, com corais azuis crescendo nas costas e uma pequena galhada na cabeça. Nada na lama e parece parte do fundo', 'terra seca, onde fica lento'),
-  C('Garça Chamadeira', 'adaptativa', 2, 'Grande', 'Garça altíssima de plumas azul-cobalto e bico serrilhado. Imita a voz de quem ouviu e chama as pessoas para a água', 'a própria voz gravada ou imitada'),
+  C('Matilha do Asfalto', 'evolutiva', 1, 'Médio', 'Matilha de cães magros de couro avermelhado, com espinhos na coluna, seis patas e mandíbula aberta até o pescoço. Cercam em silêncio e atacam quem fica para trás', 'comida jogada longe, que divide a matilha'),
+  C('Onça-Brasa', 'evolutiva', 4, 'Enorme', 'Onça gigante de couro vermelho-escuro, com dois pares de olhos amarelos, crina de espinhos, uma placa de osso na testa e duas caudas. Salta de telhado em telhado', 'chuva forte, que apaga o faro dela'),
+  C('Gavião de Quatro Garras', 'evolutiva', 2, 'Grande', 'Gavião maior que uma pessoa, com quatro asas marrons e vermelhas abertas, dois pares de olhos e chifres curvos na cabeça. Voa contra o sol e leva o que consegue erguer', 'lugares cobertos, onde ele não abre as asas'),
+  C('Ratazana de Porão', 'evolutiva', 0, 'Pequeno', 'Ratazana do tamanho de um cachorro, de couro vermelho sem pelo, com quatro olhos, dentes compridos para fora e espinhos nas costas. Vem em grupo e rói corda, porta e bota', 'luz forte'),
+  C('Jacaré-Coral', 'adaptativa', 3, 'Enorme', 'Jacaré muito comprido de seis patas, com corais azuis crescendo nas costas, guelras abertas no pescoço e uma galhada na cabeça. Nada na lama e parece parte do fundo', 'terra seca, onde fica lento'),
+  C('Garça Chamadeira', 'adaptativa', 2, 'Grande', 'Garça altíssima de plumas azul-cobalto, com quatro pernas finas, bico serrilhado e tentáculos azuis no lugar da cauda. Imita a voz de quem ouviu e chama as pessoas para a água', 'a própria voz gravada ou imitada'),
   C('Macaco Ferragista', 'adaptativa', 0, 'Pequeno', 'Macaco de quatro braços e pelo verde-água, com uma cauda que termina em mão. Escala qualquer parede e rouba ferramentas', 'uma troca justa, que ele sempre aceita'),
-  C('Capivara de Casca', 'adaptativa', 1, 'Grande', 'Capivara do tamanho de um carro, com casca de árvore no dorso e guelras no pescoço. É mansa até alguém fechar o caminho da água', 'passagem livre até o rio'),
+  C('Capivara de Casca', 'adaptativa', 1, 'Grande', 'Capivara do tamanho de um carro, com casca de caranguejo no dorso, guelras azuis no pescoço e pés de pato. É mansa até alguém fechar o caminho da água', 'passagem livre até o rio'),
   C('Quebrados', 'inoportuna', 1, 'Médio', 'Bando de pessoas que perderam a si mesmas, de pele rachada com veias azuis acesas e crostas de mineral. Andam em círculos e avançam no calor', 'o frio, que endurece as juntas deles'),
-  C('Javali de Pedra', 'inoportuna', 2, 'Grande', 'Javali coberto por crostas de pedra azulada, com um cristal furando o ombro. Investe de cabeça baixa e solta faíscas no chão', 'o cristal do ombro'),
+  C('Javali de Pedra', 'inoportuna', 2, 'Grande', 'Javali de corpo torto coberto por crostas de pedra azulada, com um cristal enorme furando o ombro, presas de mineral e uma pata inteira de pedra. Investe de cabeça baixa e solta faíscas no chão', 'o cristal do ombro'),
   C('Tatu-Trovão', 'inoportuna', 3, 'Enorme', 'Tatu do tamanho de um carro, com a carapaça de mineral rachada e luz azul nas frestas. Rola pelas ruas e derruba parede', 'a barriga, quando ele se abre para respirar'),
   C('Cão de Três Vontades', 'inoportuna', 0, 'Médio', 'Cachorro magro de três cabeças que não se entendem, com placas de cristal nas costas. Morde por dor, não por fome', 'fazer as cabeças discordarem'),
-  C('Cervo do Ipê', 'singular', 4, 'Enorme', 'Cervo altíssimo de pernas finas, com uma galhada em flor maior que o corpo e musgo no peito. Faz raiz brotar onde pisa e conhece quem entrou na mata', 'respeito: devolver o que foi tirado da mata'),
+  C('Cervo do Ipê', 'singular', 4, 'Enorme', 'Cervo altíssimo de pernas feitas de raiz, com uma galhada em flor maior que o corpo, casca de árvore no peito e três olhos roxos. Faz raiz brotar onde pisa e conhece quem entrou na mata', 'respeito: devolver o que foi tirado da mata'),
   C('Mariposa das Quatro Horas', 'singular', 2, 'Grande', 'Mariposa gigante de asas abertas com desenhos de olhos roxos, soltando pólen dourado. Aparece ao entardecer e adormece quem respira perto', 'fumaça'),
   C('Cobra-Cipó', 'singular', 3, 'Enorme', 'Serpente muito comprida feita de cipós trançados, com uma flor roxa aberta no lugar da cabeça. Se confunde com o mato e aperta devagar', 'a raiz por onde ela bebe água'),
-  C('Tamanduá-Jardim', 'singular', 1, 'Enorme', 'Tamanduá enorme e calmo, com um jardim inteiro crescendo nas costas. Só usa as garras se alguém arrancar uma flor', 'silêncio e passos lentos'),
+  C('Tamanduá-Jardim', 'singular', 1, 'Enorme', 'Tamanduá enorme e calmo, de pele de casca de árvore, com um jardim inteiro crescendo nas costas e uma cauda de samambaias. Só usa as garras se alguém arrancar uma flor', 'silêncio e passos lentos'),
   C('Vaga-Lumes de Boca', 'singular', 0, 'Minúsculo', 'Enxame de insetos de luz roxa que voa junto e forma rostos no ar. Canta com vozes finas e segue o fogo', 'escuro completo'),
   C('Milícia do Pedágio', 'humana', 2, 'Médio', 'Grupo de homens e mulheres com armadura feita de pneu e máscaras de placa de trânsito, armados com rifles velhos. Fecham a estrada e cobram de quem passa', 'o chefe, que paga mal e todos sabem', 'Pessoa'),
   C('Saqueadores da Linha Velha', 'humana', 0, 'Médio', 'Bando de jovens de roupas remendadas e óculos de proteção, com lanças de vergalhão. Andam pelos trilhos e levam o que dá para correr carregando', 'fome: aceitam negociar por comida', 'Pessoa'),
@@ -332,13 +332,40 @@ export const PESSOAS_A = {
   s: ['da Ponte', 'Ferro-Velho', 'Sete-Vidas', 'do Poço', 'Andrade', 'Nogueira', 'Sem-Muro', 'da Várzea', 'Tanaka', 'Pé-de-Ipê', 'Baptista', 'do Farol', 'Caldeira', 'Rocha', 'Meia-Noite', 'Quilombola'],
 };
 // a roupa diz o mundo, e quase toda pessoa carrega um sinal da mudança; é isto que vai para a arte
+// a roupa vem primeiro (a peça de cima abre a frase: é ela que vai para o hexágono); as mutações entram depois, em mudancaDe
 export const APARENCIA_A = [
-  'uma jaqueta remendada com lona azul e pequenas flores azuis nascendo no antebraço', 'um poncho de retalhos, óculos de proteção na testa e veias azuis marcadas no pescoço', 'um colete de couro gasto, faixas de pano nos braços e uma pequena galhada nascendo na testa',
-  'um casaco militar desbotado, lenço vermelho no pescoço e casca de árvore cobrindo o ombro', 'um macacão de mecânico manchado, cinto de ferramentas e uma das mãos coberta de escamas verdes', 'uma capa de chuva amarela cortada, botas de borracha e penas curtas nascendo na nuca',
-  'uma camisa larga de algodão, colar de placas de metal e os olhos de um amarelo muito vivo', 'uma armadura leve feita de pneu, calça remendada e musgo crescendo nas costas da mão', 'um vestido grosso por cima da calça, avental com bolsos e uma mecha de cabelo que virou cipó',
-  'uma mochila enorme com panela pendurada, chapéu de palha e uma cicatriz de garra no rosto', 'um casaco de pele de bicho, luvas sem dedos e pequenos cristais azuis na maçã do rosto', 'uma jaqueta jeans coberta de remendos coloridos, joelheiras e orelhas pontudas de bicho',
-  'uma túnica clara amarrada com corda, sandálias de pneu e raízes finas tatuadas pela própria pele', 'um colete refletivo de obra, máscara de pano no pescoço e um braço feito de sucata',
+  'uma jaqueta remendada com lona azul', 'um poncho de retalhos com óculos de proteção na testa', 'um colete de couro por cima de uma camisa de manga comprida', 'um casaco militar desbotado com lenço vermelho no pescoço',
+  'um macacão de mecânico manchado com cinto de ferramentas', 'uma capa de chuva amarela cortada com botas de borracha', 'uma camisa larga de algodão com colar de placas de metal', 'uma armadura leve feita de pneu com calça remendada',
+  'um vestido grosso por cima da calça com avental de bolsos', 'um casaco de pele de bicho com luvas sem dedos', 'uma jaqueta jeans coberta de remendos coloridos', 'uma túnica clara amarrada com corda', 'um colete refletivo de obra com máscara de pano no pescoço', 'um manto de lona verde preso com arame',
 ];
+// o corpo mudado, que é o centro do jogo: [no rosto ou na cabeça, no resto do corpo]. Só o que se vê, sem a letra "e" solta, que o motor usa para separar
+export const MUTACOES_A = {
+  evolutiva: [
+    ['orelhas compridas de lobo no alto da cabeça', 'olhos amarelos de felino com pelo ruivo descendo pelas bochechas', 'dois chifres curvos de carneiro saindo da testa', 'presas de javali saindo da boca', 'crina de espinhos vermelhos no lugar do cabelo'],
+    ['um braço muito maior que o outro coberto de couro vermelho com garras', 'pernas de lobo dobradas para trás com patas no lugar dos pés', 'uma cauda comprida de onça', 'quatro braços fortes de pelo ruivo', 'os dois antebraços cobertos de pelo vermelho com garras pretas'],
+  ],
+  adaptativa: [
+    ['guelras azuis abertas no pescoço com escamas nas bochechas', 'corais azuis crescendo na cabeça no lugar do cabelo', 'antenas compridas azul-cobalto na testa', 'penas azul-cobalto no lugar do cabelo', 'olhos grandes de sapo com pele verde-água no rosto'],
+    ['um braço que virou tentáculo azul com ventosas', 'asas curtas de garça nas costas', 'as duas mãos com membranas de sapo em pele verde-água', 'uma carapaça de caranguejo cobrindo o ombro com uma pinça enorme no lugar da mão', 'uma cauda grossa de jacaré com corais azuis'],
+  ],
+  inoportuna: [
+    ['metade do rosto coberta por cristal azul', 'cristais azuis crescendo na cabeça como uma coroa torta', 'um olho que virou pedra azul acesa', 'crosta de mineral cobrindo a mandíbula'],
+    ['um braço inteiro de pedra azulada rachada com luz nas frestas', 'cristais grandes furando as costas pela roupa', 'uma perna que virou coluna de mineral cinza', 'o peito rachado com veias azuis acesas'],
+  ],
+  singular: [
+    ['uma galhada grande florida na cabeça', 'flores roxas no lugar do cabelo', 'casca de árvore cobrindo metade do rosto', 'uma flor enorme aberta no lugar de um dos olhos', 'cabelo de cipó com folhas compridas'],
+    ['um braço de madeira viva com galhos no lugar dos dedos', 'raízes grossas no lugar de uma das pernas', 'asas de mariposa roxas nas costas', 'um jardim de musgo com cogumelos crescendo nas costas', 'os dois braços cobertos de casca de árvore com brotos'],
+  ],
+};
+// a pessoa já contou como o corpo mudou?
+export const MUDOU = /muta[cçdn]|galhada|chifre|garra|guelra|crista[li]|cora[li]|escama|penas|pelo |ra[ií]z|flor|casca|tent[aá]cul|\basas?\b|cauda|musgo|cip[oó]|espinho|mineral|presas|antenas|carapa[cç]a|patas?\b|membrana|sapo|felino|pedra|rachad|orelhas|galhos|madeira viva/i;
+// quem muda mais e quem muda menos: r é o sorteio da missão, el é a mutação dela (no conflito humano, qualquer uma)
+export function mudancaDe(r, el, certo = false, usadas = new Set()) {
+  const t = MUTACOES_A[MUTACOES_A[el] && (certo || r() < 0.7) ? el : r.um(Object.keys(MUTACOES_A))], n = r(), livres = (l) => l.filter((x) => !usadas.has(x));
+  // acabaram as da mutação: vale a de outra, para ninguém sair igual
+  const uma = (l) => { const k = t.indexOf(l), m = r.um(livres(l).length ? livres(l) : livres(Object.values(MUTACOES_A).flatMap((x) => x[k]))); usadas.add(m); return m; };
+  return n < 0.55 ? `${uma(t[0])} e ${uma(t[1])}` : n < 0.78 ? uma(t[1]) : uma(t[0]);
+}
 export const PAPEIS_A = {
   vit: ['Deixou uma cópia do que descobriu com alguém que não sabe ler.', 'Já estava mudando e escondeu isso de todos.'], tes: ['Viu tudo e mentiu ao conselho, por medo de ser expuls{o}.', 'Reconheceu quem estava lá e trocou o silêncio por comida.'],
   sus: ['É inocente. Esconde uma mutação que o conselho não perdoaria.', 'Tentou impedir o que aconteceu e falhou. Não confia em mais ninguém.'], cul: ['Acredita que está mantendo todos vivos.', 'Já tentou parar uma vez. O preço foi alguém que amava.'], ali: ['Trabalha para outro refúgio e tem ordem de voltar com um relatório.', 'Perdeu alguém aqui e vai atrás de vingança, mesmo que estrague o plano.'],
@@ -461,6 +488,6 @@ export const DOCS_A = [['carta', 'Carta'], ['bilhete', 'Bilhete'], ['diario', 'P
 // A pintura do livro contada em palavras nossas: tinta opaca, manchas angulosas, sem linha preta. Um texto por tipo de criação.
 const TINTA = 'Pintura digital com cara de guache: manchas de tinta grandes, opacas e angulosas, planos duros de luz e sombra, formas separadas só pela cor, marcas de pincel seco, sombras em marrom escuro, base de oliva, ocre e terra com poucas cores muito vivas em azul-cobalto, carmim e verde-água.';
 export const ESTILO_A = {
-  npc: `${TINTA} Arte conceitual de personagem, rosto expressivo. Roupa prática e gasta de sobrevivente, em camadas.`, criatura: `${TINTA} Animal com anatomia convincente, bonito e estranho.`, item: `${TINTA} Objeto usado e consertado.`,
+  npc: `${TINTA} Arte conceitual de personagem, rosto expressivo. Roupa prática e gasta de sobrevivente, em camadas.`, criatura: `${TINTA} Anatomia convincente e estranha, com as mutações bem visíveis.`, item: `${TINTA} Objeto usado e consertado.`,
   fundo: `${TINTA} Céu em pinceladas largas creme e verde-água, natureza tomando as construções.`, mapa: 'Mapa pintado em guache, com manchas de tinta opacas e angulosas, musgo, raízes e poças pelo piso, base de oliva, ocre e terra com toques de azul-cobalto e carmim.',
 };

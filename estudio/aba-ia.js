@@ -14,6 +14,7 @@ import { textoUso, FUNDOS } from './producao.js';
 import { doLivro } from './bestiario.js';
 import { sortearItem, pedidoItem, raroDe } from './itens.js';
 import { sorte } from './sorte.js';
+import { MUDOU, mudancaDe } from './assim.js';
 import { recortarImagens, fichaDe, justa, png } from './tokens.js';
 import { campoEstilo, estiloDe, carregarFolha } from './estilos.js';
 import { sistema, aoTrocarSistema, conforme, nomeSistema, treinoServe } from './sistema.js';
@@ -140,9 +141,11 @@ export function abaCriar(raiz, ctx) {
   }
   const guardarObra = async (o) => { const i = await ctx.guardar(o.tipo, (o.texto.split(/[,.]/)[0] || 'arte').slice(0, 60), o.blob); if (o.cena) { i.cena = true; await ctx.guardarImagens([i]); } if (o.rec || o.bruto) { Object.assign(i, Object.fromEntries(['rec', 'busto', 'bruto'].filter((k) => o[k]).map((k) => [k, o[k]]))); await ctx.guardarImagens([i]); } };
   const comEstilo = (t, treino, base) => { const e = estiloDe(t, sistema(), treino, el); if (base.length && e.folha) e.fotos = []; return { estilo: e.texto, exemplos: e.fotos.length, referencias: [...base, ...e.fotos] }; };
+  // no Assimilação, quem escolhe uma mutação e não conta como o corpo mudou recebe uma sorteada
+  const comMudanca = (t) => (sistema() === 'assim' && tipo === 'npc' && el !== 'humana' && !rosto && !MUDOU.test(t) ? `${t.replace(/[.\s]+$/, '')}. Tem ${mudancaDe(sorte(`corpo${ctx.novaSemente()}`), el, true)}` : t);
   async function gerar() {
     if (ocupado) return; if (!texto.value.trim()) { texto.focus(); return avisar('Descreva a arte primeiro.'); }
-    ocupado = true; parar = false; bt.disabled = true; bp.hidden = !!motor.demo; const op = { sis: sistema(), elemento: tipo === 'item' && tipoItem === 'normal' ? '' : el, texto: `${rosto?.livro ? `${rosto.livro}. ` : ''}${texto.value.trim()}`, qualidade: qual.value, quantas }, a = alvos(), tr = [estilo.value, estilo2.value];
+    ocupado = true; parar = false; bt.disabled = true; bp.hidden = !!motor.demo; const op = { sis: sistema(), elemento: tipo === 'item' && tipoItem === 'normal' ? '' : el, texto: `${rosto?.livro ? `${rosto.livro}. ` : ''}${comMudanca(texto.value.trim())}`, qualidade: qual.value, quantas }, a = alvos(), tr = [estilo.value, estilo2.value];
     try {
       if (sistema() !== 'assim') await carregarFolha(ctx, el);
       for (const [i, t] of a.entries()) {
@@ -158,9 +161,9 @@ export function abaCriar(raiz, ctx) {
     } catch (e) { avisar(e?.message || 'Não deu para criar a arte. Tente de novo.'); }
     ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
   }
-  const sobreEl = () => `${uniao(el) && uniao(el) + '. '}${SOBRE[el]}`, sobre = h('p', { class: 'dica', id: 'cSobre', role: 'status' }, sobreEl());
+  const sobreEl = () => `${uniao(el) && uniao(el) + '. '}${SOBRE[el]}${sistema() === 'assim' && tipo === 'npc' && el !== 'humana' ? ' Conte como o corpo mudou, ou deixe o Studio sortear uma mudança.' : ''}`, sobre = h('p', { class: 'dica', id: 'cSobre', role: 'status' }, sobreEl());
   raiz.append(cabeca('Criar arte', 'Diga o que você quer ver e em que estilo. A IA desenha no seu computador.'), h('div', { class: 'pagina' }, portao(h('div', { class: 'duas' },
-    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); }), vistas, itensE, fundoE, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolhaEl('cEl', () => el, (v) => { el = v; sobre.textContent = sobreEl(); tingir(raiz, el); if (!obras.length) pintar(); }), sobre, arteE.e, campo('cEstilo', 'Treino da IA', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
+    h('div', { class: 'bancada' }, escolha('cTipo', 'O que criar', CRIAR, tipo, (v) => { tipo = v; troca(); sobre.textContent = sobreEl(); }), vistas, itensE, fundoE, campo('cMissao', 'Usar alguém ou algo da missão', missao), campoR, campo('cTexto', 'Descrição', texto), escolhaEl('cEl', () => el, (v) => { el = v; sobre.textContent = sobreEl(); tingir(raiz, el); if (!obras.length) pintar(); }), sobre, arteE.e, campo('cEstilo', 'Treino da IA', estilo), campo2, h('div', { class: 'par' }, h('div', {}, h('label', { for: 'cQual' }, 'Qualidade'), qual), h('div', {}, h('label', { for: 'cQt' }, 'Quantas'), qt)), h('div', { class: 'linha' }, bt, bp), A.e, usoP.e), h('div', { class: 'parede' }, saida)))));
   tingir(raiz, el);
   fundoE.append(escolha('cFundo', 'Fundo', FUNDOS.map(([f, n]) => [f ? 'com' : 'sem', n]), 'sem', (v) => { cena = v === 'com'; ondeE.hidden = !cena; }), ondeE);
   itensE.append(escolha('cItem', 'Tipo de item', [['paranormal', conforme('span', (a) => (a ? 'Assimilado' : 'Paranormal'), { class: 'nu' })], ['normal', 'Normal']], tipoItem, (v) => { tipoItem = v; semEl(); }), h('div', { class: 'campo' }, h('button', { type: 'button', onclick: sugerirItem }, 'Sugerir um item')));
