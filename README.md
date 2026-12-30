@@ -413,7 +413,7 @@ O texto das regras é resumo com palavras nossas e os desenhos são nossos; o li
   e o que há de Sanidade, rituais e membrana no Ordem não existe.
 - Código em `renderer/rpg/assim/` (contas em `rules.js`), dados em `renderer/rpg-assim.json`, visual em `renderer/assim.css`.
   O conflito e o refúgio ficam no registro `rpgs` da campanha.
-- Temas: sete para a campanha (`TEMAS_ASSIM`, em `renderer/rpg/op/temas.js`) e oito em **Aparência**, para o app inteiro (`TEMAS_ASSIM_APP`).
+- Temas: oito para a campanha (`TEMAS_ASSIM`, em `renderer/rpg/op/temas.js`) e nove em **Aparência**, para o app inteiro (`TEMAS_ASSIM_APP`).
 - Todos na mesa precisam da 1.6.46 ou mais nova. Teste: `npm run test:assim`.
 
 ### Tenebra
