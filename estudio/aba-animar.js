@@ -7,7 +7,7 @@ import { textoUso } from './producao.js';
 import { doLivro } from './bestiario.js';
 import { pedidoArte } from './ameacas.js';
 import { CLASSES } from './imagens.js';
-import { sistema, aoTrocarSistema } from './sistema.js';
+import { sistema, aoTrocarSistema, ehOrdem } from './sistema.js';
 
 const CH = 'rpgzitos-studio-animar', op = (v, n) => h('option', { value: v }, n), grupo = (n, l) => (l.length ? [h('optgroup', { label: n }, l)] : []);
 const campo = (id, n, ...c) => h('div', { class: 'campo' }, h('label', { for: id }, n), ...c), lista = (id, l, v) => { const s = h('select', { id }, l.map(([k, n]) => op(k, n))); s.value = v; return s; };
@@ -32,7 +32,7 @@ export function abaAnimar(raiz, ctx) {
   function encher() {
     const M = ctx.missao(), im = ctx.imagens(), tem = (c) => im.filter((i) => i.c === c).map((i) => op(i.id, i.n || 'Sem nome')), antes = [pessoa.value, criatura.value, pronta.value];
     pessoa.replaceChildren(op('', 'Ninguém'), ...grupo('Da missão aberta', (M?.pessoas || []).map((p) => op('missao:' + p.id, p.n))), ...grupo('Da Biblioteca', tem('npc')));
-    criatura.replaceChildren(op('', 'Nenhuma'), ...grupo('Da missão aberta', (M?.ameacas || []).filter((a) => a.ficha).map((a) => op('missao:' + a.id, a.n))), ...grupo('Da Biblioteca', tem('criatura')), ...grupo('Do livro', sistema() === 'op' ? doLivro(ctx.D).map((a) => op('livro:' + a.n, a.n)) : []));
+    criatura.replaceChildren(op('', 'Nenhuma'), ...grupo('Da missão aberta', (M?.ameacas || []).filter((a) => a.ficha).map((a) => op('missao:' + a.id, a.n))), ...grupo('Da Biblioteca', tem('criatura')), ...grupo('Do livro', ehOrdem(sistema()) ? doLivro(ctx.D).map((a) => op('livro:' + a.n, a.n)) : []));
     const l = CLASSES.filter(([c]) => c !== 'mapa').flatMap(([c, n]) => grupo(n, tem(c))); pronta.replaceChildren(op('', l.length ? 'Escolher imagem' : 'A Biblioteca ainda está vazia'), ...l);
     [pessoa, criatura, pronta].forEach((s, i) => { s.value = antes[i]; if (s.selectedIndex < 0) s.value = ''; });
   }

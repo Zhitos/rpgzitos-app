@@ -1,5 +1,6 @@
 // "Criar tudo com IA": faz de uma vez os retratos, cenas, mapas, momentos, recortes e músicas da missão aberta.
 // Cada coisa entra na missão assim que fica pronta; se parar no meio, a próxima vez continua do que falta.
+import { gente } from './ordem2.js';
 import { h, avisar } from './tela.js';
 import { recortarImagens } from './tokens.js';
 import { pedidoArte } from './ameacas.js';
@@ -26,9 +27,9 @@ export const lugar = (M, c) => `${c.n}, ${M.lugar.n}, ${c.hora}. ${frase(c.leitu
 // a lista do que falta fazer. quer: { npc: true, ... }; tem(id): a imagem ainda existe
 export function planejar(M, quer, refazer, tem, mapaLivre = false, criaturaCena = false) {
   const l = [], falta = (id) => refazer || !id || !tem(id), novas = new Set(), bustos = new Set(), emCena = new Set();
-  if (quer.npc) for (const p of M.pessoas) if (falta(p.foto)) { novas.add(p.id); l.push({ parte: 'npc', tipo: 'npc', chave: 'rosto:' + p.id, nome: p.n, texto: retrato(p) }); }
+  if (quer.npc) for (const p of gente(M)) if (falta(p.foto)) { novas.add(p.id); l.push({ parte: 'npc', tipo: 'npc', chave: 'rosto:' + p.id, nome: p.n, texto: retrato(p) }); }
   // o rosto da ficha sai do corpo inteiro: do que está sendo feito agora ou do que já existe
-  if (quer.busto) for (const p of M.pessoas) { const i = !novas.has(p.id) && p.foto && tem(p.foto); if (novas.has(p.id) || (i && (refazer || !(i.busto || i.bruto)))) { bustos.add(p.id); l.push({ parte: 'busto', tipo: 'busto', chave: 'busto:' + p.id, nome: p.n, rostos: [i ? { foto: p.foto } : { de: 'rosto:' + p.id }], texto: retrato(p, true) }); } }
+  if (quer.busto) for (const p of gente(M)) { const i = !novas.has(p.id) && p.foto && tem(p.foto); if (novas.has(p.id) || (i && (refazer || !(i.busto || i.bruto)))) { bustos.add(p.id); l.push({ parte: 'busto', tipo: 'busto', chave: 'busto:' + p.id, nome: p.n, rostos: [i ? { foto: p.foto } : { de: 'rosto:' + p.id }], texto: retrato(p, true) }); } }
   if (quer.criatura) for (const a of M.ameacas) if (a.ficha && falta(a.foto)) { (criaturaCena ? emCena : novas).add(a.id); l.push({ parte: 'criatura', tipo: 'criatura', chave: 'ameaca:' + a.id, nome: a.n, texto: pedidoArte(a), ...(criaturaCena ? { cenario: M.lugar.n } : {}) }); }
   if (quer.item) for (const i of M.itens || []) if (falta(i.foto)) { novas.add(i.id); l.push({ parte: 'item', tipo: 'item', chave: 'item:' + i.id, nome: i.n, texto: pedidoItem(i), elemento: i.tipo === 'paranormal' ? i.el : '' }); }
   if (quer.fundo) for (const c of M.cenas) if (falta(c.foto)) l.push({ parte: 'fundo', tipo: 'fundo', chave: 'fundo:' + c.id, nome: c.n, texto: lugar(M, c) });
@@ -39,7 +40,7 @@ export function planejar(M, quer, refazer, tem, mapaLivre = false, criaturaCena 
     if (g.length) l.push({ parte: 'momento', tipo: 'momento', chave: 'momento:' + c.id, nome: c.n, rostos: g.map((p) => (bustos.has(p.id) ? { de: 'busto:' + p.id } : novas.has(p.id) ? { de: 'rosto:' + p.id } : { foto: p.foto })), texto: `${lugar(M, c)}. ${g.map((p, i) => `${g.length > 1 ? (i ? 'À direita está ' : 'À esquerda está ') : 'Ali está '}${novas.has(p.id) ? quem(p) : `${genero(p, idade(p, p.arte >>> 0))}, ${p.oficio}`}, a pessoa da ${g.length > 1 ? (i ? 'segunda ' : 'primeira ') : ''}imagem`).join('. ')}` });
   }
   // o que é criado agora é sempre recortado: personagem, criatura e item já saem sem fundo. A criatura feita com cenário fica como foi pintada
-  for (const p of [...M.pessoas, ...M.ameacas.filter((a) => a.ficha), ...(M.itens || [])]) { if (emCena.has(p.id)) continue; const i = p.foto && tem(p.foto); if (novas.has(p.id) || bustos.has(p.id) || (quer.token && i && (i.bruto || (!i.alfa && !i.cena && (refazer || !i.rec))))) l.push({ parte: 'token', chave: 'token:' + p.id, nome: p.n }); }
+  for (const p of [...gente(M), ...M.ameacas.filter((a) => a.ficha), ...(M.itens || [])]) { if (emCena.has(p.id)) continue; const i = p.foto && tem(p.foto); if (novas.has(p.id) || bustos.has(p.id) || (quer.token && i && (i.bruto || (!i.alfa && !i.cena && (refazer || !i.rec))))) l.push({ parte: 'token', chave: 'token:' + p.id, nome: p.n }); }
   if (quer.musica) for (const t of M.trilha) if (refazer || !t.arquivo) l.push({ parte: 'musica', chave: 't:' + t.id, nome: t.n });
   if (quer.voz) vozesFaltando(M, refazer).forEach((q, i) => l.push({ parte: 'voz', chave: 'fala:' + i, nome: q.nome, q }));
   return l;
@@ -114,7 +115,7 @@ export async function produzir(M, ctx, motor) {
       if (artes.length) await motor.gerarLote({ qualidade, lote: artes.map((x) => { const tr = treino(x.tipo), e = estiloDe(x.tipo, M.sis, tr, M.elemento); return { sis: M.sis, chave: x.chave, tipo: x.tipo, texto: x.texto, elemento: x.elemento ?? M.elemento, treino: tr, estilo: e.texto, ...(x.cenario === undefined ? {} : { cenario: x.cenario }), exemplos: e.fotos.length, referencias: [...(x.planta ? [plantas.get(x.planta)] : (x.rostos || []).map((r) => { if (r.de) return r; const i = ctx.imagem(r.foto); return (x.tipo !== 'busto' && i.busto) || i.b; })), ...e.fotos] }; }) },
         (t) => mostra(feitos || /Desenhando/.test(t) ? diz(artes[feitos]) : t[0].toLowerCase() + t.slice(1)), parou, async (chave, blob) => { if (apagada) return; const x = artes.find((a) => a.chave === chave); feitos++; if (artes[feitos]) mostra(diz(artes[feitos])); motor.estado().then((s) => { uso = textoUso(s.uso); }, () => {}); await ctx.entrou(M, chave, x.nome, blob, !!x.planta, x.cenario !== undefined); });
       const cortes = lista.filter((x) => x.parte === 'token');
-      if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...M.pessoas, ...M.ameacas, ...(M.itens || [])].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && (!i.alfa || i.bruto)); mostra(diz(cortes[0])); if (l.length && await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou)) ctx.recortadas(M, cortes.map((x) => x.chave.slice(6))); if (!parar) feitos += cortes.length; }
+      if (cortes.length && !parar) { const l = cortes.map((x) => ctx.imagem([...gente(M), ...M.ameacas, ...(M.itens || [])].find((p) => 'token:' + p.id === x.chave)?.foto)).filter((i) => i && (!i.alfa || i.bruto)); mostra(diz(cortes[0])); if (l.length && await recortarImagens(l, ctx, motor, (t) => mostra(t[0].toLowerCase() + t.slice(1)), parou)) ctx.recortadas(M, cortes.map((x) => x.chave.slice(6))); if (!parar) feitos += cortes.length; }
       for (const x of lista.filter((y) => y.parte === 'musica')) { if (parar) break; if (await ctx.comporTrilha(M, M.trilha.find((t) => 't:' + t.id === x.chave), (t, v) => mostra(diz(x), v), parou)) feitos++; }
       const falas = lista.filter((y) => y.parte === 'voz').map((y) => y.q);
       if (falas.length && !parar) { mostra(falas[0].nome); await gravarFalas(falas, ctx, motor, (t) => mostra(/Gravando/.test(t) ? lista[Math.min(feitos, total - 1)].nome : t[0].toLowerCase() + t.slice(1)), parou, () => feitos++); }

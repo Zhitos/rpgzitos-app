@@ -39,7 +39,7 @@ RPGzitos: outra pasta de dados (`%LOCALAPPDATA%\RPGzitos Studio`), outro instala
   uma vez, e cada imagem entra na missão quando fica pronta. As músicas vêm depois. Parar guarda o que já saiu.
 - **Estilo da arte:** `estilos.js` guarda a escolha por sistema e por tipo (criatura, personagem, item, local). O estilo vai no pedido como texto
   e até duas imagens, no fim das referências (`exemplos` diz quantas). Sem escolha, o treino manda; sem treino, tudo em Ordem sai com o
-  traço do livro (só as criaturas levam a folha de recortes), e o d2Trinities com a pintura de `ESTILO` em `motor.py`.
+  traço do livro (só as criaturas levam a folha de recortes), e o Ordem 2 usa o mesmo traço do Ordem.
 - **Criaturas do livro:** `bestiario.js` descreve, com palavras próprias, a aparência de cada ameaça que tem arte. Servem de ponto de partida em
   Criar arte e em Criar ameaça, dão um traço às criaturas inventadas e formam a folha de estilo do elemento (as do próprio elemento vêm primeiro).
   Em Treinar IA > Criaturas, um botão põe todas na lista, já descritas. O treino feito com elas fica no PC: nunca no repositório, na Release ou na prévia.
@@ -129,6 +129,9 @@ aqui, na Release ou na prévia. Combate: perto de 123 batidas por minuto, tom me
 O que se repete entre as faixas: a nota grave da casa que sobe meio tom e volta, e uma melodia que sobe três notas vizinhas, desce
 abaixo da casa e retorna. Para estudar outro elemento, repita as medidas com as faixas dele e preencha as mesmas três tabelas.
 
+## Ordem 2
+Missão em investigação e caçada: pontos de interesse com perícia e dificuldade, sinais das ferramentas, preparo, três fases e cinco agentes prontos (`ordem2.js`). Sai como missão pronta (`.rpgmissao`) com roteiro do Mestre, fichas, arsenal, mapas e artes (`ordem2-mesa.js`); campanha em sequência sai num zip, um pacote por missão. O D2 Trinities saiu do Studio; missões antigas dele ainda abrem e exportam. Texto só nosso: nada do livro nem de missão pronta entra no repositório.
+
 ## Assimilação
 
 O terceiro sistema do menu (`assim`). Tudo o que é só dele fica em `assim.js`: 23 ameaças, 9 lugares, 8 tramas, itens, documentos, sons,
@@ -169,7 +172,8 @@ o jeito de falar das vozes e o estilo da arte. Os textos são nossos: do livro v
 | `itens.js` | itens normais e paranormais: sorteio, tela de criar, arquivo para a aba Homebrew |
 | `estilos.js` | estilos de arte prontos e os criados pela pessoa |
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
-| `sistema.js` | sistema de RPG escolhido no menu (Ordem, d2Trinities ou Assimilação); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
+| `sistema.js` | sistema de RPG escolhido no menu (Ordem, Ordem 2 ou Assimilação); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
+| `ordem2.js`, `ordem2-textos.js`, `ordem2-mesa.js`, `ordem2-tela.js` | Ordem 2: investigação, criatura em três fases, agentes prontos, pacote `.rpgmissao` e a tela |
 | `assim.js`, `assim/` | conteúdo, estilo e desenhos do Assimilação |
 | `jornada.js`, `adaptar.js`, `assim-pronta.js` | jornada entre cenas, leitura de texto de outro sistema e missão pronta do Assimilação |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |

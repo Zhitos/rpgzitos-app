@@ -10,7 +10,7 @@ import { ESTUDO, faixaDo } from './estudo-musicas.js';
 import { secaoTemas, temaDe, abrirTema, aoMudarTemas, baseDoTema, baseDe, abrirSom, DONO, AVISO_DONO } from './aba-temas.js';
 import { pedidoMusica, CONTEXTOS, MOMENTOS } from './pedido-musica.js';
 import { escolha, cabeca, tingir, selo, cor } from './visual.js';
-import { sistema, aoTrocarSistema, conforme, contextoDo } from './sistema.js';
+import { sistema, aoTrocarSistema, conforme } from './sistema.js';
 import { motor, treinosDe, aoMudarTreinos, recarregar, andamento } from './aba-ia.js';
 
 export const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
@@ -48,7 +48,7 @@ export async function comporIA({ elemento, clima, extra = '', contexto = '', mom
 // a pasta manda; sem ela, o nome de uma faixa conhecida do Ordem diz o elemento e o clima
 export function lugar(caminho, ids) { const p = lugarDaPasta(caminho, ids), f = reconhecer(caminho); return { elemento: p.elemento || f?.els[0] || '', clima: p.clima || f?.climas[0] || '' }; }
 export function abaMusicas(raiz, ctx) {
-  let fino = false, el = 'morte', clima = 'tensao', extra = '', momento = '', como = '', contexto = contextoDo(sistema()), seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
+  let fino = false, el = 'morte', clima = 'tensao', extra = '', momento = '', como = '', contexto = '', seguir = 'tema', forca = 0.625, dele = null, duracao = 60, estilo, ocupado = false, parar = false;
   const nomes = new Map(TODOS), daqui = () => todosDe(sistema()); el = elementoEm(el, sistema());
   const criador = h('div'), lista = h('div'), refs = h('div');
   const botao = (ch, nome, op) => ctx.botaoSom(ch, 'musica', nome, () => ['musica', op()], true, true);
@@ -167,5 +167,5 @@ export function abaMusicas(raiz, ctx) {
     h('section', { id: 'compor' }, h('h2', {}, 'Criar uma música'), arqBase, h('div', { class: 'duas', style: '--x:1' }, h('div', { class: 'bancada' }, criador), h('div', { class: 'parede' }, lista))),
     secaoTemas({ motor, andamento, escolha }),
     h('section', { id: 'refs' }, h('h2', {}, 'Suas músicas como referência'), h('p', {}, 'Escolha arquivos de música que você já tem. O Studio mede ritmo, tom e força aqui no aparelho e usa só esses números: não copia a melodia e não envia nada. Separe em pastas como “Sangue” e “Combate” para ele saber onde usar.'), h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => pasta.click() }, 'Escolher pasta'), h('button', { type: 'button', onclick: () => arq.click() }, 'Escolher músicas'), arq, pasta), est, refs)));
-  aoTrocarSistema((v) => { contexto = contextoDo(v); estilo = undefined; el = elementoEm(el, v); pintarCriador(); pintarDiscos(); if (!E.feitas.length) pintarLista(); pintarRefs(); }); aoMudarTreinos(pintarCriador); aoMudarTemas(() => { pintarCriador(); pintarDiscos(); }); pintarCriador(); pintarDiscos(); pintarLista(); pintarRefs(); recarregar();
+  aoTrocarSistema((v) => { estilo = undefined; el = elementoEm(el, v); pintarCriador(); pintarDiscos(); if (!E.feitas.length) pintarLista(); pintarRefs(); }); aoMudarTreinos(pintarCriador); aoMudarTemas(() => { pintarCriador(); pintarDiscos(); }); pintarCriador(); pintarDiscos(); pintarLista(); pintarRefs(); recarregar();
 }

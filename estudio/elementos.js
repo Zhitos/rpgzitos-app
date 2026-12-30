@@ -51,19 +51,6 @@ export const CLIMA = {
   contemplacao: ['Tinta marrom escorre da parede sem deixar o quadro de onde saiu.', 'Um sino toca abafado, sempre no meio de uma frase.', 'As paredes parecem derreter no canto do olho.', 'Alguém chora diante de uma tela em branco e não quer sair de perto dela.'],
   realidade: ['Uma televisão ligada em outro cômodo fala para ninguém.', 'O vizinho fecha a cortina no instante em que o grupo olha.', 'Há uma conta atrasada embaixo da porta, com o nome de alguém que já morreu.', 'Tudo parece normal. É a terceira pessoa que diz exatamente essa frase.', 'O cachorro da rua para de latir e fica olhando para o mesmo ponto que vocês.'],
 };
-// o mesmo, para mesas sem aparelhos nem luz elétrica
-export const CLIMA_D2T = {
-  sangue: ['Há um gosto de ferro no ar.', 'O calor é de corpo, não de clima.', 'As feras da região se calaram todas ao mesmo tempo.'],
-  morte: ['A poeira cai devagar demais.', 'O frio gruda o metal na pele.', 'Tudo que é de madeira envelheceu mais do que deveria.'],
-  conhecimento: ['As runas acendem quando alguém mente.', 'Há letras gravadas onde ninguém alcançaria.', 'Quem lê qualquer coisa aqui sente que já leu antes.'],
-  energia: ['Os pelos do braço se levantam.', 'O ar tem gosto de tempestade.', 'Pequenos objetos flutuam a um dedo do chão.'],
-  medo: ['As tochas iluminam menos do que deveriam.', 'As sombras chegam um passo antes de seus donos.', 'Cada um do grupo ouve o próprio nome.'],
-  transmissao: ['As tochas queimam verdes e piscam juntas.', 'Várias vozes sustentam a mesma sílaba atrás da pedra.', 'Dois estranhos terminam a frase um do outro.'],
-  intencao: ['Riscos vermelhos cortam o ar por um instante, como carvão em pergaminho.', 'Pequenos glifos se espalham pela pedra e são mais do que na última olhada.', 'Um sino bate uma vez, longe, e cada um lembra do que mais quer.'],
-  assombracao: ['Uma fumaça azul corre rente ao chão contra o vento.', 'Trovões chegam antes dos relâmpagos.', 'Cinza fina cai do teto e é fria ao toque.'],
-  contemplacao: ['Tinta marrom escorre do afresco sem apagar o desenho.', 'Um sino toca abafado, sempre no meio de uma frase.', 'Alguém chora diante de uma parede vazia e não quer sair de perto dela.'],
-  realidade: ['Uma janela se fecha no instante em que o grupo olha.', 'Todos contam a mesma história, com as mesmas palavras.', 'O cão da casa para de latir e fica olhando para um canto vazio.'],
-};
 // o que uma testemunha escreveria sem saber o nome da coisa (documentos)
 export const RASTRO = {
   ...RASTRO_A,
@@ -79,15 +66,10 @@ export const ELEM_RX = {
   energia: /energia|eletric|caos|luz|radio|tecnolog|raio|sinal|computador|celular/, medo: /medo|pesadelo|pavor|terror|sonho/,
   transmissao: /transmiss|interferencia|estatica|alienig|extraterrest|frequencia|antena|codigo|mente coletiva/, intencao: /intencao|intencoes|desejo|estigma|pictograma|glifo|rabisco|sacrificio/, assombracao: /assombra|vulcao|erupcao|fumaca azul|dia que se repete|preso no tempo/, contemplacao: /contempla|tinta|pintor|pintura|quadros?\b|vicio|abstinencia/,
 };
-export const ELEM_RX_D2T = {
-  ...ELEM_RX,
-  sangue: /sangue|carne|fome|furia|violen|fogo|chama|queim|dragao|fera|animal|lobo/, morte: /morte|morto|cadaver|podre|velh|cinza|enterr|gelo|neve|inverno|frio|esquelet|espectro/, conhecimento: /conhecimento|livro|segredo|biblioteca|simbolo|magi|mago|runa|golem|homunculo|feitic|arcan/,
-  energia: /energia|caos|luz|raio|tempestade|cristal|magma/, medo: /medo|pesadelo|pavor|terror|sonho|sombra|treva|escur|demonio|imp\b|fantasma/,
-};
 // quanto o nome do próprio elemento escrito na ideia pesa: "elemento de Transmissão" não pode virar Energia
 const NOME = { transmissao: /transmissao/, intencao: /elemento d[ae] intencao|\bintencoes\b/, assombracao: /assombracao/, contemplacao: /contemplacao/ };
 export function elementoDaIdeia(t, sis) {
-  const [el, n] = (sis === 'assim' ? todosDe(sis) : ELEMENTOS).map(([id]) => [id, (t.match(new RegExp((sis === 'd2t' ? ELEM_RX_D2T : ELEM_RX)[id].source, 'g'))?.length || 0) + (NOME[id]?.test(t) ? 3 : 0)]).sort((a, b) => b[1] - a[1])[0];
+  const [el, n] = (sis === 'assim' ? todosDe(sis) : ELEMENTOS).map(([id]) => [id, (t.match(new RegExp(ELEM_RX[id].source, 'g'))?.length || 0) + (NOME[id]?.test(t) ? 3 : 0)]).sort((a, b) => b[1] - a[1])[0];
   return n ? el : '';
 }
 
@@ -122,8 +104,8 @@ export const BICHO = {
   contemplacao: [['Mariposa gigante de asas abertas, com as asas feitas de tela de pintura que derrete em tinta marrom, uma pupila enorme pintada em cada asa e pedaços de moldura dourada quebrada presos nas pontas', 'Figura sem rosto, com um vazio de onde escorre tinta marrom, garras e tentáculos', 'Pintor de veias saltadas e uma pupila enorme que treme', 'Corpo que derrete e se refaz como tinta a óleo'], ['fica calmo por minutos, até entrar em frenesi', 'escorre por baixo das portas', 'anda atrás do som de um sino'], ['prende o olhar de quem encara', 'corrói o que a tinta alcança', 'ataca para tentar sentir alguma coisa de novo']],
   realidade: [['Pessoa comum, bem vestida, com um detalhe errado que demora a ser notado', 'Vulto que só aparece em reflexos e no canto do olho', 'Animal de rua grande demais, com olhar de gente'], ['anda sem pressa e cumprimenta quem passa', 'some quando há mais de uma testemunha', 'segue de longe, sempre à mesma distância'], ['usa o crime de alguém como esconderijo', 'só ataca quem está a ponto de contar a verdade', 'imita a lenda que contam sobre ela']],
 };
-export function sugerirBicho(el, r, sis = 'op') {
-  const [a, b, c] = BICHO[el] || BICHO.medo, x = `${r.um(a)}. ${maius(r.um(b))} e ${r.um(c)}.`;
-  return sis !== 'd2t' ? x : x.replace('com fios e telas presos na carne', 'com cristais acesos presos na carne').replace('de carne e cabos grossos', 'de carne e raízes grossas').replace('uma televisão velha acesa dentro da cúpula e tentáculos de fios elétricos soltando faíscas', 'um lampião aceso dentro da cúpula e tentáculos soltando faíscas').replace('com uma antena parabólica nas costas, cabos grossos no lugar das pinças, telas com chiado verde na casca', 'com antenas de osso nas costas, raízes grossas no lugar das pinças, olhos verdes acesos na casca').replace('salta de um aparelho para outro', 'salta de uma tocha para outra').replace('Salta de um aparelho para outro', 'Salta de uma tocha para outra').replace('faz os telefones ligarem para quem já morreu', 'faz os mortos responderem do outro lado da porta').replace('seguindo os fios', 'seguindo as raízes').replace('como imagem com defeito', 'como reflexo na água').replace('a cada piscada da luz', 'a cada tremor das velas');
+export function sugerirBicho(el, r) {
+  const [a, b, c] = BICHO[el] || BICHO.medo;
+  return `${r.um(a)}. ${maius(r.um(b))} e ${r.um(c)}.`;
 }
 const maius = (s) => s.charAt(0).toUpperCase() + s.slice(1);
