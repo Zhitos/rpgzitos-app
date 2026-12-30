@@ -462,5 +462,5 @@ export const DOCS_A = [['carta', 'Carta'], ['bilhete', 'Bilhete'], ['diario', 'P
 const TINTA = 'Pintura digital com cara de guache: manchas de tinta grandes, opacas e angulosas, planos duros de luz e sombra, formas separadas só pela cor, marcas de pincel seco, sombras em marrom escuro, base de oliva, ocre e terra com poucas cores muito vivas em azul-cobalto, carmim e verde-água.';
 export const ESTILO_A = {
   npc: `${TINTA} Arte conceitual de personagem, rosto expressivo. Roupa prática e gasta de sobrevivente, em camadas.`, criatura: `${TINTA} Animal com anatomia convincente, bonito e estranho.`, item: `${TINTA} Objeto usado e consertado.`,
-  fundo: `${TINTA} Céu em pinceladas largas creme e verde-água, natureza tomando as construções.`, mapa: 'Mapa pintado em guache, com manchas de tinta opacas e angulosas, plantas invadindo as construções, base de oliva, ocre e terra com toques de azul-cobalto e carmim.',
+  fundo: `${TINTA} Céu em pinceladas largas creme e verde-água, natureza tomando as construções.`, mapa: 'Mapa pintado em guache, com manchas de tinta opacas e angulosas, musgo, raízes e poças pelo piso, base de oliva, ocre e terra com toques de azul-cobalto e carmim.',
 };

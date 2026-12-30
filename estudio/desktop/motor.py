@@ -351,6 +351,9 @@ class Motor:
         # um estilo que pede fundo liso não pode apagar o cenário
         if cena and q.get("estilo"):
             q = {**q, "estilo": re.sub(r",?\s*(isolad[ao]s?\s+)?\b(sobre|em|com|no|num)?\s*(um\s+)?fundo\s+(branco|liso|simples|preto|cinza|neutro|transparente|escuro|claro)[^,.;:]*", "", q["estilo"], flags=re.I)}
+        # a roupa do busto é a da imagem: a que o estilo sugere faria a pessoa trocar de roupa entre o token e a ficha
+        if tipo == "busto" and repete and q.get("estilo"):
+            q = {**q, "estilo": re.sub(r"\s*\bRoupas?\b[^.]*\.", "", q["estilo"])}
         estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
         if sis in MUNDO and (sis != "d2t" or estilo != [ESTILO[sis]]):
             estilo.append(MUNDO[sis][1])

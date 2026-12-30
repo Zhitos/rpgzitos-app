@@ -14,8 +14,9 @@ export function selo(el) {
 }
 export const cor = (el) => `--el:${corDe(el)}`;
 export function tingir(raiz, el, nome) {
-  if (raiz.dataset.veste === el + (nome || '')) return; raiz.dataset.veste = el + (nome || ''); raiz.style.setProperty('--el', corDe(el));
-  const v = raiz.querySelector('.cabeca .vulto'); const c = criatura(nome || CRIATURA[el] || el); if (v) v.replaceChildren(selo(el) || '', c ? h('img', { class: 'criatura', src: c, alt: '' }) : '');
+  const v = raiz.querySelector('.cabeca .vulto'); raiz.style.setProperty('--el', corDe(el));
+  // antes de a página ter cabeçalho, só a cor: ele se veste na próxima chamada
+  if (!v || raiz.dataset.veste === el + (nome || '')) return; raiz.dataset.veste = el + (nome || ''); const c = criatura(nome || CRIATURA[el] || el); v.replaceChildren(selo(el) || '', c ? h('img', { class: 'criatura', src: c, alt: '' }) : '');
 }
 export const cabeca = (titulo, intro, ...mais) => h('header', { class: 'cabeca' }, h('div', { class: 'vulto', 'aria-hidden': 'true' }), h('div', { class: 'dizeres' }, h('h1', {}, titulo), h('p', { class: 'intro' }, intro), ...mais));
 // escolha de uma opção; quando a lista é de elementos (nome terminado em El), cada um aparece com o seu símbolo
