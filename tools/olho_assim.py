@@ -1,4 +1,4 @@
-# O olho do tema "Olho assimilado" (renderer/rpg-assim/olho.webp): desenho nosso, feito todo por código, sem recorte do livro.
+# O olho do tema "Assimilado" (renderer/rpg-assim/olho.webp): desenho nosso, feito todo por código, sem recorte do livro.
 # uso: python3 tools/olho_assim.py renderer/rpg-assim/olho.webp   (precisa de numpy e Pillow)
 import sys, math, random
 import numpy as np

@@ -51,7 +51,7 @@
 #bgLayer[data-el^="asm-"]::before { left: 0; right: 0; bottom: 0; width: auto; height: 52vh; aspect-ratio: auto; opacity: .75; background: var(--mata); -webkit-mask: url(rpg-assim/ruina.svg) bottom / cover no-repeat; mask: url(rpg-assim/ruina.svg) bottom / cover no-repeat; }
 .theme-tile[data-el^="asm-"] .theme-swatch { background: linear-gradient(180deg, var(--mata), var(--chao)); }
 .theme-tile[data-el^="asm-"] > span:last-child { font: 400 16px/18px var(--f-el); }
-/* Olho assimilado: o olho (rpg-assim/olho.webp, desenho nosso, tools/olho_assim.py) no lugar da ruína; na barra do alto, é o banner */
+/* Assimilado: o olho (rpg-assim/olho.webp, desenho nosso, tools/olho_assim.py) no lugar da ruína; na barra do alto, é o banner */
 :is(.rt, .rt-ov)[data-sys="assim"][data-el="asm-olho"], .rt-cpcard.sys-assim[data-el="asm-olho"] { --panel: #131217; --panel-2: #1b1a21; --panel-3: #2a2730; --line: #40322c; --text: #f0ebe2; --muted: #b8ada0; --faint: #91867a; }
 .rt[data-sys="assim"][data-el="asm-olho"] { background: var(--chao); }
 .rt[data-sys="assim"][data-el="asm-olho"]::before { inset: 0; height: auto; opacity: .14; background: url(rpg-assim/olho.webp) 66% 50% / cover no-repeat; -webkit-mask: none; mask: none; }

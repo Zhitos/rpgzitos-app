@@ -19,7 +19,7 @@ export const TEMAS_OP2 = { papel: { n: 'Ordem 1', d: 'O visual padrão do Ordem 
 export const TEMAS_OP = { ordem2: { n: 'Ordem 2', d: 'O visual do Ordem 2: escuro, com dourado e letra de máquina.' }, ...TEMAS };
 // Assimilação: o visual próprio (sem tema) é o da ruína tomada pela mata; estes mudam a cor, o símbolo e a luz (assim.css)
 export const TEMAS_ASSIM = {
-  'asm-olho': { n: 'Olho assimilado', c: 'Preto, ferrugem e azul', d: 'O olho azul tomado por raízes de ferrugem, com dourado no escuro.' },
+  'asm-olho': { n: 'Assimilado', c: 'Preto, ferrugem e azul', d: 'O olho azul tomado por raízes de ferrugem, com dourado no escuro.' },
   'asm-evo': { n: 'Evolutiva', c: 'Vermelho e sangue', d: 'Vermelho escuro das cartas Evolutivas, com o besouro.' },
   'asm-ada': { n: 'Adaptativa', c: 'Azul-petróleo', d: 'Azul-petróleo das cartas Adaptativas, com a galhada.' },
   'asm-ino': { n: 'Inoportuna', c: 'Madeira e cinza', d: 'Marrom de madeira queimada das cartas Inoportunas, com o lobo.' },
