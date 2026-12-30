@@ -36,6 +36,7 @@ export const TEMAS_TENEBRA = Object.fromEntries(Object.entries(TENEBRA).map(([id
 // Os temas do Assimilação no app inteiro: o visual da mesa dele e as variações (temas.js); fundo e símbolo em assim.css.
 const ASSIM = {
   'asm-ruina': { accent: '#e8923f', bg: '#0f110b', panel: '#171a11', panel2: '#1f2317', panel3: '#2d3222', line: '#333827', text: '#f1eedf', muted: '#b0ad96', faint: '#76745f', input: '#0b0d08', code: '#090b06' },
+  'asm-olho': { accent: '#d6b06c', bg: '#0b0a0d', panel: '#131217', panel2: '#1b1a21', panel3: '#2a2730', line: '#38302f', text: '#f0ebe2', muted: '#b3a99c', faint: '#7c7268', input: '#08070a', code: '#070609' },
   'asm-evo': { accent: '#f0695a', bg: '#140908', panel: '#1e0f0d', panel2: '#281512', panel3: '#3a201c', line: '#40241f', text: '#f7e9e3', muted: '#c0a097', faint: '#876a62', input: '#0f0605', code: '#0c0504' },
   'asm-ada': { accent: '#4fc0bd', bg: '#061213', panel: '#0b1b1c', panel2: '#112526', panel3: '#1b3637', line: '#1f3c3d', text: '#e4f3f1', muted: '#93b3b1', faint: '#5d7b7a', input: '#040d0e', code: '#030b0b' },
   'asm-ino': { accent: '#d0a077', bg: '#110d0a', panel: '#1a1410', panel2: '#231c17', panel3: '#332a23', line: '#392f27', text: '#f3ebe3', muted: '#b3a396', faint: '#7b6d62', input: '#0c0907', code: '#0a0705' },
