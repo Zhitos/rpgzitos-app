@@ -1,7 +1,7 @@
 // Temas do RPG na tela Aparência: os nove elementos de Ordem Paranormal vestindo o app inteiro, só no aparelho de quem
 // escolheu. As cores daqui são as do app (as da mesa, com papel, ficam em temas.css); o fundo, o símbolo e a letra vêm de
 // temas.css pelo data-el. O tema da campanha é outra coisa: o Mestre escolhe e vale para a mesa, por cima deste.
-import { TEMAS } from './rpg/op/temas.js';
+import { TEMAS, TEMAS_ASSIM } from './rpg/op/temas.js';
 
 const CORES = {
   sangue: { accent: '#e5343c', bg: '#120607', panel: '#1b0b0c', panel2: '#251012', panel3: '#35181a', line: '#3a1b1d', text: '#f6e7e4', muted: '#bd9b97', faint: '#85625f', input: '#0e0405', code: '#0c0304' },
@@ -32,3 +32,16 @@ const TENEBRA = {
   xerox: { n: 'Xerox (preto e branco)', accent: '#f2f2f2', bg: '#0b0b0b', panel: '#181818', panel2: '#1e1e1e', panel3: '#2c2c2c', line: '#353535', text: '#fafafa', muted: '#b5b5b5', faint: '#6e6e6e', input: '#101010', code: '#080808' },
 };
 export const TEMAS_TENEBRA = Object.fromEntries(Object.entries(TENEBRA).map(([id, { n, ...cores }]) => ['tnb-' + id, { name: n, dica: `Tenebra: ${n}`, el: 'tnb-' + id, tnb: id, ...cores }]));
+
+// Os temas do Assimilação no app inteiro: o visual da mesa dele e as variações (temas.js); fundo e símbolo em assim.css.
+const ASSIM = {
+  'asm-ruina': { accent: '#e8923f', bg: '#0f110b', panel: '#171a11', panel2: '#1f2317', panel3: '#2d3222', line: '#333827', text: '#f1eedf', muted: '#b0ad96', faint: '#76745f', input: '#0b0d08', code: '#090b06' },
+  'asm-evo': { accent: '#f0695a', bg: '#140908', panel: '#1e0f0d', panel2: '#281512', panel3: '#3a201c', line: '#40241f', text: '#f7e9e3', muted: '#c0a097', faint: '#876a62', input: '#0f0605', code: '#0c0504' },
+  'asm-ada': { accent: '#4fc0bd', bg: '#061213', panel: '#0b1b1c', panel2: '#112526', panel3: '#1b3637', line: '#1f3c3d', text: '#e4f3f1', muted: '#93b3b1', faint: '#5d7b7a', input: '#040d0e', code: '#030b0b' },
+  'asm-ino': { accent: '#d0a077', bg: '#110d0a', panel: '#1a1410', panel2: '#231c17', panel3: '#332a23', line: '#392f27', text: '#f3ebe3', muted: '#b3a396', faint: '#7b6d62', input: '#0c0907', code: '#0a0705' },
+  'asm-mata': { accent: '#9fc65a', bg: '#0a1008', panel: '#111a0e', panel2: '#182314', panel3: '#25341f', line: '#2a3a24', text: '#ecf3e2', muted: '#a3b394', faint: '#6a7a5d', input: '#070c05', code: '#060a04' },
+  'asm-queimada': { accent: '#ff8a3d', bg: '#130b06', panel: '#1d120b', panel2: '#281911', panel3: '#3a261a', line: '#402b1e', text: '#f9ebdf', muted: '#c2a48f', faint: '#886c59', input: '#0e0704', code: '#0c0603' },
+  'asm-tundra': { accent: '#9cc7dc', bg: '#0a0f13', panel: '#11181d', panel2: '#182127', panel3: '#243139', line: '#293740', text: '#eaf1f5', muted: '#a0b0b9', faint: '#687780', input: '#070b0e', code: '#06090b' },
+  'asm-kraft': { light: true, accent: '#a5430f', bg: '#cdb892', panel: '#e3d3b2', panel2: '#eee1c6', panel3: '#d6c39e', line: '#bfa97e', text: '#28261a', muted: '#5c543c', faint: '#857a5b', input: '#f3e9d3', code: '#dccaa6' },
+};
+export const TEMAS_ASSIM_APP = Object.fromEntries(Object.entries(ASSIM).map(([id, cores]) => [id, { name: TEMAS_ASSIM[id]?.n || 'Ruína', dica: `Assimilação: ${TEMAS_ASSIM[id]?.d || 'o visual da mesa, a cidade tomada pela mata.'}`, el: id, asm: 1, ...cores }]));

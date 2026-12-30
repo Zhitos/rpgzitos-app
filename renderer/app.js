@@ -9,7 +9,7 @@ import { initDM } from './dm.js';
 import { findMentions, atOf, atPeople, mentions, mentionQuery } from './mencoes.js';
 import { vozMesa, vozPessoa, vozToken, vozOuvintes, somClean, ambClean } from './rpg/voz.js';
 import { alucLoops } from './rpg/aluc.js';
-import { TEMAS_APP, TEMAS_TENEBRA } from './temas-app.js';
+import { TEMAS_APP, TEMAS_TENEBRA, TEMAS_ASSIM_APP } from './temas-app.js';
 import {
   createElement,
   ArrowDown,
@@ -8580,6 +8580,7 @@ const THEMES = {
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
   ...TEMAS_APP, // os elementos de Ordem Paranormal: cor, fundo, símbolo e letra dos títulos
   ...TEMAS_TENEBRA, // os temas de cor do Tenebra
+  ...TEMAS_ASSIM_APP, // os temas do Assimilação
 };
 const FONT_FAMILIES = {
   inter: '"Inter", "Segoe UI", system-ui, sans-serif',
@@ -8685,7 +8686,7 @@ const saveLook = () => {
 };
 function fillLookForm() {
   const tiles = (grupo) =>
-    Object.entries(THEMES).filter(([, t]) => (t.tnb ? 'tnb' : t.el ? 'op' : '') === grupo).map(([id, t]) => {
+    Object.entries(THEMES).filter(([, t]) => (t.tnb ? 'tnb' : t.asm ? 'asm' : t.el ? 'op' : '') === grupo).map(([id, t]) => {
       const b = el('button', 'theme-tile' + (look.theme === id ? ' active' : ''));
       b.type = 'button';
       const sw = el('span', 'theme-swatch');
@@ -8704,6 +8705,7 @@ function fillLookForm() {
     });
   $('#lkThemes').replaceChildren(...tiles(''));
   $('#lkThemesRpg').replaceChildren(...tiles('op'));
+  $('#lkThemesAsm').replaceChildren(...tiles('asm'));
   $('#lkThemesTnb').replaceChildren(...tiles('tnb'));
   $('#lkAccent').value = cleanHex(look.accent) || (THEMES[look.theme] || THEMES.padrao).accent;
   $('#lkDim').value = look.dim;

@@ -25,6 +25,7 @@ import { installMissoes } from './missoes.js';
 import { installOp } from './op/index.js';
 import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
+import { installAssim } from './assim/index.js';
 import { installTenebra } from './tenebra/index.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
@@ -347,13 +348,13 @@ function mount(root, api) {
     if (!T.mistOk()) f.on = false; // a membrana é coisa do Ordem Paranormal: nos outros sistemas ela nunca aparece
     return (mcCache = { ...f, cols, rows, n: mistLoad(f, cols, rows) });
   };
-  T.mistOk = () => !!T.sysx;
+  T.mistOk = () => ['op', 'op2'].includes(T.sys?.id);
   T.putMistMask = (n) => T.putMist(mistPack(T.mistRaw(), T.mistCtx().cols, n));
   // regras do estado da membrana para quem está dentro dela (só campanhas com sistema, e só se o Mestre deixou as regras ligadas)
   // kind: 'rit' (rituais) ou 'cri' (outros efeitos, como o reforço das criaturas); sem kind vale se algum estiver ligado
   T.mistFx = (inf, kind) => {
     const mc = T.mistCtx();
-    if (!T.sysx || !mc.on || mc.aff === 'none') return null;
+    if (!T.mistOk() || !mc.on || mc.aff === 'none') return null;
     if (kind && mc.aff !== 'both' && mc.aff !== kind) return null;
     if (!mistCovers(mc, inf?.tok || inf)) return null;
     return { lvl: mc.lvl, ...MEMB[mc.lvl] };
@@ -757,7 +758,7 @@ function mount(root, api) {
     S.cpSig = cpSig(cp);
     T.gmDirty();
     T.sys = systemOf(cp.sys);
-    T.sysx = T.sys.id === 'op' ? opHooks : T.sys.id === 'op2' ? op2Hooks : null;
+    T.sysx = T.sys.id === 'op' ? opHooks : T.sys.id === 'op2' ? op2Hooks : T.sys.id === 'assim' ? assimHooks : null;
     T.fogDirty();
     root.dataset.sys = T.sys.id;
     T.D = null;
@@ -837,7 +838,7 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? T.sys?.app ? h('div', 'rt-lobbytitle', ic('dices'), T.sys.name) : h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
+        ? T.sys?.app ? h('div', 'rt-lobbytitle', ic('dices'), T.sys.name) : h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => [id, ...(T.sys?.tabNames?.[id] || [icn, label])]).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.trilhaBar?.(),
@@ -2273,6 +2274,7 @@ function mount(root, api) {
     M.dock.replaceChildren(col1, col2, col3);
   }
   T.renderDock = renderDock;
+  T.renderLog = renderLog;
   T.telaTag = () => M; // a aba Mesa montada: o aviso "na tela agora" do Mestre mora nela
 
   // ficha da mesa antiga (2.9.1/2.9.2): vira um personagem, se a pessoa tinha mexido nela
@@ -2306,6 +2308,7 @@ function mount(root, api) {
   installMissoes(T);
   const opHooks = installOp(T);
   const op2Hooks = installOp2(T);
+  const assimHooks = installAssim(T);
   installTenebra(T);
   const ctl = {
     T,

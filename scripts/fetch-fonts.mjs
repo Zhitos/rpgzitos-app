@@ -20,6 +20,8 @@ const FONTS = [
   ['caveat-brush', [400]],
   ['metamorphous', [400]],
   ['almendra', [700]],
+  // Assimilação (assim.css)
+  ['staatliches', [400]],
   // Tenebra
   ['archivo', [400, 600, 800]],
   ['bungee', [400]],

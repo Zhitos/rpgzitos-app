@@ -5,6 +5,7 @@
 import { temaDoSistema } from './op/temas.js';
 import { cleanEnt } from './op2/compendio.js';
 import { cleanPoi } from './op2/quadro.js';
+import { cleanConflict, cleanRefuge } from './assim/rules.js';
 import { cleanFicha } from './op2/criatura-dados.js';
 import { cleanPi } from './op/pontos-dados.js';
 import { blkHid, portas } from './fog.js';
@@ -38,6 +39,9 @@ export function parseBackup(text) {
 }
 
 // imagens dos itens da ficha (Ordem 2): trocadas pela chave ou pelo id novo
+// Assimilação: conflito aberto, conflitos guardados, refúgio e dificuldade do jogo
+const cleanAssim = (a) => ({ ...(a?.cf ? { ascf: cleanConflict(a.cf) } : {}), ...(Array.isArray(a?.cs) ? { ascs: a.cs.slice(0, 12).map(cleanConflict) } : {}), ...(a?.rf ? { asrf: cleanRefuge(a.rf) } : {}), ...(num(a?.dj, 0, 3) ? { asdj: num(a.dj, 0, 3) } : {}) });
+const cleanNpcAs = (n) => ({ n: str(n.n, 40) || 'Criatura', src: str(n.src, 40), pv: num(n.pv, 0, 999, 10), pvMax: num(n.pvMax, 1, 999, 10) });
 const invPics = (d, map) => (Array.isArray(d?.inv) && d.inv.some((x) => typeof x?.img === 'string') ? { inv: d.inv.map((x) => (typeof x?.img === 'string' ? { ...clone(x), img: (x.img && map(x.img)) || undefined } : clone(x))) } : {});
 
 // ------------------------------------------------------------ exportar
@@ -68,6 +72,7 @@ export function packCampaign({ cp, sys, state, scenes, chars, tokens, diary, hb 
     })),
     hb: hb.map((e) => ({ t: e.t, st: e.st, d: e.t === 'amimg' ? { id: e.d?.id, img: e.d?.img ? key(e.d.img) : '' } : { ...clone(e.d), sym: e.d?.sym ? key(e.d.sym) : undefined, ban: e.d?.ban ? key(e.d.ban) : undefined, ...(e.d?.imf ? { imf: key(e.d.imf), imu: undefined } : {}), ...(e.d?.nel && (e.d.nel.sym || e.d.nel.ban) ? { nel: { ...e.d.nel, sym: e.d.nel.sym ? key(e.d.nel.sym) : undefined, symu: undefined, ban: e.d.nel.ban ? key(e.d.nel.ban) : undefined, banu: undefined } } : {}) } })),
     ...(st.o2inv && typeof st.o2inv === 'object' ? { o2inv: cleanO2inv(st.o2inv) } : {}),
+    ...(sys === 'assim' ? { assim: clone({ cf: st.ascf, cs: st.ascs, rf: st.asrf, dj: st.asdj }) } : {}),
     ...(tnb.length ? { tnb: empacotar(tnb, key, tnbOp) } : {}), // documentos do Tenebra
     diary: diary.map((e) => (EXTRA.includes(e.t) ? extraOut(e, key) : { id: e.id, t: e.t, n: e.n || 0, title: e.title, text: e.text, img: e.img ? key(e.img) : '', rev: !!e.rev, to: clone(e.to || []), ts: e.ts || 0, ...(e.t === 'pista' ? { cl: { ...clone(e.cl || {}), ...(e.cl?.pi ? { pi: cleanPi(e.cl.pi, key) } : {}) } } : {}) })),
   };
@@ -207,7 +212,7 @@ export function buildImport(data, ctx) {
   scenes.forEach((s, i) => recs.push({ k: 'rpgn', id: sceneIds.get(String(s?.id)), cp: cpId, name: str(s?.name, 60) || 'Cena ' + (i + 2), ord: num(s?.ord, 0, 9999, i), map: cleanMap(s?.map, imgId), fog: cleanFog(s?.fog, uidOk), mist: cleanMist(s?.mist), dark: cleanDark(s?.dark), blk: cleanBlk(s?.blk), ...(s?.open != null ? { open: !!s.open } : {}), ...(s?.free ? { free: true } : {}) }));
 
   const st = data.state || {};
-  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv, imgId), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
+  recs.push({ k: 'rpgs', id: 'rpgs:' + cpId, cp: cpId, map: cleanMap(st.map, imgId), fog: cleanFog(st.fog, uidOk), mist: cleanMist(st.mist), dark: cleanDark(st.dark), blk: cleanBlk(st.blk), ...(st.mopen != null ? { mopen: !!st.mopen } : {}), ...(st.mfree ? { mfree: true } : {}), sceneName: str(st.sceneName, 60), sc: sceneIds.get(String(st.sc)) || 'main', inv: cleanInv(st.inv, imgId), ...(relogios(st.rel).length ? { rel: { l: relogios(st.rel).map((r) => ({ ...r, s: '' })) } } : {}), ...(data.o2inv ? { o2inv: cleanO2inv(data.o2inv) } : {}), ...(data.sys === 'assim' ? cleanAssim(data.assim) : {}), combat: { on: false, round: 1, turn: 0, order: [] }, req: null });
 
   for (const c of (Array.isArray(data.chars) ? data.chars : []).slice(0, 80)) {
     const id = 'rpgc:' + rid(12);
@@ -235,7 +240,7 @@ export function buildImport(data, ctx) {
       if (!cid) continue;
       recs.push({ ...base, uid: charUid.get(cid) || me, cid });
     } else if (t?.npc && typeof t.npc === 'object') {
-      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: data.sys === 'op2' ? cleanNpc2(t.npc) : data.sys === 'op' ? cleanNpcOp(t.npc) : cleanNpc(t.npc) });
+      recs.push({ ...base, uid: '', cond: (Array.isArray(t.cond) ? t.cond : []).slice(0, 20).map((x) => str(x, 40)).filter(Boolean), npc: data.sys === 'assim' ? cleanNpcAs(t.npc) : data.sys === 'op2' ? cleanNpc2(t.npc) : data.sys === 'op' ? cleanNpcOp(t.npc) : cleanNpc(t.npc) });
     }
   }
 

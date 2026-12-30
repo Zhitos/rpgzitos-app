@@ -8,6 +8,7 @@
 import * as R from './rules.js';
 import * as OP from './op/rules.js';
 import * as OP2 from './op2/rules.js';
+import * as AS from './assim/rules.js';
 
 export const SYSTEMS = {
   d2t: {
@@ -41,6 +42,17 @@ export const SYSTEMS = {
     tabs: ['mesa', 'ficha', 'livro', 'diario', 'invest', 'compendio', 'desafio', 'mestre'],
     features: { sheet: true, book: true, bestiary: false, encounters: false, combat: true },
     cleanChar: OP2.cleanChar,
+  },
+  assim: {
+    id: 'assim',
+    name: 'Assimilação',
+    version: '',
+    desc: 'Assimilação RPG: sobreviver num mundo que a natureza tomou de volta. Dados com símbolos (Sucesso, Adaptação e Pressão), Cabo de Guerra entre Determinação e Assimilação, 52 cartas de mutação, conflitos por objetivos, eventos, refúgio e região. Criação de personagem passo a passo.',
+    data: 'rpg-assim.json',
+    tabs: ['mesa', 'ficha', 'grimorio', 'desafio', 'compendio', 'livro', 'diario', 'mestre'],
+    tabNames: { grimorio: ['activity', 'Mutações'], desafio: ['swords', 'Conflito'], compendio: ['tent', 'Refúgio'] }, // abas com outro nome neste sistema
+    features: { sheet: true, book: true, bestiary: false, encounters: false, combat: true },
+    cleanChar: AS.cleanChar,
   },
   tenebra: {
     id: 'tenebra',
