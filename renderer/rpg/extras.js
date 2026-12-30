@@ -829,29 +829,30 @@ export function installExtras(T) {
         (bc.any || bc.d.length > 0) && btn('rt-chip danger', 'trash-2', 'Apagar tudo', async () => { if (await window.askConfirm('Apagar todas as paredes, portas e objetos desta cena?', { ok: 'Apagar tudo', danger: true })) T.putBlk(new Uint8Array(bc.cols * bc.rows), new Uint8Array(bc.cols * bc.rows), []); })));
   };
   // ------------------------------------------------------------ neblina paranormal = estado da membrana
+  const DENS = [['Nenhuma', 'O ar está limpo.'], ['Fina', 'Um véu leve.'], ['Média', 'O fundo some.'], ['Densa', 'Só vultos.'], ['Fechada', 'Quase nada aparece.']]; // neblina comum (Assimilação)
   T.mistControls = (compact) => {
-    const mc = T.mistCtx();
+    const mc = T.mistCtx(), clima = T.mistClima();
     const set = (patch) => T.putMist({ ...T.mistRaw(), ...patch });
     const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
     const all = (v) => new Uint8Array(mc.cols * mc.rows).fill(v);
     return h('div', 'rt-fogctl rt-mistctl',
-      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), 'Estado da membrana ligado nesta cena'),
-      mc.on && h('div', 'rt-fld', h('label', null, 'Estado da membrana'),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), clima ? 'Neblina ligada nesta cena' : 'Estado da membrana ligado nesta cena'),
+      mc.on && h('div', 'rt-fld', h('label', null, clima ? 'Quanto dá para ver' : 'Estado da membrana'),
         h('div', 'rt-memb', MEMB.map((m, i) => h('button', { type: 'button', class: 'rt-memb-b' + (mc.lvl === i ? ' on' : ''), onclick: () => set({ lvl: i }) },
-          h('i', { class: 'rt-memb-sw', style: { '--o': m.mo } }), h('b', null, m.n), h('small', null, m.short))))),
+          h('i', { class: 'rt-memb-sw', style: { '--o': m.mo } }), h('b', null, clima ? DENS[i][0] : m.n), h('small', null, clima ? DENS[i][1] : m.short))))),
       mc.on && h('div', 'rt-fld', h('label', null, 'Onde fica'), seg([['all', 'Cena toda'], ['paint', 'Só onde eu pintar']], mc.area, (v) => { set({ area: v }); if (v === 'paint') T.openEnv?.('mist'); })),
-      mc.on && mc.area === 'paint' && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['mist', 'Pintar a membrana'], ['', 'Só mover o mapa']], S.tool === 'mist' ? 'mist' : '', (v) => T.setEnvTool(v))),
+      mc.on && mc.area === 'paint' && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['mist', clima ? 'Pintar a neblina' : 'Pintar a membrana'], ['', 'Só mover o mapa']], S.tool === 'mist' ? 'mist' : '', (v) => T.setEnvTool(v))),
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && h('div', 'rt-row', seg([['add', 'Adicionar'], ['erase', 'Apagar']], S.mistMode || 'add', (v) => { S.mistMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde o estado vale.'),
+      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note(clima ? 'Arraste no mapa para pintar onde há neblina.' : 'Arraste no mapa para pintar onde o estado vale.'),
       mc.on && mc.area === 'paint' && h('div', 'rt-row', btn('rt-chip', 'cloud-fog', 'Cobrir o mapa todo', () => T.putMistMask(all(1))), btn('rt-chip', 'x', 'Limpar tudo', () => T.putMistMask(all(0)))),
-      mc.on && T.sysx && h('div', 'rt-fld', h('label', null, 'O que o estado muda'), seg([['rit', 'Rituais'], ['cri', 'Outros efeitos'], ['both', 'Os dois'], ['none', 'Nada']], mc.aff, (v) => set({ aff: v, rules: v !== 'none' }))),
-      mc.on && T.sysx && note({
+      mc.on && !clima && T.sysx && h('div', 'rt-fld', h('label', null, 'O que o estado muda'), seg([['rit', 'Rituais'], ['cri', 'Outros efeitos'], ['both', 'Os dois'], ['none', 'Nada']], mc.aff, (v) => set({ aff: v, rules: v !== 'none' }))),
+      mc.on && !clima && T.sysx && note({
         rit: 'Só os rituais mudam (o que o estado permite conjurar, formas e PE). Criaturas e outros efeitos não mudam.',
         cri: 'Só os outros efeitos mudam (como o reforço das criaturas em Arruinada). Os rituais seguem as regras normais.',
         both: 'Rituais e outros efeitos mudam conforme o estado.',
         none: 'A neblina é só clima: nada muda nos rituais nem nas criaturas.',
       }[mc.aff] + (mc.aff === 'none' ? '' : ` ${MEMB[mc.lvl].n}: ${MEMB[mc.lvl].short}`)),
-      note('Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
+      note(clima ? 'Todos veem a neblina. Ela é só clima: não muda os testes.' : 'Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
   };
   // ------------------------------------------------------------ pedir um teste (a todos, a um jogador ou a vários)
   // Aparece na aba Mestre e no menu flutuante da mesa. "to" vazio = todos os jogadores.
@@ -938,7 +939,7 @@ export function installExtras(T) {
         note('Peças da cena: parede bloqueia passagem, visão e luz; objeto bloqueia só a passagem.'),
         T.buildControls(false),
         btn('rt-btn ghost', 'brick-wall', 'Pôr no mapa', () => { S.gmPanel = 'build'; S.env = false; S.tool = 'wall'; T.go('mesa'); })),
-      T.mistOk() && h('section', 'rt-sec', h('h3', null, 'Neblina paranormal (membrana)'),
+      T.mistOk() && h('section', 'rt-sec', h('h3', null, T.mistClima() ? 'Neblina' : 'Neblina paranormal (membrana)'),
         note('O estado da membrana da cena aparece como neblina cinza sobre o mapa: Intacta (sem neblina), Estável, Danificada, Arruinada e Rompida, cada vez mais densa. Pode ficar junto com a névoa de guerra.'),
         T.mistControls(false),
         btn('rt-btn ghost', 'cloud-fog', 'Abrir o menu do mapa', () => { T.openEnv?.(T.mistCtx().on && T.mistCtx().area === 'paint' ? 'mist' : ''); T.go('mesa'); })));

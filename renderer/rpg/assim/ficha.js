@@ -139,7 +139,7 @@ export function installFicha(T, hooks) {
       can && btn('rt-ib', it.on ? 'tent' : 'shirt', null, () => upd((l) => { if (l[i].on) delete l[i].on; else l[i].on = 1; }), it.on ? 'Guardar na mochila' : 'Levar no corpo'),
       can && btn('rt-ib', 'x', null, () => upd((l) => l.splice(i, 1)), 'Tirar'));
     const part = (on, n, used, max) => h('div', null, h('h4', null, n, h('span', used > max ? 'bad' : '', ` ${used} de ${max}`)), h('div', 'as-items', d.inv.map((it, i) => (!!it.on === on ? row(it, i) : null))), !d.inv.some((x) => !!x.on === on) ? note(on ? 'Nada à mão.' : 'Mochila vazia.') : null);
-    return h('section', 'as-card', h('h3', null, 'Equipamento'), part(true, 'No corpo', load.corpo, load.corpoMax), part(false, 'Na mochila', load.mochila, load.mochilaMax),
+    return h('section', 'as-card', h('h3', null, 'Equipamento', can && T.arsenalBtn?.(c)), part(true, 'No corpo', load.corpo, load.corpoMax), part(false, 'Na mochila', load.mochila, load.mochilaMax),
       can && h('div', 'rt-row', h('select', { class: 'rt-sel grow', 'aria-label': 'Adicionar um item da lista', onchange: (e) => { const [k, n] = [e.target.value[0], e.target.value.slice(1)]; if (!n) return; const a = k === 'a' && T.D.artefatos.find((x) => x.n === n); const i = T.D.itens.find((x) => x.n === n); upd((l) => l.push(a ? A.toItem(a.n, a.e, a.t, 'Artefato assimilado') : A.toItem(n, i?.e ?? 2, i?.t || []))); } }, h('option', { value: '' }, 'Adicionar da lista…'), h('optgroup', { label: 'Itens' }, T.D.itens.map((i) => h('option', { value: 'i' + i.n }, `${i.n} (${A.ESC[i.e].toLowerCase()})`))), h('optgroup', { label: 'Artefatos assimilados' }, T.D.artefatos.map((a) => h('option', { value: 'a' + a.n }, a.n)))),
         btn('rt-btn ghost sm', 'plus', 'Outro', () => { upd((l) => l.push(A.toItem('Item novo'))); setTimeout(() => itemDialog(c, now(c).inv.length - 1, true), 60); })));
   };
@@ -161,6 +161,8 @@ export function installFicha(T, hooks) {
     const m = T.modal('Item', box);
     draw();
   };
+
+  hooks.itemDialog = itemDialog;
 
   // ------------------------------------------------------------ experiência
   const xpDialog = (c) => {

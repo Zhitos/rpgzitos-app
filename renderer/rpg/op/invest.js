@@ -4,7 +4,8 @@
 // um grupo (faixa com nome que se move junto) e fica num dos quadros da cena.
 // Cada pista é uma entrada do Diário (tipo "pista"), então o que foi revelado fica guardado lá. Quando um jogador
 // passa no teste de uma pista trancada, o app do Mestre revela a pista sozinho (e conta no registro da mesa).
-import * as O from './rules.js';
+import { rid } from '../rules.js';
+import { regrasOrdem } from './invest-regras.js';
 import { cleanClue } from '../backup.js';
 import { semMarcas } from '../marcas.js';
 import { installPontos, PONTO } from './pontos.js';
@@ -20,7 +21,6 @@ const FIELDS = {
   Símbolo: [['liga', 'Ligado a'], ['sig', 'O que significa']],
 };
 const LINE_COLORS = [['#b5121b', 'Vermelho'], ['#c99a12', 'Dourado'], ['#2f6f8f', 'Azul'], ['#2f8f4f', 'Verde']];
-const SK_PICK = ['investigacao', 'percepcao', 'ocultismo', 'tecnologia', 'ciencias', 'atualidades', 'medicina', 'intuicao', 'diplomacia', 'religiao', 'tatica', 'profissao', 'sobrevivencia'];
 const clean = (cl) => ({ ...cleanClue(cl), once: !!cl?.once, lt: Number.isFinite(+cl?.lt) ? +cl.lt : 0 });
 const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -29,9 +29,10 @@ const NOTE = 'Nota';
 const NOTE_COLORS = [['amarelo', '#f6e27a'], ['rosa', '#f3a6b8'], ['azul', '#9fd0ec'], ['verde', '#b5e08f']];
 const noteColor = (cl) => (NOTE_COLORS.find(([k]) => k === cl.f?.cor) || NOTE_COLORS[0])[1];
 
-export function installInvest(T, hooks, V, U) {
+export function installInvest(T, hooks, V, RG = regrasOrdem(T, hooks)) {
   const { h, api, S, ic, btn, me, fill } = T;
   const gm = () => T.isGm();
+  const marcas = (ta) => (RG.semMarcas ? ta : T.comMarcas(ta)); // sigilos e estilos de elemento: só em Ordem
   const fld = (label, node, cls = '') => h('label', 'op-fld ' + cls, h('span', null, label), node);
   const seg = (items, cur, on) => h('div', 'op-seg', items.map(([id, l]) => h('button', { type: 'button', class: 'op-segb' + (cur === id ? ' on' : ''), onclick: () => on(id) }, l)));
 
@@ -118,7 +119,7 @@ export function installInvest(T, hooks, V, U) {
     const m = T.modal('Sua anotação', box);
     fill(box, h('div', 'op-hbscroll',
       h('p', 'muted', `Sobre "${st(e) === 'lock' && !gm() ? 'Pista trancada' : e.title}". Só você vê (e o Mestre, se ele quiser olhar).`),
-      T.comMarcas(h('textarea', { class: 'rt-in', rows: 5, maxLength: 500, placeholder: 'O que você acha, suspeitas, perguntas…', oninput: (ev) => (v.text = ev.target.value) }, v.text)),
+      marcas(h('textarea', { class: 'rt-in', rows: 5, maxLength: 500, placeholder: 'O que você acha, suspeitas, perguntas…', oninput: (ev) => (v.text = ev.target.value) }, v.text)),
       h('div', 'op-hbfoot',
         d.n[e.id] && btn('rt-btn ghost danger', 'trash-2', 'Apagar', () => { delete d.n[e.id]; if (savePn(d)) m.close(); }),
         h('span', 'grow'), btn('rt-btn ghost', 'x', 'Cancelar', () => m.close()),
@@ -232,36 +233,25 @@ export function installInvest(T, hooks, V, U) {
     const spec = layer ? cl.layer : null;
     if (layer && !spec) return;
     const c = T.myChar();
-    if (!c) return api.toast('Crie ou escolha o seu agente na aba Ficha');
-    if (!layer && cl.once && mine(e).length) return api.toast('Cada agente só tem uma tentativa nesta pista');
-    const inf = T.infos().find((i) => i.char?.id === c.id) || null;
-    const sk = O.derive(c.d).sk[layer ? spec.sk : cl.sk];
+    if (!c) return api.toast(`Crie ou escolha o seu ${RG.agente} na aba Ficha`);
+    if (!layer && cl.once && mine(e).length) return api.toast(`Cada ${RG.agente} só tem uma tentativa nesta pista`);
+    const id = layer ? spec.sk : cl.sk, sk = RG.pode(c, id);
     if (!sk) return api.toast('O Mestre não escolheu a perícia desta pista');
     if (!sk.can) return api.toast(`${sk.n} só pode ser usada por quem é treinado`);
-    const parts = [];
-    if (sk.grau) parts.push({ l: O.GRAUS[sk.grau], v: O.grauBonus(sk.grau) });
-    if (sk.pen) parts.push({ l: 'Carga', v: -sk.pen });
-    const df = layer ? spec.df : cl.df;
-    const d = hooks.roll20({ label: `${layer ? 'Aprofundar' : 'Investigar'} · ${sk.n}`, sub: (p) => `${O.AT_BY[sk.at].s} ${p.dice.length}d20${p.worst ? ' (pior)' : ''}`, n: sk.dice, parts, df: df || undefined, tok: inf });
-    d.clue = e.id;
-    if (layer) d.layer = 1;
-    else if (cl.hide) d.hdt = 1;
-    T.log(d, false);
-    T.renderDock?.();
-    if (d.ok === false) api.toast('Não deu desta vez');
+    RG.rolar(c, { sk: id, titulo: layer ? 'Aprofundar' : 'Investigar', df: layer ? spec.df : cl.df, extra: { clue: e.id, ...(layer ? { layer: 1 } : cl.hide ? { hdt: 1 } : {}) } });
   }
 
   // pontos de investigação: cartões do quadro com perícias, dificuldades e o que se descobre (pontos.js)
-  const P = installPontos(T, hooks, { clean, st, bdOf, visible, curBd: () => curBd(), boardsOf, bdHidden, put });
+  const P = installPontos(T, hooks, { RG, clean, st, bdOf, visible, curBd: () => curBd(), boardsOf, bdHidden, put });
 
   // ---------------------------------------------------------- editor da pista (Mestre)
   function edit(e) {
     const cl0 = clean(e?.cl);
     if (cl0.pi) return P.edit(e);
     const v = {
-      title: e?.title || '', text: e?.text || '', img: e?.img || '', cat: cl0.cat, st: cl0.st, sk: cl0.sk || 'investigacao', df: cl0.df || 12,
+      title: e?.title || '', text: e?.text || '', img: e?.img || '', cat: cl0.cat, st: cl0.st, sk: cl0.sk || RG.sk0, df: cl0.df || RG.df0,
       hide: cl0.hide, once: cl0.once, lk: new Set(cl0.lk), lkx: { ...cl0.lkx }, bd: cl0.bd || curBd(), gp: cl0.gp, f: { ...cl0.f },
-      lay: { on: !!cl0.layer, text: cl0.layer?.text || '', sk: cl0.layer?.sk || 'investigacao', df: cl0.layer?.df || 12 },
+      lay: { on: !!cl0.layer, text: cl0.layer?.text || '', sk: cl0.layer?.sk || RG.sk0, df: cl0.layer?.df || RG.df0 },
     };
     const others = all().filter((x) => x.id !== e?.id);
     const box = h('div', 'op-hbform op-clform');
@@ -272,7 +262,7 @@ export function installInvest(T, hooks, V, U) {
         h('div', 'op-row2', fld('Título', h('input', { class: 'rt-in', value: v.title, maxLength: 80, placeholder: 'Ex.: Chave encontrada no cofre', oninput: (ev) => (v.title = ev.target.value) }), 'grow'),
           h('div', 'op-fld', h('span', null, 'Tipo'), h('div', 'op-chips', CATS.map((c) => h('button', { type: 'button', class: 'op-chip' + (v.cat === c ? ' on' : ''), onclick: () => { v.cat = v.cat === c ? '' : c; draw(); } }, c))))),
         (FIELDS[v.cat] || []).length ? h('div', 'op-grid2', FIELDS[v.cat].map(([k, l]) => fld(l, h('input', { class: 'rt-in', maxLength: 300, value: v.f[k] || '', oninput: (ev) => (v.f[k] = ev.target.value) })))) : null,
-        fld('O que os agentes descobrem', T.comMarcas(h('textarea', { class: 'rt-in', rows: 5, maxLength: 3000, placeholder: 'O texto que aparece quando a pista é revelada', oninput: (ev) => (v.text = ev.target.value) }, v.text))),
+        fld(`O que os ${RG.agentes} descobrem`, marcas(h('textarea', { class: 'rt-in', rows: 5, maxLength: 3000, placeholder: 'O texto que aparece quando a pista é revelada', oninput: (ev) => (v.text = ev.target.value) }, v.text))),
         h('div', 'op-symrow',
           h('div', 'op-symprev wide', v.img ? V.fileImg(v.img, e?.uid || me.id, 'op-clue-img', '') : h('span', 'op-symnone', 'sem imagem')),
           h('div', 'op-symact', btn('rt-btn ghost sm', 'image', v.img ? 'Trocar imagem' : 'Anexar imagem', () => T.pickImage((id) => { v.img = id; draw(); }, 4), 'Foto, mapa ou documento da pista'), v.img && btn('rt-chip', 'x', 'Tirar', () => { v.img = ''; draw(); }))),
@@ -283,17 +273,17 @@ export function installInvest(T, hooks, V, U) {
           seg([['hid', 'Oculta'], ['lock', 'Trancada (pede um teste)'], ['rev', 'Revelada']], v.st, (id) => { v.st = id; draw(); }),
           h('small', 'muted', v.st === 'hid' ? 'Só você vê. Jogadores não sabem que ela existe.' : v.st === 'lock' ? 'Os jogadores veem um cartão fechado e rolam o teste. Quem passar abre a pista para todos.' : 'Todos veem o cartão e o texto, e ele fica no Diário.')),
         v.st === 'lock' && h('div', 'op-grid3',
-          fld('Perícia do teste', h('select', { class: 'rt-sel', onchange: (ev) => (v.sk = ev.target.value) }, SK_PICK.map((id) => h('option', { value: id, selected: v.sk === id }, O.SK_BY[id].n)))),
-          fld('DT', h('input', { class: 'rt-in', type: 'number', min: 1, max: 99, value: v.df, oninput: (ev) => (v.df = O.clamp(+ev.target.value || 12, 1, 99)) })),
+          fld('Perícia do teste', h('select', { class: 'rt-sel', onchange: (ev) => (v.sk = ev.target.value) }, RG.pick.map((id) => h('option', { value: id, selected: v.sk === id }, RG.nome(id))))),
+          fld(RG.df, h('input', { class: 'rt-in', type: 'number', min: 1, max: 99, value: v.df, oninput: (ev) => (v.df = clamp(+ev.target.value || RG.df0, 1, 99)) })),
           h('div', 'op-fld',
-            h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.hide, onchange: (ev) => (v.hide = ev.target.checked) }), 'Esconder a DT'),
-            h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.once, onchange: (ev) => (v.once = ev.target.checked) }), 'Uma tentativa por agente'))),
+            h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.hide, onchange: (ev) => (v.hide = ev.target.checked) }), 'Esconder ' + RG.dfNome),
+            h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.once, onchange: (ev) => (v.once = ev.target.checked) }), 'Uma tentativa por ' + RG.agente))),
         v.st === 'rev' && h('div', 'op-fld',
           h('label', 'rt-check', h('input', { type: 'checkbox', checked: v.lay.on, onchange: (ev) => { v.lay.on = ev.target.checked; draw(); } }), 'Tem uma camada extra (um teste abre a parte de baixo)'),
-          v.lay.on && fld('O que o teste revela', T.comMarcas(h('textarea', { class: 'rt-in', rows: 4, maxLength: 2000, placeholder: 'A parte que só abre quando alguém passa no teste', oninput: (ev) => (v.lay.text = ev.target.value) }, v.lay.text))),
+          v.lay.on && fld('O que o teste revela', marcas(h('textarea', { class: 'rt-in', rows: 4, maxLength: 2000, placeholder: 'A parte que só abre quando alguém passa no teste', oninput: (ev) => (v.lay.text = ev.target.value) }, v.lay.text))),
           v.lay.on && h('div', 'op-grid3',
-            fld('Perícia do teste', h('select', { class: 'rt-sel', onchange: (ev) => (v.lay.sk = ev.target.value) }, SK_PICK.map((id) => h('option', { value: id, selected: v.lay.sk === id }, O.SK_BY[id].n)))),
-            fld('DT', h('input', { class: 'rt-in', type: 'number', min: 1, max: 99, value: v.lay.df, oninput: (ev) => (v.lay.df = O.clamp(+ev.target.value || 12, 1, 99)) })))),
+            fld('Perícia do teste', h('select', { class: 'rt-sel', onchange: (ev) => (v.lay.sk = ev.target.value) }, RG.pick.map((id) => h('option', { value: id, selected: v.lay.sk === id }, RG.nome(id))))),
+            fld(RG.df, h('input', { class: 'rt-in', type: 'number', min: 1, max: 99, value: v.lay.df, oninput: (ev) => (v.lay.df = clamp(+ev.target.value || RG.df0, 1, 99)) })))),
         others.length ? h('div', 'op-fld', h('span', null, 'Ligada a (fio vermelho no quadro)'),
           h('div', 'op-chips', others.map((x) => h('button', { type: 'button', class: 'op-chip' + (v.lk.has(x.id) ? ' on' : ''), onclick: () => { if (v.lk.has(x.id)) { v.lk.delete(x.id); delete v.lkx[x.id]; } else if (v.lk.size < 8) v.lk.add(x.id); draw(); } }, x.title)))) : null,
         v.lk.size ? h('div', 'op-fld', h('span', null, 'Fios: rótulo, cor, espessura e seta (opcional)'),
@@ -323,7 +313,7 @@ export function installInvest(T, hooks, V, U) {
             f: v.f, bd: v.bd, gp: v.gp, layer: v.st === 'rev' && v.lay.on && v.lay.text.trim() ? { text: v.lay.text, sk: v.lay.sk, df: v.lay.df } : null,
             x: was?.x, y: was?.y, lt: v.st === 'lock' && (!was || was.st !== 'lock') ? Date.now() : was?.lt || 0,
           });
-          const rec = { k: 'rpgd', id: e?.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'pista', n: 0, title, text: v.text.slice(0, 3000), rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl };
+          const rec = { k: 'rpgd', id: e?.id || 'rpgd:' + rid(10), cp: S.cp, t: 'pista', n: 0, title, text: v.text.slice(0, 3000), rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl };
           if (v.img) rec.img = v.img;
           api.put(rec);
           if (cl.st === 'rev' && (!was || was.st !== 'rev')) { T.note(`O Mestre revelou uma pista: ${title}`, 'sys'); api.send({ t: 'handout', id: rec.id }); }
@@ -342,8 +332,8 @@ export function installInvest(T, hooks, V, U) {
     const open = lay && layerOpen(e);
     return [
       fs.length ? h('div', 'op-clue-fs op-hand-fs', fs) : null,
-      lay && (open || gm()) ? h('div', 'op-clue-layer op-hand-layer', h('small', null, open ? 'Mais a descobrir' : `Camada extra (ainda fechada · ${O.SK_BY[lay.sk]?.n || '—'} DT ${lay.df})`), T.prose(lay.text)) : null,
-      lay && !open && !gm() ? h('small', 'muted', `Há mais nesta pista: teste de ${O.SK_BY[lay.sk]?.n || '—'} no quadro (botão "Aprofundar").`) : null,
+      lay && (open || gm()) ? h('div', 'op-clue-layer op-hand-layer', h('small', null, open ? 'Mais a descobrir' : `Camada extra (ainda fechada · ${RG.nome(lay.sk) || '—'} ${RG.df} ${lay.df})`), T.prose(lay.text)) : null,
+      lay && !open && !gm() ? h('small', 'muted', `Há mais nesta pista: teste de ${RG.nome(lay.sk) || '—'} no quadro (botão "Aprofundar").`) : null,
     ].filter(Boolean);
   };
 
@@ -372,7 +362,7 @@ export function installInvest(T, hooks, V, U) {
     const box = h('div', 'op-hbform');
     const m = T.modal(e ? 'Editar nota' : 'Nova nota', box);
     const draw = () => fill(box, h('div', 'op-hbscroll',
-      h('label', 'op-fld', h('span', null, 'Texto da nota'), T.comMarcas(h('textarea', { class: 'rt-in', rows: 4, maxLength: 240, placeholder: 'Ex.: Ninguém entrou pela porta da frente.', oninput: (ev) => (v.text = ev.target.value) }, v.text))),
+      h('label', 'op-fld', h('span', null, 'Texto da nota'), marcas(h('textarea', { class: 'rt-in', rows: 4, maxLength: 240, placeholder: 'Ex.: Ninguém entrou pela porta da frente.', oninput: (ev) => (v.text = ev.target.value) }, v.text))),
       h('div', 'op-fld', h('span', null, 'Cor'), h('div', 'op-chips', NOTE_COLORS.map(([k, c]) => h('button', { type: 'button', class: 'op-chip' + (v.cor === k ? ' on' : ''), title: k, onclick: () => { v.cor = k; draw(); } }, h('i', { class: 'op-swatch', style: { background: c } }))))),
       h('div', 'op-fld', h('span', null, 'Quem vê'), seg([['rev', 'Os jogadores veem'], ['hid', 'Só eu (rascunho)']], v.show ? 'rev' : 'hid', (id) => { v.show = id === 'rev'; draw(); })),
       h('div', 'op-hbfoot',
@@ -382,7 +372,7 @@ export function installInvest(T, hooks, V, U) {
           const text = v.text.trim().slice(0, 240);
           if (!text) return api.toast('Escreva o texto da nota');
           const cl = clean({ st: v.show ? 'rev' : 'hid', cat: NOTE, f: { cor: v.cor }, bd: e ? cl0.bd || curBd() : curBd(), x: cl0.x, y: cl0.y });
-          api.put({ k: 'rpgd', id: e?.id || 'rpgd:' + O.rid(10), cp: S.cp, t: 'pista', n: 0, title: semMarcas(text).trim().slice(0, 40) || 'Nota', text, rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl });
+          api.put({ k: 'rpgd', id: e?.id || 'rpgd:' + rid(10), cp: S.cp, t: 'pista', n: 0, title: semMarcas(text).trim().slice(0, 40) || 'Nota', text, rev: cl.st === 'rev', to: [], ts: e?.ts || Date.now(), cl });
           m.close();
           T.renderTab();
         }))));
@@ -406,22 +396,22 @@ export function installInvest(T, hooks, V, U) {
     const cl = clean(e.cl);
     if (cl.cat === NOTE) return noteCard(e, cl);
     const rot = ((hash(e.id) % 70) - 35) / 10; // -3.5 a 3.5 graus
-    const sk = O.SK_BY[cl.sk];
+    const sk = RG.nome(cl.sk);
     const locked = cl.st === 'lock';
     const tries = mine(e);
     const lay = cl.st === 'rev' ? cl.layer : null;
-    const laySk = lay && O.SK_BY[lay.sk];
+    const laySk = lay && RG.nome(lay.sk);
     const open = !!lay && layerOpen(e);
     const metas = [];
-    if (gm() && locked) metas.push(`${sk?.n || 'Sem perícia'} · DT ${cl.df}${cl.hide ? ' (escondida dos jogadores)' : ''}${attempts(e).length ? ` · ${attempts(e).length} tentativa(s)` : ''}`);
-    if (gm() && lay) metas.push(`Camada: ${laySk?.n || '—'} DT ${lay.df}${layerAtt(e).length ? ` · ${layerAtt(e).length} tentativa(s)` : ''}${open ? ' · aberta' : ''}`);
+    if (gm() && locked) metas.push(`${sk || 'Sem perícia'} · ${RG.df} ${cl.df}${cl.hide ? ' (escondida dos jogadores)' : ''}${attempts(e).length ? ` · ${attempts(e).length} tentativa(s)` : ''}`);
+    if (gm() && lay) metas.push(`Camada: ${laySk || '—'} ${RG.df} ${lay.df}${layerAtt(e).length ? ` · ${layerAtt(e).length} tentativa(s)` : ''}${open ? ' · aberta' : ''}`);
     const tags = [cl.cat && h('span', 'op-clue-cat', cl.cat), isNew(e) && h('span', 'op-clue-new', 'Novo'), gm() && cl.st === 'hid' && h('span', 'op-clue-stamp', ic('eye-off'), 'Só você vê'), gm() && locked && h('span', 'op-clue-stamp lock', ic('lock'), 'Trancada')].filter(Boolean);
     const fields = (FIELDS[cl.cat] || []).filter(([k]) => cl.f[k]).map(([k, l]) => h('div', 'op-clue-f', h('b', null, l + ': '), T.rico(cl.f[k])));
     const el = h('article', { class: `op-clue ${cl.st}${gm() ? ' gm' : ''}${isNew(e) ? ' isnew' : ''}${cl.pi ? ' op-pt' : ''}`, 'data-id': e.id, style: { '--rot': rot + 'deg', '--pin': pinColor(e) } },
       h('i', 'op-pin'),
       tags.length ? h('div', 'op-clue-tags', tags) : null,
       locked && !gm()
-        ? h('div', 'op-clue-lock', ic('lock'), h('b', null, 'Pista trancada'), h('small', null, sk ? `Teste de ${sk.n}${cl.df && !cl.hide ? ` · DT ${cl.df}` : ''}` : 'Pede um teste'))
+        ? h('div', 'op-clue-lock', ic('lock'), h('b', null, 'Pista trancada'), h('small', null, sk ? `Teste de ${sk}${cl.df && !cl.hide ? ` · ${RG.df} ${cl.df}` : ''}` : 'Pede um teste'))
         : h('div', 'op-clue-body',
           e.img && V.fileImg(e.img, api.gm(), 'op-clue-img', ''),
           h('b', 'op-clue-t', e.title),
@@ -432,15 +422,15 @@ export function installInvest(T, hooks, V, U) {
       metas.length ? h('small', 'op-clue-meta', ic('search'), metas.join(' · ')) : null,
       ...notesOf(e).map(([uid, t]) => h('div', { class: 'op-pnote', style: { '--pc': userColor(uid) } }, gm() && h('b', null, T.userName(uid)), h('span', null, T.rico(t)))),
       h('div', 'op-clue-act',
-        locked && !gm() && btn('rt-btn primary sm', 'search', tries.length ? 'Tentar de novo' : 'Investigar', () => investigate(e), cl.once ? 'Só uma tentativa por agente' : ''),
+        locked && !gm() && btn('rt-btn primary sm', 'search', tries.length ? 'Tentar de novo' : 'Investigar', () => investigate(e), cl.once ? `Só uma tentativa por ${RG.agente}` : ''),
         locked && !gm() && tries.length ? h('span', { class: 'rt-tag ' + (tries[tries.length - 1].d.ok ? 'good' : 'bad') }, tries[tries.length - 1].d.ok ? 'Passou' : 'Falhou') : null,
-        lay && !gm() && !open && btn('rt-btn sm', 'search', 'Aprofundar', () => investigate(e, true), `Teste de ${laySk?.n || '—'} · DT ${lay.df}`),
+        lay && !gm() && !open && btn('rt-btn sm', 'search', 'Aprofundar', () => investigate(e, true), `Teste de ${laySk || '—'} · ${RG.df} ${lay.df}`),
         cl.pi && btn(gm() ? 'rt-chip' : 'rt-btn primary sm', 'search', gm() ? 'Abrir' : 'Investigar', () => P.abrir(e), 'Ver as perícias e o que já foi descoberto'),
         gm() && cl.pi && btn('rt-chip', cl.st === 'rev' ? 'eye-off' : 'eye', cl.st === 'rev' ? 'Esconder' : 'Mostrar', () => P.visivel(e, cl.st !== 'rev'), 'Mostra ou esconde este ponto dos jogadores'),
         !cl.pi && cl.st === 'rev' && btn('rt-chip', 'book', 'Abrir', () => T.showHandout?.(e.id)),
         !cl.pi && gm() && cl.st !== 'rev' && btn('rt-chip', 'eye', 'Revelar', () => reveal(e), 'Abre a pista para todos agora'),
         !cl.pi && gm() && cl.st === 'rev' && btn('rt-chip', 'eye-off', 'Esconder', () => put(e, {}, { st: 'hid' }), 'Volta a ficar só com você'),
-        !cl.pi && gm() && cl.st === 'hid' && btn('rt-chip', 'lock', 'Trancar', () => put(e, {}, { st: 'lock', sk: cl.sk || 'investigacao', df: cl.df || 12, lt: Date.now() }), 'Os jogadores passam a ver o cartão fechado'),
+        !cl.pi && gm() && cl.st === 'hid' && btn('rt-chip', 'lock', 'Trancar', () => put(e, {}, { st: 'lock', sk: cl.sk || RG.sk0, df: cl.df || RG.df0, lt: Date.now() }), 'Os jogadores passam a ver o cartão fechado'),
         !gm() && btn('rt-chip', 'pencil', myPn().n[e.id] ? 'Nota' : 'Anotar', () => noteBox(e), 'Sua anotação sobre esta pista (só você vê)'),
         !gm() && btn('rt-chip' + (S.invLink === e.id ? ' on' : ''), 'link', S.invLink === e.id ? 'Escolha a outra' : 'Ligar', () => { S.invLink = S.invLink === e.id ? '' : e.id; T.renderTab(); }, 'Ligar esta pista a outra com um fio seu'),
         gm() && btn('rt-chip', 'pencil', null, () => edit(e), 'Editar')));

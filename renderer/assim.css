@@ -164,3 +164,22 @@ html.mobile .rt-dock.as-dock { grid-template-columns: minmax(0, 1fr); }
   .rt[data-sys="assim"] .rt-side { flex: none; height: 62vh; min-height: 320px; border-left: 0; border-top: 1px solid var(--line); }
   .rt-dk .as-bl { grid-template-columns: minmax(0, 1fr); gap: 6px; } .rt-dk .as-pick { min-height: 40px; padding: 4px 8px; }
 }
+
+/* ---------------------------------------------------------------- peças do Ordem usadas aqui (quadro de pistas, pontos, menu rápido) */
+:is(.rt, .rt-ov)[data-sys="assim"] {
+  --papel: var(--panel); --tinta: var(--text); --tinta2: var(--muted); --sangue: var(--accent); --sangue-esc: var(--accent); --tex: none; --f-mao: var(--f-el); --f-txt: var(--f-ui); --f-lbl: var(--f-ui);
+  --op-ink: var(--text); --op-blood: var(--accent); --op-blood-2: var(--accent-2); --op-paper: var(--panel); --op-paper-2: var(--panel-2); --op-line: var(--line); --op-gold: var(--accent); --op-serif: var(--f-tit); --o2-bone: var(--text); --esc-t: var(--accent); --borda: var(--line);
+}
+.rt[data-sys="assim"] .op-clue:not(.lock) { --papel: #e9dcc0; --tinta: #28231a; --tinta2: #5a4f3a; --sangue: #a5430f; --sangue-esc: #7a3109; --esc-t: #7a3109; --muted: #5a4f3a; --text: #28231a; --line: #28231a40; }
+.rt[data-sys="assim"] .op-clue .rt-chip { background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; border-color: color-mix(in srgb, currentColor 28%, transparent); }
+.rt[data-sys="assim"] .op-clue-x { font: 400 13px/1.4 var(--f-ui); } .rt[data-sys="assim"] .op-note-x { font-family: var(--f-ui); }
+.rt[data-sys="assim"] .op-inv-h { border: 1px solid var(--line); border-radius: 8px; box-shadow: none; background: var(--panel); }
+.rt[data-sys="assim"] :is(.op-inv-hint, .op-inv-intro, .op-inv-count) { font-family: var(--f-ui); font-style: normal; letter-spacing: 0; text-transform: none; } .rt[data-sys="assim"] .op-inv-intro { font-size: 14px; }
+.rt[data-sys="assim"] input.op-inv-title, .rt[data-sys="assim"] textarea.op-inv-intro { background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+:is(.rt, .rt-ov)[data-sys="assim"] .op-segb { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--muted); font: 500 13px/1.3 var(--f-ui); letter-spacing: 0; text-transform: none; opacity: 1; box-shadow: none; }
+:is(.rt, .rt-ov)[data-sys="assim"] .op-segb.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.rt[data-sys="assim"] .op-bd { border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); } .rt[data-sys="assim"] .op-bd.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:is(.rt, .rt-ov)[data-sys="assim"] .op-fld > span { font: 500 12px/1.3 var(--f-ui); letter-spacing: 0; text-transform: none; } .rt-ov[data-sys="assim"] .op-symprev { background: var(--input); color: var(--muted); }
+.rt-dock.as-dock > .rt-dk > * { flex-shrink: 0; } .as-restctl { display: flex; flex-direction: column; gap: 10px; }
+.rt[data-sys="assim"] .rt-quick { background: var(--panel); border-color: var(--line); } .as-qd { flex-wrap: wrap; } .rt-quick .as-qd .rt-in.sm { width: 58px; padding: 4px 6px; }
+.rt[data-sys="assim"] .rt-missao .rt-btn { min-height: 32px; } .rt[data-sys="assim"] .as-dock .rt-vital label { width: auto; margin-right: 6px; font-weight: 600; font-size: 13px; }

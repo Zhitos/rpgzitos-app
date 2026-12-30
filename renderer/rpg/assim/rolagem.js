@@ -17,16 +17,16 @@ export function installRolagem(T, hooks) {
   // zera o que vale para um teste só
   const after = (o) => Object.assign(o, { det: false, pers: false, oc: false, ev: false, instinto: false, kx: 0, tog: {} });
 
-  hooks.askTest = (c, preset = {}, inf = null, req = null) => { // janela com o teste pronto para rolar
+  hooks.askTest = (c, preset = {}, inf = null, req = null, inv = null) => { // janela com o teste pronto para rolar
     Object.assign(after(st0()), preset);
     const box = h('div', 'rt-wiz as-testbox');
-    const m = T.modal(`Teste de ${c.d.name || 'personagem'}`, box);
-    const draw = () => box.replaceChildren(hooks.builder(c, inf, draw, { req, done: m.close, mods: true }));
+    const m = T.modal(inv?.titulo || `Teste de ${c.d.name || 'personagem'}`, box);
+    const draw = () => box.replaceChildren(hooks.builder(c, inf, draw, { req, inv, done: m.close, mods: !inv }));
     draw();
   };
 
   // o painel do teste: Instinto + Conhecimento ou Prática, ajudas e efeitos das mutações
-  hooks.builder = (c, inf, redraw, { req = null, done = null, mods = false } = {}) => {
+  hooks.builder = (c, inf, redraw, { req = null, inv = null, done = null, mods = false } = {}) => {
     const d = fresh(c), o = st0();
     const p = plan(d, o);
     const set = (patch) => { Object.assign(o, patch); redraw(); };
@@ -47,12 +47,12 @@ export function installRolagem(T, hooks) {
         A.hpPenalty(T.D, d) || A.hpLevel(T.D, d) === 2 ? chip('pers', 'Perseverar', 'Gasta 1 Determinação e ignora a penalidade da Saúde', A.canSpendDet(d) ? '' : 'Sem Determinação disponível') : null)));
     const fx = fxOf(d, o);
     if (fx.length) box.append(h('div', 'as-bl', h('label', null, 'Mutações e características'), h('div', 'rt-chips', fx.map((e) => h('button', { class: 'rt-chip as-fx' + (e.on ? ' on' : ''), title: e.x, 'aria-pressed': String(!!e.on), onclick: () => { o.tog[e.key] = !e.on; redraw(); } }, h('b', null, e.n), h('small', null, A.fxLabel(e.ef) + (e.cost ? ` · ${e.cost.n} ${e.cost.k === 'e' ? 'Assimilação' : 'Determinação'}` : '')))))));
-    if (mods || gm()) box.append(h('div', 'as-bl', h('label', null, 'Dificuldade'), h('div', 'rt-row', h('div', 'rt-seg', A.DIF.map(([v, n]) => h('button', { class: o.dif === v ? 'on' : '', title: `Precisa de ${v} Sucesso${v > 1 ? 's' : ''}`, onclick: () => set({ dif: v }) }, n))),
+    if ((mods || gm()) && !inv) box.append(h('div', 'as-bl', h('label', null, 'Dificuldade'), h('div', 'rt-row', h('div', 'rt-seg', A.DIF.map(([v, n]) => h('button', { class: o.dif === v ? 'on' : '', title: `Precisa de ${v} Sucesso${v > 1 ? 's' : ''}`, onclick: () => set({ dif: v }) }, n))),
       h('label', 'rt-f inline', h('span', null, 'Dados mantidos a mais'), T.stepper(o.kx, (v) => set({ kx: A.clamp(v, -3, 3) }))))));
     const cost = [p.cost.d && `${p.cost.d} Determinação`, p.cost.e && `${p.cost.e} Assimilação`].filter(Boolean).join(' e ');
     const why = !p.pool.length ? 'Sem nenhum dado: escolha outra combinação' : p.cost.d && !A.canSpendDet(d, p.cost.d) ? 'Falta Determinação' : p.cost.e > d.ap ? 'Falta Assimilação' : '';
     box.append(h('div', 'as-go',
-      h('button', { class: 'rt-btn primary', disabled: !!why, title: why, onclick: () => { roll(c, inf, req); done?.(); toLog(); } }, ic('dices'), `Rolar ${A.poolText(p.pool)}`),
+      h('button', { class: 'rt-btn primary', disabled: !!why, title: why, onclick: () => { roll(c, inf, req, inv); done?.(); inv ? inv.depois?.() : toLog(); } }, ic('dices'), `Rolar ${A.poolText(p.pool)}`),
       h('span', 'muted', why || `mantém ${p.keep}${cost ? ` · gasta ${cost}` : ''}${p.pen ? ` · Saúde: −${p.pen} Sucesso${p.pen > 1 ? 's' : ''}` : ''}`)));
     return box;
   };
@@ -60,7 +60,8 @@ export function installRolagem(T, hooks) {
   // no celular a mesa é uma coluna só: depois de rolar, leva até o resultado
   const toLog = () => setTimeout(() => { if (matchMedia('(max-width: 640px)').matches) document.querySelector('.rt[data-sys="assim"] .rt-side')?.scrollIntoView({ block: 'end' }); }, 80);
 
-  function roll(c, inf, req) {
+  // inv: teste da aba Investigação { titulo, dif, extra } (extra diz de qual pista ou ponto ele é; não entra no conflito)
+  function roll(c, inf, req, inv = null) {
     const d = fresh(c), o = st0();
     const fx = fxOf(d, o).filter((e) => e.on);
     const p = plan(d, o);
@@ -71,12 +72,12 @@ export function installRolagem(T, hooks) {
     const first = fx.some((e) => e.ef === 'inst=E') ? 'Assimilação' : A.nameOf(o.inst);
     const rec = {
       t: 'as', who: d.name || me.name, cid: c.id, ...(inf?.id ? { tok: inf.id } : {}), label: o.instinto ? 'Agiu por instinto' : o.apt ? A.nameOf(o.apt) : 'Só Instinto', sub: [first, o.instinto ? A.nameOf(o.inst2) : o.apt && A.nameOf(o.apt)].filter(Boolean).join(' + '),
-      dice, kept, n: p.keep, m: p.mods, cv: p.conv, sp: p.spasm, ins: o.instinto ? 1 : 0, use: {}, dif: req?.df || o.dif,
+      dice, kept, n: p.keep, m: p.mods, cv: p.conv, sp: p.spasm, ins: o.instinto ? 1 : 0, use: {}, dif: inv?.dif || req?.df || o.dif, ...(inv ? { em: inv.titulo, ...inv.extra } : {}),
       ...(fx.length ? { fx: fx.map((e) => e.n).slice(0, 12) } : {}), ...(p.pen ? { pen: p.pen } : {}), ...(req ? { req: req.id, ...(req.hide ? { hd: 1 } : {}) } : {}),
       cost: [p.cost.d && `${p.cost.d} Determinação`, p.cost.e && `${p.cost.e} Assimilação`].filter(Boolean).join(' e '),
     };
     const cf = T.state().ascf;
-    if (cf) rec.cf = cf.id;
+    if (cf && !inv) rec.cf = cf.id;
     settle(rec);
     after(o);
     T.log(rec, S.secret);
@@ -109,7 +110,7 @@ export function installRolagem(T, hooks) {
     const cf = d.cf && T.state().ascf?.id === d.cf ? T.state().ascf : null;
     const card = h('div', { class: 'as-card roll' + (d.ok === true ? ' ok' : d.ok === false ? ' bad' : '') + (rec.secret ? ' secret' : '') },
       h('div', 'as-ch', h('b', null, d.who), h('span', null, d.label), rec.secret && h('em', null, 'secreta')),
-      h('div', 'muted as-sub', d.sub, d.cost ? ` · gastou ${d.cost}` : ''),
+      h('div', 'muted as-sub', d.em && `${d.em} · `, d.sub, d.cost ? ` · gastou ${d.cost}` : ''),
       h('div', 'as-dice', d.dice.map((x, i) => h('button', { class: 'as-db' + (d.kept.includes(i) ? ' kept' : ''), disabled: !can, 'aria-pressed': String(d.kept.includes(i)), title: can ? `Manter este dado (no máximo ${d.n})` : '', onclick: () => {
         const k = d.kept.includes(i) ? (d.kept.length > 1 ? d.kept.filter((y) => y !== i) : d.kept) : [...d.kept.slice(d.kept.length >= d.n ? 1 : 0), i];
         change({ kept: k, use: {} });
@@ -128,7 +129,7 @@ export function installRolagem(T, hooks) {
     }
     if (cf) card.append(invest(rec, d, r, base, cf, can, change));
     else {
-      if (d.ok != null) card.append(h('div', 'rt-eff strong', d.ok ? 'Conseguiu.' : `Não conseguiu: precisava de ${d.dif} Sucesso${d.dif > 1 ? 's' : ''}.`));
+      if (d.ok != null) card.append(h('div', 'rt-eff strong', d.ok ? 'Conseguiu.' : d.hdt ? 'Não conseguiu desta vez.' : `Não conseguiu: precisava de ${d.dif} Sucesso${d.dif > 1 ? 's' : ''}.`));
       if (r.C) card.append(h('div', 'rt-eff as-press', h('b', null, A.PRESS[Math.min(6, r.C)] + '. '), d.pc ? 'A Pressão já foi usada.' : 'O Assimilador escolhe o que ela cobra.',
         gm() && !d.pc ? h('div', 'rt-chips', [['Consequência', 'O Assimilador cobra a Pressão na história.'], ['Determinação', ''], ['Desgaste', 'O item usado se desgasta.']].map(([n, x]) => btn('rt-chip', null, n, () => {
           const c = T.charById(d.cid);

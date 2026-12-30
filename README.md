@@ -408,6 +408,9 @@ O texto das regras é resumo com palavras nossas e os desenhos são nossos; o li
 - **Mutações**: as cartas evolutivas, adaptativas, inoportunas e singulares, com sorteio e compra depois do teste de Assimilação.
 - **Conflito**: objetivos, ameaças ligadas ao mapa e ativações do Mestre. **Refúgio**: reservas, obras, região e passagem da semana.
 - **Mestre**: pedido de teste, dano, cartas de evento e ideias rápidas (estas criadas por nós).
+- **Mesa igual à do Ordem 1 e 2**: névoa por jogador, neblina, paredes e portas, voz por proximidade, "Mostrar na tela", alucinação, relógio,
+  menu rápido da criatura, descanso na barra do mapa, quadro de pistas e pontos de investigação, aba Missão e arsenal. Aqui a neblina é só clima,
+  e o que há de Sanidade, rituais e membrana no Ordem não existe.
 - Código em `renderer/rpg/assim/` (contas em `rules.js`), dados em `renderer/rpg-assim.json`, visual em `renderer/assim.css`.
   O conflito e o refúgio ficam no registro `rpgs` da campanha.
 - Temas: sete para a campanha (`TEMAS_ASSIM`, em `renderer/rpg/op/temas.js`) e oito em **Aparência**, para o app inteiro (`TEMAS_ASSIM_APP`).

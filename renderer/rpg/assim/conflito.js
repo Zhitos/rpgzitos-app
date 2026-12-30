@@ -27,6 +27,18 @@ export function installConflito(T, hooks) {
     save(cf);
     T.note(`Conflito: ${cf.n}. ${cf.x}`, 'narr');
   };
+  // na missão, um bloco "Conflito" abre um dos conflitos prontos para todos
+  hooks.desafioNome = 'Conflito';
+  hooks.desafioTipos = [{ id: 'conf', n: 'Conflito por objetivos' }];
+  hooks.desafioCampos = (b) => { b.p = { c: T.D.conflitos[0].n, ...b.p }; return [h('label', 'rt-f', h('span', null, 'Qual conflito'), h('select', { class: 'rt-sel', onchange: (e) => { b.p.c = e.target.value; e.target.dispatchEvent(new Event('input', { bubbles: true })); } }, T.D.conflitos.map((m) => h('option', { value: m.n, selected: m.n === b.p.c }, m.n))))]; };
+  hooks.abrirDesafio = ({ p }) => {
+    if (!gm()) return;
+    const m = T.D.conflitos.find((x) => x.n === p?.c) || T.D.conflitos[0];
+    if (cur() && cur().n !== m.n) return api.toast(`Encerre "${cur().n}" antes de abrir outro conflito`);
+    if (!cur()) start(m);
+    api.send({ t: 'goto', tab: 'desafio' });
+    T.go('desafio');
+  };
   hooks.startCombat = () => T.go('desafio');
   hooks.nextTurn = () => endRound();
   const endRound = () => {

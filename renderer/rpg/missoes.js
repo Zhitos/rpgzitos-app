@@ -193,7 +193,7 @@ export function installMissoes(T) {
     const chars = inCp('rpgc', cp.id);
     const pcs = chars.filter((c) => !T.isGmUid(c.uid));
     const state = api.get(cp.id === T.MAIN ? 'rpgs' : 'rpgs:' + cp.id) || {};
-    const pistasRev = cp.sys === 'op' ? inCp('rpgd', cp.id).filter((e) => e.t === 'pista' && !e.cl?.pi && e.cl?.st === 'rev').length : 0;
+    const pistasRev = ['op', 'assim'].includes(cp.sys) ? inCp('rpgd', cp.id).filter((e) => e.t === 'pista' && !e.cl?.pi && e.cl?.st === 'rev').length : 0;
     const st = { rev: false, name: String(cp.name || '').slice(0, 60), desc: String(cp.desc || '').slice(0, 600), info: '', sheets: true, nf: cp.nf === true, np: cp.np === true, cover: state.map?.img || inCp('rpgn', cp.id).find((s) => s.map?.img)?.map.img || '' };
     const cover = h('div', 'rt-miscover');
     const drawCover = () => { fill(cover, ic('bookmark')); if (st.cover) api.fileUrl(st.cover, api.gm()).then((u) => u && cover.replaceChildren(h('img', { src: u, alt: 'Capa' }))); };
@@ -246,8 +246,8 @@ export function installMissoes(T) {
 
   // ------------------------------------------------------------ roteiro (aba Missão)
   const steps = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'rot').map((e) => ({ ...M.cleanStep(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
-  // só o Mestre tem esta aba. No Ordem 1 e no Ordem 2 ela aparece sempre; nos outros sistemas, quando há roteiro ou o Mestre pediu para montar um
-  T.missaoOn = () => !!S.cp && !S.lobby && gm() && (['op', 'op2'].includes(T.sys?.id) || S.misOn === S.cp || T.recs('rpgd').some((e) => !e.del && e.t === 'rot'));
+  // só o Mestre tem esta aba. No Ordem 1, no Ordem 2 e no Assimilação ela aparece sempre; nos outros sistemas, quando há roteiro ou o Mestre pediu para montar um
+  T.missaoOn = () => !!S.cp && !S.lobby && gm() && (T.sys?.mission || S.misOn === S.cp || T.recs('rpgd').some((e) => !e.del && e.t === 'rot'));
   T.missaoBtn = () => btn('rt-btn ghost', 'bookmark', steps().length ? 'Editar a missão' : 'Montar uma missão', () => { S.misOn = S.cp; S.misEd = steps().length > 0; T.go('missao'); }, 'O roteiro do Mestre, passo a passo');
   const curStep = (l) => l.find((s) => s.id === mis().cur) || l[0];
   // o passo aberto e o próximo já vão baixando nos aparelhos dos jogadores
@@ -316,7 +316,7 @@ export function installMissoes(T) {
     const go = (icon, text, fn) => h('div', 'rt-row', btn('rt-btn primary sm', icon, text, fn));
     if (b.t === 'inv' && T.sysx?.fecharInvest) { const on = T.sysx.investAberta(b.gp); return card('go', 'search', b.h || b.gp, b.x ? paras(b.x) : null, h('div', 'rt-row', btn('rt-btn primary sm', 'search', on ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest(b.h ? { ...b, title: b.h } : b)), on ? btn('rt-btn ghost sm', 'x', 'Fechar para os jogadores', () => { T.sysx.fecharInvest(b.gp); redraw(); }, 'O quadro some para eles. O que foi descoberto fica guardado') : btn('rt-btn ghost sm', 'eye-off', 'Ver só eu', () => T.sysx.prepararInvest(b.gp, b.md)))); }
     if (b.t === 'inv') return card('go', 'search', b.h || 'Investigação', b.x ? paras(b.x) : null, T.sysx?.abrirInvest ? go('search', T.state().o2inv?.gp === b.gp && !T.state().o2inv.off ? 'Voltar para a investigação' : 'Abrir a investigação para todos', () => T.sysx.abrirInvest({ gp: b.gp, title: b.h, amb: b.amb })) : null);
-    if (b.t === 'des') return card('go', 'dices', b.h || 'Desafio', b.x ? paras(b.x) : null, T.sysx?.abrirDesafio ? go('dices', 'Abrir o desafio para todos', () => T.sysx.abrirDesafio({ ty: b.ty, n: b.h, p: b.p })) : null);
+    if (b.t === 'des') return card('go', 'dices', b.h || T.sysx?.desafioNome || 'Desafio', b.x ? paras(b.x) : null, T.sysx?.abrirDesafio ? go('dices', `Abrir o ${(T.sysx.desafioNome || 'Desafio').toLowerCase()} para todos`, () => T.sysx.abrirDesafio({ ty: b.ty, n: b.h, p: b.p })) : null);
     if (b.t === 'sc') { const here = T.activeId() === b.sc && T.isOpen(b.sc); return card('go', 'map', b.h || 'Cena', b.x ? paras(b.x) : null, h('div', 'rt-row', here ? h('span', 'rt-tag ok', 'Esta cena está aberta') : btn('rt-btn primary sm', 'map', 'Levar todos para esta cena', () => { T.switchScene(b.sc); setTimeout(() => { if (T.activeId() === b.sc) enterAll(b.sc); redraw(); }, 60); }, 'Os personagens que ainda não estão no mapa entram aqui'), here ? null : btn('rt-btn ghost sm', 'eye', 'Só mostrar', () => { T.showScene(b.sc); setTimeout(redraw, 60); }, 'Os jogadores veem a cena, mas os tokens ficam onde estão'), btn('rt-btn ghost sm', 'swords', 'Ver na mesa', () => T.go('mesa')))); }
     if (b.t === 'aba') return card('go', 'arrow-right', b.h || 'Abrir', b.x ? paras(b.x) : null, go('arrow-right', b.h || 'Abrir', () => T.go(b.tab)));
     if (b.t === 'cnt') { const v = Math.min(b.n, R.int(mis().cnt?.[key], b.n)); const set = (n) => { putMis({ cnt: { ...mis().cnt, [key]: Math.max(0, Math.min(b.n, n)) } }); redraw(); }; return card('cnt', 'timer', b.h || 'Contador', b.x ? paras(b.x) : null, h('div', 'rt-row', h('span', { class: 'rt-mispips', role: 'img', 'aria-label': `${v} de ${b.n}` }, Array.from({ length: b.n }, (_, j) => h('i', { class: j < v ? 'on' : '' }))), btn('rt-btn primary sm', 'minus', 'Tirar um', () => set(v - 1)), btn('rt-btn ghost sm', 'plus', 'Pôr um', () => set(v + 1)))); }
@@ -411,7 +411,7 @@ export function installMissoes(T) {
   // ------------------------------------------------------------ arsenal da missão
   const arsAll = () => T.recs('rpgd').filter((e) => !e.del && e.t === 'ars').map((e) => ({ ...M.cleanArs(e), id: e.id })).filter((e) => e.title).sort((a, b) => a.ord - b.ord);
   const arsSee = () => arsAll().filter((e) => gm() || e.rev);
-  T.arsenalBtn = (c) => (arsSee().length || (gm() && ['op', 'op2'].includes(T.sys?.id)) ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
+  T.arsenalBtn = (c) => (arsSee().length || (gm() && T.sys?.mission) ? btn('rt-btn ghost', 'shield', 'Arsenal', () => T.arsenalDialog(c?.id), 'Pegar os equipamentos da missão') : null);
   const taken = (n) => T.chars().reduce((t, c) => t + (c.d.inv || []).filter((x) => R.norm(x.n) === R.norm(n)).length, 0);
   // Ordem 1: o item do arsenal vira um item da ficha dele, a carga é a da ficha e o livro serve de lista
   const O1 = () => T.sysx?.arsenal;
@@ -424,10 +424,11 @@ export function installMissoes(T) {
     const pic = h('div', 'o2-itview');
     const inN = h('input', { class: 'rt-in', maxLength: 60, oninput: (e) => (f.n = e.target.value) }), inX = h('textarea', { class: 'rt-in', rows: 2, maxLength: 300, oninput: (e) => (f.x = e.target.value) }), inE = h('input', { class: 'rt-in sm', type: 'number', min: 0, max: 20, step: 0.5, value: 1, oninput: (e) => (f.esp = Math.min(20, Math.max(0, +e.target.value || 0))) });
     const cat = h('div');
-    if (O1()) { f.o1 = { k: 'i', cat: '0' }; fill(cat, catSel(f)); }
-    const doLivro = () => O1().livro((it) => { Object.assign(f, it); inN.value = it.n; inX.value = it.x; inE.value = it.esp; fill(cat, catSel(f)); });
+    const comCat = O1() && !O1().semCat;
+    if (comCat) { f.o1 = { k: 'i', cat: '0' }; fill(cat, catSel(f)); }
+    const doLivro = () => O1().livro((it) => { Object.assign(f, it); inN.value = it.n; inX.value = it.x; inE.value = it.esp; if (comCat) fill(cat, catSel(f)); });
     const dlg = T.modal('Item novo', h('div', 'rt-wiz', pic,
-      h('div', 'rt-row', btn('rt-btn ghost', 'image', 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8)), O1() ? btn('rt-btn ghost', 'book', 'Escolher do livro', doLivro, 'Traz dano, categoria e espaços. Depois você pode mudar o nome e a descrição') : null),
+      h('div', 'rt-row', btn('rt-btn ghost', 'image', 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8)), O1() ? btn('rt-btn ghost', 'book', 'Escolher do livro', doLivro, comCat ? 'Traz dano, categoria e espaços. Depois você pode mudar o nome e a descrição' : 'Traz o nome, os traços e os espaços. Depois você pode mudar o nome e a descrição') : null),
       h('label', 'rt-f', h('span', null, 'Nome'), inN),
       h('label', 'rt-f', h('span', null, 'Descrição (opcional)'), inX),
       h('label', 'rt-f', h('span', null, 'Espaços'), inE), cat,
@@ -438,7 +439,7 @@ export function installMissoes(T) {
         const it = { n: f.n.trim(), x: f.x.trim(), esp: f.esp, pr: 0, ...(f.o1 ? { o1: f.o1 } : {}), ...(f.img ? { img: f.img } : {}) };
         const c = f.to && T.charById(f.to);
         if (c) {
-          const max = O1() ? 90 : 40;
+          const max = O1() ? O1().max || 90 : 40;
           if ((c.d.inv || []).length >= max) return api.toast(`Esta ficha já tem ${max} itens`);
           T.putChar(c, { ...c.d, inv: [...(c.d.inv || []), paraFicha(it)] });
           T.note(`${c.d.name || 'Personagem'} recebeu: ${it.n}.`, 'sys');
@@ -466,7 +467,7 @@ export function installMissoes(T) {
       h('div', 'rt-row', btn('rt-btn ghost', 'image', f.img ? 'Trocar a imagem' : 'Escolher imagem', () => T.pickImage((id) => { f.img = id; pic.replaceChildren(thumb(id)); }, 8)), f.img ? btn('rt-btn ghost', 'x', 'Tirar a imagem', () => { delete f.img; pic.replaceChildren(); }) : null),
       h('label', 'rt-f', h('span', null, 'Nome'), h('input', { class: 'rt-in', value: f.n, maxLength: 60, oninput: (ev) => (f.n = ev.target.value) })),
       h('label', 'rt-f', h('span', null, 'Descrição'), h('textarea', { class: 'rt-in', rows: 3, maxLength: 300, oninput: (ev) => (f.x = ev.target.value) }, f.x || '')),
-      h('div', 'o2-grid3 rt-mispv', num('esp', 'Espaços', 20, 0.5), O1() ? catSel(f) : num('pr', 'Preço (0 a 6)', 6), num('q', 'Quantos existem (0 = à vontade)', 99), f.w ? num('m', 'Bônus de ataque', 30) : null),
+      h('div', 'o2-grid3 rt-mispv', num('esp', 'Espaços', 20, 0.5), O1() ? (O1().semCat ? null : catSel(f)) : num('pr', 'Preço (0 a 6)', 6), num('q', 'Quantos existem (0 = à vontade)', 99), f.w ? num('m', 'Bônus de ataque', 30) : null),
       h('label', 'rt-check', h('input', { type: 'checkbox', checked: !!f.off, onchange: (ev) => (f.off = ev.target.checked) }), 'Não disponível por enquanto'),
       h('div', 'rt-row', btn('rt-btn primary', 'check', 'Salvar', () => {
         f.n = f.n.trim();

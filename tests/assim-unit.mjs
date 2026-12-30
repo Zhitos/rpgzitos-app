@@ -118,5 +118,14 @@ ok(!B.packCampaign({ cp: { name: 'X' }, sys: 'op', state: {}, scenes: [], chars:
 const pkg = JSON.parse(fs.readFileSync(ROOT + 'package.json', 'utf8')).build.files, mob = fs.readFileSync(ROOT + 'scripts/build-mobile.mjs', 'utf8');
 ok(['rpg-assim.json', 'assim.css', 'rpg-assim'].every((x) => pkg.some((y) => y.startsWith('renderer/' + x)) && mob.includes(`'${x}'`)), 'arquivos entram no instalador e no Android');
 
+// a mesa tem as mesmas peças do Ordem 1 e 2
+const { regrasAssim } = await import('../renderer/rpg/assim/investigar.js');
+const { cleanBlock } = await import('../renderer/rpg/missao-dados.js');
+const { cleanPi } = await import('../renderer/rpg/op/pontos-dados.js');
+ok(SYSTEMS.assim.mission && SYSTEMS.op.mission && SYSTEMS.op2.mission && SYSTEMS.assim.tabs.includes('invest'), 'aba Missão e Investigação');
+const RG = regrasAssim({ D, S: {} }, {});
+ok(RG.pick.length === 18 && RG.pick.every((id) => RG.nome(id) && RG.look[id] && cleanPi({ rows: [{ sk: id, df: 1, x: 'a' }] }).rows[0].sk === id && B.cleanClue({ st: 'lock', sk: id, df: 1 }).sk === id), 'toda perícia serve numa pista e num ponto');
+eq(cleanBlock({ t: 'des', ty: 'conf', p: { c: D.conflitos[0].n } })?.p.c, D.conflitos[0].n, 'a missão guarda qual conflito abrir');
+
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO CERTO');
 process.exit(fails ? 1 : 0);

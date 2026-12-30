@@ -27,7 +27,7 @@ export function installOp(T) {
   installBook(T, hooks, V);
   installGrimorio(T, hooks, V, U);
   installAmeacas(T, hooks, V, U);
-  installInvest(T, hooks, V, U);
+  installInvest(T, hooks, V);
   installMaster(T, hooks, V, U);
   // arsenal da missão (missoes.js): o item vira um item desta ficha
   const doItem = (i) => { const { n, e, x, k, cat, g, d, c, al, t, pf, df, pesada, esc } = i; return { n, x: x || '', esp: e, o1: { k, cat, g, d, c, al, t, pf, df, pesada, esc } }; };

@@ -138,7 +138,7 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
       const box = T.sysx?.desafioCampos ? h('div', 'o2-grid3', T.sysx.desafioCampos(b)) : null;
       box?.addEventListener('input', touch);
       box?.addEventListener('click', () => { if (S.misDraft) touch(); });
-      return [field('Desafio', sel('ty', tipos.map((t) => [t.id, t.n]), () => (b.p = {}))), title, box, about];
+      return [field(T.sysx?.desafioNome || 'Desafio', sel('ty', tipos.map((t) => [t.id, t.n]), () => (b.p = {}))), title, box, about];
     }
     if (b.t === 'npc') {
       const pv = (i, l) => field(l, h('input', { class: 'rt-in', type: 'number', min: 1, max: 9999, value: b.pv?.[i] ?? '', oninput: (e) => { const v = [0, 1, 2].map((j) => (j === i ? R.int(e.target.value, 0) : b.pv?.[j] || 0)); const base = v.find(Boolean); b.pv = base ? v.map((x) => x || base) : []; touch(); } }));
@@ -149,7 +149,7 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
           bicho && T.fichaCriatura && T.sys?.id === 'op2' ? btn('rt-btn ghost sm', 'pencil', 'Editar a ficha da criatura', () => T.fichaCriatura(bicho.id, { edit: true })) : null), about];
     }
     if (b.t === 'cnt') return [title, field('Começa em', h('input', { class: 'rt-in sm', type: 'number', min: 1, max: 12, value: b.n, oninput: (e) => { b.n = R.clamp(R.int(e.target.value, 3), 1, 12); touch(); } })), about];
-    if (b.t === 'aba') return [field('Aba', sel('tab', TABS.filter(([id]) => (T.sys?.tabs || []).includes(id)))), title, about];
+    if (b.t === 'aba') return [field('Aba', sel('tab', TABS.filter(([id]) => (T.sys?.tabs || []).includes(id)).map(([id, n]) => [id, T.sys.tabNames?.[id]?.[1] || n]))), title, about];
     if (b.t === 'ars') return [title, about, h('div', 'rt-row', btn('rt-btn ghost sm', 'pencil', 'Editar o arsenal', () => T.arsenalDialog(), 'Criar, mudar e apagar partes e itens'))];
     return [title, about, b.t === 'fichas' ? castList() : null, note('Fichas novas: aba Ficha.')];
   }
@@ -177,7 +177,7 @@ export function installMissaoEditor(T, { steps, thumb, openStep, castList }) {
   T.misAddStep = addStep;
   // campanha sem roteiro
   T.misEmpty = () => h('div', 'rt-mismain', h('section', 'rt-misb', h('h4', null, ic('bookmark'), 'Monte a sua missão'),
-    h('p', null, 'O roteiro é uma lista de passos. Em cada passo você põe textos, imagens, músicas e botões que abrem cenas e investigações' + (T.sysx?.desafioTipos ? ' e desafios' : '') + '. Só você vê esta aba.'),
+    h('p', null, 'O roteiro é uma lista de passos. Em cada passo você põe textos, imagens, músicas e botões que abrem cenas' + (T.sysx?.desafioTipos ? `, investigações e ${(T.sysx.desafioNome || 'desafio').toLowerCase()}s` : ' e investigações') + '. Só você vê esta aba.'),
     h('div', 'rt-row', btn('rt-btn primary', 'plus', 'Começar do zero', () => addStep(null, { ep: 'Preparação', title: 'Antes de começar' })),
       btn('rt-btn ghost', 'map', 'Usar o que já está na campanha', () => { const auto = M.autoSteps({ state: T.state(), scenes: T.scenes(), chars: T.chars(), diary: T.recs('rpgd').filter((e) => !e.del), o2inv: T.state().o2inv }); for (const { id: _, ...e } of auto) quiet({ k: 'rpgd', id: 'rpgd:' + R.rid(10), cp: S.cp, ts: Date.now(), ...M.cleanStep(e) }); S.misEd = true; T.renderTab(); }, 'Um passo para cada cena e para cada local de investigação'))));
 }

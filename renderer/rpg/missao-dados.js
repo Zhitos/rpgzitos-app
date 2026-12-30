@@ -25,7 +25,7 @@ const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 // blocos: ler (narração), gm (nota do Mestre), img, vid e aud (mostrar na tela), tri (trilha), inv (investigação),
 // des (desafio), npc (vida de uma criatura por fase), sc (abrir uma cena do mapa), fichas, ars (arsenal), aba, cnt (contador)
 const KEY = /^[\w:.-]{1,60}$/;
-const DES = ['furt', 'tranca', 'arromb', 'escalar', 'equil', 'alcan', 'sust', 'pers', 'esc', 'ext', 'hack', 'lab', 'soc', 'radio'];
+const DES = ['furt', 'tranca', 'arromb', 'escalar', 'equil', 'alcan', 'sust', 'pers', 'esc', 'ext', 'hack', 'lab', 'soc', 'radio', 'conf'];
 const plain = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).slice(0, 20).filter(([k, v]) => /^[a-z]{1,8}$/.test(k) && (typeof v === 'boolean' || Number.isFinite(v) || typeof v === 'string')).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 300) : v]));
 export function cleanBlock(b, { file = (x) => x, scene = (x) => x } = {}) {
   if (!b || typeof b !== 'object') return null;
@@ -152,7 +152,7 @@ export function toMission(pack, { sheets = true, players = [], rev = false } = {
   const shown = new Set(c.diary.filter((e) => e.t === 'rot').flatMap((e) => (e.bl || []).filter((b) => b.hd).map((b) => b.f)));
   c.diary = c.diary.filter((e) => e.t !== 'handout' || !e.img || !shown.has(e.img));
   // Ordem 1: os quadros começam fechados e o roteiro abre cada um
-  if (c.sys === 'op' && c.state?.inv && c.diary.some((e) => e.t === 'pista')) c.state.inv = { ...c.state.inv, mainHid: true, boards: (c.state.inv.boards || []).map((b) => ({ ...b, hid: true })) };
+  if (['op', 'assim'].includes(c.sys) && c.state?.inv && c.diary.some((e) => e.t === 'pista')) c.state.inv = { ...c.state.inv, mainHid: true, boards: (c.state.inv.boards || []).map((b) => ({ ...b, hid: true })) };
   const inv0 = c.o2inv; // o roteiro automático ainda usa o título e o ambiente
   if (inv0) c.o2inv = { ...inv0, off: 0, k: '', rd: 1, rel: 0, ...(inv0.gp ? { gp: '', title: '' } : {}) };
   if (!c.diary.some((e) => e.t === 'rot')) {

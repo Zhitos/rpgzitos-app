@@ -9,6 +9,7 @@ import { installFicha } from './ficha.js';
 import { installConflito } from './conflito.js';
 import { installRefugio } from './refugio.js';
 import { installMestre } from './mestre.js';
+import { installMesaAssim } from './mesa.js';
 
 export function installAssim(T) {
   const { h, api, S, ic, btn } = T;
@@ -52,6 +53,8 @@ export function installAssim(T) {
   installConflito(T, hooks);
   installRefugio(T, hooks);
   installMestre(T, hooks);
+  installMesaAssim(T, hooks);
+  const invRecs = hooks.onRecs; // o quadro de pistas abre sozinho a pista cujo teste alguém passou
   // inventário pelo "Mostrar na tela": o item entra na mochila no formato daqui
   hooks.U = { catalog: () => (T.D?.itens || []).map((i) => ({ n: i.n, x: '', e: i.e })), toItem: (i) => A.toItem(i.n, i.e ?? 2, [], i.x || '') };
 
@@ -61,18 +64,20 @@ export function installAssim(T) {
     const target = T.infos().find((i) => i.id === S.target);
     const c = actor?.char || (!actor && T.myChar()) || null;
     const col1 = h('div', 'rt-dk actor'), col2 = h('div', 'rt-dk acts as-dk2');
+    let can = false;
     if (!actor && !c) col1.append(h('div', 'rt-empty', gm() ? 'Clique num token para agir com ele.' : T.noCharMsg('Crie o seu personagem na aba Ficha e peça para o Assimilador pôr você no mapa.')), ...(gm() ? [] : [btn('rt-btn primary', 'scroll', 'Abrir a ficha', () => T.go('ficha'))]));
     else {
-      const can = actor ? T.canCtl(actor.tok) : true;
+      can = actor ? T.canCtl(actor.tok) : true;
       col1.append(h('div', 'rt-dk-h', h('b', null, actor?.name || c.d.name || 'Sem nome'), c ? h('span', 'muted', c.d.oc) : h('span', 'muted', actor.mon?.am ? 'ameaça do conflito' : 'criatura')));
       if (!can) col1.append(h('div', 'muted', 'Você não controla este token.'));
       else if (c) {
         col1.append(hooks.healthBox(c, true, true), hooks.tugBox(c, true));
         if (c.d.pend) col1.append(btn('rt-btn primary sm', 'dices', c.d.pend.st === 'teste' ? 'Fazer o Teste de Assimilação' : 'Escolher as mutações', () => { S.cid = c.id; T.go('ficha'); }));
         if (!actor && !T.isGuest()) col1.append(btn('rt-btn primary sm', 'plus', 'Pôr meu personagem no mapa', () => T.placeChar(c)));
-        col2.append(h('div', 'rt-dk-h', h('b', null, 'Teste'), c.d.name && gm() ? h('span', 'muted', c.d.name) : null), hooks.builder(c, actor || null, () => T.renderDock()));
+        col2.append(h('div', 'rt-dk-h', h('b', null, 'Teste'), c.d.name && gm() ? h('span', 'muted', c.d.name) : null), hooks.atacar(c, target), hooks.builder(c, actor || null, () => T.renderDock()));
+        col1.append(hooks.maos(c));
       } else {
-        col1.append(T.vital(actor.mon?.am ? 'Falta para neutralizar' : 'Resistência', 'pv', actor.pv, actor.pvMax, (v) => hooks.setVital(actor, 'pv', v)));
+        col1.append(T.vital(actor.mon?.am ? 'Falta' : 'Resistência', 'pv', actor.pv, actor.pvMax, (v) => hooks.setVital(actor, 'pv', v)));
         if (gm()) {
           const f = (S.asG ||= { d: [0, 2, 0], n: '', xp: 1, ev: [], idea: '', orc: '' });
           col2.append(h('div', 'rt-dk-h', h('b', null, 'Causar dano'), target ? h('span', 'rt-tgt', ic('target'), target.name) : h('span', 'muted', 'botão direito num token para mirar')),
@@ -88,15 +93,17 @@ export function installAssim(T) {
         col1.append(h('button', { class: 'rt-chip', 'aria-expanded': String(!!S.ascond), onclick: () => { S.ascond = !S.ascond; pop.hidden = !S.ascond; } }, ic('flame'), conds.map((id) => A.CONDS.find((x) => x.id === id)?.n).filter(Boolean).join(', ') || 'Condições'), pop);
       }
       if (gm() && actor && !actor.char) col1.append(h('div', 'rt-row', T.visBtn(actor),
+        h('select', { class: 'rt-sel', 'aria-label': 'Tamanho no mapa', title: 'Tamanho no mapa', onchange: (e) => T.putTok(actor.tok, { sz: A.int(e.target.value) || 1 }) }, [1, 2, 3, 4].map((v) => h('option', { value: v, selected: actor.sz === v }, `${v}x${v}`))),
         h('select', { class: 'rt-sel', 'aria-label': 'Lado', onchange: (e) => T.putTok(actor.tok, { side: e.target.value }) }, [['e', 'Inimigo'], ['a', 'Aliado'], ['n', 'Neutro']].map(([v, l]) => h('option', { value: v, selected: actor.side === v }, l))),
         btn('rt-chip', 'image', 'Imagem', () => T.pickImage((id) => T.putTok(api.get(actor.id), { img: id }))), btn('rt-chip danger', 'x', 'Tirar', () => api.put({ k: 'rpgk', id: actor.id, del: true }))));
-      else if (gm() && actor?.char) col1.append(h('div', 'rt-row', btn('rt-chip danger', 'x', 'Tirar do mapa', () => T.unplaceTok(actor.tok))));
+      else if (can && actor?.char) col1.append(h('div', 'rt-row', btn('rt-chip danger', 'x', 'Tirar do mapa', () => T.unplaceTok(actor.tok))));
     }
     dock.replaceChildren(col1, col2);
     dock.classList.add('as-dock');
   };
   let topSig = '';
   hooks.onRecs = (kinds) => {
+    invRecs?.(kinds);
     if (kinds.has('rpgs')) { // o conflito abriu, fechou ou mudou de rodada: a aba aparece (ou some) na hora
       const sig = `${S.cp}|${T.state().ascf?.id || ''}|${T.state().ascf?.rd || ''}`;
       if (sig !== topSig) { topSig = sig; T.renderTop(); if (S.tab === 'desafio' && !hooks.desafioVisible()) T.go('mesa'); }
