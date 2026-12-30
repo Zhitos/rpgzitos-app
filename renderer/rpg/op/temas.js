@@ -17,7 +17,19 @@ export const temaId = (v) => (typeof v === 'string' && Object.hasOwn(TEMAS, v) ?
 export const TEMAS_OP2 = { papel: { n: 'Ordem 1', d: 'O visual padrão do Ordem 1: sangue, tinta e letra de pincel.' }, ...TEMAS };
 // e o Ordem 1 aceita o visual escuro e dourado do Ordem 2 ("ordem2"); sem tema, vale o papel dele
 export const TEMAS_OP = { ordem2: { n: 'Ordem 2', d: 'O visual do Ordem 2: escuro, com dourado e letra de máquina.' }, ...TEMAS };
-export const temasDoSistema = (sys) => (sys === 'op' ? TEMAS_OP : sys === 'op2' ? TEMAS_OP2 : null);
+// Assimilação: o visual próprio (sem tema) é o da ruína tomada pela mata; estes mudam a cor, o símbolo e a luz (assim.css)
+export const TEMAS_ASSIM = {
+  'asm-evo': { n: 'Evolutiva', c: 'Vermelho e sangue', d: 'Vermelho escuro das cartas Evolutivas, com o besouro.' },
+  'asm-ada': { n: 'Adaptativa', c: 'Azul-petróleo', d: 'Azul-petróleo das cartas Adaptativas, com a galhada.' },
+  'asm-ino': { n: 'Inoportuna', c: 'Madeira e cinza', d: 'Marrom de madeira queimada das cartas Inoportunas, com o lobo.' },
+  'asm-mata': { n: 'Mata fechada', c: 'Verde e musgo', d: 'Verde-oliva de quem dorme debaixo das copas.' },
+  'asm-queimada': { n: 'Queimada', c: 'Brasa e fuligem', d: 'Laranja de fogo no horizonte e fuligem no ar.' },
+  'asm-tundra': { n: 'Tundra', c: 'Gelo e névoa', d: 'Azul frio, neve e pouca luz.' },
+  'asm-kraft': { n: 'Papel pardo', c: 'Claro', d: 'Tema claro: papel pardo, tinta verde e laranja.' },
+};
+export const temasDoSistema = (sys) => (sys === 'op' ? TEMAS_OP : sys === 'op2' ? TEMAS_OP2 : sys === 'assim' ? TEMAS_ASSIM : null);
+// o visual de cada sistema sem tema: nome e descrição do primeiro cartão
+export const SEM_TEMA = { op: ['Padrão', 'Papel e sangue', 'O visual de sempre: papel, tinta e sangue'], op2: ['Ordem 2', 'Escuro e dourado', 'O visual próprio do Ordem 2: escuro, com dourado'], assim: ['Assimilação', 'Ruína e mata', 'O visual próprio do Assimilação: a cidade tomada pela mata'] };
 // o tema de uma campanha, válido para o sistema dela
 export const temaDoSistema = (sys, v) => { const l = temasDoSistema(sys); return l && typeof v === 'string' && Object.hasOwn(l, v) ? v : ''; };
 export const temaDe = (id) => (TEMAS[id]?.de || []).map((x) => TEMAS[x].n).join(' + ');

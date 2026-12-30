@@ -4,7 +4,7 @@ import * as R from './rules.js';
 import * as B from './backup.js';
 import * as G from './gen.js';
 import { MEMB } from './fog.js';
-import { temasDoSistema, temaDoSistema, temaDe } from './op/temas.js';
+import { temasDoSistema, temaDoSistema, temaDe, SEM_TEMA } from './op/temas.js';
 import { SYSTEMS, DEFAULT_SYSTEM, systemList, systemOf, systemTitle } from './systems.js';
 
 const MAX_IMG = 8 * 1024 * 1024;
@@ -268,8 +268,8 @@ export function installExtras(T) {
   };
   // os cartões de tema (na edição da campanha e no botão "Tema" da mesa)
   const temaCards = (sys, on, disabled, pick, TEMAS = temasDoSistema(sys)) =>
-    h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (on === id ? ' on' : ''), 'data-el': id || null, disabled, 'aria-pressed': String(on === id), title: TEMAS[id]?.d || (sys === 'op2' ? 'O visual próprio do Ordem 2: escuro, com dourado' : 'O visual de sempre: papel, tinta e sangue'), onclick: () => pick(id) },
-      h('b', null, TEMAS[id]?.n || (sys === 'op2' ? 'Ordem 2' : 'Padrão')), h('small', null, id ? (id === 'papel' ? 'Papel e sangue' : id === 'ordem2' ? 'Escuro e dourado' : temaDe(id)) : sys === 'op2' ? 'Escuro e dourado' : 'Papel e sangue'))));
+    h('div', 'op-temas', ['', ...Object.keys(TEMAS)].map((id) => h('button', { type: 'button', class: 'op-tema' + (on === id ? ' on' : ''), 'data-el': id || null, disabled, 'aria-pressed': String(on === id), title: TEMAS[id]?.d || SEM_TEMA[sys][2], onclick: () => pick(id) },
+      h('b', null, TEMAS[id]?.n || SEM_TEMA[sys][0]), h('small', null, id ? TEMAS[id].c || (id === 'papel' ? 'Papel e sangue' : id === 'ordem2' ? 'Escuro e dourado' : temaDe(id)) : SEM_TEMA[sys][1]))));
   // troca o tema sem sair da mesa: vale na hora para todos, e a janela fica aberta para comparar
   T.canTema = (cp) => !!temasDoSistema(cp?.sys) && T.isGm(cp) && T.coCan(cp, 'ed') && (!cp.synthetic || api.isGm());
   T.temaDialog = () => {
@@ -315,7 +315,8 @@ export function installExtras(T) {
       if (st.el) m.el.dataset.el = st.el; else delete m.el.dataset.el;
       box.replaceChildren(...[ // sem o filtro, um item desligado (false) viraria o texto "false" na janela
         sys.id === 'tenebra' && h('div', 'tnb-prev', h('small', null, 'Baía-Estilhaço, 2326'), h('b', null, 'Tene', h('i', null, 'b'), 'ra'), h('span', null, 'Rebele-se no fim do mundo: ficha, tabuleiro 3D, mapa e trilha próprios.')),
-        TEMAS && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : null,
+        sys.id === 'assim' && h('div', 'as-prev', h('small', null, 'A natureza tomou de volta'), h('b', null, 'Assimilação'), h('span', null, st.el ? TEMAS[st.el].d : 'Sobreviva, mude e tente continuar sendo você.')),
+        TEMAS && sys.id !== 'assim' && (st.el || sys.id === 'op') ? h('div', 'op-prev', h('small', null, 'Visual da mesa'), h('b', null, st.el ? TEMAS[st.el].n : 'Ordem Paranormal'), h('span', null, st.el ? TEMAS[st.el].d : 'Papel, tinta e sangue: assim ficam a ficha, o grimório e a mesa desta campanha.')) : null,
         !mayEdit ? note('Quem criou a campanha não liberou para você mudar o nome, a descrição e quem joga.') : null,
         !cp && !sys.app && h('button', { type: 'button', class: 'rt-misopt', onclick: () => { m.close(); T.missoesDialog(st.sys); } }, ic('bookmark'), h('span', null, h('b', null, 'Usar uma missão pronta'), h('small', null, 'Cenas, mapas, fichas, pistas e músicas já no lugar: é só entrar e mestrar.')), ic('chevron-right')),
         field('Nome da campanha', h('input', { class: 'rt-in', value: st.name, maxLength: 60, disabled: !mayEdit, placeholder: 'Ex.: A Queda de Valdoria', oninput: (e) => (st.name = e.target.value) })),
@@ -828,35 +829,36 @@ export function installExtras(T) {
         (bc.any || bc.d.length > 0) && btn('rt-chip danger', 'trash-2', 'Apagar tudo', async () => { if (await window.askConfirm('Apagar todas as paredes, portas e objetos desta cena?', { ok: 'Apagar tudo', danger: true })) T.putBlk(new Uint8Array(bc.cols * bc.rows), new Uint8Array(bc.cols * bc.rows), []); })));
   };
   // ------------------------------------------------------------ neblina paranormal = estado da membrana
+  const DENS = [['Nenhuma', 'O ar está limpo.'], ['Fina', 'Um véu leve.'], ['Média', 'O fundo some.'], ['Densa', 'Só vultos.'], ['Fechada', 'Quase nada aparece.']]; // neblina comum (Assimilação)
   T.mistControls = (compact) => {
-    const mc = T.mistCtx();
+    const mc = T.mistCtx(), clima = T.mistClima();
     const set = (patch) => T.putMist({ ...T.mistRaw(), ...patch });
     const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
     const all = (v) => new Uint8Array(mc.cols * mc.rows).fill(v);
     return h('div', 'rt-fogctl rt-mistctl',
-      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), 'Estado da membrana ligado nesta cena'),
-      mc.on && h('div', 'rt-fld', h('label', null, 'Estado da membrana'),
+      h('label', 'rt-check', h('input', { type: 'checkbox', checked: mc.on, onchange: (e) => set({ on: e.target.checked }) }), clima ? 'Neblina ligada nesta cena' : 'Estado da membrana ligado nesta cena'),
+      mc.on && h('div', 'rt-fld', h('label', null, clima ? 'Quanto dá para ver' : 'Estado da membrana'),
         h('div', 'rt-memb', MEMB.map((m, i) => h('button', { type: 'button', class: 'rt-memb-b' + (mc.lvl === i ? ' on' : ''), onclick: () => set({ lvl: i }) },
-          h('i', { class: 'rt-memb-sw', style: { '--o': m.mo } }), h('b', null, m.n), h('small', null, m.short))))),
+          h('i', { class: 'rt-memb-sw', style: { '--o': m.mo } }), h('b', null, clima ? DENS[i][0] : m.n), h('small', null, clima ? DENS[i][1] : m.short))))),
       mc.on && h('div', 'rt-fld', h('label', null, 'Onde fica'), seg([['all', 'Cena toda'], ['paint', 'Só onde eu pintar']], mc.area, (v) => { set({ area: v }); if (v === 'paint') T.openEnv?.('mist'); })),
-      mc.on && mc.area === 'paint' && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['mist', 'Pintar a membrana'], ['', 'Só mover o mapa']], S.tool === 'mist' ? 'mist' : '', (v) => T.setEnvTool(v))),
+      mc.on && mc.area === 'paint' && compact && h('div', 'rt-fld', h('label', null, 'Pincel'), seg([['mist', clima ? 'Pintar a neblina' : 'Pintar a membrana'], ['', 'Só mover o mapa']], S.tool === 'mist' ? 'mist' : '', (v) => T.setEnvTool(v))),
       mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && h('div', 'rt-row', seg([['add', 'Adicionar'], ['erase', 'Apagar']], S.mistMode || 'add', (v) => { S.mistMode = v; T.renderFogPanel(); }), seg([[1, '1'], [3, '3'], [5, '5']], S.fogBrush, (v) => { S.fogBrush = v; T.renderFogPanel(); })),
-      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note('Arraste no mapa para pintar onde o estado vale.'),
+      mc.on && mc.area === 'paint' && compact && S.tool === 'mist' && note(clima ? 'Arraste no mapa para pintar onde há neblina.' : 'Arraste no mapa para pintar onde o estado vale.'),
       mc.on && mc.area === 'paint' && h('div', 'rt-row', btn('rt-chip', 'cloud-fog', 'Cobrir o mapa todo', () => T.putMistMask(all(1))), btn('rt-chip', 'x', 'Limpar tudo', () => T.putMistMask(all(0)))),
-      mc.on && T.sysx && h('div', 'rt-fld', h('label', null, 'O que o estado muda'), seg([['rit', 'Rituais'], ['cri', 'Outros efeitos'], ['both', 'Os dois'], ['none', 'Nada']], mc.aff, (v) => set({ aff: v, rules: v !== 'none' }))),
-      mc.on && T.sysx && note({
+      mc.on && !clima && T.sysx && h('div', 'rt-fld', h('label', null, 'O que o estado muda'), seg([['rit', 'Rituais'], ['cri', 'Outros efeitos'], ['both', 'Os dois'], ['none', 'Nada']], mc.aff, (v) => set({ aff: v, rules: v !== 'none' }))),
+      mc.on && !clima && T.sysx && note({
         rit: 'Só os rituais mudam (o que o estado permite conjurar, formas e PE). Criaturas e outros efeitos não mudam.',
         cri: 'Só os outros efeitos mudam (como o reforço das criaturas em Arruinada). Os rituais seguem as regras normais.',
         both: 'Rituais e outros efeitos mudam conforme o estado.',
         none: 'A neblina é só clima: nada muda nos rituais nem nas criaturas.',
       }[mc.aff] + (mc.aff === 'none' ? '' : ` ${MEMB[mc.lvl].n}: ${MEMB[mc.lvl].short}`)),
-      note('Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
+      note(clima ? 'Todos veem a neblina. Ela é só clima: não muda os testes.' : 'Todos veem a neblina cinza: quanto pior o estado da membrana, mais densa ela fica.'));
   };
   // ------------------------------------------------------------ pedir um teste (a todos, a um jogador ou a vários)
   // Aparece na aba Mestre e no menu flutuante da mesa. "to" vazio = todos os jogadores.
   T.reqControls = (compact) => {
     const D = T.D;
-    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx ? 15 : 12, hide: false, to: [], opp: '', oppK: 'perc', atk: 'pl' });
+    const rq = (S.reqUi ||= { sk: 'percepcao', df: T.sysx?.df0 || (T.sysx ? 15 : 12), hide: false, to: [], opp: '', oppK: 'perc', atk: 'pl' });
     const opts = T.sysx?.reqOptions?.() || [['Perícias', D.skills.map((s) => [s.id, s.n])], ['Atributos', R.AT.map((a) => [a.id, a.n])]];
     const box = h('div', 'rt-reqctl' + (compact ? ' compact' : ''));
     const seg = (items, cur, pick) => h('div', 'rt-seg', items.map(([v, l]) => h('button', { class: cur === v ? 'on' : '', onclick: () => pick(v) }, l)));
@@ -892,14 +894,14 @@ export function installExtras(T) {
         !want.length && !rolled.length ? h('div', 'muted', 'Ninguém rolou ainda.') : null);
       fillBox(
         h('div', 'rt-row', h('select', { class: 'rt-sel grow', onchange: (e) => (rq.sk = e.target.value) }, opts.map(([g, list]) => h('optgroup', { label: g }, list.map(([id, n]) => h('option', { value: id, selected: id === rq.sk }, n))))),
-          h('label', 'rt-f inline', h('span', null, T.sysx ? 'DT' : 'Dificuldade'), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, disabled: !!oppInf, title: oppInf ? 'No teste oposto a DT é o resultado da ameaça' : '', oninput: (e) => (rq.df = R.int(e.target.value)) }))),
+          h('label', 'rt-f inline', h('span', null, T.sysx?.dfName || (T.sysx ? 'DT' : 'Dificuldade')), h('input', { class: 'rt-in sm', type: 'number', value: rq.df, disabled: !!oppInf, title: oppInf ? 'No teste oposto a DT é o resultado da ameaça' : '', oninput: (e) => (rq.df = R.int(e.target.value)) }))),
         npcs.length ? h('div', 'rt-fld', h('label', null, 'Teste oposto (opcional)'),
           h('div', 'rt-row',
             h('select', { class: 'rt-sel grow', onchange: (e) => { rq.opp = e.target.value; draw(); } }, h('option', { value: '' }, 'Sem oposição: DT fixa'), npcs.map((i) => h('option', { value: i.id, selected: rq.opp === i.id }, `Contra ${i.name}`))),
             oppInf && h('select', { class: 'rt-sel', onchange: (e) => (rq.oppK = e.target.value) }, oppOpts.map(([k, l]) => h('option', { value: k, selected: rq.oppK === k }, l)))),
           oppInf && h('div', 'rt-row', h('span', 'muted', 'Quem age:'), seg([['pl', 'Os agentes'], ['npc', oppInf.name]], rq.atk, (v) => { rq.atk = v; draw(); })),
           oppInf && note(`${oppInf.name} rola ao enviar o pedido e o total vira a DT. Não há empate: quem age (ataca) vence o empate${rq.atk === 'npc' ? `, então os agentes precisam passar do total de ${oppInf.name}` : ', então os agentes passam se igualarem o total'}.`)) : null,
-        h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), T.sysx ? 'Esconder a DT' : 'Esconder a dificuldade'),
+        h('label', 'rt-check', h('input', { type: 'checkbox', checked: rq.hide, onchange: (e) => (rq.hide = e.target.checked) }), T.sysx && !T.sysx.dfName ? 'Esconder a DT' : 'Esconder a dificuldade'),
         h('div', 'rt-fld', h('label', null, 'Quem rola'),
           h('div', 'rt-chips', btn('rt-chip' + (!rq.to.length ? ' on' : ''), 'users', 'Todos', () => { rq.to = []; draw(); }),
             pl.map((p) => btn('rt-chip' + (rq.to.includes(p.uid) ? ' on' : ''), null, p.label, () => { rq.to = rq.to.includes(p.uid) ? rq.to.filter((u) => u !== p.uid) : [...rq.to, p.uid]; draw(); }))),
@@ -915,7 +917,7 @@ export function installExtras(T) {
           api.toast(rq.to.length ? `Pedido enviado a ${rq.to.length} jogador(es)` : 'Pedido enviado: cada jogador vê um botão para rolar');
           setTimeout(draw, 50);
         }), !!q && btn('rt-btn ghost', 'x', 'Cancelar pedido', () => { T.putState({ req: null }); setTimeout(draw, 50); })),
-        q && h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.opp ? ` contra ${q.opp.n} (${q.opp.k})` : ''}${q.df ? ` · ${T.sysx ? 'DT' : 'Dificuldade'} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`),
+        q && h('div', 'rt-reqstat', h('b', null, `Pedido: ${label(q.sk)}${q.opp ? ` contra ${q.opp.n} (${q.opp.k})` : ''}${q.df ? ` · ${T.sysx?.dfName || (T.sysx ? 'DT' : 'Dificuldade')} ${q.df}` : ''}`), h('span', 'muted', ` para ${q.to?.length ? q.to.map(T.userName).join(', ') : 'todos'}`),
           want.length ? h('div', 'muted', `${want.filter((u) => lastOf(u)).length} de ${want.length} já rolaram`) : null, queue));
     };
     draw();
@@ -937,7 +939,7 @@ export function installExtras(T) {
         note('Peças da cena: parede bloqueia passagem, visão e luz; objeto bloqueia só a passagem.'),
         T.buildControls(false),
         btn('rt-btn ghost', 'brick-wall', 'Pôr no mapa', () => { S.gmPanel = 'build'; S.env = false; S.tool = 'wall'; T.go('mesa'); })),
-      T.mistOk() && h('section', 'rt-sec', h('h3', null, 'Neblina paranormal (membrana)'),
+      T.mistOk() && h('section', 'rt-sec', h('h3', null, T.mistClima() ? 'Neblina' : 'Neblina paranormal (membrana)'),
         note('O estado da membrana da cena aparece como neblina cinza sobre o mapa: Intacta (sem neblina), Estável, Danificada, Arruinada e Rompida, cada vez mais densa. Pode ficar junto com a névoa de guerra.'),
         T.mistControls(false),
         btn('rt-btn ghost', 'cloud-fog', 'Abrir o menu do mapa', () => { T.openEnv?.(T.mistCtx().on && T.mistCtx().area === 'paint' ? 'mist' : ''); T.go('mesa'); })));

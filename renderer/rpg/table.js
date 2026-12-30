@@ -25,6 +25,7 @@ import { installMissoes } from './missoes.js';
 import { installOp } from './op/index.js';
 import { temaDoSistema } from './op/temas.js';
 import { installOp2 } from './op2/index.js';
+import { installAssim } from './assim/index.js';
 import { installTenebra } from './tenebra/index.js';
 
 const CELL = 56; // px de um quadrado com zoom 1
@@ -344,16 +345,17 @@ function mount(root, api) {
     const m = T.map();
     const cols = m.cols || 30, rows = m.rows || 20;
     const f = mistClean(T.mistRaw());
-    if (!T.mistOk()) f.on = false; // a membrana é coisa do Ordem Paranormal: nos outros sistemas ela nunca aparece
+    if (!T.mistOk()) f.on = false; // a membrana é do Ordem Paranormal; no Assimilação a mesma camada é neblina comum
     return (mcCache = { ...f, cols, rows, n: mistLoad(f, cols, rows) });
   };
-  T.mistOk = () => !!T.sysx;
+  T.mistOk = () => ['op', 'op2', 'assim'].includes(T.sys?.id);
+  T.mistClima = () => T.sys?.id === 'assim'; // só clima: neblina comum, sem membrana nem regra
   T.putMistMask = (n) => T.putMist(mistPack(T.mistRaw(), T.mistCtx().cols, n));
   // regras do estado da membrana para quem está dentro dela (só campanhas com sistema, e só se o Mestre deixou as regras ligadas)
   // kind: 'rit' (rituais) ou 'cri' (outros efeitos, como o reforço das criaturas); sem kind vale se algum estiver ligado
   T.mistFx = (inf, kind) => {
     const mc = T.mistCtx();
-    if (!T.sysx || !mc.on || mc.aff === 'none') return null;
+    if (!T.mistOk() || T.mistClima() || !mc.on || mc.aff === 'none') return null;
     if (kind && mc.aff !== 'both' && mc.aff !== kind) return null;
     if (!mistCovers(mc, inf?.tok || inf)) return null;
     return { lvl: mc.lvl, ...MEMB[mc.lvl] };
@@ -757,7 +759,7 @@ function mount(root, api) {
     S.cpSig = cpSig(cp);
     T.gmDirty();
     T.sys = systemOf(cp.sys);
-    T.sysx = T.sys.id === 'op' ? opHooks : T.sys.id === 'op2' ? op2Hooks : null;
+    T.sysx = T.sys.id === 'op' ? opHooks : T.sys.id === 'op2' ? op2Hooks : T.sys.id === 'assim' ? assimHooks : null;
     T.fogDirty();
     root.dataset.sys = T.sys.id;
     T.D = null;
@@ -837,7 +839,7 @@ function mount(root, api) {
     const ok = new Set(T.sys?.tabs || []);
     top.replaceChildren(
       cp
-        ? T.sys?.app ? h('div', 'rt-lobbytitle', ic('dices'), T.sys.name) : h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
+        ? T.sys?.app ? h('div', 'rt-lobbytitle', ic('dices'), T.sys.name) : h('div', 'rt-tabs', TABS.filter(([id]) => (id === 'missao' ? T.missaoOn() : ok.has(id)) && (id !== 'mestre' || T.isGm()) && (id !== 'invest' || T.sysx?.investVisible?.()) && (id !== 'desafio' || T.sysx?.desafioVisible?.()) && (!T.sheetsOnly(cp) || id === 'ficha')).map(([id, icn, label]) => [id, ...(T.sys?.tabNames?.[id] || [icn, label])]).map(([id, icn, label]) => h('button', { class: 'rt-tab' + (S.tab === id ? ' on' : ''), onclick: () => T.go(id) }, ic(icn), label, id === 'mestre' && T.isGm() && T.sysx?.pendingCount?.() ? h('em', 'rt-tabbadge', T.sysx.pendingCount()) : null, id === 'invest' && T.sysx?.investBadge?.() ? h('em', 'rt-tabbadge', T.sysx.investBadge()) : null, id === 'desafio' && T.sysx?.desafioBadge?.() ? h('em', 'rt-tabbadge', T.sysx.desafioBadge()) : null)))
         : h('div', 'rt-lobbytitle', ic('dices'), 'Mesas de RPG'),
       h('div', 'rt-me',
         T.trilhaBar?.(),
@@ -1150,12 +1152,12 @@ function mount(root, api) {
       T.isGm() && btn('rt-ib', 'brain', null, () => T.alucDialog(), 'Alucinação: só os jogadores que você escolher veem ou ouvem'),
       T.isGm() && (M.relBtn = btn('rt-ib' + (S.gmPanel === 'rel' ? ' on' : ''), 'timer', null, () => toggleGmPanel('rel'), 'Relógio de tensão: você avança, e mostra aos jogadores se e quando quiser')),
       T.isGm() && (M.pvBtn = btn('rt-ib' + (S.asPlayer ? ' on' : ''), 'users', null, togglePlayerView, 'Ver o mapa como os jogadores veem (com a névoa de guerra)')),
-      T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
+      T.isGm() && (M.fogBtn = btn('rt-ib' + (S.env ? ' on' : ''), 'cloud-fog', null, toggleEnv, T.mistClima() ? 'Névoa de guerra, escuridão e neblina: abre o menu do ambiente do mapa' : 'Névoa de guerra e neblina paranormal: abre o menu do ambiente do mapa')),
       T.isGm() && (M.placeBtn = btn('rt-ib' + (S.gmPanel === 'place' ? ' on' : ''), 'user-plus', null, () => toggleGmPanel('place'), 'Mestre: pôr um jogador na cena, onde você clicar (se ele estava em outra cena, sai de lá)')),
       T.isGm() && (M.buildBtn = btn('rt-ib' + (S.gmPanel === 'build' ? ' on' : ''), 'brick-wall', null, () => toggleGmPanel('build'), 'Mestre: pôr parede e objeto na cena (bloqueiam a passagem; a parede também bloqueia a visão e a luz)')),
       T.isGm() && (M.vozBtn = btn('rt-ib' + (S.gmPanel === 'voz' ? ' on' : ''), 'audio-lines', null, () => toggleGmPanel('voz'), 'Som na mesa: voz por proximidade e som de criatura')),
       T.isGm() && (M.reqBtn = btn('rt-ib' + (S.gmPanel === 'req' ? ' on' : ''), 'crown', null, () => toggleGmPanel('req'), 'Pedir um teste: a todos, a um jogador ou a vários')),
-      T.isGm() && T.sysx?.restControls && (M.sanBtn = btn('rt-ib' + (S.gmPanel === 'san' ? ' on' : ''), 'moon', null, () => toggleGmPanel('san'), 'Sanidade e interlúdio: efeito de insanidade, dormir e relaxar')),
+      T.isGm() && T.sysx?.restControls && (M.sanBtn = btn('rt-ib' + (S.gmPanel === 'san' ? ' on' : ''), 'moon', null, () => toggleGmPanel('san'), T.sysx.restName?.[1] || 'Sanidade e interlúdio: efeito de insanidade, dormir e relaxar')),
     );
     M.fogPanel = h('div', { class: 'rt-fogpanel', hidden: true });
     M.sceneTag = h('div', 'rt-scenetag');
@@ -1581,7 +1583,7 @@ function mount(root, api) {
     if (M.fogPanel.hidden) return;
     const keep = M.fogPanel.scrollTop;
     if (!S.env && S.gmPanel) {
-      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'place' ? [ic('user-plus'), 'Pôr jogador na cena'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : S.gmPanel === 'voz' ? [ic('audio-lines'), 'Som na mesa'] : S.gmPanel === 'rel' ? [ic('timer'), 'Relógio de tensão'] : [ic('moon'), 'Sanidade e interlúdio'];
+      const title = S.gmPanel === 'req' ? [ic('crown'), 'Pedir teste'] : S.gmPanel === 'place' ? [ic('user-plus'), 'Pôr jogador na cena'] : S.gmPanel === 'build' ? [ic('brick-wall'), 'Paredes e objetos'] : S.gmPanel === 'voz' ? [ic('audio-lines'), 'Som na mesa'] : S.gmPanel === 'rel' ? [ic('timer'), 'Relógio de tensão'] : [ic('moon'), T.sysx?.restName?.[0] || 'Sanidade e interlúdio'];
       M.fogPanel.classList.remove('min');
       M.fogPanel.replaceChildren(
         h('div', 'rt-env-h', h('b', null, ...title), h('span', 'grow'), btn('rt-link', null, 'Fechar', () => toggleGmPanel(S.gmPanel))),
@@ -1599,7 +1601,7 @@ function mount(root, api) {
           T.sceneSelect(),
           envCard('fog', 'eye-off', 'Névoa de guerra', T.fogCtx().on, () => T.fogControls(true)),
           envCard('dark', 'moon', 'Escuridão e luz', T.darkCtx().on, () => T.darkControls(true)),
-          T.mistOk() && envCard('mist', 'cloud-fog', 'Neblina paranormal', T.mistCtx().on, () => T.mistControls(true))]));
+          T.mistOk() && envCard('mist', 'cloud-fog', T.mistClima() ? 'Neblina' : 'Neblina paranormal', T.mistCtx().on, () => T.mistControls(true))]));
     M.fogPanel.scrollTop = keep;
   }
   T.renderFogPanel = renderFogPanel;
@@ -2273,6 +2275,7 @@ function mount(root, api) {
     M.dock.replaceChildren(col1, col2, col3);
   }
   T.renderDock = renderDock;
+  T.renderLog = renderLog;
   T.telaTag = () => M; // a aba Mesa montada: o aviso "na tela agora" do Mestre mora nela
 
   // ficha da mesa antiga (2.9.1/2.9.2): vira um personagem, se a pessoa tinha mexido nela
@@ -2306,6 +2309,7 @@ function mount(root, api) {
   installMissoes(T);
   const opHooks = installOp(T);
   const op2Hooks = installOp2(T);
+  const assimHooks = installAssim(T);
   installTenebra(T);
   const ctl = {
     T,
@@ -2402,7 +2406,7 @@ function mount(root, api) {
         const v = d.v, ok = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
         S.invFocus = v && ok(v.cx, -500, 4000) && ok(v.cy, -500, 9000) && ok(v.w, 60, 30000) && ok(v.h, 60, 30000) ? { bd: S.invBd || 'main', cx: v.cx, cy: v.cy, w: v.w, h: v.h } : null;
         T.go('invest'); }
-      else if (d?.t === 'goto' && d.tab === 'desafio' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('desafio')) { api.toast('O Mestre abriu um desafio'); T.go('desafio'); }
+      else if (d?.t === 'goto' && d.tab === 'desafio' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('desafio')) { api.toast(T.sys.id === 'assim' ? 'O Mestre abriu um conflito' : 'O Mestre abriu um desafio'); T.go('desafio'); }
       else if (d?.t === 'goto' && d.tab === 'compendio' && T.isGmUid(uid) && !T.isGm() && S.cp && !S.lobby && T.sys?.tabs?.includes('compendio')) { api.toast('O Mestre abriu o Compêndio'); T.go('compendio'); }
     },
     // botão voltar do Android: true se havia algo para fechar

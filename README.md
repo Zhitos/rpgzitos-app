@@ -397,6 +397,25 @@ aguardando e recebe um aviso se seguir para a próxima rodada antes disso.
 
 Testes: `npm run test:op` e `npm run test:temas`.
 
+### Assimilação
+
+O **Assimilação** (sobrevivência num mundo retomado pela natureza) é um sistema da mesa: ao criar a campanha, escolha "Assimilação".
+O texto das regras é resumo com palavras nossas e os desenhos são nossos; o livro completo continua necessário.
+
+- **Ficha**: assistente em cinco passos, Instintos, Conhecimentos e Práticas, Saúde em níveis, Cabo de Guerra entre Determinação e Assimilação,
+  características, inventário e experiência.
+- **Testes**: dados com Sucesso, Adaptação e Pressão. A pessoa escolhe quais manter e, em conflito, em que objetivo investir.
+- **Mutações**: as cartas evolutivas, adaptativas, inoportunas e singulares, com sorteio e compra depois do teste de Assimilação.
+- **Conflito**: objetivos, ameaças ligadas ao mapa e ativações do Mestre. **Refúgio**: reservas, obras, região e passagem da semana.
+- **Mestre**: pedido de teste, dano, cartas de evento e ideias rápidas (estas criadas por nós).
+- **Mesa igual à do Ordem 1 e 2**: névoa por jogador, neblina, paredes e portas, voz por proximidade, "Mostrar na tela", alucinação, relógio,
+  menu rápido da criatura, descanso na barra do mapa, quadro de pistas e pontos de investigação, aba Missão e arsenal. Aqui a neblina é só clima,
+  e o que há de Sanidade, rituais e membrana no Ordem não existe.
+- Código em `renderer/rpg/assim/` (contas em `rules.js`), dados em `renderer/rpg-assim.json`, visual em `renderer/assim.css`.
+  O conflito e o refúgio ficam no registro `rpgs` da campanha.
+- Temas: sete para a campanha (`TEMAS_ASSIM`, em `renderer/rpg/op/temas.js`) e oito em **Aparência**, para o app inteiro (`TEMAS_ASSIM_APP`).
+- Todos na mesa precisam da 1.6.46 ou mais nova. Teste: `npm run test:assim`.
+
 ### Tenebra
 
 O **Tenebra** (campanhas na Baía-Estilhaço de 2326) é um sistema com página própria: ficha, Mesa do Mestre, tabuleiro 3D,
@@ -437,7 +456,7 @@ Tudo em **Configurações** (engrenagem embaixo à esquerda):
   fonte e efeito do nome, cores do cartão de perfil, decoração do avatar e efeito de partículas. Os amigos veem
   tudo ao clicar em você.
 - **Imagens no chat da call e no privado**: clipe ao lado do campo, colar (Ctrl+V) ou arrastar, até 25 MB por arquivo e 10 por mensagem. No privado o arquivo passa só pela sala da conversa (`renderer/dm.js`) e, ao apagar a mensagem, sai do disco dos dois.
-- **Aparência**: 9 temas e os 9 **temas do RPG** (os elementos de Ordem Paranormal, com fundo, símbolo e letra, em `renderer/temas-app.js`), os 11 **temas do Tenebra**, cor de destaque, imagem/GIF de fundo com transparência, tamanho e fonte do texto,
+- **Aparência**: 9 temas e os 9 **temas do RPG** (os elementos de Ordem Paranormal, com fundo, símbolo e letra, em `renderer/temas-app.js`), os 11 **temas do Tenebra**, os 8 **temas do Assimilação**, cor de destaque, imagem/GIF de fundo com transparência, tamanho e fonte do texto,
   cantos, mensagens compactas e menos animações.
 - **Plugins**: plugins embutidos que ligam e desligam na hora (mensagens apagadas, volume até 300%, zoom nas
   imagens, clique duplo, digitação silenciosa, tempo de call…).
