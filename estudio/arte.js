@@ -1,5 +1,6 @@
 // As artes da missão, pintadas em canvas: cenários feitos por regras, com as ilustrações, os símbolos e as texturas que
 // já existem no RPGzitos recortados e iluminados dentro deles. "figura(caminho)" devolve a imagem do pacote (ou null).
+import { ehOrdem } from './sistema.js';
 import { sorte, norm } from './sorte.js';
 import { spriteUrl } from '../renderer/rpg/sprites.js';
 import { CORES } from './assim.js';
@@ -181,10 +182,9 @@ const PINTOR = {
 function vulto(g, r, x, y, a, cor, sis, lanterna, p) {
   g.save(); g.translate(x, y); g.fillStyle = cor; const l = a * 0.13;
   g.beginPath(); g.ellipse(0, -a * 0.91, a * 0.062, a * 0.078, 0, 0, 7); g.fill();
-  if (sis === 'd2t' || r.chance(0.4)) poli(g, [[-l * 0.95, -a * 0.79], [0, -a * 0.86], [l * 0.95, -a * 0.79], [l * 1.35, -a * 0.12], [-l * 1.35, -a * 0.12]], cor);
+  if (r.chance(0.4)) poli(g, [[-l * 0.95, -a * 0.79], [0, -a * 0.86], [l * 0.95, -a * 0.79], [l * 1.35, -a * 0.12], [-l * 1.35, -a * 0.12]], cor);
   else { poli(g, [[-l, -a * 0.77], [-l * 0.4, -a * 0.84], [l * 0.4, -a * 0.84], [l, -a * 0.77], [l * 0.82, -a * 0.42], [-l * 0.82, -a * 0.42]], cor); for (const s of [-1, 1]) poli(g, [[s * l, -a * 0.78], [s * l * 1.35, -a * 0.44], [s * l * 1.05, -a * 0.43], [s * l * 0.7, -a * 0.72]], cor); }
   for (const s of [-1, 1]) poli(g, [[s * l * 0.1, -a * 0.46], [s * l * 0.85, -a * 0.46], [s * l * 0.78, 0], [s * l * 0.28, 0]], cor);
-  if (sis === 'd2t') { g.save(); g.rotate(0.12); g.fillRect(l * 0.9, -a * 1.02, a * 0.018, a * 0.75); g.fillRect(l * 0.7, -a * 0.42, a * 0.08, a * 0.016); g.restore(); }
   g.restore();
   if (lanterna) { const lx = x + l * 1.2, ly = y - a * 0.44; const dx = lanterna[0] - lx, dy = lanterna[1] - ly, d = Math.hypot(dx, dy) || 1, nx = (-dy / d) * d * 0.2, ny = (dx / d) * d * 0.2;
     g.save(); g.globalCompositeOperation = 'screen'; g.filter = 'blur(5px)'; poli(g, [[lx, ly], [lanterna[0] + nx, lanterna[1] + ny], [lanterna[0] - nx, lanterna[1] - ny]], degrade(g, lx, ly, lanterna[0], lanterna[1], rgba(p.luz, 0.36), rgba(p.luz, 0))); g.restore(); luz(g, lx, ly, 34, p.luz, 0.9); }
@@ -206,7 +206,7 @@ export const recorte = async (a, figura, p) => (a.foto && (await figura('foto:' 
 export { paleta };
 const acabamento = async (g, r, w, h, p, figura, sis) => {
   nevoa(g, r, w, h, mix(p.cor, p.luz, 0.4), 0.3, h * 0.66, h * 0.4);
-  const tex = sis === 'op' && (await figura('rpg-op/tex/sangue_bg.jpg')); if (tex) { g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.34; g.filter = 'grayscale(1) contrast(1.5)'; g.drawImage(tex, 0, 0, w, h); g.restore(); }
+  const tex = ehOrdem(sis) && (await figura('rpg-op/tex/sangue_bg.jpg')); if (tex) { g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.34; g.filter = 'grayscale(1) contrast(1.5)'; g.drawImage(tex, 0, 0, w, h); g.restore(); }
   const v = g.createRadialGradient(w / 2, h * 0.5, h * 0.35, w / 2, h * 0.5, w * 0.68); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.72)'); g.fillStyle = v; g.fillRect(0, 0, w, h);
   const [c, q] = folha(320, 200), d = q.createImageData(320, 200); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = r() * 255; d.data[i + 3] = 255; } q.putImageData(d, 0, 0); g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.13; g.fillStyle = g.createPattern(c, 'repeat'); g.fillRect(0, 0, w, h); g.restore();
 };
@@ -225,7 +225,7 @@ export async function pintarCena(o, figura) {
     g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = rgba(p.cor, 0.45); g.fillRect(0, 0, w, h); g.restore();
     g.fillStyle = degrade(g, 0, 0, 0, h, rgba(p.preto, 0.05), rgba(p.preto, 0.1), rgba(p.preto, 0.5)); g.fillRect(0, 0, w, h); e = { x: 0.62, chao: h * 0.94 };
   } else e = (PINTOR[o.tipo] || PINTOR.sala)(g, r, w, h, p, o);
-  const simb = o.sis === 'op' && o.simbolo && !o.foto && !o.limpo && (await figura(`simbolo:${o.elemento}`));
+  const simb = ehOrdem(o.sis) && o.simbolo && !o.foto && !o.limpo && (await figura(`simbolo:${o.elemento}`));
   if (simb) { const [x, y, l, a] = e.simbolo || [e.x * w, h * 0.88, 380, 90]; g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.85; g.translate(x, y); g.shadowColor = p.cor; g.shadowBlur = 26; g.strokeStyle = p.cor; g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, l / 1.7, a / 1.5, 0, 0, 7); g.stroke(); g.drawImage(tingir(simb, mix(p.cor, p.luz, 0.3)), -l / 2, -a / 2, l, a); g.restore(); luz(g, x, y, l * 0.8, p.cor, 0.45); }
   for (const a of o.ameacas || []) {
     const im = await recorte(a, figura, p); if (!im) continue;
@@ -236,7 +236,7 @@ export async function pintarCena(o, figura) {
       luz(g, x, y - H * 0.55, Math.max(W, H) * 0.75, mix(p.cor, p.luz, 0.3), 0.42); g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.ellipse(x, y, W * 0.42, 17, 0, 0, 7); g.fill(); g.save(); g.shadowColor = rgba(mix(p.cor, p.luz, 0.4), 0.85); g.shadowBlur = 20; g.drawImage(c, x - W / 2, y - H); g.restore();
     }
   }
-  const nv = o.foto || o.limpo ? 0 : o.vultos ?? 2; for (let i = 0; i < nv; i++) { const tem = o.ameacas?.length, x = tem || o.capa ? w * (0.1 + i * 0.085) + r.entre(-8, 8) : w * e.x + (i - (nv - 1) / 2) * 105 + r.entre(-14, 14), a = h * (tem ? 0.4 : 0.33) * r.entre(0.94, 1.05); vulto(g, r, x, h * (tem ? 1.0 : 0.965), a, mix('#020203', p.fundo, 0.35), o.sis, i === nv - 1 && o.sis === 'op' ? [x + (tem ? 330 : 360), h * (tem ? 0.66 : 0.8)] : null, p); }
+  const nv = o.foto || o.limpo ? 0 : o.vultos ?? 2; for (let i = 0; i < nv; i++) { const tem = o.ameacas?.length, x = tem || o.capa ? w * (0.1 + i * 0.085) + r.entre(-8, 8) : w * e.x + (i - (nv - 1) / 2) * 105 + r.entre(-14, 14), a = h * (tem ? 0.4 : 0.33) * r.entre(0.94, 1.05); vulto(g, r, x, h * (tem ? 1.0 : 0.965), a, mix('#020203', p.fundo, 0.35), o.sis, i === nv - 1 && ehOrdem(o.sis) ? [x + (tem ? 330 : 360), h * (tem ? 0.66 : 0.8)] : null, p); }
   await acabamento(g, r, w, h, p, figura, o.sis);
   return cv;
 }
@@ -246,14 +246,14 @@ export async function pintarRetrato(q, o, figura) {
   // o.semFundo: só a pessoa, com transparência, para o token
   const [w, h] = TELA.retrato, [cv, g] = folha(w, h), r = sorte('rosto' + q.arte), p = paleta(o.elemento, 'noite'), fem = q.g === 'f', of = norm(q.oficio);
   g.fillStyle = degrade(g, 0, 0, w, h, mix(p.meio, p.cor, 0.35), p.fundo); g.fillRect(0, 0, w, h); g.save(); g.globalAlpha = 0.6; g.drawImage(tingir(nuvem(r, 240, 300, 5), p.preto), 0, 0, w, h); g.restore();
-  const simb = o.sis === 'op' && (await figura(`simbolo:${o.elemento}`)); if (simb) { 
+  const simb = ehOrdem(o.sis) && (await figura(`simbolo:${o.elemento}`)); if (simb) { 
     const t = tingir(simb, p.luz, 540, 505), k = t.getContext('2d'), m = k.createRadialGradient(270, 252, 120, 270, 252, 262);
     m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); k.globalCompositeOperation = 'destination-in'; k.fillStyle = m; k.fillRect(0, 0, 540, 505);
     g.save(); g.globalAlpha = 0.24; g.drawImage(t, w / 2 - 270, 40); g.restore();
   } luz(g, w * 0.2, h * 0.3, 420, p.luz, 0.35);
   if (o.semFundo) g.clearRect(0, 0, w, h);
   const velho = /aposentad|vi[uú]v|coveiro|benzedeira|veterano|eremita|padre|abade|mordomo|faroleiro/.test(of) || r.chance(0.22), pele = r.um(['#e0b08c', '#c98e66', '#a86c48', '#7d4d33', '#5b3828', '#d9a57c', '#b97a55']), cab = velho ? r.um(['#a8a7a5', '#8b8885', '#c6c2bb']) : r.um(['#1c1614', '#2d1d15', '#4a2c1b', '#6d4526', '#15151a', '#7a3520', '#8c6a3c']), S = mix(pele, p.fundo, 0.72), Lz = mix(pele, p.luz, 0.34), cx = w / 2 + r.entre(-8, 8), y0 = 330, L = r.entre(108, 122) - (fem ? 8 : 0), A = r.entre(142, 156), queixo = fem ? r.entre(0.34, 0.44) : r.entre(0.46, 0.62), lado = 1;
-  const roupa = r.um(o.sis === 'd2t' ? ['#4a3a2c', '#3a4438', '#4a2f34', '#33394a'] : ['#2c3038', '#3b332c', '#33403c', '#45303a', '#262a30']), R2 = mix(roupa, p.fundo, 0.65);
+  const roupa = r.um(['#2c3038', '#3b332c', '#33403c', '#45303a', '#262a30']), R2 = mix(roupa, p.fundo, 0.65);
   const cabeca = () => { g.beginPath(); g.moveTo(cx - L, y0 - 20); g.bezierCurveTo(cx - L * 1.04, y0 - A * 1.12, cx + L * 1.04, y0 - A * 1.12, cx + L, y0 - 20); g.bezierCurveTo(cx + L * 0.99, y0 + A * 0.5, cx + L * (queixo + 0.24), y0 + A * 0.82, cx + L * queixo * 0.62, y0 + A); g.quadraticCurveTo(cx, y0 + A * 1.07, cx - L * queixo * 0.62, y0 + A); g.bezierCurveTo(cx - L * (queixo + 0.24), y0 + A * 0.82, cx - L * 0.99, y0 + A * 0.5, cx - L, y0 - 20); g.closePath(); };
   const veu = /freira|devota|benzedeira/.test(of), estilo = veu ? 'lateral' : fem ? r.um(['longo', 'coque', 'chanel', 'longo', 'cacheado', 'curto']) : r.um(['curto', 'curto', 'lateral', 'careca', 'cacheado', 'medio']);
   // cabelo de trás
@@ -261,7 +261,7 @@ export async function pintarRetrato(q, o, figura) {
   // ombros, pescoço e gola
   g.fillStyle = degrade(g, cx - 150, 0, cx + 170, 0, mix(roupa, p.luz, 0.22), roupa, R2); g.beginPath(); const om = fem ? 212 : 258; g.moveTo(cx - om - 30, h); g.bezierCurveTo(cx - om, y0 + 270, cx - 130, y0 + 236, cx - 60, y0 + 200); g.lineTo(cx + 60, y0 + 200); g.bezierCurveTo(cx + 130, y0 + 236, cx + om, y0 + 270, cx + om + 30, h); g.fill();
   const pc = fem ? 46 : 60; poli(g, [[cx - pc, y0 + 80], [cx + pc, y0 + 80], [cx + pc + 12, y0 + 222], [cx, y0 + 284], [cx - pc - 12, y0 + 222]], degrade(g, cx - pc, 0, cx + pc, 0, mix(pele, S, 0.25), S, S)); poli(g, [[cx - pc, y0 + 116], [cx + pc, y0 + 116], [cx + pc, y0 + 196], [cx - 6, y0 + 206]], rgba(p.preto, 0.55));
-  const religioso = /padre|capel|sacrist|frei|dev/.test(of); if (religioso) { g.fillStyle = p.preto; g.fillRect(cx - pc - 16, y0 + 192, pc * 2 + 32, 40); g.fillStyle = '#e8e6df'; g.fillRect(cx - 22, y0 + 192, 44, 34); } else if (o.sis === 'd2t') { poli(g, [[cx - pc - 60, y0 + 210], [cx, y0 + 330], [cx + pc + 60, y0 + 210], [cx + pc + 90, y0 + 280], [cx, y0 + 400], [cx - pc - 90, y0 + 280]], mix(R2, p.cor, 0.22)); g.fillStyle = mix(p.luz, p.cor, 0.4); g.beginPath(); g.arc(cx, y0 + 352, 15, 0, 7); g.fill(); } else for (const s of [-1, 1]) poli(g, [[cx + s * (pc + 4), y0 + 178], [cx + s * 6, y0 + 292], [cx + s * 74, y0 + 334], [cx + s * (pc + 58), y0 + 222]], s < 0 ? mix(roupa, p.luz, 0.3) : mix(R2, p.preto, 0.3));
+  const religioso = /padre|capel|sacrist|frei|dev/.test(of); if (religioso) { g.fillStyle = p.preto; g.fillRect(cx - pc - 16, y0 + 192, pc * 2 + 32, 40); g.fillStyle = '#e8e6df'; g.fillRect(cx - 22, y0 + 192, 44, 34); } else for (const s of [-1, 1]) poli(g, [[cx + s * (pc + 4), y0 + 178], [cx + s * 6, y0 + 292], [cx + s * 74, y0 + 334], [cx + s * (pc + 58), y0 + 222]], s < 0 ? mix(roupa, p.luz, 0.3) : mix(R2, p.preto, 0.3));
   for (const s of [-1, 1]) { g.fillStyle = s < 0 ? pele : S; g.beginPath(); g.ellipse(cx + s * L * 1.0, y0 + 6, 17, 32, s * 0.12, 0, 7); g.fill(); }
   cabeca(); g.fillStyle = degrade(g, cx - L, 0, cx + L * 0.4, 0, Lz, pele, mix(pele, S, 0.3)); g.fill();
   g.save(); cabeca(); g.clip();
@@ -309,7 +309,7 @@ export async function pintarAmeaca(a, o, figura) {
 
 // ------------------------------------------------------------ pista em papel, com o símbolo do ritual quando houver
 export async function pintarPista(k, o, figura) {
-  const [w, h] = TELA.pista, [cv, g] = folha(w, h), r = sorte('pista' + k.x), p = paleta(o.elemento, 'noite'); g.fillStyle = p.perto; g.fillRect(0, 0, w, h); luz(g, w * 0.3, h * 0.2, 700, p.luz, 0.3); g.save(); g.translate(w / 2, h / 2); g.rotate(r.entre(-0.035, 0.035)); g.translate(-w / 2, -h / 2); g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 40; g.shadowOffsetY = 14; const pap = await figura('rpg-op/tex/paper.jpg'); g.fillStyle = '#d9cfb8'; g.fillRect(50, 50, w - 100, h - 100); g.shadowColor = 'transparent'; if (pap) { g.globalCompositeOperation = 'multiply'; g.drawImage(pap, 50, 50, w - 100, h - 100); g.globalCompositeOperation = 'source-over'; } g.save(); g.beginPath(); g.rect(50, 50, w - 100, h - 100); g.clip(); g.globalAlpha = 0.28; g.drawImage(tingir(nuvem(r, 200, 270, 3), '#6b4a22'), 50, 50, w - 100, h - 100); if (o.sis === 'op' && o.elemento === 'sangue') { g.globalAlpha = 0.75; for (let i = 0; i < 26; i++) { const a = r() * 7, d = r() ** 2 * 190; g.fillStyle = '#6d0d12'; g.beginPath(); g.arc(w - 130 + Math.cos(a) * d, h - 150 + Math.sin(a) * d, r.entre(2, 24) * (1 - d / 220), 0, 7); g.fill(); } } g.restore();
+  const [w, h] = TELA.pista, [cv, g] = folha(w, h), r = sorte('pista' + k.x), p = paleta(o.elemento, 'noite'); g.fillStyle = p.perto; g.fillRect(0, 0, w, h); luz(g, w * 0.3, h * 0.2, 700, p.luz, 0.3); g.save(); g.translate(w / 2, h / 2); g.rotate(r.entre(-0.035, 0.035)); g.translate(-w / 2, -h / 2); g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 40; g.shadowOffsetY = 14; const pap = await figura('rpg-op/tex/paper.jpg'); g.fillStyle = '#d9cfb8'; g.fillRect(50, 50, w - 100, h - 100); g.shadowColor = 'transparent'; if (pap) { g.globalCompositeOperation = 'multiply'; g.drawImage(pap, 50, 50, w - 100, h - 100); g.globalCompositeOperation = 'source-over'; } g.save(); g.beginPath(); g.rect(50, 50, w - 100, h - 100); g.clip(); g.globalAlpha = 0.28; g.drawImage(tingir(nuvem(r, 200, 270, 3), '#6b4a22'), 50, 50, w - 100, h - 100); if (ehOrdem(o.sis) && o.elemento === 'sangue') { g.globalAlpha = 0.75; for (let i = 0; i < 26; i++) { const a = r() * 7, d = r() ** 2 * 190; g.fillStyle = '#6d0d12'; g.beginPath(); g.arc(w - 130 + Math.cos(a) * d, h - 150 + Math.sin(a) * d, r.entre(2, 24) * (1 - d / 220), 0, 7); g.fill(); } } g.restore();
   g.fillStyle = '#2a1f18'; g.textBaseline = 'top'; const corpo = (txt, x, y, l, tam, alt) => { g.font = `${tam}px "Segoe Print","Bradley Hand","Noteworthy","Comic Neue",cursive`; let lin = ''; for (const pal of txt.split(/\s+/)) { if (g.measureText(lin + ' ' + pal).width > l && lin) { g.fillText(lin, x, y); y += alt; lin = pal; } else lin = lin ? lin + ' ' + pal : pal; } g.fillText(lin, x, y); return y + alt; };
   let y = 120; const sim = k.img && (await figura(k.img)); if (sim) { const L = 430, A = (sim.height / sim.width) * L; g.save(); g.globalAlpha = 0.9; g.drawImage(tingir(sim, o.elemento === 'sangue' ? '#6d0d12' : '#241a14', L, A), w / 2 - L / 2, y + 10); g.restore(); y += A + 56; } else y = 250; const tam = sim ? 31 : k.x.length < 110 ? 50 : 40; y = corpo(k.x, 110, y, w - 220, tam, tam * 1.6); g.strokeStyle = 'rgba(42,31,24,.7)'; g.lineWidth = 3; g.beginPath(); g.moveTo(110, y + 14); for (let x = 110; x < 420; x += 18) g.quadraticCurveTo(x + 9, y + 14 + r.entre(-9, 9), x + 18, y + 14); g.stroke(); g.restore();
   return cv;

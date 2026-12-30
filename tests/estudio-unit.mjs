@@ -9,7 +9,7 @@ const { planta, COLS, ROWS } = await import('../estudio/mapa.js');
 const { campanha } = await import('../estudio/exportar.js');
 const { crc } = await import('../estudio/zip.js');
 const B = await import('../renderer/rpg/backup.js');
-const D = { op: json('rpg-op.json'), hb: json('rpg-op-homebrew.json'), d2t: json('rpg-data.json') };
+const D = { op: json('rpg-op.json'), hb: json('rpg-op-homebrew.json') };
 let fails = 0;
 const ok = (c, msg) => { if (!c) { fails++; console.log('FALHOU:', msg); } else console.log('ok  ', msg); };
 
@@ -18,7 +18,7 @@ const ideias = ['', 'Crianças somem num hospital abandonado em Curitiba. O Dr. 
 const ruins = [];
 let total = 0;
 const missoes = [];
-for (const sis of ['op', 'd2t']) for (const ideia of ideias) for (const cenas of [3, 6]) for (const nivel of ['iniciante', 'epico']) for (let s = 0; s < 6; s++) {
+for (const sis of ['op', 'op2']) for (const ideia of ideias) for (const cenas of [3, 6]) for (const nivel of ['iniciante', 'epico']) for (let s = 0; s < 6; s++) {
   total++;
   const m = criarMissao(D, { ideia, sis, nivel, cenas, elemento: '' }, 's' + s);
   missoes.push(m);
@@ -114,10 +114,10 @@ ok(CONTEXTOS.every(([c]) => frase('morte', 'tensao', undefined, '', c).includes(
 {
   const { conferirTreino, copiarTreino } = await import('../estudio/desktop/treinos.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')), a = path.join(d, 'a'), b = path.join(d, 'b'), dados = new Uint8Array([1, 2, 3, 250]);
-  const j = Buffer.from(JSON.stringify({ __metadata__: { rpgzitos: JSON.stringify({ nome: 'Mesa (Sangue)', tipo: 'musica', sis: 'd2t', elemento: 'sangue', imagens: 4, contextos: ['medieval'] }) }, 'transformer.x.lora_A.weight': { dtype: 'F16', shape: [2], data_offsets: [0, 4] } })), n = Buffer.alloc(8); n.writeBigUInt64LE(BigInt(j.length));
+  const j = Buffer.from(JSON.stringify({ __metadata__: { rpgzitos: JSON.stringify({ nome: 'Mesa (Sangue)', tipo: 'musica', sis: 'assim', elemento: 'sangue', imagens: 4, contextos: ['medieval'] }) }, 'transformer.x.lora_A.weight': { dtype: 'F16', shape: [2], data_offsets: [0, 4] } })), n = Buffer.alloc(8); n.writeBigUInt64LE(BigInt(j.length));
   fs.writeFileSync(a, Buffer.concat([n, j, Buffer.from([9, 8, 7, 6])])); await copiarTreino(a, b, { nome: 'Tema ção', dados });
   const t = await conferirTreino(b, true), f = fs.readFileSync(b);
-  igual([t.sis, t.elemento, t.contextos, t.tema.nome, [...t.tema.dados], [...f.subarray(-4)], (Number(f.readBigUInt64LE()) + 8) % 8], ['d2t', 'sangue', ['medieval'], 'Tema ção', [1, 2, 3, 250], [9, 8, 7, 6], 0], 'treino exportado leva o sistema, o elemento, o contexto e o tema');
+  igual([t.sis, t.elemento, t.contextos, t.tema.nome, [...t.tema.dados], [...f.subarray(-4)], (Number(f.readBigUInt64LE()) + 8) % 8], ['assim', 'sangue', ['medieval'], 'Tema ção', [1, 2, 3, 250], [9, 8, 7, 6], 0], 'treino exportado leva o sistema, o elemento, o contexto e o tema');
   igual((await conferirTreino(a, true)).tema, undefined, 'treino sem tema continua valendo'); fs.rmSync(d, { recursive: true });
 }
 const curtas = Object.fromEntries(['morte', 'sangue', 'conhecimento', 'energia', 'medo'].map((e) => [e, musica({ humor: 'tensao', elemento: e, s: 7, curta: true })]));
@@ -132,18 +132,17 @@ igual(lugarDaPasta('Músicas/Sangue/Combate/a.mp3', ['sangue', 'medo']), { eleme
 // --- arquivo para a mesa: passa pelo importador de verdade do RPGzitos
 let n = 0;
 const ctx = { rid: () => String(++n), cleanChar: (c) => c, sysOk: () => true, uidOk: () => false, me: 'eu', imgId: (k) => 'arq-' + k };
-for (const sis of ['op', 'd2t']) {
-  const m = missoes.find((x) => x.sis === sis && x.ideia && x.cenas.length === 6);
+for (const sis of ['op', 'd2t']) { // d2t: o Studio não cria mais, mas a missão guardada antes ainda vai para a mesa
+  const m = missoes.find((x) => x.sis === 'op' && x.ideia && x.cenas.length === 6);
   const img = {};
   for (const [p, l] of [['mapa:', m.cenas], ['cena:', m.cenas], ['pista:', m.pistas], ['rosto:', m.pessoas]]) for (const x of l) img[p + x.id] = { type: 'image/jpeg', data: 'AA==' };
-  const brutos = sis === 'd2t' ? Object.fromEntries(m.ameacas.map((a) => [a.id, D.d2t.monsters.find((x) => x.n === a.n)])) : {};
-  const lido = B.parseBackup(JSON.stringify(campanha(m, img, brutos))), r = lido.data && B.buildImport(lido.data, ctx);
+  const lido = B.parseBackup(JSON.stringify(campanha({ ...m, sis }, img))), r = lido.data && B.buildImport(lido.data, ctx);
   ok(r && !r.err && r.counts.scenes === 5 && r.counts.diary === 1 + m.cenas.length + m.pistas.length, `${sis}: a mesa importa cenas e diário`);
   const tk = r.recs.filter((x) => x.k === 'rpgk'), dia = r.recs.filter((x) => x.k === 'rpgd');
   ok(tk.length && tk.every((t) => t.hid && t.npc.n), `${sis}: ${tk.length} tokens, todos escondidos`);
   ok(dia.every((e) => !e.rev), `${sis}: nada do diário aparece antes da hora`);
   ok(r.recs.filter((x) => ['rpgn', 'rpgs'].includes(x.k)).every((x) => x.map?.img), `${sis}: toda cena tem mapa`);
-  if (sis === 'd2t') ok(tk.some((t) => t.side === 'e' && t.npc.pvMax > 1), 'd2t: criaturas com ficha');
+  if (sis === 'd2t') ok(tk.some((t) => t.side === 'e' && t.npc.pvMax > 1 && t.npc.ab.length), 'd2t: criaturas com ficha');
   const volta = lerCampanha(JSON.stringify(lido.data));
   ok(!volta.err && volta.cenas.length && !/undefined|\[object/.test(missaoTexto(criarMissao(D, { ideia: '', sis, nivel: 'medio', cenas: 4, campanha: volta }, 'c'))), `${sis}: a campanha serve de contexto`);
 }
@@ -190,14 +189,14 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   const p = B.parseBackup(JSON.stringify(campanha(m, {}))), r = p.data, cs = [r.state, ...r.scenes];
   ok(!p.err && cs.every((s, i) => fogLoad(s.blk, 30, 20, 'w').join() === abrir(m.cenas[i], 'op').w.join() && s.fog.on === abrir(m.cenas[i], 'op').nevoa), 'mapa pronto: o RPGzitos recebe as paredes e a névoa de cada cena');
   ok(r.tokens.every((t) => { const i = t.sc === 'main' ? 0 : m.cenas.findIndex((q) => q.id === t.sc); return livre(abrir(m.cenas[i], 'op'), t.x, t.y); }), 'mapa pronto: ninguém nasce dentro da parede');
-  ok(paraMesa(abrir(m.cenas.at(-1), 'op')).mist.lvl === 2 && paraMesa(abrir(m.cenas.at(-1), 'd2t')).mist.on === false, 'mapa pronto: membrana só em Ordem Paranormal');
+  ok(paraMesa(abrir(m.cenas.at(-1), 'op')).mist.lvl === 2 && paraMesa(abrir(m.cenas.at(-1), 'assim')).mist.on === false, 'mapa pronto: membrana só em Ordem Paranormal');
 }
 
 // ------------------------------------------------------------ pistas, ameaças, campanha, vozes e cena viva
 {
-  const { DOCS, escrever, docTexto, tipoDe } = await import('../estudio/documentos.js'), A = await import('../estudio/ameacas.js'), C = await import('../estudio/campanha.js'), V = await import('../estudio/vozes.js'), { efeitosDe, EFEITOS } = await import('../estudio/vivo.js'), H = await import('../renderer/rpg/op/homebrew.js');
+  const { DOCS, docsDe, escrever, docTexto, tipoDe } = await import('../estudio/documentos.js'), A = await import('../estudio/ameacas.js'), C = await import('../estudio/campanha.js'), V = await import('../estudio/vozes.js'), { efeitosDe, EFEITOS } = await import('../estudio/vivo.js'), H = await import('../renderer/rpg/op/homebrew.js');
   const ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\./.test(t), maus = [];
-  for (const m of missoes.filter((q, i) => i % 7 === 0 && !q.ideia.includes('{'))) for (const k of m.pistas) { if (!DOCS[m.sis].some(([t]) => t === tipoDe(k, m.sis))) maus.push('tipo'); for (const [t] of DOCS[m.sis]) { const d = docTexto(escrever({ ...m, id: 'x' }, k, t)); if (d.length < 40 || ruim(d)) maus.push(`${t}: ${d.slice(0, 200)}`); } }
+  for (const m of missoes.filter((q, i) => i % 7 === 0 && !q.ideia.includes('{'))) for (const k of m.pistas) { if (!docsDe(m.sis).some(([t]) => t === tipoDe(k, m.sis))) maus.push('tipo'); for (const [t] of docsDe(m.sis)) { const d = docTexto(escrever({ ...m, id: 'x' }, k, t)); if (d.length < 40 || ruim(d)) maus.push(`${t}: ${d.slice(0, 200)}`); } }
   ok(!maus.length, `documentos: todos os tipos saem completos ${maus[0] || ''}`);
   ok(docTexto({ corpo: 'Viu [riscado] o Mestre [/riscado] sair.', topo: '', titulo: '', assina: '' }) === 'Viu █ ██████ sair.', 'documentos: o trecho riscado não vaza no texto dos jogadores');
   { const d = { corpo: 'Vá até [sigilo]o porão da capela[/sigilo] hoje.', topo: '', titulo: '', assina: '' }; igual([docTexto(d), docTexto(d, '(símbolos)'), docTexto(d, '$&')], ['Vá até o porão da capela hoje.', 'Vá até (símbolos) hoje.', d.corpo], 'documentos: o trecho em sigilos só aparece traduzido para o Mestre'); }
@@ -205,11 +204,12 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   ok(f1.pv < f2.pv && f2.pv < f3.pv && f1.def < f3.def && f1.hab.length < f3.hab.length && A.mediaDano(f1.atk[0].d) < A.mediaDano(f3.atk[0].d), 'ameaças: VD maior, ficha mais forte');
   ok(!/Mordida/.test(JSON.stringify(f3)) && f3.hab.some((h) => h.n === 'Voz Emprestada'), 'ameaças: as habilidades seguem a descrição');
   const pl = H.planImport(H.mergeHomebrew({}, []), A.paraHomebrew([f1, { ...f2, n: 'Outra' }])); ok(pl.add.length === 2 && pl.add.every((q) => q.d.hab.length), 'ameaças: a aba Homebrew aceita o arquivo');
-  for (const sis of ['op', 'd2t']) {
+  for (const sis of ['op', 'op2']) {
     const m = criarMissao(D, { ideia: 'Lobos cercam uma vila', sis, cenas: 4 }, 'am'), velha = m.ameacas[0], q = A.criarFicha(D, { n: 'Bicho Papão', x, el: '', vd: 80, forca: 2 }, sis); q.foto = 'f'; const n = A.colocar(m, q, 'Ameaça principal');
     ok(m.ameacas[0] === n && !missaoTexto({ ...m, ideia: '' }).includes(velha.n) && m.cenas.at(-1).ameacas.includes(n.id), `ameaças: ${sis}: troca a principal em toda a missão`);
-    const p = B.parseBackup(JSON.stringify(campanha(m, { ['token:' + n.id]: { type: 'image/jpeg', data: 'AAAA' } }, { [n.id]: A.paraMonstro(q) }))), i = B.buildImport(p.data, { me: 'eu', sysOk: () => true, uidOk: () => true, rid: (k) => Math.random().toString(36).slice(2, 2 + k), cleanChar: (c) => c, imgId: (k) => 'img-' + k });
-    ok(!p.err && (sis === 'op' ? i.recs.some((r) => r.t === 'ameaca' && r.d.n === 'Bicho Papão' && r.d.imf) : i.recs.some((r) => r.npc?.n === 'Bicho Papão' && r.img && r.npc.ab.length)), `ameaças: ${sis}: ficha e arte entram na campanha do RPGzitos`);
+    if (sis === 'op2') { ok(m.o2.fraco === q.o2.fraco && !JSON.stringify(m.o2).includes(velha.n), 'ameaças: op2: a investigação passa a falar da criatura nova'); continue; }
+    const p = B.parseBackup(JSON.stringify(campanha(m, { ['token:' + n.id]: { type: 'image/jpeg', data: 'AAAA' } }))), i = B.buildImport(p.data, { me: 'eu', sysOk: () => true, uidOk: () => true, rid: (k) => Math.random().toString(36).slice(2, 2 + k), cleanChar: (c) => c, imgId: (k) => 'img-' + k });
+    ok(!p.err && i.recs.some((r) => r.t === 'ameaca' && r.d.n === 'Bicho Papão' && r.d.imf), `ameaças: ${sis}: ficha e arte entram na campanha do RPGzitos`);
     ok(criarMissao({ ...D, minhas: [q] }, { ideia: 'O bicho papão voltou', sis }, 'z').ameacas[0].foto === 'f', `ameaças: ${sis}: citar pelo nome traz de volta com a arte`);
   }
   const m = criarMissao(D, { ideia: ideias[1], sis: 'op', cenas: 5 }, 'saga'); m.id = 'm0'; m.pessoas.forEach((p, i) => { p.foto = 'f' + i; });
@@ -230,7 +230,7 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
 // ------------------------------------------------------------ elementos: só os que existem no RPGzitos
 {
   const { norm, sorte } = await import('../estudio/sorte.js'), { criarFicha } = await import('../estudio/ameacas.js');
-  const { elementoAtual, atualizarMissao } = await import('../estudio/lexico.js'), { ELEMENTOS, PARTES, PUROS, SOBRE, CLIMA, CLIMA_D2T, RASTRO, FORCA, PODER, BICHO, ELEM_RX, sugerirBicho, elementoDaIdeia } = await import('../estudio/elementos.js'), { ELEM } = await import('../renderer/rpg/op/rules.js'), ids = ELEMENTOS.map(([id]) => id);
+  const { elementoAtual, atualizarMissao } = await import('../estudio/lexico.js'), { ELEMENTOS, PARTES, PUROS, SOBRE, CLIMA, RASTRO, FORCA, PODER, BICHO, ELEM_RX, sugerirBicho, elementoDaIdeia } = await import('../estudio/elementos.js'), { ELEM } = await import('../renderer/rpg/op/rules.js'), ids = ELEMENTOS.map(([id]) => id);
   ok(PUROS.join() === Object.keys(ELEM).filter((k) => ELEM[k].base && !PARTES[k]).join() && ELEMENTOS.every(([id, n]) => !ELEM[id] || ELEM[id].n === n), 'elementos: os cinco do livro são os mesmos do RPGzitos');
   ok(ids.length === 9 && Object.entries(PARTES).every(([u, p]) => ids.includes(u) && p.every((e) => PUROS.includes(e))), 'elementos: as quatro uniões vêm de dois elementos do livro');
   ok(ids.every((id) => [SOBRE, RASTRO, FORCA, PODER, BICHO, ELEM_RX, PERFIS].every((t) => t[id])), 'elementos: nenhum ficou sem descrição, som, força ou criatura');
@@ -240,34 +240,32 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
   { const g = { elemento: 'sangue', clima: 'confronto', duracao: 60 }, a = PM({ ...g, como: 'Cangaceiro' }), b = PM({ ...g, como: 'Cangaceiro', ref: { bpm: 100 }, tom: 'E minor' }), c = PM({ ...g, elemento: 'morte', como: 'Cangaceiro' }); ok(/accordion/.test(a.texto) && a.bpm === 123 && a.tom === 'A minor' && b.bpm === 100 && b.tom === 'E minor' && !/accordion/.test(c.texto), 'estudo: "parecida com" entra no pedido, e o tema manda no ritmo e no tom'); }
   // a missão carrega o elemento: pistas com teste próprio, regra no confronto e desfecho; "sem elemento" funciona igual e nunca é sorteada
   const { JEITO_MISSAO } = await import('../estudio/jeito.js'), falhas = [], ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\./.test(t);
-  for (const sis of ['op', 'd2t']) for (const el of [...ids, 'realidade']) for (let cenas = 3; cenas <= 6; cenas++) {
-    const m = criarMissao(D, { ideia: '', sis, elemento: el, cenas }, `jeito${el}${cenas}`), t = missaoTexto(m), c = m.cenas.at(-1), fora = /.{30}(telefone|câmera|celular|televis|elétric|internet|computador|polícia).{20}/i.exec(t.split('\n').filter((l) => !l.includes('Ataques: ')).join('\n')); // elétrico é tipo de dano no d2Trinities
-    if (ruim(t) || m.elemento !== el || m.pistas.filter((k) => k.mais).length !== 2 || !m.regra || !m.fim || !m.ruim || !c.mestre.includes(m.regra) || !campanha(m, {}, {})) falhas.push(`${sis} ${el} ${cenas}`);
-    if (sis === 'd2t' && fora) falhas.push(`${sis} ${el} ${cenas}: ${fora[0]}`);
+  for (const sis of ['op', 'op2']) for (const el of [...ids, 'realidade']) for (let cenas = 3; cenas <= 6; cenas++) {
+    const m = criarMissao(D, { ideia: '', sis, elemento: el, cenas }, `jeito${el}${cenas}`), t = missaoTexto(m), c = m.cenas.at(-1); 
+    if (ruim(t) || m.elemento !== el || m.pistas.filter((k) => k.mais).length !== 2 || !m.regra || !m.fim || !m.ruim || !c.mestre.includes(m.regra)|| !campanha(m, {})) falhas.push(`${sis} ${el} ${cenas}`);
   }
   ok(!falhas.length && JEITO_MISSAO.realidade && missoes.every((q) => q.elemento !== 'realidade'), `elementos: cada um muda a missão inteira ${falhas.slice(0, 12).join(' | ')}`);
   igual(['A Transmissão tomou o rádio da cidade', 'Um pintor viciado na tinta', 'O vulcão acordou e a vila sonha', 'Cada estigma cobra um desejo', 'Um rádio toca sozinho'].map((t) => elementoDaIdeia(norm(t), 'op')), ['transmissao', 'contemplacao', 'assombracao', 'intencao', 'energia'], 'elementos: a ideia chama as uniões');
-  for (const id of Object.keys(PARTES)) for (const sis of ['op', 'd2t']) { const m = criarMissao(D, { ideia: 'Um casarão vazio', sis, elemento: id, nivel: 'medio' }, 'u' + id); ok(m.elemento === id && m.elNome === ELEMENTOS.find((e) => e[0] === id)[1] && m.pistas.length > 2 && !/undefined|null/.test(JSON.stringify([m.cenas, m.pistas, m.resumo])), `elementos: missão de ${id} em ${sis}`); }
+  for (const id of Object.keys(PARTES)) for (const sis of ['op', 'op2']) { const m = criarMissao(D, { ideia: 'Um casarão vazio', sis, elemento: id, nivel: 'medio' }, 'u' + id); ok(m.elemento === id && m.elNome === ELEMENTOS.find((e) => e[0] === id)[1] && m.pistas.length > 2 && !/undefined|null/.test(JSON.stringify([m.cenas, m.pistas, m.resumo])), `elementos: missão de ${id} em ${sis}`); }
   for (const id of ids) { const x = sugerirBicho(id, sorte('b' + id)), f = criarFicha(D, { n: 'Teste', x, el: id, vd: 80 }, 'op'); ok(x.length > 40 && f.hab.length >= 2 && f.hab.some((q) => q.n === PODER[id][1]) && f.hab.every((q) => !/[{}]/.test(q.x)), `elementos: criatura de ${id} tem a habilidade dele`); }
-  ok(missoes.every((m) => ids.includes(m.elemento)) && ids.every((id) => CLIMA[id] && CLIMA_D2T[id]), 'elementos: toda missão usa um deles, nos dois sistemas');
-  ok(criarMissao(D, { ideia: 'Neve e frio cercam a vila', sis: 'd2t' }, 'e').elemento === 'morte' && criarMissao(D, { ideia: 'Um mago perdeu as runas', sis: 'd2t' }, 'e').elemento === 'conhecimento', 'elementos: a ideia medieval também escolhe');
+  ok(missoes.every((m) => ids.includes(m.elemento)) && ids.every((id) => CLIMA[id]), 'elementos: toda missão usa um deles');
+  ok(criarMissao(D, { ideia: 'Neve e frio cercam a vila', sis: 'op2' }, 'e').elemento === 'morte', 'elementos: a ideia escolhe também no Ordem 2');
   const v = atualizarMissao({ elemento: 'gelo', elNome: 'Gelo', op: { elemento: 'gelo' }, ameacas: [{ ficha: { el: 'fogo' } }] }); ok(v.elemento === 'morte' && v.elNome === 'Morte' && v.op.elemento === 'morte' && v.ameacas[0].ficha.el === 'sangue' && elementoAtual('medo') === 'medo', 'elementos: missão antiga passa para um elemento que existe');
 }
 
 // ---- o sistema escolhido no menu
 {
-  const { sistema, trocarSistema, aoTrocarSistema, treinoServe, contextoDo } = await import('../estudio/sistema.js'), vistos = [];
+  const { sistema, trocarSistema, aoTrocarSistema, treinoServe } = await import('../estudio/sistema.js'), vistos = [];
   igual(sistema(), 'op', 'sistema: começa no Ordem'); aoTrocarSistema((v) => vistos.push(v));
-  trocarSistema('d2t'); trocarSistema('d2t'); trocarSistema('qualquer');
-  igual(vistos.join(), 'd2t,op', 'sistema: avisa só quando muda, e o desconhecido vira Ordem');
-  ok(treinoServe({ sis: 'd2t' }, 'd2t') && !treinoServe({ sis: 'd2t' }, 'op') && treinoServe({}, 'op') && treinoServe({ sis: '' }, 'd2t'), 'sistema: treino de um não entra no outro, e o antigo vale nos dois');
-  ok(/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('d2t'))) && !/medieval/.test(frase('morte', 'tensao', undefined, '', contextoDo('op'))), 'sistema: a trilha de d2Trinities sai medieval');
+  trocarSistema('op2'); trocarSistema('op2'); trocarSistema('d2t');
+  igual(vistos.join(), 'op2,op', 'sistema: avisa só quando muda, e o que saiu do Studio vira Ordem');
+  ok(treinoServe({ sis: 'op' }, 'op2') && !treinoServe({ sis: 'd2t' }, 'op') && !treinoServe({ sis: 'assim' }, 'op2') && treinoServe({}, 'op') && treinoServe({ sis: '' }, 'assim'), 'sistema: treino de um mundo não entra no outro, e os dois Ordem usam os mesmos');
 }
 
 { // criatura inventada para a missão e base do livro
   const { APARENCIA, amostrasDe } = await import('../estudio/bestiario.js'), arte = D.op.ameacas.filter((a) => a.art); let ruim = '';
   ok(arte.every((a) => APARENCIA[a.n]?.length > 40 && APARENCIA[a.n].length < 200) && Object.keys(APARENCIA).length === arte.length, 'bestiário: toda ameaça do livro com arte tem a aparência descrita');
-  for (const sis of ['op', 'd2t']) for (const elemento of ['sangue', 'energia', 'intencao', 'realidade']) for (const nivel of ['iniciante', 'epico']) {
+  for (const sis of ['op', 'op2']) for (const elemento of ['sangue', 'energia', 'intencao', 'realidade']) for (const nivel of ['iniciante', 'epico']) {
     const op = { ideia: '', sis, elemento, nivel, cenas: 4 }, a = criarMissao(D, op, 'nova1'), b = criarMissao(D, { ...op, criatura: 'nova' }, 'nova1'), v = a.ameacas[0], n = b.ameacas.find((x) => x.papel === 'Ameaça principal');
     if (!n?.ficha || n.n === v.n || D.op.ameacas.some((x) => x.n === n.n)) ruim ||= `${sis} ${elemento} ${nivel}: não inventou`;
     if (JSON.stringify({ ...b, ameacas: [] }).includes(v.n)) ruim ||= `${sis} ${elemento} ${nivel}: sobrou o nome ${v.n}`;
@@ -280,23 +278,23 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
 { // itens da missão
   const { campanhaInteira } = await import('../estudio/campanha.js'), { planejar } = await import('../estudio/producao.js');
   const { itensDaMissao, sortearItem, itensHomebrew, rotuloItem, comuns } = await import('../estudio/itens.js'), { ELEMENTOS } = await import('../estudio/elementos.js'), { sorte } = await import('../estudio/sorte.js'), { cleanHb } = await import('../renderer/rpg/op/homebrew.js').catch(() => ({})); let ruim = '';
-  for (const sis of ['op', 'd2t']) for (const elemento of [...ELEMENTOS.map((e) => e[0]), 'realidade']) for (const [itens, n, p] of [['ambos', 2, 2], ['normais', 2, 0], ['paranormais', 0, 2], ['', 0, 0]]) {
+  for (const sis of ['op', 'op2']) for (const elemento of [...ELEMENTOS.map((e) => e[0]), 'realidade']) for (const [itens, n, p] of [['ambos', 2, 2], ['normais', 2, 0], ['paranormais', 0, 2], ['', 0, 0]]) {
     const m = criarMissao(D, { ideia: '', sis, elemento, nivel: 'medio', cenas: 3, itens }, 'it' + elemento), l = m.itens, q = (t) => l.filter((i) => i.tipo === t).length;
     if (q('normal') !== n || q('paranormal') !== p || new Set(l.map((i) => i.id)).size !== l.length || new Set(l.map((i) => i.n)).size !== l.length) ruim ||= `${sis} ${elemento} ${itens}: ${JSON.stringify(l.map((i) => i.n))}`;
-    if (l.some((i) => /[{}]|undefined/.test(i.x + i.vis) || !m.cenas.some((c) => c.id === i.cena) || (i.tipo === 'normal') !== !i.el || (sis === 'd2t' && /Sanidade|PE\b|cassete|telefone|pilha/i.test(i.x)))) ruim ||= `${sis} ${elemento}: ${JSON.stringify(l)}`;
+    if (l.some((i) => /[{}]|undefined/.test(i.x + i.vis) || !m.cenas.some((c) => c.id === i.cena) || (i.tipo === 'normal') !== !i.el || (sis === 'op2' && /Sanidade|PE\b/.test(i.x)))) ruim ||= `${sis} ${elemento}: ${JSON.stringify(l)}`;
   }
   igual(ruim, '', 'itens: dois de cada tipo pedido, com cena, na medida do sistema');
   const m = criarMissao(D, { ideia: '', sis: 'op', elemento: 'medo', nivel: 'medio', cenas: 4, itens: 'ambos' }, 'x'), hb = itensHomebrew(m.itens);
   ok(rotuloItem(m.itens[2], m).startsWith('Item paranormal de Medo. Em: ') && missaoTexto(m).includes(m.itens[2].n) && hb.itens.every((i) => /^[a-z0-9-]+$/.test(i.id) && (!cleanHb || cleanHb('itens', i)?.x)), 'itens: aparecem no texto da missão e no arquivo da aba Homebrew');
   vestir(m, [{ id: 'f1', c: 'item', n: m.itens[2].n }, { id: 'f2', c: 'item', n: 'coisa sem relação' }]); ok(m.itens.length === 4 && m.itens[2].foto === 'f1', 'itens: a imagem com o mesmo nome entra no item, e nenhum item some');
   const c2 = campanhaInteira(D, m, 3, 'x', null); ok(c2.every((q) => q.itens.length === 4) && new Set(c2.flatMap((q) => q.itens.filter((i) => i.tipo === 'paranormal').slice(0, 2).map((i) => i.n))).size >= 4, 'itens: a campanha leva a opção para as próximas e evita repetir');
-  ok(comuns(D, 'op').length > 40 && comuns(D, 'd2t').length > 40 && sortearItem(D, { tipo: 'normal', sis: 'op' }, sorte('a')).el === '', 'itens: os normais vêm do equipamento do RPGzitos');
+  ok(comuns(D, 'op').length > 40 && comuns(D, 'op2').length > 20 && sortearItem(D, { tipo: 'normal', sis: 'op' }, sorte('a')).el === '', 'itens: os normais vêm do equipamento do RPGzitos');
   const todos = planejar(m, { item: true }, false, (id) => id === 'f1'), l = todos.filter((x) => x.tipo); ok(l.length === 3 && todos.filter((x) => x.parte === 'token').map((x) => x.chave.slice(6)).join() === l.map((x) => x.chave.slice(5)).join() && l.every((x) => x.tipo === 'item' && x.texto.length > 8) && l.filter((x) => x.elemento === 'medo').length === 1, 'itens: Criar tudo desenha e recorta os que não têm arte; o normal vai sem elemento');
 }
 { // o estilo de arte: padrão de cada tipo, escolha da pessoa e quem manda quando há treino
   const { estiloDe, escolher, padrao, TRACO, TRACO_GERAL, TRACO_MAPA, TRACO_PERSONAGEM, PRONTOS } = await import('../estudio/estilos.js');
-  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && ['fundo', 'mapa', 'momento', 'item'].every((t) => estiloDe(t, 'op').texto === (t === 'mapa' ? TRACO_MAPA : TRACO_GERAL) && !estiloDe(t, 'op').fotos.length) && TRACO_GERAL !== TRACO && !padrao('criatura', 'd2t') && ['npc', 'busto'].every((t) => ['op', 'd2t'].every((s) => estiloDe(t, s).texto === TRACO_PERSONAGEM)) && !estiloDe('busto', 'op', 't1').texto, 'estilo: em Ordem sai com o traço do livro, os personagens têm o deles, e o treino manda quando ninguém escolheu');
-  escolher('fundo', 'gravura', 'op'); ok(['fundo', 'mapa', 'momento'].every((t) => /Gravura/.test(estiloDe(t, 'op', 't1').texto)) && !estiloDe('fundo', 'd2t').texto, 'estilo: o do local vale para mapa e cena, só no sistema em que foi escolhido'); escolher('fundo', '', 'op');
+  ok(estiloDe('criatura', 'op').texto === TRACO && !estiloDe('criatura', 'op', 't1').texto && ['fundo', 'mapa', 'momento', 'item'].every((t) => estiloDe(t, 'op').texto === (t === 'mapa' ? TRACO_MAPA : TRACO_GERAL) && !estiloDe(t, 'op').fotos.length) && TRACO_GERAL !== TRACO && padrao('criatura', 'op2') === padrao('criatura', 'op') && ['npc', 'busto'].every((t) => ['op', 'op2'].every((s) => estiloDe(t, s).texto === TRACO_PERSONAGEM)) && !estiloDe('busto', 'op', 't1').texto, 'estilo: em Ordem sai com o traço do livro, os personagens têm o deles, e o treino manda quando ninguém escolheu');
+  escolher('fundo', 'gravura', 'op'); ok(['fundo', 'mapa', 'momento'].every((t) => /Gravura/.test(estiloDe(t, 'op', 't1').texto)) && !/Gravura/.test(estiloDe('fundo', 'assim').texto), 'estilo: o do local vale para mapa e cena, só no sistema em que foi escolhido'); escolher('fundo', '', 'op');
   ok(PRONTOS.every((p) => p[2].length <= 400), 'estilo: os prontos cabem no pedido');
 }
 { // animação: o texto que vai para a IA de vídeo e o que o Studio de PC leva

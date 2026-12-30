@@ -13,7 +13,7 @@ import { textoTeste, aptidaoDe, conflitoDe, linhasFichaA } from './assim.js';
 // o jogador lê o documento; o que a pista prova fica nas notas do Mestre
 // o jogador lê este texto: com a imagem do documento, o trecho cifrado fica só nela; sem imagem, vai com as marcas que o RPGzitos desenha
 const lido = (k, img) => (k.doc ? docTexto(k.doc, img ? '(trecho em símbolos, veja a imagem)' : '$&') : k.x);
-export function campanha(m, img = {}, brutos = {}, ocupa = () => null) {
+export function campanha(m, img = {}, ocupa = () => null) {
   const tem = (k) => (img[k] ? k : '');
   const corta = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
   // a cena abre no mapa com grade ou na arte de fundo, sem grade
@@ -32,7 +32,8 @@ export function campanha(m, img = {}, brutos = {}, ocupa = () => null) {
     // a ficha das ameaças de Ordem Paranormal não cabe no token do arquivo de campanha: elas entram pela aba Mestre
     // no Assimilação o token leva só a Saúde: o resto da ameaça vai pronto na aba Conflitos
     if (m.sis === 'assim') for (const id of c.ameacas) { const a = m.ameacas.find((q) => q.id === id); if (a) for (let k = 0; k < c.qtd; k++) tokens.push({ ...lugar(), side: 'e', ...(tem('token:' + id) ? { img: 'token:' + id } : {}), npc: { n: c.qtd > 1 ? `${a.n} ${k + 1}` : a.n, src: a.n, pv: a.pv, pvMax: a.pv } }); }
-    for (const id of c.ameacas) { const a = brutos[id]; if (a) for (let k = 0; k < c.qtd; k++) tokens.push({ ...lugar(), side: 'e', ...(tem('token:' + id) ? { img: 'token:' + id } : {}), npc: { n: c.qtd > 1 ? `${a.n} ${k + 1}` : a.n, src: a.n, at: a.at, pv: a.pv, pvMax: a.pv, pm: a.pm, pmMax: a.pm, df: a.df, ds: a.ds, rd: a.rd, atk: a.atk, ab: a.ab } }); }
+    // missão antiga de D2 Trinities: o Studio não cria mais, e a ficha sai do que a própria missão guardou
+    if (m.sis === 'd2t') for (const id of c.ameacas) { const a = m.ameacas.find((q) => q.id === id), n = parseInt; if (a) for (let k = 0; k < c.qtd; k++) tokens.push({ ...lugar(), side: 'e', ...(tem('token:' + id) ? { img: 'token:' + id } : {}), npc: { n: c.qtd > 1 ? `${a.n} ${k + 1}` : a.n, src: a.n, at: {}, pv: +a.pv || 10, pvMax: +a.pv || 10, pm: 0, pmMax: 0, df: +a.def || 8, ds: n(a.desl) || 6, rd: 0, atk: [], ab: [...a.atk, ...a.hab] } }); }
   });
   const nome = (id) => m.pessoas.find((p) => p.id === id)?.n || m.ameacas.find((a) => a.id === id)?.n || '';
   const diary = [

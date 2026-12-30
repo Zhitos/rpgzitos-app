@@ -3,6 +3,7 @@
 import { sorte, norm, hash } from './sorte.js';
 import { h, avisar, baixar, limpo } from './tela.js';
 import { elementosDe, semElemento, rotuloEl, PARTES, nomeEl } from './elementos.js';
+import { comunsO2 } from './ordem2.js';
 import { OBJETOS_A, MEDIDA_ITEM_A, VISTO_A, TIPOS, comunsA } from './assim.js';
 
 // [nome, como ele é, o que ele faz, só existe no mundo de hoje]
@@ -28,8 +29,8 @@ const OBJETOS = {
     ['Moeda de Quem Sabe', 'Moeda grossa de ouro gasto, com um rosto sem boca de um lado e símbolos do outro', 'Entregue a alguém, obriga a pessoa a contar um segredo. Quem recebe a moeda também fica sabendo um segredo do dono.'],
   ],
   energia: [
-    ['Rádio sem Pilha', 'Rádio de pilha dos anos 80, derretido de um lado, com chama roxa saindo do alto-falante', 'Liga sozinho perto do paranormal e toca o que vai acontecer dali a um minuto, com a ordem trocada.', 1],
-    ['Lâmpada que Não Apaga', 'Lâmpada antiga de vidro com um raio roxo e azul preso dentro, sem fio nenhum', 'Ilumina sem precisar de energia e faz piscar tudo que é elétrico em volta. Quebrada, causa {dn} em quem estiver perto.', 1],
+    ['Rádio sem Pilha', 'Rádio de pilha dos anos 80, derretido de um lado, com chama roxa saindo do alto-falante', 'Liga sozinho perto do paranormal e toca o que vai acontecer dali a um minuto, com a ordem trocada.'],
+    ['Lâmpada que Não Apaga', 'Lâmpada antiga de vidro com um raio roxo e azul preso dentro, sem fio nenhum', 'Ilumina sem precisar de energia e faz piscar tudo que é elétrico em volta. Quebrada, causa {dn} em quem estiver perto.'],
     ['Luva de Cobre', 'Luva de couro queimado com fios de cobre costurados nos dedos e faíscas azuis entre eles', 'Por {pe}, liga, desliga ou faz falhar qualquer mecanismo tocado. Quem usa escolhe o que quer, e um dado decide se é isso que acontece.'],
     ['Bússola do Acaso', 'Bússola de latão com a agulha em chamas roxas, girando sem parar', 'Aponta para a coisa mais perigosa ou para a mais útil do lugar, e nunca diz qual das duas.'],
     ['Pedra de Raio', 'Pedra escura rachada, com uma chama líquida roxa e azul brilhando dentro das rachaduras', 'Jogada no chão, solta uma descarga de {dn} em volta. Volta a carregar na próxima tempestade.'],
@@ -41,7 +42,7 @@ const OBJETOS = {
     ['Caixinha sem Música', 'Caixinha de música de porcelana branca rachada, com uma bailarina sem rosto', 'Aberta, cala todos os sons em volta, inclusive gritos. Cada minuto de silêncio custa {san} a quem a segura.'],
   ],
   transmissao: [
-    ['Telefone de Carne', 'Telefone de disco cinzento, com veias verdes no gancho e o fio cortado pingando ácido verde', 'Liga para a mente de qualquer pessoa cujo nome se saiba. Quem atende também ouve tudo que você pensa.', 1],
+    ['Telefone de Carne', 'Telefone de disco cinzento, com veias verdes no gancho e o fio cortado pingando ácido verde', 'Liga para a mente de qualquer pessoa cujo nome se saiba. Quem atende também ouve tudo que você pensa.'],
     ['Antena de Osso', 'Antena feita de ossos finos amarrados com cabos, com uma luz verde na ponta', 'Por {pe}, capta a conversa de um grupo próximo, mesmo atrás de paredes. As vozes continuam na cabeça até a pessoa dormir.'],
     ['Medalhão do Coro', 'Medalhão cinzento aberto, com vários olhos verdes iguais no lugar do retrato', 'Dois que usem medalhões iguais dividem {b} em qualquer teste, e também dividem os ferimentos.'],
     ['Frasco Verde', 'Frasco de vidro grosso com um ácido verde brilhante que se mexe sozinho', 'Corrói metal e pedra em segundos e causa {dn} por rodada em quem toca. O líquido sempre escorre na direção da criatura mais próxima.'],
@@ -66,18 +67,18 @@ const OBJETOS = {
   ],
   realidade: [
     ['Chave do Quarto Errado', 'Chave de metal gasta com uma plaquinha de madeira sem número', 'Abre um quarto que não aparece na planta do prédio. Ninguém da recepção lembra de ter feito essa chave.'],
-    ['Fita do Dia Seguinte', 'Fita cassete com etiqueta escrita à mão e a data de amanhã', 'Tem gravada uma conversa do grupo que ainda não aconteceu. Falta o último minuto.', 1],
+    ['Fita do Dia Seguinte', 'Fita cassete com etiqueta escrita à mão e a data de amanhã', 'Tem gravada uma conversa do grupo que ainda não aconteceu. Falta o último minuto.'],
     ['Boneca com Nome', 'Boneca de pano remendada, com botões diferentes nos olhos e um nome bordado na barriga', 'O nome bordado é sempre o da próxima pessoa a desaparecer.'],
     ['Diário Adiantado', 'Caderno de capa preta com elástico, cheio até a metade com letra apertada', 'A última página escrita conta o que o grupo fez hoje. As outras estão em branco, por enquanto.'],
   ],
 };
 const MEDIDA = {
   assim: MEDIDA_ITEM_A,
+  op2: [['{b}', '+1'], ['{pe}', '2 PD'], ['{san}', '1d6 de dano emocional'], ['{dn}', '1d8 de dano'], ['1d8 de dano de vida', '1d8 PV']],
   op: [['{b}', '+5'], ['{pe}', '2 PE'], ['{san}', '1d6 de Sanidade'], ['{dn}', '1d8 de dano'], ['1d8 de dano de vida', '1d8 PV']],
-  d2t: [['{b}', '+2'], ['{pe}', '2 PM'], ['{san}', '1d6 PV'], ['{dn}', '1d8 de dano'], ['1d8 de dano de vida', '1d8 PV']],
 };
 const medir = (t, sis) => (MEDIDA[sis] || MEDIDA.op).reduce((x, [a, b]) => x.split(a).join(b), t);
-const doElemento = (el, sis) => [...(OBJETOS[el] || []), ...(PARTES[el] || []).filter((e) => e !== el).flatMap((e) => OBJETOS[e] || [])].filter((o) => sis !== 'd2t' || !o[3]);
+const doElemento = (el) => [...(OBJETOS[el] || []), ...(PARTES[el] || []).filter((e) => e !== el).flatMap((e) => OBJETOS[e] || [])];
 
 // no Assimilação, o que não é comum foi mudado pela mutação
 export const raroDe = (sis) => (sis === 'assim' ? 'assimilado' : 'paranormal'), quaisDe = (sis) => QUAIS.map(([v, n]) => [v, n.replace('paranormais', `${raroDe(sis).replace(/l$|$/, (x) => (x ? 'is' : 's'))}`)]);
@@ -86,7 +87,7 @@ const curto = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim();
 // o equipamento comum que o próprio RPGzitos já tem
 export function comuns(D, sis) {
   if (sis === 'assim') return comunsA(D.assim);
-  if (sis === 'd2t') return (D.d2t?.gear || []).filter((g) => g.n && (g.k === 'arma' || g.k === 'armadura' || /Kits|Equipamento Geral|Alquimia/.test(g.g)) && !/Armas Naturais/.test(g.g)).map((g) => ({ n: g.n, x: curto(g.x, 240) || g.g, arma: g.k === 'arma' }));
+  if (sis === 'op2') return comunsO2();
   const q = D.op?.equip || {};
   return [...(q.armas || []).filter((a) => a.n !== 'Coronhada').map((a) => ({ n: a.n, x: `${a.x ? `${curto(a.x, 200)} ` : ''}Dano ${a.d}.`, cat: a.cat, e: a.e, arma: true })), ...(q.geral || []).filter((g) => g.g !== 'Paranormais').flatMap((g) => g.it).map((i) => ({ n: i.n, x: curto(i.x, 240), cat: i.cat, e: i.e }))];
 }
@@ -111,7 +112,7 @@ export function sortearItem(D, { tipo, el, sis }, r, fora = new Set()) {
     const uso = r.um(['gasto pelo uso', 'com marcas de queda', 'velho e bem cuidado', 'sujo de terra', 'remendado com fita ou couro']);
     return novo({ n: c.n, x: c.x, vis: `${aparencia(c)}, ${uso}`, tipo, el: '', cat: c.cat || '0', e: c.e ?? 1 });
   }
-  const todos = doElemento(el, sis), l = todos.filter((o) => !fora.has(norm(o[0]))), proprios = l.filter((o) => (OBJETOS[el] || []).includes(o)), [n, vis, x] = r.um(proprios.length ? proprios : l.length ? l : todos);
+  const todos = doElemento(el), l = todos.filter((o) => !fora.has(norm(o[0]))), proprios = l.filter((o) => (OBJETOS[el] || []).includes(o)), [n, vis, x] = r.um(proprios.length ? proprios : l.length ? l : todos);
   return novo({ n, x: `${medir(vis, sis).replace(/ \(bell\)/, '')}. ${medir(x, sis)}`, vis: medir(vis, sis), tipo: 'paranormal', el, cat: 'II', e: 1 });
 }
 // dois de cada tipo pedido. Os normais aparecem cedo; os paranormais, perto do fim

@@ -31,6 +31,8 @@ export function proxima(D, M, op, semente, banco) {
   // quem volta traz junto a arte, o token e o nome
   for (const q of m.ameacas) { const v = M.ameacas.find((x) => x.id === q.id); if (v?.foto) q.foto = v.foto; if (v?.tk) q.tk = v.tk; }
   if (M.narrador) m.narrador = { ...M.narrador, a: undefined, md: undefined }; // a mesma descrição e a mesma semente dão a mesma voz
+  // no Ordem 2, os agentes são os mesmos do começo ao fim, com o nível da missão nova
+  if (M.agentes && m.o2) m.agentes = M.agentes.map((p) => ({ ...p, origem: p.origem.replace(/\d+$/, m.o2.nivel), o2: { ...p.o2, nivel: m.o2.nivel } }));
   for (const p of m.pessoas) if (p.volta) { delete p.falas; if (p.voz) p.voz = { ...p.voz, a: undefined, md: undefined }; }
   for (const k of m.pistas) if (!k.img) k.doc = escrever(m, k);
   return m;

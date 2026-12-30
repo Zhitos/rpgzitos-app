@@ -1,7 +1,7 @@
 // O estilo de arte de cada tipo de criação: um dos prontos ou um feito pela pessoa, com texto e até duas imagens de exemplo.
 // A escolha fica guardada por sistema e por tipo, e vale em Criar arte e em Criar tudo com IA.
 import { h, avisar } from './tela.js';
-import { sistema } from './sistema.js';
+import { sistema, mundo } from './sistema.js';
 import { amostrasDe } from './bestiario.js';
 import { ESTILO_A } from './assim.js';
 
@@ -44,12 +44,12 @@ export async function juntarEstilos(l) { const n = l.filter((x) => !meus.some((m
 
 // um local tem um estilo só, visto de cima, de frente ou com gente dentro; o busto segue o do personagem
 const chave = (tipo) => (['momento', 'mapa'].includes(tipo) ? 'fundo' : tipo === 'busto' ? 'npc' : tipo);
-// no Assimilação tudo sai na pintura dele. Nos outros dois, os personagens têm um estilo só deles. O resto, em Ordem, sai com o traço do livro; no d2Trinities, com a pintura que o motor usa quando nada é pedido
-export const padrao = (tipo, sis = sistema()) => (sis === 'assim' ? 'assim' : chave(tipo) === 'npc' ? 'personagem' : sis !== 'd2t' ? 'traco' : '');
+// no Assimilação tudo sai na pintura dele. No Ordem, 1 ou 2, os personagens têm um estilo só deles, e o resto sai com o traço do livro
+export const padrao = (tipo, sis = sistema()) => (sis === 'assim' ? 'assim' : chave(tipo) === 'npc' ? 'personagem' : 'traco');
 const existe = (id) => PRONTOS.some((p) => p[0] === id) || meus.some((m) => m.id === id);
-export const escolhido = (tipo, sis = sistema()) => { const v = escolhas[sis]?.[chave(tipo)]; return v && existe(v) ? v : ''; };
+export const escolhido = (tipo, sis = sistema()) => { const v = escolhas[mundo(sis)]?.[chave(tipo)]; return v && existe(v) ? v : ''; };
 export function escolher(tipo, id, sis = sistema()) {
-  (escolhas[sis] ||= {})[chave(tipo)] = id;
+  (escolhas[mundo(sis)] ||= {})[chave(tipo)] = id;
   try { localStorage.setItem(CH, JSON.stringify(escolhas)); } catch { /* vale só até fechar */ }
 }
 // o que vai no pedido: { texto, fotos }. Com um treino e sem escolha da pessoa, quem manda no estilo é o treino.

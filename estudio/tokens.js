@@ -1,4 +1,5 @@
 // Tokens para o mapa: redondo (com aro da cor do elemento) ou recortado (só a figura, com transparência).
+import { gente } from './ordem2.js';
 import { h, avisar, limpo, baixar } from './tela.js';
 import { sorte } from './sorte.js';
 import { corDe, recorte, pintarRetrato, paleta } from './arte.js';
@@ -148,7 +149,7 @@ export async function justa(b) {
 }
 export async function tokensDaMissao(M, base, ctx, qual = '') {
   const l = [], nomes = new Set();
-  for (const q of [...M.pessoas.map((pessoa) => ({ pessoa })), ...M.ameacas.map((ameaca) => ({ ameaca }))]) { let n = limpo((q.pessoa || q.ameaca).n); while (nomes.has(n)) n += ' 2'; nomes.add(n); if (qual !== 'fichas') l.push([`tokens/${n}.png`, new Uint8Array(await (await png(await tokenDe(q, base, ctx))).arrayBuffer())]); const c = qual !== 'tokens' && q.pessoa && await fichaDe(q, base, ctx); if (c) l.push([`fichas/${n}.png`, new Uint8Array(await (await png(c)).arrayBuffer())]); }
+  for (const q of [...gente(M).map((pessoa) => ({ pessoa })), ...M.ameacas.map((ameaca) => ({ ameaca }))]) { let n = limpo((q.pessoa || q.ameaca).n); while (nomes.has(n)) n += ' 2'; nomes.add(n); if (qual !== 'fichas') l.push([`tokens/${n}.png`, new Uint8Array(await (await png(await tokenDe(q, base, ctx))).arrayBuffer())]); const c = qual !== 'tokens' && q.pessoa && await fichaDe(q, base, ctx); if (c) l.push([`fichas/${n}.png`, new Uint8Array(await (await png(c)).arrayBuffer())]); }
   return l;
 }
 // tokens e fichas em arquivos separados: qual é 'tokens' ou 'fichas'

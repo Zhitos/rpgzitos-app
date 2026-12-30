@@ -1,5 +1,6 @@
 // O mapa pronto para jogar: paredes, objetos, escuridão, névoa de guerra e membrana, no formato que as cenas do RPGzitos usam.
 // As contas de visão são as mesmas da mesa (renderer/rpg/fog.js), para "Ver como jogador" mostrar o que vai acontecer lá.
+import { ehOrdem } from './sistema.js';
 import { fogEncode, fogLoad, fogVisible, MEMB } from '../renderer/rpg/fog.js';
 import { planta, COLS, ROWS } from './mapa.js';
 import { h, avisar } from './tela.js';
@@ -18,7 +19,7 @@ export function sugerido(c, sis, ocupa) {
     for (const i of ocupa?.w || []) w[i] = 1;
     for (const i of ocupa?.o || []) if (!w[i]) o[i] = 1;
   }
-  return { w, o, k: mascara(), n: mascara(), nevoa: fechado, vis: 8, escuro: c.mapa.tipo === 'caverna' || (fechado && noite) || c.hora === 'madrugada' ? 'tudo' : 'nao', luz: fechado ? 4 : 6, memb: sis !== 'op' ? 0 : { confronto: 2, revelacao: 1 }[c.ato] || 0, onde: 'tudo' };
+  return { w, o, k: mascara(), n: mascara(), nevoa: fechado, vis: 8, escuro: c.mapa.tipo === 'caverna' || (fechado && noite) || c.hora === 'madrugada' ? 'tudo' : 'nao', luz: fechado ? 4 : 6, memb: !ehOrdem(sis) ? 0 : { confronto: 2, revelacao: 1 }[c.ato] || 0, onde: 'tudo' };
 }
 export const abrir = (c, sis, ocupa) => (c.amb ? { ...c.amb, ...Object.fromEntries(CAMADAS.map((k) => [k, fogLoad({ c: COLS, b: c.amb[k] }, COLS, ROWS)])) } : sugerido(c, sis, ocupa));
 export const fechar = (a) => ({ ...a, ...Object.fromEntries(CAMADAS.map((k) => [k, fogEncode(a[k])])) });
@@ -84,14 +85,14 @@ export async function abrirAmbiente(c, sis, ctx, mudou) {
       a.nevoa && sel('amVis', 'Até onde eles enxergam', a.vis, casas([4, 6, 8, 10, 12]), (v) => (a.vis = +v)),
       sel('amEsc', 'Escuridão', a.escuro, [['nao', 'Sem escuridão'], ['tudo', 'No mapa todo'], ['pintado', 'Só onde eu pintar']], (v) => (a.escuro = v)),
       a.escuro !== 'nao' && sel('amLuz', 'Luz de cada personagem', a.luz, [[0, 'Sem luz'], ...casas([2, 4, 6, 8])], (v) => (a.luz = +v)),
-      sis === 'op' && sel('amMemb', 'Membrana', a.memb, MEMB.map((m, i) => [i, i ? `${m.n}, com neblina` : `${m.n}, sem neblina`]), (v) => (a.memb = +v)),
-      sis === 'op' && a.memb > 0 && sel('amOnde', 'Onde fica a neblina', a.onde, [['tudo', 'No mapa todo'], ['pintado', 'Só onde eu pintar']], (v) => (a.onde = v))].filter(Boolean));
+      ehOrdem(sis) && sel('amMemb', 'Membrana', a.memb, MEMB.map((m, i) => [i, i ? `${m.n}, com neblina` : `${m.n}, sem neblina`]), (v) => (a.memb = +v)),
+      ehOrdem(sis) && a.memb > 0 && sel('amOnde', 'Onde fica a neblina', a.onde, [['tudo', 'No mapa todo'], ['pintado', 'Só onde eu pintar']], (v) => (a.onde = v))].filter(Boolean));
   }
   const escolher = (k) => { pincel = k; const p = PINCEIS.find((x) => x[0] === k); dica.textContent = p[2]; if (k === 'v' && !heroi) { const l = []; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (livre(a, x, y)) l.push([x, y]); heroi = l[Math.floor(l.length / 2)] || [15, 10]; } pintar(); };
   const bVolta = h('button', { type: 'button', disabled: true, onclick: () => { const v = volta.pop(); if (!v) return; a = abrir({ amb: v }); bVolta.disabled = !volta.length; ajustes(); pintar(); } }, 'Desfazer');
   const radio = (nome, l, v, f) => h('fieldset', { class: 'escolha' }, h('legend', {}, nome), l.map(([k, t]) => h('label', {}, h('input', { type: 'radio', name: nome, checked: k === v, onchange: () => f(k) }), h('span', {}, t))));
   dlg.replaceChildren(h('header', {}, h('h2', { id: 'amTit' }, c.n), h('button', { type: 'button', class: 'primary', onclick: () => { if (sujo) { c.amb = fechar(a); mudou(); avisar('Mapa guardado. Ele vai assim em Levar para a mesa.'); } dlg.close(); } }, 'Guardar'), h('button', { type: 'button', onclick: () => dlg.close() }, 'Fechar')),
-    h('div', { class: 'ambcorpo' }, h('div', {}, cv, dica), h('div', { class: 'ambla' }, radio('Pincel', PINCEIS.filter(([k]) => k !== 'n' || sis === 'op'), pincel, escolher), radio('Tamanho do pincel', [[1, 'Fino'], [3, 'Grosso']], tam, (v) => (tam = v)),
+    h('div', { class: 'ambcorpo' }, h('div', {}, cv, dica), h('div', { class: 'ambla' }, radio('Pincel', PINCEIS.filter(([k]) => k !== 'n' || ehOrdem(sis)), pincel, escolher), radio('Tamanho do pincel', [[1, 'Fino'], [3, 'Grosso']], tam, (v) => (tam = v)),
       h('div', { class: 'linha' }, bVolta, h('button', { type: 'button', onclick: () => { lembrar(); a = sugerido(c, sis, ctx.ocupa(c)); guardar(); ajustes(); pintar(); } }, 'Voltar à sugestão')), !temPlanta(c) && !c.amb && h('p', { class: 'dica' }, 'Este mapa não segue uma planta. Pinte as paredes por cima do desenho.'), paineis)));
   ajustes(); escolher('w'); dlg.showModal();
 }
