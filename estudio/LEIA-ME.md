@@ -140,6 +140,14 @@ o jeito de falar das vozes e o estilo da arte. Os textos são nossos: do livro v
   Vai para a mesa no formato que a aba do Assimilador já lê. A Saúde serve só para o token.
 - **Arte:** pintura com cara de guache, em manchas angulosas e sem contorno (`ESTILO_A`). O personagem continua de corpo inteiro sem fundo
   (token) e com o rosto no hexágono (ficha), como em Ordem.
+- **Jornada e confrontos:** a missão traz a região (nos seis níveis da ficha de região do livro) e um trecho entre cada par de cenas, com o teste
+  de deslocamento e um evento da tabela de eventos da mesa (`jornada.js`). Com cinco cenas ou mais, a capanga já aparece na investigação: a
+  jornada vira conflito. Cada confronto sai com objetivos e ativações no roteiro.
+- **Texto de outro sistema:** `adaptar.js` reconhece termos de Ordem e de d20 no texto da ideia (elemento, DT, Sanidade, perícias, ritual) e a
+  missão lista o que o Studio entendeu e como cada coisa vira regra daqui (sempre como sugestão). Elemento vira mutação: Sangue é Evolutiva,
+  Morte é Inoportuna, Conhecimento é Singular, Energia é Adaptativa.
+- **Missão pronta:** `assim-pronta.js` (`pacoteA`) monta o `.rpgmissao` com o roteiro do Mestre: preparação, cada cena com os confrontos
+  (objetivos, ativações e o botão do conflito) e a jornada até a próxima.
 - **Desenhos do repositório:** os selos (`assim/*.svg`) são desenhados por código e as criaturas dos cabeçalhos (`assim/*.webp`) foram
   feitas pela IA do Studio. Nenhuma arte do livro entra aqui, na Release ou na prévia.
 
@@ -163,6 +171,7 @@ o jeito de falar das vozes e o estilo da arte. Os textos são nossos: do livro v
 | `aba-temas.js` | tema de cada elemento: enviar, recortar, criar e guardar |
 | `sistema.js` | sistema de RPG escolhido no menu (Ordem, d2Trinities ou Assimilação); muda missão, estilo da arte, contexto da música e quais treinos aparecem |
 | `assim.js`, `assim/` | conteúdo, estilo e desenhos do Assimilação |
+| `jornada.js`, `adaptar.js`, `assim-pronta.js` | jornada entre cenas, leitura de texto de outro sistema e missão pronta do Assimilação |
 | `visual.js` | visual comum das abas: cabeçalho com criatura e selo, cor do elemento e seletor de elemento |
 | `aba-treino-musica.js`, `pedido-musica.js` | treino de músicas e o texto enviado à IA de música |
 | `aba-ia.js`, `motor-pc.js` | abas Criar arte e Treinar IA, e a ligação delas com o PC |
