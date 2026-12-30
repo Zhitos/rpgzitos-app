@@ -33,6 +33,8 @@ export const PERFIS = [
   { id: 'vigilante', n: 'Vigilante', x: 'Sempre atento: aproveita brechas, reage rápido e decide sob pressão.' },
 ];
 export const PATAMARES = [['ini', 'Iniciante', 0], ['vet', 'Veterano', 1], ['eli', 'Elite', 2], ['len', 'Lenda', 3]];
+// patamar pelo nível: iniciante 1 e 2, veterano 3 a 5, elite 6 a 8, lenda 9 e 10
+export const tierOf = (lv) => (lv >= 9 ? 3 : lv >= 6 ? 2 : lv >= 3 ? 1 : 0);
 
 // Perícias. "sp" = perícia com especialidades (cada uma tem o seu dado).
 // Cenário moderno (lista do playtest gamma) e medieval, "Contos da Vigília" (playtest beta).
@@ -249,7 +251,7 @@ export const tableOf = (tbl, n) => tbl.find(([max]) => n <= max)[1];
 
 // Relações: os pontos (0 a 3) e os nomes de cada cenário. Os dados de invocar vêm dos playtests anteriores.
 export const REL_DIE = [0, 6, 8, 12];
-export const REL_NAMES = { mod: ['Neutro', 'Respeito', 'Amizade', 'Grande afeição'], vig: ['Neutro', 'Afinidade', 'Vínculo', 'Devoção'] };
+export const REL_NAMES = { mod: ['Neutro', 'Afinidade', 'Vínculo', 'Devoção'], vig: ['Neutro', 'Afinidade', 'Vínculo', 'Devoção'] };
 export const relName = (set, g) => (REL_NAMES[set] || REL_NAMES.mod)[g] || '';
 // Riqueza: quantos itens de cada preço (I a VI) a pessoa tem no começo da missão. Começa em Humilde.
 const INF = 99;
@@ -327,10 +329,10 @@ export const dieOk = (v, def = 4) => ([4, 6, 8, 10, 12, 20].includes(+v) ? +v : 
 // aplicados no dado da perícia (e no do atributo quando a perícia já está no limite). pavor: lados do dado de pavor (0 = não tem).
 // No máximo 2 aumentos e +2 por teste. Até 4 dados; soma 3 (os maiores, ou o par do crítico). Crítico: dois ou mais iguais e ≥ 6.
 // Falha crítica: todos 1 (ou o pavor anulou todos).
-export function rollTest({ at = 6, sk = 4, extra = [], steps = 0, pavor = 0, dt = DT, mod = 0, critMin = 6, forced } = {}) {
+export function rollTest({ at = 6, sk = 4, extra = [], steps = 0, pavor = 0, dt = DT, mod = 0, over = 0, critMin = 6, forced } = {}) {
   let a = dieOk(at, 6), s = dieOk(sk, 4);
   steps = Math.min(int(steps), MAX_UP);
-  mod = Math.min(int(mod), MAX_MOD);
+  mod = Math.min(int(mod), MAX_MOD) + int(over); // over: bônus que não conta para o limite (Perito)
   let left = steps;
   while (left > 0) {
     if (s < 12) s = stepDie(s, 1);
@@ -414,7 +416,9 @@ export function cleanChar(raw) {
     voc: str(r.voc, 60),
     lv: clamp(int(r.lv, 1), 1, 10),
     nex: clamp(int(r.nex, 0), 0, 99),
-    pat: PATAMARES.some((p) => p[0] === r.pat) ? r.pat : 'ini',
+    pat: PATAMARES[tierOf(clamp(int(r.lv, 1), 1, 10))][0], // sempre o do nível
+    oc: /^[a-z]{1,20}$/.test(r.oc || '') ? r.oc : '', // ocupação (criacao.js)
+    nat: ['fis', 'emo', 'equ'].includes(r.nat) ? r.nat : '', // natureza: PV e PD por nível
     at,
     atb: AT.some((a) => a.id === r.atb) ? r.atb : '', // atributo um passo acima até o fim da cena (Ímpeto)
     idade: str(r.idade, 20),
@@ -431,6 +435,7 @@ export function cleanChar(raw) {
     tra: clamp(int(r.tra, 0), 0, 20), // testes de trauma já feitos nesta cena
     hab: list(r.hab, 30, (x) => x && x.n ? { n: str(x.n, 60), x: str(x.x, 800), sp: clamp(int(x.sp, 0), 0, 10), u: clamp(int(x.u, 0), 0, clamp(int(x.sp, 0), 0, 10)),
       ...(/^[a-z]{1,20}$/.test(x.p || '') ? { p: x.p } : {}), // poder que o app conhece (poderes.js): os botões e bônus funcionam sozinhos
+      ...(/^[a-z:]{1,40}$/.test(x.o || '') ? { o: x.o } : {}), // a escolha do poder (Focado: atributo; Perito: perícia; Marcial: armas)
       ...(x.q ? { q: str(x.q, 40) } : {}), // já usado nesta cena (ou rodada)
       ...(x.b ? { b: 1 } : {}), // bônus guardado para usar até o fim da cena (Sexto Sentido)
       ...(Array.isArray(x.tg) && x.tg.length ? { tg: x.tg.slice(0, 20).map((y) => str(y, 40)) } : {}), // em quem já usou nesta cena (Socorrista)

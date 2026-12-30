@@ -7,6 +7,8 @@ import * as P from './poderes.js';
 import { dieSvg } from './dados.js';
 import { installMec } from './mec.js';
 import { installPoderes } from './poderes-tela.js';
+import { installCriacao } from './criacao-tela.js';
+import { pontosRel, treino, ocupOf } from './criacao.js';
 import { installCompendio } from './compendio-tela.js';
 import { installCriatura } from './criatura.js';
 import { installLivro } from './livro.js';
@@ -156,7 +158,7 @@ export function installOp2(T) {
     if (pw.pd) pw.pd = O.pdLoss(d0, pw.pd);
     const parts = [m.steps, extra.steps || 0, pw.steps, cs.n];
     const steps = Math.min(O.MAX_UP, parts.filter((x) => x > 0).reduce((x, y) => x + y, 0)) + parts.filter((x) => x < 0).reduce((x, y) => x + y, 0);
-    const r = O.rollTest({ at, sk, extra: [...m.extra, ...(extra.dice || []), ...pvDice, ...pw.dice], steps, mod: pw.mod, pavor: pav, dt: dt ?? (O.int(m.dt) || O.DT), critMin });
+    const r = O.rollTest({ at, sk, extra: [...m.extra, ...(extra.dice || []), ...pvDice, ...pw.dice], steps, mod: pw.mod, over: pw.over, pavor: pav, dt: dt ?? (O.int(m.dt) || O.DT), critMin });
     pw.notes.unshift(...cs.why, ...pvNotes);
     const calm = !!d0 && r.pavor === 1;
     if (calm) pw.notes.push('O pavor rolou 1: o medo passa.');
@@ -364,7 +366,7 @@ export function installOp2(T) {
       h('div', 'o2-res',
         r.crit === 'crit' ? h('span', 'rt-tag ok', 'Sucesso crítico!') : r.crit === 'fumble' ? h('span', 'rt-tag bad', 'Falha crítica!') : null,
         r.dt ? h('span', 'rt-tag ' + (r.ok ? 'ok' : 'bad'), `${r.ok ? 'Passou' : 'Falhou'}${d.i && !T.isGm() ? '' : ` (DT ${r.dt})`}`) : null,
-        h('span', 'muted', `RA ${r.ra} · RB ${r.rb}`)),
+        h('span', { class: 'o2-rx', title: 'RA: rolagem alta, o maior resultado entre os dados' }, 'RA ', h('b', null, r.ra)), h('span', { class: 'o2-rx b', title: 'RB: rolagem baixa, o menor resultado entre os dados' }, 'RB ', h('b', null, r.rb))),
     );
     for (const n of [...(d.notes || []), ...(d.pwn || [])]) card.append(h('div', 'rt-eff', n));
     if (r.crit === 'fumble' && d.kind !== 'les') card.append(h('div', 'rt-eff', 'Falha crítica: o Mestre escolhe a consequência ou rola d8 na tabela (aba Mestre).'));
@@ -514,7 +516,9 @@ export function installOp2(T) {
   hooks.setOwner = setOwner;
   function newChar(set, ready) {
     if (!T.mayNewChar(!!ready)) return T.renderTab();
-    const d = ready ? O.cleanChar(P.readyChar(ready)) : O.newChar('', set || setOf());
+    putNew(ready ? O.cleanChar(P.readyChar(ready)) : O.newChar('', set || setOf()));
+  }
+  function putNew(d) {
     d.on = !T.myChars().some((x) => x.d.on);
     d.player = gm() ? '' : me.name;
     const id = 'rpgc:' + O.rid(12);
@@ -523,6 +527,8 @@ export function installOp2(T) {
     S.o2ready = false;
     setTimeout(() => T.renderTab(), 30);
   }
+  const CR = installCriacao(T, { put: (d) => (T.mayNewChar() ? putNew(d) : T.renderTab()) });
+  const novo = () => (setOf() === 'vig' ? newChar() : CR.wizard());
   // as cinco fichas prontas do playtest gamma
   const readyBox = () => h('section', 'o2-card o2-ready', h('h3', null, 'Fichas prontas ', h('small', 'muted', 'playtest gamma, nível 6')),
     h('div', 'o2-readyg', P.READY.map((x) => h('button', { class: 'o2-readyc p-' + x.perfil, title: x.hist, onclick: () => newChar('mod', x.id) },
@@ -538,7 +544,7 @@ export function installOp2(T) {
     const head = h('div', 'rt-fhead o2-fhead',
       c && T.portrait(c, 'md'),
       h('select', { class: 'rt-sel', onchange: (e) => { S.cid = e.target.value; T.renderTab(); } }, list.length ? list.map((x) => h('option', { value: x.id, selected: x.id === S.cid }, `${x.d.name || 'Sem nome'}${gm() ? ' — ' + (T.isGmUid(x.uid) ? 'NPC' : T.userName(x.uid)) : ''}${x.d.on ? ' ★' : ''}`)) : [h('option', null, '(nenhum personagem)')]),
-      T.canNewChar() && btn('rt-btn primary', 'plus', 'Novo personagem', () => newChar()),
+      T.canNewChar() && btn('rt-btn primary', 'plus', 'Novo personagem', novo),
       T.arsenalBtn(c),
       T.canNewChar(true) && btn('rt-btn ghost', 'users', 'Fichas prontas', () => { S.o2ready = !S.o2ready; T.renderTab(); }, 'Raven, Heitor, Amanda, Antônio e Val'),
       gm() && c && h('label', 'op-owner', h('span', null, 'Joga com'), h('select', { class: 'rt-sel', onchange: (e) => setOwner(c, e.target.value) },
@@ -559,8 +565,8 @@ export function installOp2(T) {
     if (!c) {
       return fill(body, h('div', 'rt-ficha o2-ficha', head, h('div', 'o2-empty',
         h('div', 'o2-seal', ic('fingerprint', 'md')), h('b', null, 'Você ainda não tem um personagem.'),
-        ...(T.canNewChar() ? [h('span', null, 'Em Ordem 2 você começa como um sobrevivente: uma pessoa comum diante do paranormal. Escolha o perfil, os dados dos atributos e das perícias, e anote PV e PD.'),
-          h('div', 'rt-row', btn('rt-btn primary big', 'plus', 'Criar personagem (moderno)', () => newChar('mod')), btn('rt-btn ghost', 'plus', 'Criar personagem (medieval)', () => newChar('vig'))),
+        ...(T.canNewChar() ? [h('span', null, 'Em Ordem 2 você começa como um sobrevivente: uma pessoa comum diante do paranormal. São três escolhas: perfil, vocação e ocupação. O app monta atributos, perícias, PV e PD.'),
+          h('div', 'rt-row', btn('rt-btn primary big', 'plus', 'Criar personagem (moderno)', () => CR.wizard()), btn('rt-btn ghost', 'plus', 'Criar personagem (medieval)', () => newChar('vig'))),
           btn('rt-btn ghost', 'upload', 'Importar uma ficha', () => T.importCharFile())] : [T.noCharBox()])), T.canNewChar(true) ? readyBox() : null));
     }
     const can = T.canEditChar(c);
@@ -580,13 +586,13 @@ export function installOp2(T) {
     const id = h('section', 'o2-card o2-id',
       h('div', 'o2-grid3',
         h('label', 'rt-f', h('span', null, 'Nome'), inp('name', 'Nome do personagem')),
-        h('label', 'rt-f', h('span', null, 'Vocação'), inp('voc', 'O que tende a fazer bem'), h('div', 'rt-chips', P.VOCS.filter((v) => v.pf === c.d.perfil).map((v) => btn('rt-chip' + (c.d.voc === v.n ? ' on' : ''), null, v.n, () => can && save({ voc: v.n }), 'Vocação do playtest gamma'))) ),
+        h('label', 'rt-f', h('span', null, 'Vocação'), inp('voc', 'O que tende a fazer bem'), h('div', 'rt-chips', P.VOCS.map((v) => btn('rt-chip' + (c.d.voc === v.n ? ' on' : ''), null, v.n, () => can && save({ voc: v.n }), `${v.x} A habilidade se adiciona em "Poderes".`))) ),
         h('label', 'rt-f', h('span', null, 'Cenário'), h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => save({ set: e.target.value }) }, Object.values(O.SETTINGS).map((s) => h('option', { value: s.id, selected: c.d.set === s.id }, s.n))))),
       h('div', 'o2-perfis', O.PERFIS.map((p) => h('button', { class: 'o2-perfil' + (c.d.perfil === p.id ? ' on' : ''), disabled: !can, onclick: () => save({ perfil: p.id }), title: p.x }, h('b', null, p.n), h('small', null, p.x)))),
       h('div', 'o2-grid3',
-        h('label', 'rt-f', h('span', null, 'Nível (1 a 10)'), T.stepper(c.d.lv, (v) => can && save({ lv: O.clamp(v, 1, 10) }))),
+        h('label', 'rt-f', h('span', { title: 'Corrige só o número. Para ganhar PV e PD junto, use "Subir de nível"' }, 'Nível (só o número)'), T.stepper(c.d.lv, (v) => can && save({ lv: O.clamp(v, 1, 10) }))),
         h('label', 'rt-f', h('span', null, 'NEX % (paranormal)'), T.stepper(c.d.nex, (v) => can && save({ nex: O.clamp(v, 0, 99) }))),
-        h('label', 'rt-f', h('span', null, 'Patamar'), h('select', { class: 'rt-sel', disabled: !can, title: 'Soma nas tabelas de lesão e trauma', onchange: (e) => save({ pat: e.target.value }) }, O.PATAMARES.map(([v, n, b]) => h('option', { value: v, selected: c.d.pat === v }, `${n}${b ? ' (+' + b + ')' : ''}`))))));
+h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', O.PATAMARES[O.tierOf(c.d.lv)][1]))));
 
     // atributos
     const ats = h('section', 'o2-card', h('h3', null, 'Atributos ', h('small', 'muted', `${O.atSteps(c.d)} passos acima de d4${c.d.set === 'mod' ? ` (cada ficha pronta de nível 6 tem ${P.READY_STEPS})` : ''}`)),
@@ -608,7 +614,8 @@ export function installOp2(T) {
 
     // perícias
     const rows = O.skillRows(c.d.set);
-    const sks = h('section', 'o2-card', h('h3', null, 'Perícias ', h('small', 'muted', 'd4 destreinado · d6 treinado · d8 especialista · d10 mestre · d12 grão-mestre')),
+    const tr = treino(c.d);
+    const sks = h('section', 'o2-card', h('h3', null, 'Perícias ', c.d.oc ? h('span', 'rt-tag ' + (tr.left < 0 || tr.over.length ? 'bad' : tr.left ? '' : 'ok'), `passos ${tr.used} de ${tr.total}, até d${tr.max}`) : null, h('small', 'muted', 'd4 destreinado · d6 treinado · d8 especialista · d10 mestre · d12 grão-mestre')),
       h('div', 'o2-sks', rows.map((r) => h('div', 'o2-sk' + (O.skDie(c.d, r.key) > 4 ? ' tr' : ''),
         h('button', { class: 'o2-skn', title: `${r.base.x} Rolar ${O.AT_BY[r.at].n} + ${r.n}`, onclick: () => rollSk(r.key) }, ic('dices'), h('span', null, r.sp || r.n), h('em', null, (r.sp ? r.base.n + ' · ' : '') + O.AT_BY[r.at].s)),
         dieSel(O.skDie(c.d, r.key), (v) => { if (!can) return; const sk = { ...cur().sk }; if (v === 4) delete sk[r.key]; else sk[r.key] = v; save({ sk }); }, [4, 6, 8, 10, 12, 20], O.SK_SCALE[O.skDie(c.d, r.key)])))),
@@ -662,20 +669,28 @@ export function installOp2(T) {
       note('Uma do perfil, uma da vocação e as que vierem com o nível e o treino. Os da lista do playtest gamma já funcionam sozinhos nas rolagens; os outros ficam como anotação.'),
       h('div', 'o2-list', habs.map((x, i) => h('div', 'o2-hab' + (x.p ? ' known' : ''),
         h('input', { class: 'rt-in', value: x.n, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, n: e.target.value }; save({ hab: n }); } }),
-        h('textarea', { class: 'rt-in', rows: 2, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, x: e.target.value }; save({ hab: n }); } }, x.x),
+        h('textarea', { class: 'rt-in', rows: 2, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, x: e.target.value }; save({ hab: n }); } }, P.habText(x)),
         h('label', { class: 'rt-f inline', title: 'Espaços para marcar na ficha (ex.: Ímpeto tem 3). 0 = sem espaços' }, h('span', null, 'Espaços'), T.stepper(x.sp || 0, (v) => { const n = [...habs]; n[i] = { ...x, sp: O.clamp(v, 0, 10), u: Math.min(x.u || 0, O.clamp(v, 0, 10)) }; save({ hab: n }); })),
         can && btn('rt-ib', 'x', null, () => save({ hab: habs.filter((_, j) => j !== i) }), 'Tirar')))),
       can && h('div', 'rt-row',
         h('select', { class: 'rt-sel grow', onchange: (e) => { if (e.target.value) save({ hab: [...habs, P.habOf(e.target.value)] }); } }, h('option', { value: '' }, 'Adicionar um poder do playtest gamma…'),
-          O.PERFIS.map((p) => h('optgroup', { label: p.n }, pwLeft.filter((x) => x.pf === p.id).map((x) => h('option', { value: x.id, title: x.x }, x.n + (x.voc ? ' (vocação)' : '')))))),
+          [...O.PERFIS.map((p) => [p.n, (x) => x.pf === p.id]), ['Vocações', (x) => x.voc]].map(([n, f]) => h('optgroup', { label: n }, pwLeft.filter(f).map((x) => h('option', { value: x.id, title: x.x }, x.n))))),
         btn('rt-btn ghost sm', 'plus', 'Outro', () => save({ hab: [...habs, { n: 'Poder', x: '' }] }))));
 
     // relações
     const rels = cur().rel;
     const GR = [0, 1, 2, 3].map((g) => `${O.relName(cur().set, g)}${g ? ` (d${O.REL_DIE[g]})` : ''}`);
     const isMod = cur().set === 'mod';
-    const rel = h('section', 'o2-card', h('h3', null, 'Relações'),
-      note(`De 0 a 3 pontos. Invoque uma relação (uma vez por missão) descrevendo o que sente pela pessoa: ${O.relName(cur().set, 1).toLowerCase()} dá +d6, ${O.relName(cur().set, 2).toLowerCase()} +d8, ${O.relName(cur().set, 3).toLowerCase()} +d12 num teste ligado a ela (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar a pessoa, para ela recuperar PD.`),
+    const pr = pontosRel(cur());
+    const motivar = (x, i) => {
+      const v = Array.from({ length: 2 }, () => O.die(x.g === 3 ? 8 : 4));
+      const n = [...rels];
+      n[i] = { ...x, used: true };
+      save({ rel: n });
+      T.note(`${c.d.name || 'Alguém'} gasta uma ação e motiva ${x.n || 'a pessoa'}, que recupera ${v[0] + v[1] + P.curaMais(cur())} PD (2d${x.g === 3 ? 8 : 4}: ${v.join(' + ')}).`, 'sys');
+    };
+    const rel = h('section', 'o2-card', h('h3', null, 'Relações ', isMod ? h('span', { class: 'rt-tag ' + (pr.left < 0 ? 'bad' : ''), title: 'Metade do seu dado de Emoção (e os pontos do Cativante)' }, `${pr.used} de ${pr.total} pontos`) : null),
+      note(`De 0 a 3 pontos. Invoque uma relação (uma vez por missão) descrevendo o que sente pela pessoa: ${O.relName(cur().set, 1).toLowerCase()} dá +d6, ${O.relName(cur().set, 2).toLowerCase()} +d8, ${O.relName(cur().set, 3).toLowerCase()} +d12 num teste ligado a ela (ou ao ajudá-la). Ao ajudar, o dado vai para o teste da pessoa. Com 2 ou 3 pontos dá para motivar (uma ação: ela recupera 2d4 ou 2d8 PD); com 3, uma ação extra se ela estiver em perigo.`),
       h('div', 'o2-list', rels.map((x, i) => h('div', 'o2-rel' + (x.used ? ' used' : ''),
         h('input', { class: 'rt-in', value: x.n, placeholder: 'Com quem', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, n: e.target.value }; save({ rel: n }); } }),
         h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, g: +e.target.value }; save({ rel: n }); } }, [0, 1, 2, 3].map((g) => h('option', { value: g, selected: x.g === g }, GR[g]))),
@@ -689,6 +704,7 @@ export function installOp2(T) {
             api.toast(`+d${O.REL_DIE[x.g]} na próxima rolagem`);
           }
         }, x.used ? 'Desmarcar (nova missão)' : 'Põe o dado da relação na próxima rolagem'),
+        can && x.g > 1 && !x.used && btn('rt-btn ghost sm', 'heart', `Motivar (2d${x.g === 3 ? 8 : 4} PD)`, () => motivar(x, i), 'Gasta a sua ação e o uso desta relação na missão. A pessoa recupera PD'),
         can && btn('rt-ib', 'x', null, () => save({ rel: rels.filter((_, j) => j !== i) }), 'Tirar'),
         h('input', { class: 'rt-in o2-relx', value: x.x, placeholder: 'O que sente por essa pessoa', maxLength: 300, disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, x: e.target.value }; save({ rel: n }); } })))),
       can && btn('rt-btn ghost sm', 'plus', 'Adicionar relação', () => save({ rel: [...rels, { n: '', g: 1, x: '', used: false }] })));
@@ -726,7 +742,8 @@ export function installOp2(T) {
     const vbox = (key, label, full, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('small', null, full), h('span', null, h('em', null, val), `/${max}`)), boxes(key, max, val));
     const habCard = (x, i) => h('div', 'o2-sh-hab',
       h('b', null, x.n),
-      x.x ? h('p', null, x.x) : null,
+      x.x ? h('p', null, P.habText(x)) : null,
+      P.VOC_BY[x.p] ? h('small', 'o2-agora', `Agora: ${P.valeAgora(d, x.p)}`) : null,
       x.p && can ? hooks.powerBtns(c, x, () => T.renderTab()) : null,
       x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
     // arte do meio: corpo inteiro; sem ela, o token grande; sem nada, a inicial
@@ -761,7 +778,7 @@ export function installOp2(T) {
       art,
       h('header', 'o2-sh-top',
         h('input', { class: 'o2-sh-name', value: d.name, placeholder: 'Nome do personagem', maxLength: 60, disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
-        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, h('span', null, `Nível ${d.lv}`), d.idade ? h('span', null, `${d.idade} anos`) : null, d.player ? h('span', 'muted', d.player) : null)),
+        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, d.oc ? h('span', null, ocupOf(d.oc)?.n) : null, h('span', null, `Nível ${d.lv}, ${O.PATAMARES[O.tierOf(d.lv)][1].toLowerCase()}`), d.idade ? h('span', null, `${d.idade} anos`) : null, d.player ? h('span', 'muted', d.player) : null)),
       h('div', 'o2-sh-grid',
         h('div', 'o2-sh-left',
           h('div', 'o2-sh-panel',
@@ -786,9 +803,10 @@ export function installOp2(T) {
           d.hab.length ? h('div', 'o2-sh-habs', d.hab.map(habCard)) : h('div', 'o2-sh-panel', note('Sem poderes anotados.'))),
       ));
     const rollBar = h('div', 'o2-sh-roll', modPanel(() => T.renderTab(), c));
+    const prog = CR.progresso(d, can, (patch) => save(patch));
     const edit = h('details', { class: 'o2-edit', open: !!S.o2edit, ontoggle: (e) => (S.o2edit = e.target.open) }, h('summary', null, ic('pencil'), 'Editar a ficha: perfil, dados, PV, PD, perícias'),
       h('div', 'o2-col', id, h('div', 'o2-cols', ats, vit), sks));
-    fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready && T.canNewChar(true) ? readyBox() : null, sheet, rollBar, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
+    fill(body, h('div', 'rt-ficha o2-ficha', head, S.o2ready && T.canNewChar(true) ? readyBox() : null, sheet, rollBar, prog, edit, h('div', 'o2-cols', h('div', 'o2-col', hab, inv, rel), h('div', 'o2-col', marksBox, pess))));
   };
 
   // ------------------------------------------------------------ mestre

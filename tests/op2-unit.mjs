@@ -9,6 +9,8 @@ import * as BK from '../renderer/rpg/backup.js';
 import * as PW from '../renderer/rpg/op2/poderes.js';
 import * as K from '../renderer/rpg/op2/compendio.js';
 import * as AR from '../renderer/rpg/op2/arte.js';
+import * as CR from '../renderer/rpg/op2/criacao.js';
+import * as OA from '../renderer/rpg/op2/outra.js';
 import * as QD from '../renderer/rpg/op2/quadro.js';
 let f = 0; const ok = (c, m) => { if (!c) { f++; console.log('FALHOU', m); } };
 let r = O.rollTest({ at: 8, sk: 6, forced: { vals: [6, 6] } }); ok(r.crit === 'crit' && r.ok, 'crit 6/6');
@@ -244,5 +246,60 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
   ok(LV.buscar('').every((x, i) => x.length === LV.BOOK[i][1].length) && LV.buscar('xyzxyz').every((x) => !x.length), 'livro: busca vazia e sem achado');
   const r = LV.buscar('PORTAO de ferro'); ok(r.flat().length === 1 && r[LV.BOOK.findIndex(([t]) => t === 'Combate em fases')].length === 1, 'livro: busca sem acento e dentro das tabelas');
   ok(LV.dobra('Ação…½').length === 'Ação…½'.length, 'livro: mesmo tamanho ao tirar os acentos');
+}
+// criação e progressão (edição Agente de Elite)
+{
+  const rows = new Set(O.skillRows('mod').map((x) => x.key));
+  ok(CR.OCUPS.length === 12 && PW.VOCS.length === 10, 'criação: 12 ocupações e 10 vocações');
+  for (const c of CR.OCUPS) {
+    const d = CR.criar({ perfil: 'analista', voc: 'cativante', ocup: c.id });
+    ok(c.sk.every((k) => rows.has(k)) && c.sk.length === 6 + { 6: 0, 8: 1, 10: 2 }[c.at.men], `criação: perícias de ${c.n}`);
+    ok(CR.treino(d).left === 0 && CR.treino(d).max === 6, `criação: ${c.n} não sobra nem falta passo`);
+  }
+  const pv = Object.fromEntries(CR.OCUPS.map((c) => { const d = CR.criar({ perfil: 'executor', voc: 'mentor', ocup: c.id }); return [c.id, `${d.pvMax}/${d.pdMax}`]; }));
+  ok(JSON.stringify(pv) === JSON.stringify({ artista: '9/13', atleta: '12/10', cientista: '8/10', criminoso: '11/9', desgarrado: '11/11', espiritualista: '8/14', estudante: '9/11', lutador: '13/9', medico: '9/9', militar: '12/8', operario: '14/8', escritorio: '8/12' }), 'criação: PV e PD do livro ' + JSON.stringify(pv));
+  // as fichas prontas do livro batem com a conta de natureza no nível 6
+  for (const x of PW.READY) { const n = CR.natOf(x.nat); ok(x.at.fis + 6 * n.pv === x.pvMax && x.at.emo + 6 * n.pd === x.pdMax, `progressão: PV e PD de ${x.name}`); }
+  let d = CR.criar({ perfil: 'vigilante', voc: 'perito', o: 'medicina', ocup: 'medico' });
+  ok(d.sk.medicina === 8 && d.hab[0].p === 'prontidao' && d.hab[1].o === 'medicina' && d.voc === 'Perito', 'perito começa em d8');
+  for (let i = 0; i < 9; i++) d = O.cleanChar(CR.mudaNivel(d, 1));
+  ok(d.lv === 10 && d.pat === 'len' && d.sk.medicina === 12 && d.pvMax === 6 + 30 && d.pdMax === 6 + 30, 'progressão até o nível 10');
+  ok(CR.treino(d).total === 4 * 8, 'treinamento: três vezes mais a criação, com Mente d10');
+  ok(PW.powersFor(d, { key: 'medicina', at: 'men', kind: 'test' }).over === 1 && O.rollTest({ at: 6, sk: 6, mod: 2, over: 1, forced: { vals: [2, 3] } }).total === 8, 'perito lenda: +1 fora do limite');
+  for (let i = 0; i < 9; i++) d = O.cleanChar(CR.mudaNivel(d, -1));
+  ok(d.lv === 1 && d.sk.medicina === 8 && d.pvMax === 9 && d.pat === 'ini', 'desfazer níveis volta tudo');
+  d = CR.trocaEscolha(d, 'perito', 'luta'); ok(d.sk.medicina === 6 && d.sk.luta === 8, 'perito: trocar a perícia');
+  let b = CR.criar({ perfil: 'executor', voc: 'robusto', ocup: 'operario' }); ok(b.pvMax === 17, 'robusto +3 no início');
+  b = CR.mudaNivel(CR.mudaNivel(b, 1), 1); ok(b.pvMax === 17 + 4 + 7, 'robusto +3 no nível 3: ' + b.pvMax);
+  const cat = CR.criar({ perfil: 'executor', voc: 'cativante', ocup: 'artista' }); ok(CR.pontosRel(cat).total === 6, 'relações: metade da Emoção e Cativante');
+  const at = (lv, id, o) => PW.boostOf({ lv, hab: [PW.habOf(id, o ? { o } : {})] }, id);
+  ok([1, 3, 6, 9].map((l) => `${at(l, 'focado', 'emo').pd}d${at(l, 'focado').die}`).join() === '2d4,3d6,4d8,5d10' && at(1, 'focado', 'emo').when === 'emo', 'focado por patamar');
+  ok([1, 3, 6, 9].map((l) => `${at(l, 'marcial').pd}d${at(l, 'marcial').die}`).join() === '2d6,3d8,4d10,5d12', 'marcial por patamar');
+}
+// outra ação e RA/RB
+{
+  let n = 0;
+  const X = (act, more = {}, d = {}) => ({ id: 'x' + ++n, ts: n, d: { ...d, ch: { rd: 1, cid: 'a', act, ...more } } });
+  const pers = { id: 'p', ty: 'pers', rd: 1, goal: 25, cids: ['a', 'b'] };
+  const roll = { ok: true, ra: 7, rb: 3, second: 3, dice: [{ s: 8, v: 7 }, { s: 6, v: 3 }] };
+  const oa = X('oa', {}, { oa: 'jogar uma caixa' });
+  let l = [oa];
+  ok(OA.calcOut(pers, l).a.st === 'wait' && !M.calcPers(pers, l).P.a.acted[1], 'outra ação: o turno fica aberto');
+  l = [oa, X('dec', { to: oa.id, st: 1 })];
+  ok(OA.calcOut(pers, l).a.st === 'mod' && OA.calcOut(pers, l).a.n === 1 && !M.calcPers(pers, l).P.a.acted[1], 'outra ação: vantagem, ainda age');
+  l.push(X('adv', {}, { r: roll }));
+  ok(M.calcPers(pers, l).P.a.pa === 7 && M.calcPers(pers, l).P.a.acted[1] === 'adv' && !OA.calcOut(pers, l).a.st, 'outra ação: usa a vantagem no teste');
+  l.push(X('oa', {}, { oa: 'de novo' })); ok(!OA.calcOut(pers, l).a.st, 'outra ação: uma por rodada');
+  ok(!OA.calcOut({ ...pers, rd: 2 }, l).a, 'outra ação: rodada nova limpa');
+  l = [oa, X('dec', { to: oa.id, pass: 1 })];
+  ok(M.calcPers(pers, l).P.a.acted[1] === 'out', 'outra ação: só passa o turno');
+  ok(M.calcPers(pers, [X('out')]).P.a.acted[1] === 'out', 'registros antigos de outra ação continuam valendo');
+  ok(!OA.calcOut(pers, [oa, X('oax')]).a, 'outra ação: desistir');
+  const fu = { id: 'f', ty: 'furt', rd: 1, cids: ['a'] };
+  ok(!M.calcFurt(fu, [oa]).P.a.log[1] && M.calcFurt(fu, l).P.a.log[1].act === 'skip', 'outra ação na furtividade simples');
+  const es = { id: 'e', ty: 'esc', rd: 1, cids: ['a'] };
+  const st = { ...X('start', {}, { r: roll }), ts: 0 };
+  ok(!D.calcEsc(es, [st, oa]).P.a.acted[1] && D.calcEsc(es, [st, ...l]).P.a.acted[1] === 'out', 'outra ação na furtividade');
+  ok(OA.usou('escalar', 'cau', roll).v === 3 && OA.usou('escalar', 'rap', roll).v === 7 && OA.usou('alcan', 'seg', { ...roll, ok: false }).k === 'rb' && OA.usou('alcan', 'arr', { ...roll, ok: false }).k === 'ra' && OA.usou('pers', 'adv', { ...roll, ok: false }).k === 'rb' && OA.usou('pers', 'cut', roll).v === 10, 'RA e RB que valeram');
 }
 console.log(f ? 'FALHOU ' + f : 'unit op2 ok');

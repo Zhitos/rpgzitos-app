@@ -52,14 +52,15 @@ export function installPoderes(T, hooks, { test, mod }) {
     const act = (label, fn, title, off) => row.append(h('button', { class: 'rt-chip', title, disabled: !!off, onclick: () => { fn(); redraw(); } }, label));
     if (p.boost) {
       const m = mod();
+      const b = P.boostOf(d, p.id);
       const on = m.pw.includes(p.id);
       row.append(h('button', { class: 'rt-chip' + (on ? ' on' : ''), title: `${p.x} Só gasta se o próximo teste combinar.`, onclick: () => {
         if (on) m.pw = m.pw.filter((y) => y !== p.id);
-        else if (d.pd < p.boost.pd) return api.toast(`Precisa de ${p.boost.pd} PD`);
+        else if (d.pd < b.pd) return api.toast(`Precisa de ${b.pd} PD`);
         else if (m.extra.length + m.pw.length >= 2) return api.toast('No máximo 4 dados por teste');
         else m.pw.push(p.id);
         redraw();
-      } }, `${p.boost.pd} PD: +d${p.boost.die}${on ? ' ligado' : ''}`));
+      } }, `${b.pd} PD: +d${b.die}${on ? ' ligado' : ''}`));
     } else if (p.id === 'impeto') {
       const spend = (n, fn) => { if ((habBy(c, 'impeto')?.u || 0) < n) return; if (fn() !== false) setHab(c, 'impeto', { u: habBy(c, 'impeto').u - n }); };
       act('1 espaço: +d4', () => spend(1, () => addDie(4, 'Ímpeto')), 'Ação livre', x.u < 1);
@@ -87,7 +88,7 @@ export function installPoderes(T, hooks, { test, mod }) {
         const t = T.charById(e.target.value);
         if (!t || !pay(c, 2)) return redraw();
         setHab(c, 'socorrista', { tg: [...(habBy(c, 'socorrista')?.tg || []), t.id] });
-        pwTest(c, 'medicina', 10, `Socorrista: ${t.d.name}`, { cura: { to: t.id, n: t.d.name, b: P.hasPw(d, 'curandeiro') ? 4 : 0 } });
+        pwTest(c, 'medicina', 10, `Socorrista: ${t.d.name}`, { cura: { to: t.id, n: t.d.name, b: P.curaMais(d) } });
         redraw();
       } }, h('option', { value: '' }, to.length ? '2 PD: curar…' : 'Ninguém para curar'), to.map((y) => h('option', { value: y.id }, `${y.d.name} (${y.d.pv}/${y.d.pvMax} PV)`))));
     } else if (p.id === 'mentor') {
@@ -103,6 +104,8 @@ export function installPoderes(T, hooks, { test, mod }) {
       row.append(
         h('select', { class: 'rt-sel', onchange: (e) => { f.to = e.target.value; go(); } }, h('option', { value: '' }, 'Ajudar…'), allies(c).map((y) => h('option', { value: y.id, selected: f.to === y.id }, y.d.name))),
         h('select', { class: 'rt-sel', onchange: (e) => { f.sk = e.target.value; go(); } }, h('option', { value: '' }, 'com a perícia…'), O.skillRows(d.set).map((r) => h('option', { value: r.key, selected: f.sk === r.key }, `${r.n} d${O.skDie(d, r.key)}`))));
+      const back = P.mentorPd(d);
+      if (back) act(`Quem ajudei passou: +${back} PD`, () => { save(c, { pd: Math.min(d.pdMax, d.pd + back + P.curaMais(d)) }); say(c, `recupera ${back + P.curaMais(d)} PD (Mentor).`); }, 'Use quando a pessoa que você ajudou passar no teste', d.pd >= d.pdMax);
     }
     return row.childNodes.length ? row : null;
   };
