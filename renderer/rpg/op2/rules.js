@@ -251,8 +251,8 @@ export const tableOf = (tbl, n) => tbl.find(([max]) => n <= max)[1];
 
 // Relações: os pontos (0 a 3) e os nomes de cada cenário. Os dados de invocar vêm dos playtests anteriores.
 export const REL_DIE = [0, 6, 8, 12];
-export const REL_NAMES = { mod: ['Neutro', 'Afinidade', 'Vínculo', 'Devoção'], vig: ['Neutro', 'Afinidade', 'Vínculo', 'Devoção'] };
-export const relName = (set, g) => (REL_NAMES[set] || REL_NAMES.mod)[g] || '';
+export const REL_NAMES = { mod: ['Neutro', 'Respeito', 'Amizade', 'Grande afeição'], vig: ['Neutro', 'Afinidade', 'Vínculo', 'Devoção'] };
+export const relName = (d, g) => REL_NAMES[d.novo || d.set === 'vig' ? 'vig' : 'mod'][g] || ''; // fichas novas usam os nomes da edição Agente de Elite
 // Riqueza: quantos itens de cada preço (I a VI) a pessoa tem no começo da missão. Começa em Humilde.
 const INF = 99;
 export const WEALTH = [['Pé-rapado', 2], ['Humilde', 4, 2], ['Classe média', 6, 3, 1], ['Confortável', 8, 3, 2, 1], ['Abastado', 10, 3, 3, 2, 1], ['Rico', INF, 3, 3, 3, 2, 1], ['Magnata', INF, 3, 3, 3, 3, 2]];
@@ -389,7 +389,7 @@ export const damageOf = (r, mod = 0) => Math.max(0, r.ra + (r.crit === 'crit' ? 
 
 // ---------------------------------------------------------- ficha
 export function newChar(name = '', set = 'mod') {
-  return cleanChar({ name, set });
+  return cleanChar({ name, set, novo: 1 });
 }
 const half = (v) => { const n = v == null || v === '' ? 1 : +v; return Number.isFinite(n) ? clamp(Math.round(n * 2) / 2, 0, 20) : 1; }; // espaços: de meio em meio
 const str = (v, max = 200) => String(v ?? '').slice(0, max);
@@ -416,7 +416,10 @@ export function cleanChar(raw) {
     voc: str(r.voc, 60),
     lv: clamp(int(r.lv, 1), 1, 10),
     nex: clamp(int(r.nex, 0), 0, 99),
-    pat: PATAMARES[tierOf(clamp(int(r.lv, 1), 1, 10))][0], // sempre o do nível
+    // novo: ficha criada com as regras da edição Agente de Elite. As de antes e as prontas (sem a marca) ficam como estavam:
+    // patamar escolhido à mão e vocação com os valores do nível 6
+    novo: !!r.novo,
+    pat: r.novo ? PATAMARES[tierOf(clamp(int(r.lv, 1), 1, 10))][0] : PATAMARES.some((p) => p[0] === r.pat) ? r.pat : 'ini',
     oc: /^[a-z]{1,20}$/.test(r.oc || '') ? r.oc : '', // ocupação (criacao.js)
     nat: ['fis', 'emo', 'equ'].includes(r.nat) ? r.nat : '', // natureza: PV e PD por nível
     at,

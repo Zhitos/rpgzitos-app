@@ -32,15 +32,14 @@ export const POWERS = [
 ];
 export const POWER_BY = Object.fromEntries(POWERS.map((p) => [p.id, p]));
 export const habOf = (id, over = {}) => { const p = POWER_BY[id]; return { n: p.n, x: p.x, p: id, sp: p.sp || 0, u: 0, ...over }; };
-// fichas de antes traziam no texto os valores fixos do nível 6: mostra o texto novo (os valores de agora vêm de valeAgora)
-export const habText = (x) => (POWER_BY[x.p]?.voc && /gaste 4 PD para \+d|recebe \+d8\.|recuperam 4 a mais/.test(x.x) && x.x.length < 130 ? POWER_BY[x.p].x : x.x);
 export const hasPw = (d, id) => !!d?.hab?.some((x) => x.p === id);
 // na ordem do d10 do livro; qualquer perfil pode ter qualquer uma
 export const VOCS = ['cativante', 'curandeiro', 'focado', 'marcial', 'mentor', 'observador', 'perito', 'resoluto', 'robusto', 'talentoso'].map((id) => POWER_BY[id]);
 export const VOC_BY = Object.fromEntries(VOCS.map((p) => [p.id, p]));
 
 // ---- valores por patamar (iniciante, veterano, elite, lenda)
-const T4 = (d) => tierOf(d?.lv || 1);
+// ficha de antes (novo: false) segue com os valores fixos do nível 6
+const T4 = (d) => (d?.novo === false ? 2 : tierOf(d?.lv || 1));
 export const peritoDie = (lv) => [8, 10, 12, 12][tierOf(lv)];
 export const curaMais = (d) => (hasPw(d, 'curandeiro') ? 2 + T4(d) : 0);
 export const mentorPd = (d) => (hasPw(d, 'mentor') ? T4(d) : 0);

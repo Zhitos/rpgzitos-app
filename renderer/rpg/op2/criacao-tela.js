@@ -54,7 +54,7 @@ export function installCriacao(T, { put }) {
 
   // ------------------------------------------------ progressão (na ficha)
   function progresso(d, can, set) {
-    if (d.set !== 'mod') return null;
+    if (d.set !== 'mod' || !d.novo) return null; // fichas de antes e as prontas ficam como estavam
     const tr = C.treino(d);
     const nat = C.natOf(d.nat);
     const next = Math.min(10, d.lv + 1);

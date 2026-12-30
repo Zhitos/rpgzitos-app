@@ -348,8 +348,8 @@ A aba **Livro** do Ordem 2 rola a página inteira e tem um índice por capítulo
 que também procura dentro das tabelas. (`renderer/rpg/op2/livro.js`)
 
 **Personagem do Ordem 2.** "Novo personagem" monta a ficha em três escolhas (perfil, vocação e ocupação) e o quadro de nível soma PV e PD pela
-natureza, muda o patamar, faz a vocação crescer e conta os passos de perícia. Poderes gerais e especializações não saíram no playtest e ficam como
-anotação. (`renderer/rpg/op2/criacao.js`, `renderer/rpg/op2/criacao-tela.js`)
+natureza, muda o patamar, faz a vocação crescer e conta os passos de perícia. Vale só para fichas criadas assim: as
+de antes e as prontas ficam como estavam. Poderes gerais e especializações não saíram no playtest e ficam como anotação. (`renderer/rpg/op2/criacao.js`, `renderer/rpg/op2/criacao-tela.js`)
 
 **RA, RB e "Outra ação" nos desafios do Ordem 2.** Cada escolha mostra se usa a rolagem alta ou a baixa e o que acontece ao passar e ao falhar. Em
 "Outra ação" o jogador escreve o que quer fazer e o turno fica aberto até o Mestre dar vantagem, penalidade ou só passar o turno.

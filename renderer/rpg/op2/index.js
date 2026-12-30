@@ -590,9 +590,10 @@ export function installOp2(T) {
         h('label', 'rt-f', h('span', null, 'Cenário'), h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => save({ set: e.target.value }) }, Object.values(O.SETTINGS).map((s) => h('option', { value: s.id, selected: c.d.set === s.id }, s.n))))),
       h('div', 'o2-perfis', O.PERFIS.map((p) => h('button', { class: 'o2-perfil' + (c.d.perfil === p.id ? ' on' : ''), disabled: !can, onclick: () => save({ perfil: p.id }), title: p.x }, h('b', null, p.n), h('small', null, p.x)))),
       h('div', 'o2-grid3',
-        h('label', 'rt-f', h('span', { title: 'Corrige só o número. Para ganhar PV e PD junto, use "Subir de nível"' }, 'Nível (só o número)'), T.stepper(c.d.lv, (v) => can && save({ lv: O.clamp(v, 1, 10) }))),
+        h('label', 'rt-f', h('span', { title: c.d.novo ? 'Corrige só o número. Para ganhar PV e PD junto, use "Subir de nível"' : '' }, c.d.novo ? 'Nível (só o número)' : 'Nível (1 a 10)'), T.stepper(c.d.lv, (v) => can && save({ lv: O.clamp(v, 1, 10) }))),
         h('label', 'rt-f', h('span', null, 'NEX % (paranormal)'), T.stepper(c.d.nex, (v) => can && save({ nex: O.clamp(v, 0, 99) }))),
-h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', O.PATAMARES[O.tierOf(c.d.lv)][1]))));
+c.d.novo ? h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', O.PATAMARES[O.tierOf(c.d.lv)][1]))
+          : h('label', 'rt-f', h('span', null, 'Patamar'), h('select', { class: 'rt-sel', disabled: !can, title: 'Soma nas tabelas de lesão e trauma', onchange: (e) => save({ pat: e.target.value }) }, O.PATAMARES.map(([v, n, b]) => h('option', { value: v, selected: c.d.pat === v }, `${n}${b ? ' (+' + b + ')' : ''}`))))));
 
     // atributos
     const ats = h('section', 'o2-card', h('h3', null, 'Atributos ', h('small', 'muted', `${O.atSteps(c.d)} passos acima de d4${c.d.set === 'mod' ? ` (cada ficha pronta de nível 6 tem ${P.READY_STEPS})` : ''}`)),
@@ -669,7 +670,7 @@ h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', 
       note('Uma do perfil, uma da vocação e as que vierem com o nível e o treino. Os da lista do playtest gamma já funcionam sozinhos nas rolagens; os outros ficam como anotação.'),
       h('div', 'o2-list', habs.map((x, i) => h('div', 'o2-hab' + (x.p ? ' known' : ''),
         h('input', { class: 'rt-in', value: x.n, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, n: e.target.value }; save({ hab: n }); } }),
-        h('textarea', { class: 'rt-in', rows: 2, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, x: e.target.value }; save({ hab: n }); } }, P.habText(x)),
+        h('textarea', { class: 'rt-in', rows: 2, disabled: !can, onchange: (e) => { const n = [...habs]; n[i] = { ...x, x: e.target.value }; save({ hab: n }); } }, x.x),
         h('label', { class: 'rt-f inline', title: 'Espaços para marcar na ficha (ex.: Ímpeto tem 3). 0 = sem espaços' }, h('span', null, 'Espaços'), T.stepper(x.sp || 0, (v) => { const n = [...habs]; n[i] = { ...x, sp: O.clamp(v, 0, 10), u: Math.min(x.u || 0, O.clamp(v, 0, 10)) }; save({ hab: n }); })),
         can && btn('rt-ib', 'x', null, () => save({ hab: habs.filter((_, j) => j !== i) }), 'Tirar')))),
       can && h('div', 'rt-row',
@@ -679,7 +680,7 @@ h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', 
 
     // relações
     const rels = cur().rel;
-    const GR = [0, 1, 2, 3].map((g) => `${O.relName(cur().set, g)}${g ? ` (d${O.REL_DIE[g]})` : ''}`);
+    const GR = [0, 1, 2, 3].map((g) => `${O.relName(cur(), g)}${g ? ` (d${O.REL_DIE[g]})` : ''}`);
     const isMod = cur().set === 'mod';
     const pr = pontosRel(cur());
     const motivar = (x, i) => {
@@ -689,8 +690,8 @@ h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', 
       save({ rel: n });
       T.note(`${c.d.name || 'Alguém'} gasta uma ação e motiva ${x.n || 'a pessoa'}, que recupera ${v[0] + v[1] + P.curaMais(cur())} PD (2d${x.g === 3 ? 8 : 4}: ${v.join(' + ')}).`, 'sys');
     };
-    const rel = h('section', 'o2-card', h('h3', null, 'Relações ', isMod ? h('span', { class: 'rt-tag ' + (pr.left < 0 ? 'bad' : ''), title: 'Metade do seu dado de Emoção (e os pontos do Cativante)' }, `${pr.used} de ${pr.total} pontos`) : null),
-      note(`De 0 a 3 pontos. Invoque uma relação (uma vez por missão) descrevendo o que sente pela pessoa: ${O.relName(cur().set, 1).toLowerCase()} dá +d6, ${O.relName(cur().set, 2).toLowerCase()} +d8, ${O.relName(cur().set, 3).toLowerCase()} +d12 num teste ligado a ela (ou ao ajudá-la). Ao ajudar, o dado vai para o teste da pessoa. Com 2 ou 3 pontos dá para motivar (uma ação: ela recupera 2d4 ou 2d8 PD); com 3, uma ação extra se ela estiver em perigo.`),
+    const rel = h('section', 'o2-card', h('h3', null, 'Relações ', isMod && cur().novo ? h('span', { class: 'rt-tag ' + (pr.left < 0 ? 'bad' : ''), title: 'Metade do seu dado de Emoção (e os pontos do Cativante)' }, `${pr.used} de ${pr.total} pontos`) : null),
+      note(`De 0 a 3 pontos. Invoque uma relação (uma vez por missão) descrevendo o que sente pela pessoa: ${O.relName(cur(), 1).toLowerCase()} dá +d6, ${O.relName(cur(), 2).toLowerCase()} +d8, ${O.relName(cur(), 3).toLowerCase()} +d12 num teste ligado a ela (ou ao ajudá-la). Ao ajudar, o dado vai para o teste da pessoa. Com 2 ou 3 pontos dá para motivar (uma ação: ela recupera 2d4 ou 2d8 PD); com 3, uma ação extra se ela estiver em perigo.`),
       h('div', 'o2-list', rels.map((x, i) => h('div', 'o2-rel' + (x.used ? ' used' : ''),
         h('input', { class: 'rt-in', value: x.n, placeholder: 'Com quem', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, n: e.target.value }; save({ rel: n }); } }),
         h('select', { class: 'rt-sel', disabled: !can, onchange: (e) => { const n = [...rels]; n[i] = { ...x, g: +e.target.value }; save({ rel: n }); } }, [0, 1, 2, 3].map((g) => h('option', { value: g, selected: x.g === g }, GR[g]))),
@@ -742,8 +743,8 @@ h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', 
     const vbox = (key, label, full, val, max) => h('div', 'o2-sh-v ' + key, h('div', 'o2-sh-vh', h('b', null, label), h('small', null, full), h('span', null, h('em', null, val), `/${max}`)), boxes(key, max, val));
     const habCard = (x, i) => h('div', 'o2-sh-hab',
       h('b', null, x.n),
-      x.x ? h('p', null, P.habText(x)) : null,
-      P.VOC_BY[x.p] ? h('small', 'o2-agora', `Agora: ${P.valeAgora(d, x.p)}`) : null,
+      x.x ? h('p', null, x.x) : null,
+      P.VOC_BY[x.p] && x.x === P.POWER_BY[x.p].x ? h('small', 'o2-agora', `Agora: ${P.valeAgora(d, x.p)}`) : null,
       x.p && can ? hooks.powerBtns(c, x, () => T.renderTab()) : null,
       x.sp ? h('div', 'o2-sh-sp', Array.from({ length: x.sp }, (_, j) => h('button', { class: 'o2-box' + (j < (x.u || 0) ? ' used' : ''), disabled: !can, title: j < (x.u || 0) ? 'Desmarcar' : 'Marcar', onclick: () => { const n = [...d.hab]; n[i] = { ...x, u: j < (x.u || 0) ? j : j + 1 }; save({ hab: n }); } }))) : null);
     // arte do meio: corpo inteiro; sem ela, o token grande; sem nada, a inicial
@@ -778,7 +779,7 @@ h('label', 'rt-f', h('span', null, 'Patamar (vem do nível)'), h('b', 'o2-pat', 
       art,
       h('header', 'o2-sh-top',
         h('input', { class: 'o2-sh-name', value: d.name, placeholder: 'Nome do personagem', maxLength: 60, disabled: !can, onchange: (e) => save({ name: e.target.value }) }),
-        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, d.oc ? h('span', null, ocupOf(d.oc)?.n) : null, h('span', null, `Nível ${d.lv}, ${O.PATAMARES[O.tierOf(d.lv)][1].toLowerCase()}`), d.idade ? h('span', null, `${d.idade} anos`) : null, d.player ? h('span', 'muted', d.player) : null)),
+        h('div', 'o2-sh-sub', h('span', 'o2-sh-pf', pf.n), d.voc ? h('span', null, d.voc) : null, d.oc ? h('span', null, ocupOf(d.oc)?.n) : null, h('span', null, `Nível ${d.lv}${d.novo ? `, ${O.PATAMARES[O.tierOf(d.lv)][1].toLowerCase()}` : ''}`), d.idade ? h('span', null, `${d.idade} anos`) : null, d.player ? h('span', 'muted', d.player) : null)),
       h('div', 'o2-sh-grid',
         h('div', 'o2-sh-left',
           h('div', 'o2-sh-panel',

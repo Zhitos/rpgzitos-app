@@ -276,6 +276,15 @@ ok(temaDoSistema('op2', 'sangue') === 'sangue' && temaDoSistema('op2', 'papel') 
   ok([1, 3, 6, 9].map((l) => `${at(l, 'focado', 'emo').pd}d${at(l, 'focado').die}`).join() === '2d4,3d6,4d8,5d10' && at(1, 'focado', 'emo').when === 'emo', 'focado por patamar');
   ok([1, 3, 6, 9].map((l) => `${at(l, 'marcial').pd}d${at(l, 'marcial').die}`).join() === '2d6,3d8,4d10,5d12', 'marcial por patamar');
 }
+// fichas de antes e as prontas não mudam
+{
+  const v = O.cleanChar({ name: 'Antiga', lv: 2, pat: 'len', hab: [PW.habOf('focado'), PW.habOf('marcial'), PW.habOf('curandeiro')] });
+  const b = PW.boostOf(v, 'focado'), m = PW.boostOf(v, 'marcial');
+  ok(v.pat === 'len' && b.pd === 4 && b.die === 8 && b.when === 'fis' && m.pd === 4 && m.die === 10 && PW.curaMais(v) === 4, 'ficha antiga: patamar e vocação como estavam');
+  ok(O.cleanChar(v).pat === 'len' && O.relName(v, 1) === 'Respeito', 'ficha antiga: continua igual ao salvar');
+  const p = O.cleanChar(PW.readyChar('raven')); ok(!p.novo && p.pat === 'ini' && PW.boostOf(p, 'focado').die === 8, 'ficha pronta: igual');
+  const n = O.newChar('Nova'); ok(n.novo && O.cleanChar({ ...n, lv: 3 }).pat === 'vet' && O.relName(n, 3) === 'Devoção', 'ficha nova: regras novas');
+}
 // outra ação e RA/RB
 {
   let n = 0;
