@@ -80,8 +80,8 @@ CORPO = {
     "contemplacao": "Derretendo em tinta marrom quase preta, com veias saltadas.",
     "realidade": "Quase igual a algo comum, com um único detalhe errado e perturbador.",
     # no Assimilação a criatura é um bicho de verdade que mudou, não um monstro de terror
-    "evolutiva": "Músculos fortes, pelo ou couro avermelhado, corpo saudável e ágil.", "adaptativa": "Partes do corpo de outro bicho ou de planta, com detalhes azuis como coral.",
-    "inoportuna": "Crostas minerais azuladas e cristais furando a pele, corpo torto.", "singular": "Musgo, casca de árvore e flores roxas crescendo no corpo.",
+    "evolutiva": "Corpo refeito pela mutação: músculos fortes, couro avermelhado, membros, olhos, chifres ou espinhos a mais.", "adaptativa": "Corpo refeito pela mutação: partes de outro bicho encaixadas no corpo, guelras, tentáculos ou carapaça, com detalhes azuis como coral.",
+    "inoportuna": "Corpo torto refeito pela mutação: crostas minerais azuladas, cristais grandes furando a pele e partes inteiras viradas em pedra.", "singular": "Corpo refeito pela mutação: partes viradas em madeira, raiz e casca de árvore, com flores roxas crescendo.",
     "humana": "Roupas remendadas e equipamento de sucata.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
@@ -348,9 +348,9 @@ class Motor:
         # um estilo que pede fundo liso não pode apagar o cenário
         if cena and q.get("estilo"):
             q = {**q, "estilo": re.sub(r",?\s*(isolad[ao]s?\s+)?\b(sobre|em|com|no|num)?\s*(um\s+)?fundo\s+(branco|liso|simples|preto|cinza|neutro|transparente|escuro|claro)[^,.;:]*", "", q["estilo"], flags=re.I)}
-        # a roupa do busto é a da imagem: a que o estilo sugere faria a pessoa trocar de roupa entre o token e a ficha
+        # a roupa e as cores do busto são as da imagem: as que o estilo sugere fariam a pessoa trocar de roupa entre o token e a ficha
         if tipo == "busto" and repete and q.get("estilo"):
-            q = {**q, "estilo": re.sub(r"\s*\bRoupas?\b[^.]*\.", "", q["estilo"])}
+            q = {**q, "estilo": re.sub(r", base de [^.]*", ", com as mesmas cores da imagem de referência, também na roupa", re.sub(r"\s*\bRoupas?\b[^.]*\.", "", q["estilo"]))}
         estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
         if sis in MUNDO:
             estilo.append(MUNDO[sis][1])
@@ -367,7 +367,11 @@ class Motor:
         # no busto, só a primeira frase: idade e feições se perdem sem ela, e a roupa inteira faz a IA voltar ao corpo inteiro
         texto = q["texto"].strip()
         if tipo == "busto" and repete:
-            texto = texto.split(". ")[0]
+            # no Assimilação vão junto a primeira peça de roupa, a da cintura para cima (o estilo puxa tudo para o oliva), e as mutações da cabeça
+            tem = re.search(r"\. Tem ([^.]*)", texto) if sis == "assim" else None
+            partes = re.split(r",\s*| e ", tem[1]) if tem else []
+            partes = [x for n, x in enumerate(partes) if (n == 0 and re.match("uma? ", x)) or (n and re.search("cabeça|testa|rosto|olho|cabelo|pescoço|boca|bochecha|mandíbula|orelha|chifre|galhada|nuca", x))]
+            texto = ", com ".join([texto.split(". ")[0], *([" e ".join(partes)] if partes else [])])
         texto = texto.rstrip(".") + "."
         # no monstro, a descrição vem antes: no fim, a IA cai sempre no mesmo corpo de homem forte
         meio = [texto, quadro] if tipo == "criatura" else [quadro, texto]

@@ -48,6 +48,11 @@ const ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\.|\bpor a \b|\bde o \b|
   const C = await import('../estudio/campanha.js'), l = C.campanhaInteira(D, Object.assign(criarMissao(D, { ideia: '', sis: 'assim', cenas: 4 }, 'c'), { id: 'c' }), 4, 'c'), j = B.parseBackup(JSON.stringify(C.juntarCampanhas(l.map((q) => campanha(q, {})), 'Tudo'))).data;
   ok(l.every((q) => q.sis === 'assim' && !ruim(missaoTexto(q))) && new Set(l.map((q) => q.lugar.id)).size === 4 && j.assim.cs.length === new Set(l.flatMap((q) => q.ameacas.map((a) => a.n))).size, 'campanha: quatro missões ligadas, com todos os conflitos num arquivo');
 }
+{ // o corpo mudado: toda pessoa da missão tem uma mutação visível, sem repetir na mesma missão, e a roupa abre a frase
+  const { sorte } = await import('../estudio/sorte.js'), todas = Object.values(A.MUTACOES_A).flat(2), ms = Array.from({ length: 60 }, (_, i) => criarMissao(D, { ideia: '', sis: 'assim', cenas: 5 }, 'corpo' + i));
+  const tem = (p) => todas.filter((m) => p.aparencia.includes(m)); ok(ms.every((m) => m.pessoas.every((p) => tem(p).length && A.APARENCIA_A.some((a) => p.aparencia.startsWith(a + ', '))) && new Set(m.pessoas.flatMap(tem)).size === m.pessoas.flatMap(tem).length), 'mutações: todas as pessoas mudaram, cada uma do seu jeito');
+  ok(todas.every((m) => A.MUDOU.test(m) && !/,| e /.test(m)) && !A.APARENCIA_A.some((a) => A.MUDOU.test(a)) && Object.keys(A.MUTACOES_A).every((e) => A.MUTACOES_A[e].flat().some((x) => A.mudancaDe(sorte(e), e, true).includes(x))), 'mutações: a tela reconhece quem já contou a mudança e sorteia na que foi escolhida');
+}
 { // itens, documentos, voz, música e estilo
   const { sorte } = await import('../estudio/sorte.js'), c = I.comuns(D, 'assim'); ok(c.length === D.assim.itens.length + D.assim.artefatos.length && c.every((i) => i.x.length > 12 && !ruim(i.x)) && c.filter((i) => i.x === 'Um objeto útil para quem vive na estrada.').length < 8, 'itens: os comuns são os da mesa, com uso descrito');
   ok(ids.every((el) => { const i = I.sortearItem(D, { tipo: 'paranormal', el, sis: 'assim' }, sorte(el)); return !ruim(i.x) && /^Item (assimilado|raro)/.test(I.rotuloItem(i)); }) && I.quaisDe('assim')[2][1] === 'Só assimilados' && I.quaisDe('op')[2][1] === 'Só paranormais', 'itens: assimilados no lugar de paranormais');

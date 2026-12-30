@@ -3,7 +3,8 @@
    Cada tema só troca --el (cor), --esc (a mesma, escura), --luz (cor clara, vira o acento), --chao (fundo) e --simb. */
 @font-face { font-family: 'Staatliches'; src: url(rpg-op/fonts/staatliches-latin-400-normal.woff2) format('woff2'); font-display: swap; }
 
-[data-sys="assim"], [data-el="asm-ruina"], .rt-cpcard.sys-assim { --el: #a8551a; --esc: #4d3a1a; --luz: #e8923f; --chao: #0f110b; --mata: #39401f; --simb: url(rpg-assim/besouro.svg); --f-el: 'Staatliches', 'Oswald', Impact, sans-serif; --t-sombra: none; }
+[data-sys="assim"], [data-el="asm-ruina"], :where(.rt-cpcard.sys-assim) { --el: #a8551a; --esc: #4d3a1a; --luz: #e8923f; --chao: #0f110b; --mata: #39401f; --simb: url(rpg-assim/besouro.svg); --f-el: 'Staatliches', 'Oswald', Impact, sans-serif; --t-sombra: none; }
+[data-el="asm-olho"] { --el: #a5431a; --esc: #4a1c0b; --luz: #d6b06c; --chao: #0b0a0d; --mata: #1d2536; --simb: url(rpg-assim/olho.svg); --f-el: 'Staatliches', 'Oswald', Impact, sans-serif; --t-sombra: none; }
 [data-el="asm-evo"] { --el: #a32a20; --esc: #57120c; --luz: #f0695a; --chao: #140908; --mata: #4a1712; --simb: url(rpg-assim/besouro.svg); --f-el: 'Staatliches', 'Oswald', Impact, sans-serif; --t-sombra: none; }
 [data-el="asm-ada"] { --el: #16686a; --esc: #0c3a3c; --luz: #4fc0bd; --chao: #061213; --mata: #103f42; --simb: url(rpg-assim/galhada.svg); --f-el: 'Staatliches', 'Oswald', Impact, sans-serif; --t-sombra: none; }
 [data-el="asm-ino"] { --el: #6d4a2f; --esc: #3a2719; --luz: #d0a077; --chao: #110d0a; --mata: #3b2a1f; --simb: url(rpg-assim/lobo.svg); --f-el: 'Staatliches', 'Oswald', Impact, sans-serif; --t-sombra: none; }
@@ -50,6 +51,23 @@
 #bgLayer[data-el^="asm-"]::before { left: 0; right: 0; bottom: 0; width: auto; height: 52vh; aspect-ratio: auto; opacity: .75; background: var(--mata); -webkit-mask: url(rpg-assim/ruina.svg) bottom / cover no-repeat; mask: url(rpg-assim/ruina.svg) bottom / cover no-repeat; }
 .theme-tile[data-el^="asm-"] .theme-swatch { background: linear-gradient(180deg, var(--mata), var(--chao)); }
 .theme-tile[data-el^="asm-"] > span:last-child { font: 400 16px/18px var(--f-el); }
+/* Assimilado: o olho (rpg-assim/olho.webp, desenho nosso, tools/olho_assim.py) no lugar da ruína; na barra do alto, é o banner */
+:is(.rt, .rt-ov)[data-sys="assim"][data-el="asm-olho"], .rt-cpcard.sys-assim[data-el="asm-olho"] { --panel: #131217; --panel-2: #1b1a21; --panel-3: #2a2730; --line: #40322c; --text: #f0ebe2; --muted: #b8ada0; --faint: #91867a; }
+.rt[data-sys="assim"][data-el="asm-olho"] { background: var(--chao); }
+.rt[data-sys="assim"][data-el="asm-olho"]::before { inset: 0; height: auto; opacity: .14; background: url(rpg-assim/olho.webp) 66% 50% / cover no-repeat; -webkit-mask: none; mask: none; }
+.rt[data-sys="assim"][data-el="asm-olho"] .rt-top { border-bottom: 2px solid var(--el); background: #0b0a0d; }
+.rt[data-sys="assim"][data-el="asm-olho"]:is([data-tab="mesa"], [data-tab="invest"], [data-tab="missao"]) .rt-top { background: linear-gradient(90deg, #0b0a0d 35%, #0b0a0d00 70%), url(rpg-assim/olho.webp) right -40px top 46% / 760px auto no-repeat #0b0a0d; }
+.rt-cpcard.sys-assim[data-el="asm-olho"] { padding-top: 142px; border-top-color: var(--el); }
+.rt-cpcard.sys-assim[data-el="asm-olho"]::after { inset: 0 0 auto; height: 160px; opacity: 1; background: linear-gradient(transparent 60%, #131217 98%), url(rpg-assim/olho.webp) 68% 44% / cover no-repeat; -webkit-mask: none; mask: none; }
+/* o banner no alto de cada aba, menos onde o mapa ocupa tudo */
+.rt[data-sys="assim"][data-el="asm-olho"]:is([data-tab="ficha"], [data-tab="grimorio"], [data-tab="livro"], [data-tab="diario"], [data-tab="desafio"], [data-tab="compendio"], [data-tab="mestre"]) .rt-body::before { content: ''; flex: none; height: clamp(120px, 21vh, 210px); background: url(rpg-assim/olho.webp) 50% 45% / cover no-repeat; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+[data-el="asm-olho"] .as-prev { min-height: 170px; justify-content: flex-end; text-shadow: 0 1px 4px #000; }
+[data-el="asm-olho"] .as-prev::before { opacity: 1; background: linear-gradient(90deg, #0b0a0de0, #0b0a0d00 60%), url(rpg-assim/olho.webp) 60% 46% / cover no-repeat; -webkit-mask: none; mask: none; }
+.rt-ov[data-sys="assim"] .op-tema[data-el="asm-olho"] { background: url(rpg-assim/olho.webp) 62% 80% / auto 150% no-repeat #0b0a0d; }
+.op-tema[data-el="asm-olho"]::after { display: none; }
+#bgLayer[data-el="asm-olho"] { background: #0b0a0d url(rpg-assim/olho.webp) 66% 50% / cover no-repeat; --dim: .35; } #bgLayer[data-el="asm-olho"]::before { display: none; }
+.theme-tile[data-el="asm-olho"] .theme-swatch::before, .theme-tile[data-el="asm-olho"] .theme-swatch::after { display: none; }
+.theme-tile[data-el="asm-olho"] .theme-swatch { background: url(rpg-assim/olho.webp) 74% 46% / auto 190% no-repeat #0b0a0d; }
 body[data-tema-el^="asm-"] { --f-app: 'Staatliches', 'Oswald', Impact, sans-serif; }
 
 :is(.rt, .rt-ov)[data-sys="assim"] :is(label, .as-page p, .rt-wiz p) { margin: 0; }

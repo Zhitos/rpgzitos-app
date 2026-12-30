@@ -11,7 +11,7 @@ import { JEITO_MISSAO } from './jeito.js';
 import { PARTES, todosDe, purosDe, nomeEl, rotuloEl, ehComum, elementoDaIdeia, CLIMA, ELEM_RX } from './elementos.js';
 import { TESTES_O2, paraO2 } from './ordem2-textos.js';
 import { vestirO2, montarO2, textoO2, linhasO2, DTS } from './ordem2.js';
-import { LUGARES_A, COMUNS_A, FEM_A, NEUTRO_A, TEMAS_A, PESSOAS_A, APARENCIA_A, PAPEIS_A, GERACOES, GANCHOS_A, VIRADAS_A, JEITO_A, TESTES_A, CATALOGO, textoTeste, linhasFichaA, custo } from './assim.js';
+import { LUGARES_A, COMUNS_A, FEM_A, NEUTRO_A, TEMAS_A, PESSOAS_A, APARENCIA_A, mudancaDe, PAPEIS_A, GERACOES, GANCHOS_A, VIRADAS_A, JEITO_A, TESTES_A, CATALOGO, textoTeste, linhasFichaA, custo } from './assim.js';
 
 export const NIVEIS = [['iniciante', 'Iniciante', 0, 40], ['medio', 'Médio', 60, 140], ['avancado', 'Avançado', 150, 260], ['epico', 'Épico', 280, 999]];
 const STOP = new Set('para com uma uns umas dos das que por seu sua seus suas mas mais muito onde quando como esta este isso ela ele eles elas tem ser sao foi era nao sem sob sobre entre ate depois antes cada todo toda todos todas quero missao grupo jogadores personagens agentes'.split(' '));
@@ -171,6 +171,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   const [sobrenomes, jeitos, aparencias] = [r.varios(P.s, 6), r.varios(JEITO, 6), r.varios(as ? APARENCIA_A : APARENCIA, 6)];
   const FEM = /^(enferm|psiquiatra x|t[ée]cnica|diretora|ex-aluna|inspetora|cozinheira|camareira|dona|benzedeira|herdeira|vizinha|caçadora|curandeira|freira|restauradora|devota|vi[uú]va|administradora|florista|engenheira|ge[óo]loga|capit[ãa]($| )|mec[âa]nica|atriz|iluminadora|crítica|pesquisadora|faxineira|princesa|taverneira|barda)/i;
   const segredos = (papel) => (as ? PAPEIS_A[papel] : PAPEIS[papel].segredo);
+  const mudancas = new Set();
   const pessoa = (papel, i) => {
     const of = oficios[i % oficios.length];
     let g2 = (as ? FEM_A : FEM).test(of) ? 'f' : as && NEUTRO_A.test(of) ? r.um(['f', 'm']) : /^(psiquiatra|ex-paciente|hóspede|guia|agente|criança|legista|motorista|segurança|estagi)/i.test(of) ? r.um(['f', 'm']) : 'm';
@@ -183,7 +184,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
     else extra = GERACOES[[2, 2, 1, 1, 0, 0][hash(semente + nome) % 6]]; // a mesma conta que dá a idade do retrato
     const o = g2 === 'f' ? 'a' : 'o';
     const rot = { vit: 'Vítima', tes: 'Testemunha', sus: `Suspeit${o}`, cul: 'Responsável', ali: `Aliad${o}` }[papel];
-    return { id: 'p' + (i + 1), papel, rotulo: rot, n: nome, g: g2, oficio: of, origem: extra, jeito: jeitos[i], aparencia: aparencias[i], segredo: r.um(segredos(papel)).replace(/\{o\}/g, o), arte: hash(semente + nome) };
+    return { id: 'p' + (i + 1), papel, rotulo: rot, n: nome, g: g2, oficio: of, origem: extra, jeito: jeitos[i], aparencia: as ? `${aparencias[i]}, ${mudancaDe(sorte(`${semente}:corpo:${i}`), el, false, mudancas)}` : aparencias[i], segredo: r.um(segredos(papel)).replace(/\{o\}/g, o), arte: hash(semente + nome) };
   };
   const nCenas = Math.min(6, Math.max(3, +op.cenas || 4));
   const papeis = nCenas > 4 ? ['vit', 'cul', 'tes', 'sus', 'ali'] : ['vit', 'cul', 'tes', 'sus'];
