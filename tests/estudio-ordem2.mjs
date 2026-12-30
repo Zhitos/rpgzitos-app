@@ -48,4 +48,11 @@ ok(SISTEMAS.map((s) => s[0]).join() === 'op,op2,assim', 'menu: Ordem 1, Ordem 2 
 { // campanha em sequência: os agentes são os mesmos
   const C = await import('../estudio/campanha.js'), l = C.campanhaInteira(D, Object.assign(criarMissao(D, { ideia: '', sis: 'op2', cenas: 4, nivel: 'iniciante' }, 'c'), { id: 'c' }), 4, 'c'); ok(l.every((q) => q.o2 && !ruim(missaoTexto(q)) && q.agentes.map((p) => p.n).join() === l[0].agentes.map((p) => p.n).join()) && l[3].agentes[0].o2.nivel > l[0].agentes[0].o2.nivel && l[3].agentes[0].origem.endsWith(` ${l[3].o2.nivel}`), 'campanha: quatro missões ligadas, com os mesmos agentes subindo de nível');
 }
+{ // Ordem 1 também sai como missão pronta
+  const { pacoteO1 } = await import('../estudio/missao-pronta.js'), m = criarMissao(D, { ideia: 'Crianças somem num hospital abandonado', sis: 'op', nivel: 'medio', cenas: 4, itens: 'ambos' }, 'o1'); m.id = 'o1';
+  const img = { ['mapa:' + m.cenas[0].id]: { type: 'image/jpeg', data: 'AAAA' }, ['cena:' + m.cenas[1].id]: { type: 'image/jpeg', data: 'AAAA' } }, p = await readMission(pacoteO1(m, img));
+  ok(!p.err && p.man.sys === 'op' && Object.keys(p.man.files).length === 2, 'Ordem 1: o pacote da missão pronta é lido');
+  const r = imp(toMission(p.man.campaign)), rot = r.recs.filter((x) => x.t === 'rot');
+  ok(!r.err && rot.length === 1 + m.cenas.length && rot.some((x) => x.bl.some((b) => b.t === 'ler')) && r.recs.some((x) => x.t === 'pista') && r.recs.filter((x) => x.k === 'rpgk').every((x) => x.hid), 'Ordem 1: roteiro por cena, pistas e tokens escondidos na mesa');
+}
 console.log(fails ? `\n${fails} falha(s)` : '\ntudo certo'); process.exit(fails ? 1 : 0);

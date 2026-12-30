@@ -21,6 +21,7 @@ import { faixaCampanha, blocoSessao, campanhaInteira, juntarCampanhas } from './
 import { abrirAmeaca, levarFicha } from './ameacas.js';
 import { gente } from './ordem2.js';
 import { pacote } from './ordem2-mesa.js';
+import { pacoteO1 } from './missao-pronta.js';
 import { fichaTela, pistaMudou, secaoInvestigacao, secaoCacada, secaoAgentes } from './ordem2-tela.js';
 import { abrirItem, rotuloItem, quaisDe } from './itens.js';
 import { pintarDoc, abrirDoc, escrever, docTexto } from './documentos.js';
@@ -168,7 +169,7 @@ function mostrar() {
   $('#palco').replaceChildren(
     h('section', { class: 'capa' }, (() => { const i = h('img', { alt: '' }); const por = () => arte('capa').then((b) => { if (b && i.isConnected) { const u = URL.createObjectURL(b); urls.push(u); i.src = u; } }).catch(() => {}); naTela.set('capa', por); por(); return i; })(), h('div', {}, texto('h1', '', M, 'titulo'), texto('p', '', M, 'resumo'))),
     h('div', { class: 'acoes' }, h('nav', { 'aria-label': 'Partes da missão', class: M.o2 ? 'duas' : null }, [['cenas', 'Cenas'], ...(M.o2 ? [['investigacao', 'Investigação'], ['cacada', 'Caçada'], ['agentes', 'Agentes']] : []), ['pessoas', 'Personagens'], ['ameacas', 'Ameaças'], ['itens', 'Itens'], ['pistas', 'Pistas'], ['trilha', 'Trilha'], ['sessao', 'Sessão']].map(([i, n]) => h('a', { href: '#' + i }, n))),
-      h('button', { type: 'button', onclick: () => gerar({ ...M.op, uma: true }) }, 'Sortear outra'), h('button', { type: 'button', onclick: tudoZip }, 'Baixar tudo'), h('button', { type: 'button', onclick: () => apresentar(M, CTX) }, 'Apresentar'), h('button', { type: 'button', class: 'primary', onclick: levar }, 'Levar para a mesa')),
+      h('button', { type: 'button', onclick: () => gerar({ ...M.op, uma: true }) }, 'Sortear outra'), h('button', { type: 'button', onclick: tudoZip }, 'Baixar tudo'), h('button', { type: 'button', onclick: () => apresentar(M, CTX) }, 'Apresentar'), M.sis === 'op' && h('button', { type: 'button', onclick: levarPronta }, 'Missão pronta'), h('button', { type: 'button', class: 'primary', onclick: levar }, 'Levar para a mesa')),
     faixaCampanha(M, SAGA) || '', faixaProducao(M, CTX, motor),
     h('section', { class: 'bloco' }, h('h2', {}, 'Só para o Mestre'), h('div', { class: 'segredo' }, info('O que está acontecendo', 'verdade'), info('Como o grupo entra', 'gancho'), info('Se demorarem', 'prazo'), info('Reviravolta', 'virada'), M.regra && info(`Como ${ehComum(M.elemento) ? 'o caso' : M.sis === 'assim' ? 'a mutação' : M.elNome} muda o confronto`, 'regra'), M.fim && info('Se o grupo vencer', 'fim'), M.ruim && info('Se o grupo falhar', 'ruim'))),
     h('section', { class: 'bloco', id: 'cenas' }, h('h2', {}, 'Cenas'), M.cenas.map((c, i) => h('article', { class: 'cena' },
@@ -256,6 +257,12 @@ async function montarPacote(diz, confere) {
   for (const t of M.trilha) if (t.arquivo) await som('tri:' + t.id, t.arquivo);
   return pacote(M, Object.fromEntries(Object.entries(L).map(([k, b]) => [k, { type: b.type, name: k, data: b }])), (c) => ocupa(c));
 }
+// Ordem 1: a mesma campanha, como missão pronta com roteiro do Mestre
+const levarPronta = comEspera(async (diz, confere) => {
+  diz('Preparando…'); const L = await artesDaMesa(confere), img = {}; for (const [k, b] of Object.entries(L)) img[k] = { type: 'image/jpeg', data: await b64(b) };
+  M.verO2 = (M.verO2 || 0) + 1; const p = pacoteO1(M, img, (c) => ocupa(c)); salvar();
+  if (await baixar(`${limpo(M.titulo)}.rpgmissao`, p)) avisar('Missão pronta. No RPGzitos, ao mestrar Ordem, abra Missões prontas e adicione o arquivo.');
+});
 const levar = comEspera(async (diz, confere) => {
   diz('Preparando…');
   if (M.o2) { const n = M.verO2 = (M.verO2 || 0) + 1, p = await montarPacote(diz, confere); salvar(); if (await baixar(`${limpo(M.titulo)}.rpgmissao`, p)) avisar(`Missão pronta${n > 1 ? `, versão ${n}` : ''}. No RPGzitos, ao mestrar Ordem 2, abra Missões prontas e adicione o arquivo.`); return; }
