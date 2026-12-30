@@ -12,7 +12,7 @@ const junta = (f) => buildSync({ entryPoints: [E + f], bundle: true, minify: tru
 const uri = (f, tipo) => `data:${tipo};base64,${fs.readFileSync(f).toString('base64')}`;
 const so = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 
-const op = json('rpg-op.json'), hb = json('rpg-op-homebrew.json'), d2t = json('rpg-data.json');
+const op = json('rpg-op.json'), assim = json('rpg-assim.json'), hb = json('rpg-op-homebrew.json'), d2t = json('rpg-data.json');
 const usadas = new Set(['rpg-op/tex/paper.jpg', 'rpg-op/tex/sangue_bg.jpg']);
 for (const a of [...op.ameacas, ...hb.ameacas]) if (a.art || a.img) usadas.add(a.art || a.img);
 for (const r of op.rituais) if (r.img?.[0]) usadas.add('rpg-op/rituais/' + r.img[0]);
@@ -22,9 +22,12 @@ for (const f of usadas) if (fs.existsSync(R + f)) img[f] = uri(R + f, f.endsWith
 for (const [id] of ELEMENTOS) img[`rpg-op/elementos/${id}.webp`] = uri(E + `simbolos/${id}.webp`, 'image/webp');
 // só o traço, sem a mancha de tinta: para o app desenhar o símbolo no chão das cenas e dos mapas
 for (const [id] of ELEMENTOS) { const f = ['webp', 'svg'].map((x) => `${R}rpg-op/temas/${id}.${x}`).find((x) => fs.existsSync(x)); if (f) img['simbolo:' + id] = uri(f, f.endsWith('.svg') ? 'image/svg+xml' : 'image/webp'); else console.warn('sem símbolo:', id); }
+// Assimilação: selos e pinturas feitos no próprio Studio; nada do livro entra aqui
+for (const f of fs.readdirSync(E + 'assim')) { const [id, x] = f.split('.'); img[`assim/${f}`] = uri(E + 'assim/' + f, x === 'svg' ? 'image/svg+xml' : 'image/webp'); if (x === 'svg') img['simbolo:' + id] = img[`assim/${f}`]; }
 const dados = {
   op: { ameacas: op.ameacas, rituais: op.rituais.map((r) => so(r, ['n', 'el', 'ci', 'x', 'img'])), origens: op.origens.map((o) => ({ n: o.n })), insanidade: op.insanidade, gerador: op.gerador, equip: { armas: op.equip.armas.map((a) => so(a, ['n', 'x', 'd', 'cat', 'e'])), geral: op.equip.geral.map((g) => ({ g: g.g, it: g.it.map((i) => so(i, ['n', 'x', 'cat', 'e'])) })) } },
-  hb: { ameacas: hb.ameacas }, d2t: { monsters: d2t.monsters, races: d2t.races.map((x) => ({ n: x.n })), classes: d2t.classes.map((x) => ({ n: x.n })), gear: d2t.gear.map((x) => so(x, ['n', 'k', 'g', 'x'])) }, img,
+  hb: { ameacas: hb.ameacas }, d2t: { monsters: d2t.monsters, races: d2t.races.map((x) => ({ n: x.n })), classes: d2t.classes.map((x) => ({ n: x.n })), gear: d2t.gear.map((x) => so(x, ['n', 'k', 'g', 'x'])) },
+  assim: { itens: assim.itens, artefatos: assim.artefatos, tracos: assim.tracos }, img,
 };
 // "<" escapado: nada nos dados ou no código fecha a etiqueta <script> antes da hora
 const cod = (t) => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');

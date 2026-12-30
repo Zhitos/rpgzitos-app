@@ -1,9 +1,11 @@
 // Escreve o pedido para a IA de música a partir do elemento, do clima e dos controles. O mesmo texto descreve as músicas no
 // treino: assim o que ela aprende de um elemento volta quando ele é pedido. Em inglês, a língua que o modelo entende melhor.
 import { PERFIS } from './som.js';
+import { SOM_A, CENA_SOM_A, ABERTURA_A } from './assim.js';
 import { faixaDo } from './estudo-musicas.js';
 
 const SOM = {
+  ...SOM_A,
   morte: 'slow dragging dark drone, reversed notes, bowed low strings, old ritual drums, detuned old piano, slightly distorted tape texture, decay, dust and rot',
   // medido em 41 músicas de Sangue do Ordem (22/12/2026); daqui só saíram números e palavras. Ver LEIA-ME.md, "O estudo de Sangue"
   sangue: 'dark progressive heavy metal and horror film score, growling bass, low cellos and brass, raw rage and pain, harmonic minor with grinding half-steps, one crawling melody that climbs three close notes, sinks just below the home note and returns',
@@ -22,6 +24,7 @@ const CENA = {
 };
 // o mesmo elemento muda de instrumentos conforme a cena, como nas trilhas do Ordem
 const CENA_EL = {
+  ...CENA_SOM_A,
   sangue: {
     exploracao: 'clean electric guitar with chorus and reverb, electric piano, old church organ, almost no drums, slowly filling up',
     tensao: 'creepy marimba and glockenspiel over very deep sub bass, gong and timpani, pizzicato cello, long hushed start before distorted guitars creep in',
@@ -57,7 +60,7 @@ export const frase = (elemento, clima, perfil, extra = '', contexto = '', moment
   const p = { ...PERFIS[elemento], ...perfil }, calma = clima === 'calmaria';
   // fora do combate, o rápido e cheio do elemento só entra se a pessoa mexeu no controle: a cena já diz quem toca
   const doElemento = (k) => clima !== 'confronto' && ['ritmo', 'percussao', 'vazio'].includes(k) && p[k] === PERFIS[elemento]?.[k];
-  return ['dark cinematic horror role-playing game soundtrack, instrumental, no vocals', LUGAR[contexto], SOM[elemento] || SOM.morte, CENA[clima], CENA_EL[elemento]?.[clima], HORA[momento], ...PALAVRAS.map(([k, pouco, muito]) => (MEDIDO[elemento] && doElemento(k) ? '' : p[k] >= 0.7 ? !(calma && (k === 'ritmo' || k === 'percussao')) && muito : p[k] <= 0.15 && pouco)), extra.trim()].filter(Boolean).join(', ');
+  return [SOM_A[elemento] ? ABERTURA_A : 'dark cinematic horror role-playing game soundtrack, instrumental, no vocals', LUGAR[contexto], SOM[elemento] || SOM.morte, CENA[clima], CENA_EL[elemento]?.[clima], HORA[momento], ...PALAVRAS.map(([k, pouco, muito]) => (MEDIDO[elemento] && doElemento(k) ? '' : p[k] >= 0.7 ? !(calma && (k === 'ritmo' || k === 'percussao')) && muito : p[k] <= 0.15 && pouco)), extra.trim()].filter(Boolean).join(', ');
 };
 // batidas por minuto e tons que o estudo das músicas de um elemento mostrou; onde não há medida, vale a conta geral
 const MEDIDO = { sangue: { bpm: { confronto: 123, tensao: 104, exploracao: 123, calmaria: 117 }, tons: ['E minor', 'D minor', 'E minor', 'A minor', 'D minor', 'C# minor'] } };
@@ -74,4 +77,4 @@ export function pedidoMusica({ elemento, clima, perfil, extra, contexto, momento
   return { texto: frase(elemento, clima, perfil, [f?.pedido, extra?.trim()].filter(Boolean).join(', '), contexto, momento), bpm: Math.round(Math.max(40, Math.min(180, bpm))), tom: tom || f?.tom || (med?.tons || ['D minor', 'A minor', 'C minor', 'E minor', 'F# minor', 'G minor'])[s % 6], duracao };
 }
 // três ideias curtas de tema: melodia à frente, pouco acompanhamento
-export const pedidoTema = (elemento, s) => ({ ...pedidoMusica({ elemento, clima: 'tensao', s, duracao: 15 }), texto: `short memorable leitmotif, one simple clear melody in the foreground, sparse accompaniment, instrumental, no vocals, dark cinematic horror, ${SOM[elemento] || SOM.morte}`, quantas: 3 });
+export const pedidoTema = (elemento, s) => ({ ...pedidoMusica({ elemento, clima: 'tensao', s, duracao: 15 }), texto: `short memorable leitmotif, one simple clear melody in the foreground, sparse accompaniment, instrumental, no vocals, ${SOM_A[elemento] ? 'post-apocalyptic survival, organic' : 'dark cinematic horror'}, ${SOM[elemento] || SOM.morte}`, quantas: 3 });

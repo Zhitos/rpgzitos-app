@@ -302,7 +302,7 @@ ok(!!lerCampanha('oi').err, 'arquivo errado dá aviso');
 { // animação: o texto que vai para a IA de vídeo e o que o Studio de PC leva
   const { ESTILOS, CAMERAS, MOVIMENTOS, fraseVideo, fraseCena } = await import('../estudio/animar.js');
   const t = fraseVideo({ acao: ' O bicho anda ', camera: 'tremida', estilo: 'quadrinhos' });
-  ok(Object.keys(ESTILOS).join() === 'semi,quadrinhos' && t.startsWith('O bicho anda. Handheld') && /comic/.test(t) && /oil painting/.test(fraseVideo({ acao: 'x' })) && !/undefined/.test(fraseVideo({})), 'animar: ação, câmera e estilo entram no pedido; sem escolha, câmera parada e semi-realista');
+  ok(Object.keys(ESTILOS).join() === 'semi,quadrinhos,guache' && t.startsWith('O bicho anda. Handheld') && /comic/.test(t) && /oil painting/.test(fraseVideo({ acao: 'x' })) && !/undefined/.test(fraseVideo({})), 'animar: ação, câmera e estilo entram no pedido; sem escolha, câmera parada e semi-realista');
   ok(MOVIMENTOS.every((m) => m[0] && m[1].length > 30) && Object.values(CAMERAS).every((c) => c.length === 2) && Object.values(ESTILOS).every((e) => e.cena.length <= 600) && fraseCena({ pessoa: 'Freira', criatura: '', onde: 'Capela.' }) === 'Freira. Capela.', 'animar: cenas prontas completas e estilo dentro do limite do desenhista');
   ok(/motor_video\.py/.test(fs.readFileSync(ROOT + 'scripts/build-studio-pc.mjs', 'utf8')) && json('../estudio/desktop/versao.json').video.pacotes.every((p) => /==/.test(p)), 'animar: o motor de vídeo vai no aplicativo, com a versão do pacote fixa');
 }

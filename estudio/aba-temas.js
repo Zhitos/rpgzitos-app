@@ -3,10 +3,11 @@ import { h, avisar, baixar, limpo } from './tela.js';
 import { medir } from './medir.js';
 import { wav } from './som.js';
 import { cor } from './visual.js';
-import { ELEMENTOS } from './elementos.js';
+import { TODOS, todosDe, elementosDe, elementoEm, rotuloEl } from './elementos.js';
+import { sistema, aoTrocarSistema, conforme } from './sistema.js';
 import { pedidoTema, tomIngles } from './pedido-musica.js';
 
-const CH = 'rpgzitos-studio-temas', NOMES = new Map(ELEMENTOS);
+const CH = 'rpgzitos-studio-temas', NOMES = new Map(TODOS), daqui = () => (sistema() === 'assim' ? todosDe('assim') : elementosDe(sistema()));
 let T = {}, ouvintes = [], C = null;
 try { T = JSON.parse(localStorage.getItem(CH) || '{}'); } catch { /* começa vazio */ }
 const mudou = () => { try { localStorage.setItem(CH, JSON.stringify(T)); } catch { avisar('Não deu para guardar os temas neste aparelho.'); } ouvintes.forEach((f) => f()); };
@@ -39,7 +40,7 @@ let mostrarTema = null;
 export const abrirTema = (el) => mostrarTema?.(el);
 export function secaoTemas({ motor, andamento, escolha }) {
   const corpo = h('div'), A = andamento(), arq = h('input', { type: 'file', accept: 'audio/*', hidden: true });
-  let el = 'morte', aberto = null, ideias = [], ocupado = false, parar = false, url = 0;
+  let el = elementoEm('morte', sistema()), aberto = null, ideias = [], ocupado = false, parar = false, url = 0;
   const tirarIdeias = () => { ideias.forEach((x) => C.apagarMusica(x.arquivo)); ideias = []; };
   const toca = (ch, nome, op) => C.botaoSom(ch, 'musica', nome, () => ['musica', op()], false, true);
   arq.onchange = async () => {
@@ -68,7 +69,7 @@ export function secaoTemas({ motor, andamento, escolha }) {
   function pintar() {
     const t = T[el], nome = NOMES.get(el); sec.setAttribute('style', cor(el));
     corpo.replaceChildren(
-      escolha('zEl', 'Elemento', [...NOMES].map(([k, n]) => [k, n, T[k] && 'com tema']), el, (v) => { if (ocupado) return pintar(); el = v; aberto = null; tirarIdeias(); pintar(); corpo.querySelector(`[value=${v}]`).focus(); }),
+      escolha('zEl', rotuloEl(sistema()), daqui().map(([k, n]) => [k, n, T[k] && 'com tema']), el, (v) => { if (ocupado) return pintar(); el = v; aberto = null; tirarIdeias(); pintar(); corpo.querySelector(`[value=${v}]`).focus(); }),
       t ? h('div', { class: 'faixa' }, toca('z:' + t.arquivo, `Tema de ${nome}`, () => ({ arquivo: t.arquivo })), h('div', {}, h('b', {}, `Tema de ${nome}`), h('p', {}, `${t.n}. ${t.bpm} batidas por minuto, ${t.tom}.`)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: async () => baixar(`Tema de ${limpo(nome)}.wav`, await lerGuardado(t.arquivo)) }, 'Baixar'), h('button', { type: 'button', class: 'texto', onclick: () => { delete T[el]; mudou(); pintar(); setTimeout(() => { if (!Object.values(T).includes(t)) C.apagarMusica(t.arquivo); }, 10000); const de = el; avisar('Tema tirado.', ['Desfazer', () => { T[de] = t; mudou(); pintar(); }]); } }, 'Tirar')))
         : h('p', {}, `${nome} ainda não tem tema. Sem ele, as trilhas seguem só o som do elemento.`),
       MARCA[el] ? h('p', { class: 'dica' }, MARCA[el]) : '',
@@ -77,7 +78,7 @@ export function secaoTemas({ motor, andamento, escolha }) {
       ...ideias.map((x, i) => h('div', { class: 'faixa' }, toca('z:' + x.arquivo, `Opção ${i + 1}`, () => ({ arquivo: x.arquivo })), h('div', {}, h('b', {}, `Opção ${i + 1}`)), h('div', { class: 'f' }, h('button', { type: 'button', onclick: () => usar(x.b, 'Criado no Studio') }, 'Usar esta')))));
     C.pintarBotoes();
   }
-  const sec = h('section', { id: 'temas', class: 'tinge' }, h('h2', {}, 'Tema de cada elemento'), h('p', {}, 'O tema é a melodia curta que marca o elemento. Envie o trecho ou crie um: a IA usa esse desenho como base e refaz com outros instrumentos em cada trilha.'), corpo, arq);
+  const sec = h('section', { id: 'temas', class: 'tinge' }, conforme('h2', (a) => `Tema de cada ${a ? 'mutação' : 'elemento'}`), h('p', {}, 'O tema é a melodia curta que marca cada um. Envie o trecho ou crie um: a IA usa esse desenho como base e refaz com outros instrumentos em cada trilha.'), corpo, arq);
   mostrarTema = (v) => { if (!ocupado && v !== el) { el = v; aberto = null; tirarIdeias(); pintar(); } sec.scrollIntoView(); corpo.querySelector('.linha button')?.focus({ preventScroll: true }); };
-  ouvintes.push(pintar); pintar(); return sec;
+  aoTrocarSistema((v) => { el = elementoEm(el, v); aberto = null; tirarIdeias(); pintar(); }); ouvintes.push(pintar); pintar(); return sec;
 }

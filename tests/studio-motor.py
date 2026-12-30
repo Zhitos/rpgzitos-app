@@ -173,6 +173,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     Image.new("RGB", (300, 400), "black").save(tmp / "vazia.png")
     assert "Não encontrei uma figura" in pede(acao="recortar", arquivos=[str(tmp / "vazia.png")])["erro"]
     assert pede(acao="recortar", arquivos=[str(tmp / "9.txt")])["erro"]
+    # Assimilação: os três desenhos de uma pessoa ou lugar saem com o elemento novo (a mutação) e a pintura do sistema
+    r = pede(acao="gerar", qualidade="rapida", lote=[{"chave": k, "tipo": t, "texto": "catadora com galhada", "elemento": e, "sis": "assim", "tamanho": [64, 64], **m} for k, t, e, m in (("a", "npc", "singular", {}), ("b", "busto", "singular", {"referencias": [{"de": "a"}]}), ("c", "criatura", "evolutiva", {"cenario": ""}), ("d", "mapa", "humana", {}))])
+    assert len(r["ok"]["imagens"]) == 4, r
     assert "não está mais aqui" in pede(acao="gerar", tipo="npc", texto="x", treino="../x")["erro"]
     assert pede(acao="treinar", nome="x", tipo="npc", ritmo="rapido", fotos=[])["erro"]
     (tmp / "9.png").write_text("isto não é imagem")

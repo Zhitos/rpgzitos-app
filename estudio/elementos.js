@@ -1,6 +1,8 @@
 // O que faz cada elemento ser ele mesmo: do que é feito, como soa, como são as criaturas e o que deixa numa cena.
 // Missão, arte, música, ameaças e documentos leem daqui. Os cinco primeiros são os do livro; os outros quatro são uniões
 // de dois deles e só entram quando a ideia ou o Mestre pede.
+import { TIPOS, HUMANA, SEM_TIPO, SOBRE_A, CLIMA_A, RASTRO_A, ELEM_RX_A, BICHO_A } from './assim.js';
+
 export const ELEMENTOS = [
   ['sangue', 'Sangue', '#c3202a'], ['morte', 'Morte', '#8d9a8c'], ['conhecimento', 'Conhecimento', '#d8a823'], ['energia', 'Energia', '#a63fd0'], ['medo', 'Medo', '#d5dbe6'],
   ['transmissao', 'Transmissão', '#3aa832'], ['intencao', 'Intenção', '#dc4a26'], ['assombracao', 'Assombração', '#1e9fd2'], ['contemplacao', 'Contemplação', '#a5503a'],
@@ -10,11 +12,19 @@ export const PUROS = ELEMENTOS.map((e) => e[0]).filter((e) => !PARTES[e]);
 // missão que parte do cotidiano (crime, seita, boato de bairro) e só depois mostra o paranormal. Não é um elemento: fica fora
 // de ELEMENTOS e nunca é sorteada, só escolhida
 export const REALIDADE = ['realidade', 'Realidade', '#c9b79a'], SEM_ELEMENTO = ['realidade', 'Sem elemento'];
-export const nomeEl = (el) => [...ELEMENTOS, REALIDADE].find((e) => e[0] === el)?.[1] || '';
+export const nomeEl = (el) => [...ELEMENTOS, REALIDADE, ...TIPOS, HUMANA].find((e) => e[0] === el)?.[1] || '';
+// o Assimilação não tem elementos: no lugar deles, a missão gira em torno de um tipo de mutação, ou só de gente
+export const elementosDe = (sis) => (sis === 'assim' ? TIPOS : ELEMENTOS), semElemento = (sis) => (sis === 'assim' ? SEM_TIPO : SEM_ELEMENTO);
+export const todosDe = (sis) => [...elementosDe(sis), sis === 'assim' ? HUMANA : REALIDADE], purosDe = (sis) => (sis === 'assim' ? TIPOS.map((e) => e[0]) : PUROS);
+export const rotuloEl = (sis) => (sis === 'assim' ? 'Mutação' : 'Elemento'), ehComum = (el) => el === 'realidade' || el === 'humana';
+export const HUMANO = ['humana', 'Gente'], TODOS = [...ELEMENTOS, REALIDADE, ...TIPOS, HUMANA];
+// ao trocar de sistema, um elemento que não existe no novo dá lugar ao primeiro dele
+export const elementoEm = (el, sis) => (todosDe(sis).some((e) => e[0] === el) ? el : ehComum(el) ? semElemento(sis)[0] : elementosDe(sis)[0][0]);
 // "Conhecimento + Energia" para as uniões, vazio para os do livro
 export const uniao = (el) => (PARTES[el] || []).map(nomeEl).join(' + ');
 
 export const SOBRE = {
+  ...SOBRE_A,
   sangue: 'Emoção levada ao extremo: fome, dor e fúria. Aparece como líquido vermelho e grosso, carne exposta e metal enferrujado.',
   morte: 'O tempo que apodrece as coisas e apaga a vontade. Aparece como lodo preto que se mexe, cinzas, frio e espirais. Barulho alto machuca suas criaturas.',
   conhecimento: 'Tudo o que foi registrado, e o preço de saber. Aparece como símbolos escritos, ouro, máscaras e sussurros.',
@@ -29,6 +39,7 @@ export const SOBRE = {
 
 // como cada elemento contamina a descrição de uma cena
 export const CLIMA = {
+  ...CLIMA_A,
   sangue: ['Há um gosto de ferro no ar.', 'O calor é de corpo, não de clima.', 'As manchas na parede parecem mais frescas a cada olhada.', 'A ferrugem das grades está úmida e solta no dedo como crosta.'],
   morte: ['A poeira cai devagar demais.', 'Tudo que é de madeira envelheceu mais do que deveria.', 'Os relógios marcam horas diferentes, todas no passado.', 'Um lodo preto brota das frestas e seca em espiral.', 'O frio traz uma calma ruim, a vontade de sentar e não fazer mais nada.', 'Os passos do grupo soam ora lentos demais, ora depressa demais.'],
   conhecimento: ['Quem lê qualquer coisa aqui sente que já leu antes.', 'Há letras gravadas onde ninguém alcançaria.', 'O silêncio parece esperar uma resposta.', 'As sombras se viram um pouco antes de a luz mudar.'],
@@ -55,6 +66,7 @@ export const CLIMA_D2T = {
 };
 // o que uma testemunha escreveria sem saber o nome da coisa (documentos)
 export const RASTRO = {
+  ...RASTRO_A,
   sangue: ['um cheiro de ferro que não sai da roupa', 'o calor nas paredes'], morte: ['a poeira que volta toda manhã', 'o relógio que anda para trás'], conhecimento: ['a frase que todos sabem e ninguém ensinou', 'as páginas que mudam de lugar'],
   energia: ['a luz que pisca no ritmo de uma respiração', 'o rádio desligado que responde'], medo: ['o silêncio que chega antes', 'a porta que não existia ontem'],
   transmissao: ['o chiado que fala com a voz de todos', 'a luz verde atrás da parede'], intencao: ['os riscos vermelhos que ninguém fez', 'o desejo que não é meu'], assombracao: ['a fumaça azul nos sonhos', 'o dia que já aconteceu'], contemplacao: ['a mancha marrom que escorre do quadro', 'o sino que só eu escuto'],
@@ -62,6 +74,7 @@ export const RASTRO = {
 };
 // a palavra na ideia que chama cada elemento
 export const ELEM_RX = {
+  ...ELEM_RX_A,
   sangue: /sangue|carne|fome|dor\b|furia|obsess|violen/, morte: /morte|morto|tempo|cadaver|podre|velh|cinza|lodo|enterr/, conhecimento: /conhecimento|livro|segredo|sigilo|biblioteca|palavra|simbolo|pesquisa/,
   energia: /energia|eletric|caos|luz|radio|tecnolog|raio|sinal|computador|celular/, medo: /medo|pesadelo|pavor|terror|sonho/,
   transmissao: /transmiss|interferencia|estatica|alienig|extraterrest|frequencia|antena|codigo|mente coletiva/, intencao: /intencao|intencoes|desejo|estigma|pictograma|glifo|rabisco|sacrificio/, assombracao: /assombra|vulcao|erupcao|fumaca azul|dia que se repete|preso no tempo/, contemplacao: /contempla|tinta|pintor|pintura|quadros?\b|vicio|abstinencia/,
@@ -74,7 +87,7 @@ export const ELEM_RX_D2T = {
 // quanto o nome do próprio elemento escrito na ideia pesa: "elemento de Transmissão" não pode virar Energia
 const NOME = { transmissao: /transmissao/, intencao: /elemento d[ae] intencao|\bintencoes\b/, assombracao: /assombracao/, contemplacao: /contemplacao/ };
 export function elementoDaIdeia(t, sis) {
-  const [el, n] = ELEMENTOS.map(([id]) => [id, (t.match(new RegExp((sis === 'op' ? ELEM_RX : ELEM_RX_D2T)[id].source, 'g'))?.length || 0) + (NOME[id]?.test(t) ? 3 : 0)]).sort((a, b) => b[1] - a[1])[0];
+  const [el, n] = (sis === 'assim' ? todosDe(sis) : ELEMENTOS).map(([id]) => [id, (t.match(new RegExp((sis === 'd2t' ? ELEM_RX_D2T : ELEM_RX)[id].source, 'g'))?.length || 0) + (NOME[id]?.test(t) ? 3 : 0)]).sort((a, b) => b[1] - a[1])[0];
   return n ? el : '';
 }
 
@@ -97,6 +110,7 @@ export const PODER = {
 };
 // corpo, como se move e o que faz: três partes que montam a descrição de uma criatura do elemento
 export const BICHO = {
+  ...BICHO_A,
   sangue: [['Centopeia gigante, com o corpo muito comprido e baixo, rente ao chão, feito de anéis de carne vermelha, dezenas de patas finas de inseto em fila, pregos enferrujados nas costas e cabeça de inseto com mandíbulas abertas', 'Lagarto do tamanho de um cavalo, de quatro patas no chão, sem pele e sem olhos, com os músculos vermelhos à mostra', 'Aranha de carne inchada sobre seis pernas finas de inseto, com a mandíbula aberta em quatro', 'Lobo enorme e sem pele, de quatro patas no chão, com três cabeças de lobo no mesmo pescoço'], ['fareja o chão e corre de quatro', 'escala as paredes com as garras', 'anda pesado, pingando um líquido grosso'], ['devora tudo que sangra', 'persegue quem sente mais raiva', 'mastiga devagar para a vítima não morrer logo']],
   morte: [['Cervo esquelético e enorme, de quatro patas finas, coberto de lodo preto que escorre, costelas abertas cheias de cinza e chifres de galho seco enrolados em espiral', 'Esqueleto coberto de lodo preto, com o rosto torcido em espiral', 'Velho alto e seco, com a pele rachada como barro', 'Cadáver de costelas abertas, cheio de poeira que não cai', 'Corpo magro de cinzas, com tentáculos de lodo preto saindo das costas'], ['anda em câmera lenta, mas chega antes', 'para, treme e avança vários metros de uma vez', 'recua e se contorce quando ouve um barulho alto', 'se arrasta deixando a madeira podre por onde passa', 'fica imóvel até ninguém estar olhando'], ['envelhece o que segura com as mãos', 'repete o último minuto de quem matou', 'espera ao lado da cama de quem está para morrer']],
   conhecimento: [['Coruja gigante de asas abertas, com as penas feitas de páginas de livro escritas, uma máscara de ouro velho no rosto, olhos amarelos espalhados pelas asas e garras douradas', 'Pessoa magra demais, de dedos longos e sem boca, com letras gravadas na pele', 'Figura de roupa branca comprida e máscara dourada', 'Sombra em forma de gente, com olhos amarelos'], ['fica parada observando e só age quando é notada', 'caminha pelas sombras das outras pessoas', 'anda devagar, de costas, sem errar o caminho'], ['sussurra segredos de quem está perto', 'apaga nomes da memória', 'fala como gente e pergunta antes de atacar']],
@@ -110,6 +124,6 @@ export const BICHO = {
 };
 export function sugerirBicho(el, r, sis = 'op') {
   const [a, b, c] = BICHO[el] || BICHO.medo, x = `${r.um(a)}. ${maius(r.um(b))} e ${r.um(c)}.`;
-  return sis === 'op' ? x : x.replace('com fios e telas presos na carne', 'com cristais acesos presos na carne').replace('de carne e cabos grossos', 'de carne e raízes grossas').replace('uma televisão velha acesa dentro da cúpula e tentáculos de fios elétricos soltando faíscas', 'um lampião aceso dentro da cúpula e tentáculos soltando faíscas').replace('com uma antena parabólica nas costas, cabos grossos no lugar das pinças, telas com chiado verde na casca', 'com antenas de osso nas costas, raízes grossas no lugar das pinças, olhos verdes acesos na casca').replace('salta de um aparelho para outro', 'salta de uma tocha para outra').replace('Salta de um aparelho para outro', 'Salta de uma tocha para outra').replace('faz os telefones ligarem para quem já morreu', 'faz os mortos responderem do outro lado da porta').replace('seguindo os fios', 'seguindo as raízes').replace('como imagem com defeito', 'como reflexo na água').replace('a cada piscada da luz', 'a cada tremor das velas');
+  return sis !== 'd2t' ? x : x.replace('com fios e telas presos na carne', 'com cristais acesos presos na carne').replace('de carne e cabos grossos', 'de carne e raízes grossas').replace('uma televisão velha acesa dentro da cúpula e tentáculos de fios elétricos soltando faíscas', 'um lampião aceso dentro da cúpula e tentáculos soltando faíscas').replace('com uma antena parabólica nas costas, cabos grossos no lugar das pinças, telas com chiado verde na casca', 'com antenas de osso nas costas, raízes grossas no lugar das pinças, olhos verdes acesos na casca').replace('salta de um aparelho para outro', 'salta de uma tocha para outra').replace('Salta de um aparelho para outro', 'Salta de uma tocha para outra').replace('faz os telefones ligarem para quem já morreu', 'faz os mortos responderem do outro lado da porta').replace('seguindo os fios', 'seguindo as raízes').replace('como imagem com defeito', 'como reflexo na água').replace('a cada piscada da luz', 'a cada tremor das velas');
 }
 const maius = (s) => s.charAt(0).toUpperCase() + s.slice(1);

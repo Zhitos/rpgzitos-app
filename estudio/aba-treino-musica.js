@@ -1,14 +1,14 @@
 // Treinar IA, parte das músicas: cada arquivo é ligado a um elemento, e cada elemento vira um treino próprio.
 import { h, avisar } from './tela.js';
-import { ELEMENTOS } from './elementos.js';
+import { TODOS, todosDe, elementosDe, elementoEm } from './elementos.js';
 import { faixaDo } from './estudo-musicas.js';
 import { reconhecer } from './faixas.js';
 import { medir } from './medir.js';
 import { lugar as ondeFica } from './aba-musicas.js';
 import { frase, tomIngles, CONTEXTOS } from './pedido-musica.js';
-import { sistema } from './sistema.js';
+import { sistema, aoTrocarSistema } from './sistema.js';
 
-const NOMES = new Map(ELEMENTOS);
+const NOMES = new Map(TODOS), daqui = () => (sistema() === 'assim' ? todosDe('assim') : elementosDe(sistema()));
 const CLIMAS = [['exploracao', 'Investigação'], ['tensao', 'Suspense'], ['confronto', 'Combate'], ['calmaria', 'Calmaria']];
 export const ACEITA = /\.(mp3|wav|ogg|flac|m4a|opus|aac)$/i;
 
@@ -25,7 +25,7 @@ export function painelMusicas({ motor, doSistema, andamento, escolha, campo, rit
     conta.textContent = l.length ? `${[...q].map(([e, n]) => `${NOMES.get(e)}: ${n}`).join(', ')}.${pouco.length ? ` Com menos de 3 músicas, ${pouco.join(' e ')} ${pouco.length > 1 ? 'aprendem' : 'aprende'} pouco e pode repetir demais.` : ''}` : '';
   }
   function pintar() {
-    lista.replaceChildren(...l.map((m) => h('div', { class: 'ref' }, h('div', {}, h('b', {}, m.n), h('p', {}, `${m.bpm} batidas por minuto, ${m.tom}`)), h('div', { class: 'linha' }, sel(m, 'elemento', 'Elemento', [...NOMES]), sel(m, 'clima', 'Clima', CLIMAS), sel(m, 'contexto', 'Contexto', CONTEXTOS.map(([v, t]) => [v, v ? t : 'Sem contexto'])), (() => { const t = h('input', { type: 'text', maxlength: 120, 'aria-label': `O que se ouve em ${m.n}`, placeholder: 'O que se ouve (opcional)', oninput: (e) => (m.extra = e.target.value) }); t.value = m.extra; return t; })(), h('button', { type: 'button', class: 'texto', onclick: () => { l = l.filter((x) => x !== m); pintar(); } }, 'Tirar')))));
+    lista.replaceChildren(...l.map((m) => h('div', { class: 'ref' }, h('div', {}, h('b', {}, m.n), h('p', {}, `${m.bpm} batidas por minuto, ${m.tom}`)), h('div', { class: 'linha' }, sel(m, 'elemento', 'Elemento', daqui().some((e) => e[0] === m.elemento) ? daqui() : [...daqui(), [m.elemento, NOMES.get(m.elemento)]]), sel(m, 'clima', 'Clima', CLIMAS), sel(m, 'contexto', 'Contexto', CONTEXTOS.map(([v, t]) => [v, v ? t : 'Sem contexto'])), (() => { const t = h('input', { type: 'text', maxlength: 120, 'aria-label': `O que se ouve em ${m.n}`, placeholder: 'O que se ouve (opcional)', oninput: (e) => (m.extra = e.target.value) }); t.value = m.extra; return t; })(), h('button', { type: 'button', class: 'texto', onclick: () => { l = l.filter((x) => x !== m); pintar(); } }, 'Tirar')))));
     contar();
   }
   async function ler(e) {
@@ -36,7 +36,7 @@ export function painelMusicas({ motor, doSistema, andamento, escolha, campo, rit
       est.textContent = `Lendo ${i + 1} de ${fs.length}: ${f.name}`;
       try {
         const a = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await f.arrayBuffer()), m = medir(a.getChannelData(0), a.sampleRate); if (!m) throw new Error('curta');
-        const lugar = ondeFica(f.webkitRelativePath || f.name, [...NOMES.keys()]);
+        const lugar = ondeFica(f.webkitRelativePath || f.name, daqui().map((e) => e[0]));
         l = [...l.filter((x) => x.n !== f.name), { f, n: f.name, elemento: lugar.elemento || el, clima: lugar.clima || (m.forca > 0.66 ? 'confronto' : 'tensao'), bpm: m.bpm, tom: m.tom, contexto, extra: '' }];
       } catch { ruim++; }
       await new Promise((r) => setTimeout(r));
@@ -55,9 +55,11 @@ export function painelMusicas({ motor, doSistema, andamento, escolha, campo, rit
     } catch (e) { avisar(e?.message || 'O treino parou com um erro. Tente de novo.'); }
     ocupado = false; bt.disabled = false; bp.hidden = true; A.fim();
   }
+  const elE = h('div', { class: 'troca' }), porEl = () => { el = elementoEm(el, sistema()); elE.replaceChildren(escolha('uEl', `${sistema() === 'assim' ? 'Mutação' : 'Elemento'} das próximas músicas`, daqui(), el, (v) => (el = v))); pintar(); };
+  aoTrocarSistema(porEl); porEl();
   return h('div', { class: 'passos' },
     h('section', {}, h('h2', {}, 'Músicas'), h('p', {}, 'Escolha arquivos que você já tem no aparelho e diga de qual elemento é cada um. Se estiverem em pastas como “Sangue” e “Morte”, o Studio marca sozinho. Ele também reconhece pelo nome as faixas da trilha do Ordem.'),
-      escolha('uEl', 'Elemento das próximas músicas', [...NOMES], el, (v) => (el = v)), escolha('uCtx', 'Contexto das próximas músicas', CONTEXTOS, contexto, (v) => (contexto = v)),
+      elE, escolha('uCtx', 'Contexto das próximas músicas', CONTEXTOS, contexto, (v) => (contexto = v)),
       h('div', { class: 'linha' }, h('button', { type: 'button', onclick: () => arq.click() }, 'Adicionar músicas'), h('button', { type: 'button', onclick: () => pasta.click() }, 'Adicionar pasta'), arq, pasta), est, conta, lista),
     h('section', {}, h('h2', {}, 'Treino das músicas'), h('p', {}, 'Cada elemento vira um treino separado, para um não misturar com o outro. De 5 a 15 músicas por elemento já ensinam bem.'), h('div', { style: 'max-width:480px' }, campo('uNome', 'Nome do treino', nome), doSistema(), escolha('uRitmo', 'Tempo de treino', ritmos, ritmo, (v) => (ritmo = v)),
       h('p', { class: 'dica' }, 'Baixar ou ouvir uma música de graça não dá permissão para treinar com ela. Use músicas suas ou que o autor liberou para isso. Se ele pôs uma condição, como o app não virar produto, ela também vale para o treino que você exportar.'), h('label', { class: 'marcar' }, dono, 'As músicas são minhas ou tenho permissão do autor para treinar'), h('div', { class: 'linha' }, bt, bp), A.e)));

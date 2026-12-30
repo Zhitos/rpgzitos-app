@@ -1,6 +1,7 @@
 // Música feita por síntese, sem arquivos nem serviços: contas puras que devolvem Float32Array.
 // Tudo é escrito num buffer circular, então músicas e ambientes repetem sem emenda.
 import { sorte } from './sorte.js';
+import { PERFIS_A, JEITO_SOM_A } from './assim.js';
 
 export const TAXA = 32000;
 const TAU = Math.PI * 2;
@@ -94,6 +95,7 @@ const ruido = (r, dur, corte, passa = 'baixa') => { let lp = 0; return (t) => { 
 // ------------------------------------------------------------ música
 const ESCALAS = { menor: [0, 2, 3, 5, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8, 10], harmonica: [0, 2, 3, 5, 7, 8, 11], dorico: [0, 2, 3, 5, 7, 9, 10], locrio: [0, 1, 3, 5, 6, 8, 10] };
 const JEITO_EL = {
+  ...JEITO_SOM_A,
   sangue: { esc: 'frigio', solo: 'cordas', pulso: 'coracao' }, morte: { esc: 'menor', solo: 'sino', pulso: 'relogio' }, conhecimento: { esc: 'harmonica', solo: 'caixinha', pulso: 'relogio' }, energia: { esc: 'dorico', solo: 'serra', pulso: 'arpejo' }, medo: { esc: 'locrio', solo: 'caixinha', pulso: 'coracao' },
   transmissao: { esc: 'dorico', solo: 'serra', pulso: 'relogio' }, intencao: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, assombracao: { esc: 'menor', solo: 'cordas', pulso: 'coracao' }, contemplacao: { esc: 'frigio', solo: 'piano', pulso: 'relogio' }, realidade: { esc: 'menor', solo: 'piano', pulso: 'relogio' },
   sombra: { esc: 'frigio', solo: 'cordas', pulso: 'coracao' }, fogo: { esc: 'harmonica', solo: 'cordas', pulso: 'tambor' }, gelo: { esc: 'menor', solo: 'caixinha', pulso: 'relogio' }, natureza: { esc: 'dorico', solo: 'piano', pulso: 'tambor' }, arcano: { esc: 'harmonica', solo: 'sino', pulso: 'arpejo' },
@@ -105,6 +107,7 @@ const TOCAR = { cordas: (f, d, r) => cordas(f, d, r), sino: (f, d) => sino(f, Ma
 export const CONTROLES = [['ritmo', 'Ritmo', 'lento', 'acelerado'], ['percussao', 'Percussão', 'nenhuma', 'forte'], ['distorcao', 'Distorção', 'limpa', 'suja'], ['sussurros', 'Sussurros', 'nenhum', 'muitos'], ['sinos', 'Sinos', 'nenhum', 'muitos'], ['eletrico', 'Eletricidade e falhas', 'nenhuma', 'muita'], ['vazio', 'Silêncio', 'cheia', 'quase vazia'], ['grave', 'Graves', 'leves', 'profundos']];
 const pf = (ritmo, percussao, distorcao, sussurros, sinos, eletrico, vazio, grave) => ({ ritmo, percussao, distorcao, sussurros, sinos, eletrico, vazio, grave });
 export const PERFIS = {
+  ...PERFIS_A,
   morte: pf(0.15, 0.15, 0.55, 0, 0.1, 0, 0.35, 0.5), sangue: pf(0.85, 1, 0.2, 0, 0, 0, 0, 0.6), conhecimento: pf(0.35, 0.05, 0, 0.8, 0.9, 0, 0.2, 0.3), energia: pf(0.65, 0.35, 0.25, 0, 0, 1, 0.1, 0.3), medo: pf(0.1, 0.1, 0.05, 0.15, 0, 0, 0.9, 1),
   transmissao: pf(0.4, 0.15, 0.1, 0.45, 0.1, 0.75, 0.3, 0.35), intencao: pf(0.7, 0.8, 0.3, 0.1, 0.6, 0, 0, 0.5), assombracao: pf(0.15, 0.45, 0.35, 0.3, 0.7, 0.3, 0.45, 0.75), contemplacao: pf(0.2, 0.05, 0.1, 0.1, 0.75, 0, 0.72, 0.35), realidade: pf(0.45, 0.2, 0.05, 0, 0, 0, 0.45, 0.45),
   sombra: pf(0.3, 0.2, 0.15, 0.4, 0.1, 0, 0.5, 0.7), fogo: pf(0.75, 0.8, 0.2, 0, 0, 0, 0, 0.5), gelo: pf(0.3, 0.05, 0, 0.1, 0.6, 0, 0.5, 0.2), natureza: pf(0.5, 0.5, 0, 0, 0.1, 0, 0.1, 0.3), arcano: pf(0.55, 0.2, 0, 0.3, 0.7, 0.3, 0.1, 0.3),

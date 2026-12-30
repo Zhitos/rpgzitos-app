@@ -1,11 +1,13 @@
 // O texto que vai para a IA de vídeo: o que acontece, escrito pela pessoa, mais a câmera e o estilo escolhidos na tela.
 // Câmera e estilo vão em inglês, a língua em que o modelo aprendeu esses termos.
 import { TRACO_GERAL } from './estilos.js';
+import { ESTILO_A } from './assim.js';
 
 // cada estilo tem duas partes: a da cena parada (cena), para o desenhista, e a do movimento (video)
 export const ESTILOS = {
   semi: { n: 'Semi-realista', cena: 'Pintura a óleo digital semirrealista de terror, escura e muito detalhada: volumes e luz realistas, pinceladas densas e irregulares, texturas ricas, sombras quase pretas, brilhos finos de coisa molhada, cores dessaturadas.', video: 'Semi-realistic dark horror digital oil painting in motion. The painted brushwork, rich textures, deep shadows and muted colors of the first frame stay the same in every frame. Realistic weight, natural body movement, cinematic lighting.' },
   quadrinhos: { n: 'Quadrinhos', cena: TRACO_GERAL, video: 'Horror comic book illustration in motion, hand-drawn 2D animation. The bold black ink outlines, hatching, solid black shadows and dirty dark colors of the first frame stay the same in every frame. Expressive, sharp movement.' },
+  guache: { n: 'Guache do Assimilação', cena: ESTILO_A.fundo, video: 'Gouache painting in motion, illustrated post-apocalyptic adventure. The big flat angular brush shapes, dry brush edges, warm brown shadows and earthy palette with vivid blue, crimson and teal accents of the first frame stay the same in every frame. Natural body movement, wind in the leaves.' },
 };
 export const CAMERAS = {
   parada: ['Parada', 'Static camera, locked shot.'], avanca: ['Avança devagar', 'The camera slowly pushes in.'], afasta: ['Afasta devagar', 'The camera slowly pulls back.'],

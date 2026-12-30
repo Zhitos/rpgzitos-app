@@ -33,7 +33,7 @@
     "test:assim": "node tests/assim-unit.mjs",
     "test:tenebra": "node tests/tenebra-unit.mjs",
     "test:homebrew": "node tests/homebrew-unit.mjs",
-    "test:estudio": "node tests/estudio-unit.mjs",
+    "test:estudio": "node tests/estudio-unit.mjs && node tests/estudio-assim.mjs",
     "test:abrir-studio": "node tests/abrir-studio-unit.mjs",
     "estudio": "node scripts/build-estudio.mjs",
     "estudio:pc": "node scripts/build-studio-pc.mjs",

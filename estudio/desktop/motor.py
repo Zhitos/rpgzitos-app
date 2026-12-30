@@ -42,6 +42,10 @@ CLIMA = {
     "transmissao": "Luz verde fria e amarelo pálido, chiado e interferência.", "intencao": "Luz vermelha e laranja, sombras duras, traços vermelhos rabiscados no ar.",
     "assombracao": "Luz azul ciano sobre preto, fumaça azul fantasmagórica, cinza no ar.", "contemplacao": "Tons marrons e pretos, luz fraca e quente, tinta marrom escorrendo.",
     "realidade": "Luz natural ou de lâmpada comum, cores sóbrias, clima de filme policial, algo fora do lugar.",
+    # Assimilação: os quatro tipos do livro e o mundo sem mutação
+    "evolutiva": "Luz quente de fim de tarde, vermelho e marrom escuro, força e movimento.", "adaptativa": "Sombras verde-azuladas cortadas por luz avermelhada, estranheza e curiosidade.",
+    "inoportuna": "Luz fria e azulada, sombras quase pretas, desconforto e melancolia.", "singular": "Céu roxo e rosado, luz difusa, natureza imensa e bela.",
+    "humana": "Luz do dia, céu aberto creme e verde-água, cores terrosas, esperança no meio da ruína.",
 }
 # do que o elemento é feito: entra nos lugares, nas criaturas e nos itens paranormais, não nos retratos
 LUGAR = {
@@ -52,6 +56,11 @@ LUGAR = {
     "contemplacao": "Tinta marrom viscosa escorrendo das paredes, que parecem derreter.",
     "realidade": "Lugar comum e vivido, com objetos do dia a dia e sinais discretos de abandono.",
 }
+LUGAR |= {
+    "evolutiva": "Raízes e folhas de um vermelho vivo crescendo por cima das construções.", "adaptativa": "Galhos azuis como coral saindo das paredes, musgo e cogumelos largos.",
+    "inoportuna": "Cristais e crostas minerais azuladas tomando o chão e as paredes.", "singular": "Flores roxas e azuis enormes por toda parte e árvores que mudaram de forma.",
+    "humana": "Trepadeiras nas paredes, remendos de madeira e lona, coisas antigas com uso novo.",
+}
 LUGAR_D2T = {"energia": "Uma chama líquida roxa e azul e pequenos raios no ar.", "transmissao": "Raízes grossas pelas paredes, símbolos verdes brilhantes e ácido verde no chão."}
 # item paranormal: o que o elemento deixa em um objeto. O item normal vem sem elemento
 OBJETO = {
@@ -60,6 +69,8 @@ OBJETO = {
     "medo": "Pálido, com névoa branca em volta e um pedaço transparente que entorta o que está atrás.", "transmissao": "Veias verdes brilhantes e gotas de ácido verde.",
     "intencao": "Rabiscos vermelhos no ar em volta, pequenos símbolos vermelhos e pontas de metal dourado.", "assombracao": "Fumaça azul em volta, cinza fina e um brilho azul ciano.",
     "contemplacao": "Tinta marrom quase preta escorrendo e corroendo as bordas.", "realidade": "Um objeto comum com um único detalhe errado.",
+    "evolutiva": "Partes orgânicas vermelhas, fibras como músculo e raízes finas crescendo no material.", "adaptativa": "Pedaços de coral azul, escamas e folhas crescendo no material.",
+    "inoportuna": "Crostas de cristal azulado e mineral cinzento tomando metade da peça.", "singular": "Pequenas flores roxas e musgo crescendo na peça.", "humana": "Feito à mão com sucata, corda e fita.",
 }
 # só matéria e cor: a forma vem da descrição (com "quase humana" aqui, toda criatura virava gente)
 CORPO = {
@@ -69,11 +80,21 @@ CORPO = {
     "intencao": "Contorno de rabiscos vermelhos como um desenho inacabado e espinhos de metal dourado.", "assombracao": "Azul e translúcida, envolta em fumaça azul e cinzas.",
     "contemplacao": "Derretendo em tinta marrom quase preta, com veias saltadas.",
     "realidade": "Quase igual a algo comum, com um único detalhe errado e perturbador.",
+    # no Assimilação a criatura é um bicho de verdade que mudou, não um monstro de terror
+    "evolutiva": "Músculos fortes, pelo ou couro avermelhado, corpo saudável e ágil.", "adaptativa": "Partes do corpo de outro bicho ou de planta, com detalhes azuis como coral.",
+    "inoportuna": "Crostas minerais azuladas e cristais furando a pele, corpo torto.", "singular": "Musgo, casca de árvore e flores roxas crescendo no corpo.",
+    "humana": "Roupas remendadas e equipamento de sucata.",
 }
 # sem treino, todas as artes de uma missão precisam parecer do mesmo livro
 ESTILO = {
     "op": "Pintura digital realista e detalhada, estilo de livro de RPG de terror, luz dramática.",
     "d2t": "Pintura digital realista e detalhada, estilo de livro de RPG de fantasia medieval sombria, com roupas, objetos e construções medievais, luz dramática.",
+    "assim": "Pintura digital com cara de guache, em manchas de tinta grandes e angulosas, sem contorno, sombras largas em marrom escuro.",
+}
+# o que troca no enquadramento e a frase que situa o mundo quando o estilo é escolhido pela pessoa
+MUNDO = {
+    "d2t": ("RPG de fantasia medieval", "Mundo de fantasia medieval."),
+    "assim": ("RPG de sobrevivência", "Mundo pós-apocalíptico no Brasil, onde a natureza tomou as cidades de volta."),
 }
 # quando a pessoa parte de uma imagem pronta que não é de gente
 MESMO = {
@@ -305,9 +326,9 @@ class Motor:
     # ------------------------------------------------------------ gerar
     def frase(self, q, treino):
         # as últimas referências podem ser só exemplos do estilo; as primeiras mostram o que deve se repetir
-        refs, exemplos, sis = q.get("referencias") or [], int(q.get("exemplos") or 0), "d2t" if q.get("sis") == "d2t" else "op"
+        refs, exemplos, sis = q.get("referencias") or [], int(q.get("exemplos") or 0), q.get("sis") if q.get("sis") in ESTILO else "op"
         repete, tipo = len(refs) - exemplos, q["tipo"]
-        quadro = QUADRO[tipo].replace("RPG de terror", "RPG de fantasia medieval") if sis == "d2t" else QUADRO[tipo]
+        quadro = QUADRO[tipo].replace("RPG de terror", MUNDO[sis][0]) if sis in MUNDO else QUADRO[tipo]
         if "fundo" in (q.get("estilo") or "").lower() and not isinstance(q.get("cenario"), str):  # o estilo da pessoa já diz como é o fundo
             quadro = quadro.replace(", fundo liso cinza-escuro", "").replace(", fundo simples e escuro", "").replace(", fundo branco liso", "")
         # criatura com fundo: "cenario" diz onde ela está; vazio, o lugar sai do elemento
@@ -331,8 +352,8 @@ class Motor:
         if cena and q.get("estilo"):
             q = {**q, "estilo": re.sub(r",?\s*(isolad[ao]s?\s+)?\b(sobre|em|com|no|num)?\s*(um\s+)?fundo\s+(branco|liso|simples|preto|cinza|neutro|transparente|escuro|claro)[^,.;:]*", "", q["estilo"], flags=re.I)}
         estilo = [q["estilo"].strip()] if q.get("estilo") else [] if treino or exemplos else [ESTILO[sis]]
-        if sis == "d2t" and (estilo != [ESTILO[sis]]):
-            estilo.append("Mundo de fantasia medieval.")
+        if sis in MUNDO and (sis != "d2t" or estilo != [ESTILO[sis]]):
+            estilo.append(MUNDO[sis][1])
         el, marca = q.get("elemento"), ""
         if q["tipo"] in ("fundo", "momento", "mapa"):
             marca = (LUGAR_D2T.get(el) if sis == "d2t" else None) or LUGAR.get(el, "")
