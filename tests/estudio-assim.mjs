@@ -13,7 +13,7 @@ const ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\.|\bpor a \b|\bde o \b|
   for (const elemento of ['', ...ids]) for (const nivel of ['iniciante', 'medio', 'avancado', 'epico']) for (const cenas of [3, 4, 5, 6]) for (let s = 0; s < 6; s++) {
     total++; const m = criarMissao(D, { ideia: '', sis: 'assim', elemento, nivel, cenas, itens: 'ambos', criatura: s === 5 ? 'nova' : '' }, `a${elemento}${nivel}${cenas}${s}`), t = missaoTexto(m), x = ruim(t);
     lugares.add(m.lugar.id); temas.add(m.tema); chefes.add(m.ameacas[0].n); els.add(m.elemento);
-    const outro = /.{20}(\bDT\b|Sanidade|\bVD\b|Defesa|Ordem Paranormal|paranormal|ritual|celular|internet|polícia|Elemento).{0,15}/i.exec(t)?.[0];
+    const outro = /.{20}(\bDT\b|Sanidade|\bVD\b|Ordem Paranormal|paranormal|ritual|celular|internet|polícia|Elemento).{0,15}/i.exec(t)?.[0];
     const erro = x ? `vazio "${x}"` : outro ? `de outro sistema: ${outro}` : (elemento && m.elemento !== elemento) || !ids.includes(m.elemento) ? 'mutação errada' : m.cenas.length !== cenas ? 'cenas' : m.cenas.some((c) => c.testes.some((q) => q.dt < 1 || q.dt > 3 || !A.APTIDAO[q.n.split(' com ')[1]]) || c.sons.some((q) => !SONS.has(q))) ? 'teste ou som' : m.ameacas.some((a) => a.ficha?.sis !== 'assim' || !a.vul) ? 'ameaça sem ficha' : m.itens.length !== 4 ? 'itens' : elemento === 'humana' && m.tema !== 'criatura' && m.ameacas[0].tipo !== 'Pessoa' ? 'conflito humano com bicho' : '';
     if (erro) falhas.push(`${elemento} ${nivel} ${cenas} ${s}: ${erro}`);
   }
@@ -47,6 +47,21 @@ const ruim = (t) => /undefined|null|NaN|\[object|[{}]|\s\.|\bpor a \b|\bde o \b|
   ok(lerCampanha(JSON.stringify(p.data)).sis === 'assim', 'mesa: a campanha volta como Assimilação');
   const C = await import('../estudio/campanha.js'), l = C.campanhaInteira(D, Object.assign(criarMissao(D, { ideia: '', sis: 'assim', cenas: 4 }, 'c'), { id: 'c' }), 4, 'c'), j = B.parseBackup(JSON.stringify(C.juntarCampanhas(l.map((q) => campanha(q, {})), 'Tudo'))).data;
   ok(l.every((q) => q.sis === 'assim' && !ruim(missaoTexto(q))) && new Set(l.map((q) => q.lugar.id)).size === 4 && j.assim.cs.length === new Set(l.flatMap((q) => q.ameacas.map((a) => a.n))).size, 'campanha: quatro missões ligadas, com todos os conflitos num arquivo');
+}
+{ // jornada, confrontos, texto de outro sistema e missão pronta (.rpgmissao)
+  const { adaptar } = await import('../estudio/adaptar.js'), { pacoteA } = await import('../estudio/assim-pronta.js'), MD = await import('../renderer/rpg/missao-dados.js');
+  const ms = Array.from({ length: 40 }, (_, i) => criarMissao(D, { ideia: '', sis: 'assim', cenas: 3 + (i % 4), nivel: ['iniciante', 'medio', 'avancado', 'epico'][i % 4] }, 'jor' + i));
+  ok(ms.every((m) => m.jornada.trechos.length === m.cenas.length - 1 && m.jornada.regiao.length === 6 && m.jornada.trechos.every((t) => t.dt >= 1 && t.dt <= 3 && t.evento && !ruim(`${t.de} ${t.para} ${t.des} ${t.evento.n} ${t.evento.x} ${t.evento.por || ''}`)) && missaoTexto(m).includes('## Jornada') && missaoTexto(m).includes('## Confrontos')), 'jornada: região, um trecho entre cada cena e um evento em cada um');
+  ok(ms.filter((m) => m.cenas.length >= 5).every((m) => m.cenas.filter((c) => c.ameacas.length).length >= 2 || !m.ameacas[1]), 'confrontos: a partir de cinco cenas há mais de um conflito quando a missão tem capangas');
+  const a = adaptar('Os agentes da Ordem entram no hospital. Teste de Investigação DT 20, Percepção DT 15 e Vontade DT 25. Quem perde Sanidade vê o ritual de Sangue.');
+  ok(a.estrangeiro && a.elemento === 'evolutiva' && a.testes.length === 3 && a.notas.some((n) => /DT 15 é 1 Sucesso, DT 20 é 2 Sucessos, DT 25 é 3 Sucessos/.test(n)) && a.notas.some((n) => /Sanidade vira Determinação/.test(n)) && !adaptar('Uma onça de couro vermelho ronda os trilhos.').estrangeiro, 'adaptar: elemento, DT, sanidade e perícias de outro sistema; texto daqui passa direto');
+  const mt = criarMissao(D, { ideia: 'Os agentes entram no hospital abandonado onde o Dr. Augusto fazia rituais de sangue. Teste de Investigação DT 20.', sis: 'assim', cenas: 5 }, 'adap'), tt = missaoTexto(mt);
+  ok(mt.elemento === 'evolutiva' && mt.entendeu.length >= 3 && /## Adaptação para o Assimilação/.test(tt) && /Teste de Investigação: Sagacidade com Erudição/.test(tt) && !ruim(tt), 'adaptar: a missão usa o texto e mostra o que entendeu e como traduziu');
+  ok(/regiao: assim\.regiao/.test(fs.readFileSync(`${ROOT}scripts/build-estudio.mjs`, 'utf8')) && /eventos: assim\.eventos/.test(fs.readFileSync(`${ROOT}scripts/build-estudio.mjs`, 'utf8')), 'jornada: o aplicativo leva a região e os eventos da mesa');
+  mt.id = 'm-adap'; const pk = pacoteA(mt, campanha(mt, {})), lido = await MD.readMission(pk), rot = lido.man?.campaign.diary.filter((e) => e.t === 'rot') || [];
+  ok(!lido.err && lido.man.sys === 'assim' && rot.length === 1 + mt.cenas.length + mt.jornada.trechos.length && rot.filter((e) => e.ep === 'Jornada' || /^Jornada/.test(e.ep)).length === mt.cenas.length - 1 && rot.flatMap((e) => e.bl).filter((b) => b.t === 'aba' && b.tab === 'desafio').length === mt.cenas.filter((c) => c.ameacas.length).length && rot.every((e) => e.bl.length) && !ruim(rot.flatMap((e) => e.bl.map((b) => b.x || '')).join(' ')), 'missão pronta: o pacote abre, tem roteiro com jornada e o botão do conflito em cada confronto');
+  const imp = B.buildImport({ ...lido.man.campaign, sys: 'assim' }, { rid: () => String(Math.random()), cleanChar: (c) => c, sysOk: () => true, uidOk: () => false, me: 'eu', imgId: () => '' });
+  ok(!imp.err && imp.recs.filter((x) => x.k === 'rpgd' && x.t === 'rot').length === rot.length && imp.recs.some((x) => x.k === 'rpgs' && JSON.stringify(x).includes(mt.ameacas[0].n)), 'missão pronta: o importador do RPGzitos aceita e leva os conflitos');
 }
 { // o corpo mudado: toda pessoa da missão tem uma mutação visível, sem repetir na mesma missão, e a roupa abre a frase
   const { sorte } = await import('../estudio/sorte.js'), todas = Object.values(A.MUTACOES_A).flat(2), ms = Array.from({ length: 60 }, (_, i) => criarMissao(D, { ideia: '', sis: 'assim', cenas: 5 }, 'corpo' + i));

@@ -27,7 +27,7 @@ for (const f of fs.readdirSync(E + 'assim')) { const [id, x] = f.split('.'); img
 const dados = {
   op: { ameacas: op.ameacas, rituais: op.rituais.map((r) => so(r, ['n', 'el', 'ci', 'x', 'img'])), origens: op.origens.map((o) => ({ n: o.n })), insanidade: op.insanidade, gerador: op.gerador, equip: { armas: op.equip.armas.map((a) => so(a, ['n', 'x', 'd', 'cat', 'e'])), geral: op.equip.geral.map((g) => ({ g: g.g, it: g.it.map((i) => so(i, ['n', 'x', 'cat', 'e'])) })) } },
   hb: { ameacas: hb.ameacas },
-  assim: { itens: assim.itens, artefatos: assim.artefatos, tracos: assim.tracos }, img,
+  assim: { itens: assim.itens, artefatos: assim.artefatos, tracos: assim.tracos, regiao: assim.regiao, eventos: assim.eventos }, img,
 };
 // "<" escapado: nada nos dados ou no código fecha a etiqueta <script> antes da hora
 const cod = (t) => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');

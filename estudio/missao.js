@@ -8,6 +8,8 @@ import { valido, ehOrdem } from './sistema.js';
 import { itensDaMissao, rotuloItem } from './itens.js';
 import { LUGARES, TEMAS, PESSOAS, JEITO, APARENCIA, PAPEIS } from './lexico.js';
 import { JEITO_MISSAO } from './jeito.js';
+import { adaptar } from './adaptar.js';
+import { jornadaDe, linhasJornada } from './jornada.js';
 import { PARTES, todosDe, purosDe, nomeEl, rotuloEl, ehComum, elementoDaIdeia, CLIMA, ELEM_RX } from './elementos.js';
 import { TESTES_O2, paraO2 } from './ordem2-textos.js';
 import { vestirO2, montarO2, textoO2, linhasO2, DTS } from './ordem2.js';
@@ -62,7 +64,7 @@ export function lerIdeia(ideia, sis, lista) {
   const tema = temasDe(sis).map((x) => [x, t.match(new RegExp(x.rx.source, 'g'))?.length || 0]).sort((a, b) => b[1] - a[1])[0];
   // ameaça citada pelo nome (o nome mais longo ganha: "Zumbi de Sangue Bestial" antes de "Zumbi de Sangue")
   const citada = lista.filter((a) => a.n.length > 3 && (temPalavra(t, norm(a.n)) || temPalavra(t, norm(a.n) + 's'))).sort((a, b) => b.n.length - a.n.length)[0] || null;
-  return { lugar, gen, nomeLugar, cidade, pessoa, tema: tema[1] ? tema[0] : null, citada, elemento: elementoDaIdeia(t, sis) };
+  return { lugar, gen, nomeLugar, cidade, pessoa, tema: tema[1] ? tema[0] : null, citada, elemento: elementoDaIdeia(t, sis) || (sis === 'assim' ? adaptar(ideia).elemento : '') };
 }
 
 // ------------------------------------------------------------ campanha exportada do RPGzitos como contexto
@@ -246,7 +248,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   const notas = {
     chegada: () => `${semPonto(gancho)} traz o grupo até aqui${heroi ? `. ${heroi} reconhece um detalhe do lugar` : ''}. Deixe claro o prazo: ${cz(tema.prazo).replace(/^./, (c) => c.toLowerCase())}`,
     testemunha: () => cz(`${viu} Mas esconde uma parte. Quem insistir com calma descobre que {vit} procurou {sus} na véspera.`),
-    investigacao: () => cz(`${nCenas < 5 ? viu + ' ' : ''}Aqui está a prova que liga {vit} a {cul}. ${chefe.hab[0] ? `Os sinais no lugar combinam com “${chefe.hab[0].n}”, uma ${as ? 'ativação' : 'habilidade'} de {V}.` : 'As marcas são de {V}.'}${nCenas === 3 && capanga ? ` ${maius(caps)} ${pl('ataca', 'atacam')} quando a prova é encontrada.` : ''}`),
+    investigacao: () => cz(`${nCenas < 5 ? viu + ' ' : ''}Aqui está a prova que liga {vit} a {cul}. ${chefe.hab[0] ? `Os sinais no lugar combinam com “${chefe.hab[0].n}”, uma ${as ? 'ativação' : 'habilidade'} de {V}.` : 'As marcas são de {V}.'}${nCenas === 3 && capanga ? ` ${maius(caps)} ${pl('ataca', 'atacam')} quando a prova é encontrada.` : as && nCenas === 5 && capanga ? ` ${maius(caps)} ${pl('espera', 'esperam')} no caminho de volta: a jornada vira conflito.` : ''}`),
     perseguicao: () => cz(capanga ? `O grupo é notado. ${maius(caps)} ${pl('fecha', 'fecham')} a saída enquanto alguém corre com uma prova. Quem escapar vê {cul} ao longe.` : `O grupo é notado e precisa sair depressa. Quem escapar vê {cul} ao longe.`),
     revelacao: () => cz(`${tema.verdade} ${causa} Reviravolta sugerida: ${virada.toLowerCase()}.${nCenas === 4 && capanga ? ` Se o grupo demorar, ${pl('chega', 'chegam')} ${caps}.` : ''}`),
     confronto: () => cz(`${nCenas === 3 ? `${tema.verdade} ${causa} ` : ''}{V} aparece por inteiro. ${regra} ${chefe.vul ? `Fraqueza: ${semPonto(chefe.vul).replace(/ e$/, '')}. ` : ''}{cul} tenta impedir o grupo e pode ser convencid{cul.o} a parar.`),
@@ -255,7 +257,7 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
   if (nCenas < 5) presentes.investigacao = ['tes', 'sus'];
   const cenas = atos.map((ato, i) => {
     const l = locais[i];
-    const am = ato === 'confronto' ? [chefe.id] : (ato === 'perseguicao' || (ato === 'revelacao' && nCenas === 4) || (ato === 'investigacao' && nCenas === 3)) && capanga ? [capanga.id] : [];
+    const am = ato === 'confronto' ? [chefe.id] : (ato === 'perseguicao' || (ato === 'revelacao' && nCenas === 4) || (ato === 'investigacao' && (nCenas === 3 || (as && nCenas === 5)))) && capanga ? [capanga.id] : [];
     const t = (as ? TESTES_A : TESTES[sis])[ato];
     return {
       id: 'c' + (i + 1), ato, atoNome: ATO_NOME[ato], n: l.n, hora: HORAS[Math.min(3, h0 + Math.floor((i * 3) / atos.length))], leitura: `${l.d} ${i ? clima[(i - 1) % clima.length] : ''}`.trim(),
@@ -296,8 +298,12 @@ export function criarMissao(D, op, semente = 'a', banco = null) {
 
   const elNome = nomeEl(el);
   const titulo = r.chance(0.55) ? r.um(tema.titulos) : `${maius(r.um(['a noite', 'o segredo', 'a dívida', 'o silêncio']))} ${v.dL}${li.nomeLugar || r.chance(0.5) ? '' : ' ' + proprio}`;
+  // no Assimilação a jornada e os confrontos são o centro: a região, cada trecho entre as cenas e o que o Studio entendeu do texto
+  const adaptacao = as ? adaptar(ideia) : null, jornada = as ? jornadaDe(D, r, { lug, cenas, iN, el }) : null;
+  const entendeu = as ? [li.lugar && `Lugar: ${li.nomeLugar || lug.n}`, li.pessoa && `${li.pessoa.papel === 'cul' ? 'Responsável' : 'Vítima'}: ${li.pessoa.n}`, li.citada && `Ameaça: ${li.citada.n}`, li.tema && `Trama: ${li.tema.tab}`, li.elemento && `Mutação: ${nomeEl(li.elemento)}`].filter(Boolean) : [];
   const m = {
     v: 1, semente, criada: 0, sis, op: { ...op, antes: undefined, ideia, campanha: camp }, titulo, ideia, elemento: el, elNome, nivel: nivel[0], nivelNome: nivel[1],
+    ...(as ? { jornada, adaptacao, entendeu } : {}),
     lugar: { id: lug.id, n: nomeLugar, com: v.L, em: v.eL, proprio, cidade: li.cidade },
     resumo: `${ideia ? semPonto(ideia) + '. ' : ''}${cz(tema.crime)}`, gancho: semPonto(gancho) + (registro ? `. Ligação com a campanha: “${registro.t}”` : '') + '.', verdade: `${cz(tema.verdade)} ${causa}`, regra, fim: doEl(je.fim[0]), ruim: doEl(je.fim[1]), prazo: cz(tema.prazo), virada: semPonto(virada) + '.',
     cenas, pessoas, ameacas: fichas, pistas,
@@ -323,6 +329,10 @@ export function missaoTexto(m) {
   return [
     `# ${m.titulo}`, '', ...(m.saga ? [`Missão ${m.saga.cap} da campanha “${m.saga.nome}”.`, ''] : []), ...(m.antes?.texto ? [`Antes: ${m.antes.texto}`, ''] : []), m.resumo, '', `- ${rotuloEl(m.sis)}: ${m.elemento === 'realidade' ? 'nenhum (mundo real)' : m.elemento === 'humana' ? 'nenhuma (conflito humano)' : m.elNome}`, `- Nível: ${m.nivelNome}`, `- Gancho: ${m.gancho}`, `- Prazo: ${m.prazo}`, '', '## O que está acontecendo (só o Mestre)', '', m.verdade, '', `Reviravolta: ${m.virada}`, ...(m.regra ? ['', `No confronto: ${m.regra}`, '', `Se o grupo vencer: ${m.fim}`, '', `Se o grupo falhar: ${m.ruim}`] : []), '', '## Cenas',
     ...m.cenas.flatMap((c, i) => ['', `### ${i + 1}. ${c.n} (${c.atoNome.toLowerCase()}, ${c.hora})`, '', `> ${c.leitura}`, '', c.mestre, ...(c.banco || []).map((b) => `\nDas suas ideias: ${b.n ? b.n + ': ' : ''}${b.x}`), '', `Testes: ${c.testes.map((t) => textoTeste(t, m.sis)).join(', ')}`, `Presentes: ${[...c.pessoas.map(nome), ...c.ameacas.map((a) => `${c.qtd}x ${nome(a)}`)].join(', ') || 'ninguém'}`]),
+    ...(m.jornada ? ['', '## Jornada', '', ...linhasJornada(m.jornada).map((l) => `- ${l}`)] : []),
+    ...(m.sis === 'assim' ? ['', '## Confrontos', '', ...m.cenas.filter((c) => c.ameacas.length).map((c) => `- ${c.n}: ${c.qtd > 1 ? c.qtd + 'x ' : ''}${nome(c.ameacas[0])}. Veja os objetivos e as ativações em Ameaças.`)] : []),
+    ...(m.entendeu?.length ? ['', '## O que o Studio entendeu do seu texto', '', ...m.entendeu.map((l) => `- ${l}`)] : []),
+    ...(m.adaptacao?.estrangeiro ? ['', '## Adaptação para o Assimilação', '', ...m.adaptacao.notas.map((l) => `- ${l}`), ...m.adaptacao.testes.map(([de, para]) => `- Teste de ${de}: ${para}.`)] : []),
     '', '## Personagens', ...m.pessoas.flatMap((p) => ['', `### ${p.n}`, `${p.rotulo}, ${p.oficio} (${p.origem}). Aparência: ${p.aparencia}. ${maius(p.jeito)}.`, `Segredo: ${p.segredo}`, ...(p.nota ? [`Das suas ideias: ${p.nota}`] : [])]),
     '', '## Ameaças', ...m.ameacas.flatMap((a) => (a.ficha?.sis === 'assim' ? ['', `### ${a.n}`, `${a.papel}. ${[...linhasFichaA(a.ficha), ['Saúde do token', a.pv], ['Fraqueza', a.vul]].map((l) => l.join(': ')).join('. ')}.`, '', ...a.ficha.at.map((q) => `- **${q.n}** (${custo(q.c)}): ${q.x}`)] : a.o2 ? ['', `### ${a.n}`, `${a.papel}. ${linhasO2(a.o2).map((l) => l.join(': ')).join('. ')}.`, '', ...a.o2.hab.map((q) => `- **${q.n}**: ${q.x}`)] : ['', `### ${a.n}`, `${a.papel}. ${a.nd ? `VD ${a.nd}, ` : ''}PV ${a.pv}, Defesa ${a.def}. Ataques: ${a.atk.join('; ') || 'nenhum'}. Habilidades: ${a.hab.join(', ') || 'nenhuma'}.`, ...(a.ficha?.sis === 'op' ? a.ficha.hab.map((q) => `- **${q.n}**${q.t ? ` (${q.t})` : ''}: ${q.x}`) : [])])),
     ...(m.itens?.length ? ['', '## Itens', ...m.itens.map((i) => `- **${i.n}**${rotuloItem(i, m) ? ` (${rotuloItem(i, m)})` : ''}: ${i.x}`)] : []),
