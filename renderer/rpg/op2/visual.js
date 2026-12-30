@@ -104,17 +104,18 @@ export function installVisual(T, { gm, btn, acts }) {
       root.querySelector('.o2-chhead')?.after(h('div', 'o2-scene', artSvg(ch.ty, t)));
     }
     if (on('vez') && !ch.done && lanes.length) {
-      const ready = lanes.filter((l) => l.querySelector('.o2-acts button:not(:disabled)'));
+      const ready = lanes.filter((l) => l.dataset.oa !== 'wait' && l.querySelector('.o2-acts button:not(:disabled), .o2-ch-op'));
       const nameOf = (l) => l.querySelector('.o2-lane-h b')?.textContent;
       const names = ready.filter((l) => !l.dataset.vig).map(nameOf);
       const vig = (v) => lanes.filter((l) => l.dataset.vig === v).map(nameOf); // Vigilantes aguardando, ou com a vez depois do Mestre
       const wait = vig('wait'), late = vig('late');
       const extra = wait.length ? ` Vigilante aguardando para agir depois: ${wait.join(', ')}.` : '';
       const mine = lanes.find((l) => l.classList.contains('me'));
-      const act = mine?.querySelector('.o2-acts button:not(:disabled)');
+      const oa = lanes.filter((l) => l.dataset.oa === 'wait').map(nameOf); // pediram outra ação
+      const act = mine?.dataset.oa !== 'wait' && mine?.querySelector('.o2-acts button:not(:disabled), .o2-ch-op');
       const strip = gm()
-        ? h('div', 'o2-turn' + (names.length || late.length ? '' : ' go'), late.length ? `O Vigilante ainda pode agir antes da próxima rodada: ${late.join(', ')}` : names.length ? `Podem agir: ${names.join(', ')}.${extra}` : `Ninguém mais tem ação pendente: a vez é sua.${extra}`)
-        : mine ? h('div', 'o2-turn' + (act && mine.dataset.vig !== 'wait' ? ' go' : ''), act && mine.dataset.vig === 'wait' ? 'Você está aguardando. Veja o que acontece e aja quando quiser.' : act && mine.dataset.vig === 'late' ? 'O Mestre já agiu. Vigilante, esta é a hora de usar a sua ação, se quiser.' : act ? 'Sua vez: escolha uma ação no seu cartão.' : 'Você já agiu ou não tem ação agora. Aguarde.') : null;
+        ? h('div', 'o2-turn' + (!oa.length && (names.length || late.length) ? '' : ' go'), oa.length ? `Decida a outra ação de ${oa.join(', ')}: vantagem, penalidade ou só passar o turno.` : late.length ? `O Vigilante ainda pode agir antes da próxima rodada: ${late.join(', ')}` : names.length ? `Podem agir: ${names.join(', ')}.${extra}` : `Ninguém mais tem ação pendente: a vez é sua.${extra}`)
+        : mine ? h('div', 'o2-turn' + (act && mine.dataset.vig !== 'wait' ? ' go' : ''), mine.dataset.oa === 'wait' ? 'Seu turno continua aberto: o Mestre está decidindo a sua outra ação.' : act && mine.dataset.vig === 'wait' ? 'Você está aguardando. Veja o que acontece e aja quando quiser.' : act && mine.dataset.vig === 'late' ? 'O Mestre já agiu. Vigilante, esta é a hora de usar a sua ação, se quiser.' : act ? 'Sua vez: escolha uma ação no seu cartão.' : 'Você já agiu ou não tem ação agora. Aguarde.') : null;
       if (strip) root.querySelector('.o2-lanes')?.before(strip);
     }
     spin(root, `${ch.id}:${ch.v}`);

@@ -7,6 +7,7 @@
 // nossas. A "furtividade simples" (furt) é a adaptação antiga do RPGzitos; a oficial é a 'esc', em desafios.js.
 import * as O from './rules.js';
 import * as P from './poderes.js';
+import { installOutra, OUT_ACTS } from './outra.js';
 import { dieSvg } from './dados.js';
 import { installVisual } from './visual.js';
 import { installDobras } from './dobras.js';
@@ -87,6 +88,7 @@ export function calcFurt(ch, recs) {
     }
     const p = P[c.cid];
     if (p && c.act === 'wait') { p.wait[c.rd] = true; continue; }
+    if (OUT_ACTS.includes(c.act)) { if (p && c.pass && !p.log[c.rd]?.act) p.log[c.rd] = { act: 'skip', out: 1, dice: [] }; continue; } // outra ação: só passa o turno
     // depois que o Mestre rolou, a rodada está fechada, menos para o Vigilante (late), que escolhe quando agir
     if (!p || (gmd[c.rd] && !(c.late && c.act !== 'att'))) continue;
     const L = (p.log[c.rd] ||= { act: '', dice: [] });
@@ -262,7 +264,7 @@ export function calcPers(ch, recs, poolOf = () => 2) {
       if (t.ok && !atr) { atr = true; red += t.rb; for (const q of Object.values(P)) if (!q.st && safe(q)) q.st = 'salvo'; }
     } else if (c.act === 'fol') { p.acted[c.rd] = 'fol'; p.foUsed = Math.max(0, p.foUsed - 2); }
     else if (c.act === 'fix') { p.acted[c.rd] = 'fix'; p.bad = 0; }
-    else if (c.act === 'out') p.acted[c.rd] = 'out';
+    else if (c.act === 'out' || (c.act === 'dec' && c.pass)) p.acted[c.rd] = 'out';
   }
   return { P, ended, th, goal, red, atr, need };
 }
@@ -375,14 +377,17 @@ export function installMec(T, hooks, ctx) {
     const d0 = cur(c).d;
     const at = O.skillAt(key);
     const inf = T.infos().find((i) => i.char?.id === c.id);
-    const d = test({ label: label || `${ch.nm}: ${O.skillName(key)}`, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, extra: { steps, dice } });
+    const oa = OA.outOf(ch, c.id);
+    const bon = oa?.st === 'mod' ? oa.n : 0;
+    const d = test({ label: label || `${ch.nm}: ${O.skillName(key)}`, sub: `${O.AT_BY[at].n} d${O.atDie(d0, at)} + ${O.skillName(key)} d${O.skDie(d0, key)}`, at: O.atDie(d0, at), sk: O.skDie(d0, key), inf, c: cur(c), dt, key, extra: { steps: steps + bon, dice } });
+    if (bon) d.notes = [`Outra ação (${oa.text}): ${bon > 0 ? 'vantagem' : 'penalidade'} do Mestre, ${OA.passos(bon)}`];
     d.ch = chx(ch, c, act, chMore);
     after?.(d);
     T.log(d);
     return d;
   };
   hooks.desafioVisible = () => gm() || chList().some((x) => x.on);
-  hooks.desafioBadge = () => (gm() ? 0 : chList().filter((x) => x.on && !x.done).length);
+  hooks.desafioBadge = () => (gm() ? chList().reduce((t, x) => t + OA.pendentes(x), 0) : chList().filter((x) => x.on && !x.done).length);
 
   // senha da fechadura: só no aparelho do Mestre que criou (e em quem ele mandar "nova senha")
   const codeKey = (ch) => `rpgz.o2code.${S.cp}.${ch.id}.${O.int(ch.v)}`;
@@ -435,9 +440,11 @@ export function installMec(T, hooks, ctx) {
     pers: ' O Vigilante escolhe quando agir: pode aguardar os outros e agir por último, antes do fim da rodada.',
   };
 
+  const turn = (...b) => { const e = acts(...b); e.dataset.turn = '1'; return e; }; // botões da vez: aqui entra também "Outra ação"
+  const OA = installOutra(T, { gm, btn, stTag, recsOf, canAct, logX });
   const V = installVisual(T, { gm, btn, acts });
   const roundBtn = (ch) => btn('rt-btn ghost sm', 'arrow-right', 'Próxima rodada', () => updCh(ch.id, { rd: (O.int(ch.rd, 1) || 1) + 1 }));
-  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn, isVig, waitBtn, markVig, nextRound });
+  const extra = installDesafios(T, { gm, note, setOf, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn, isVig, waitBtn, markVig, nextRound, turn, escolha: OA.escolha });
 
   // ------------------------------------------------ cada desafio
   function boardFurt(ch) {
@@ -462,13 +469,13 @@ export function installMec(T, hooks, ctx) {
       const vig = isVig(c);
       const lt = g ? { late: 1 } : {};
       const waits = vig && !g && !L && !p.st && !ch.done && !!p.wait?.[rd];
-      const status = waits ? stTag('Aguardando o Mestre', '') : p.st === 'passou' ? stTag('Passou', 'ok') : p.st === 'notado' ? stTag(p.dist ? 'Chamou atenção' : 'Notado!', 'bad') : L?.act === 'skip' ? stTag('Parado', '') : null;
-      const dice = last?.dice?.length ? last.dice.map((d) => bigDie(d.v, d.s, (d.out ? 'out' : '') + (d.add ? ' add' : ''), d.out ? 'tirado: o Mestre rolou o mesmo número' : '')) : [h('span', 'muted', last?.act === 'skip' ? 'pulou o teste' : last?.act === 'att' ? 'chamou atenção' : 'ainda não rolou')];
+      const status = waits ? stTag('Aguardando o Mestre', '') : p.st === 'passou' ? stTag('Passou', 'ok') : p.st === 'notado' ? stTag(p.dist ? 'Chamou atenção' : 'Notado!', 'bad') : L?.act === 'skip' ? stTag(L.out ? 'Fez outra ação' : 'Parado', '') : null;
+      const dice = last?.dice?.length ? last.dice.map((d) => bigDie(d.v, d.s, (d.out ? 'out' : '') + (d.add ? ' add' : ''), d.out ? 'tirado: o Mestre rolou o mesmo número' : '')) : [h('span', 'muted', last?.act === 'skip' ? (last.out ? 'fez outra ação' : 'pulou o teste') : last?.act === 'att' ? 'chamou atenção' : 'ainda não rolou')];
       const mine = canAct(c) && !p.st && !ch.done && (!g || (vig && !L));
       const sk = O.skDie(cur(c).d, 'furtividade');
       return markVig(lane(c, status,
         h('div', 'o2-lane-b', h('div', 'o2-dicerow', dice), h('div', 'o2-prog', pips(p.p, ch.goal || 3), h('small', 'muted', `avanços ${p.p}/${ch.goal || 3}`))),
-        mine && !L && acts(
+        mine && !L && turn(
           btn('rt-btn primary sm', 'dices', `Rolar Furtividade (d${O.atDie(cur(c).d, 'fis')}+d${sk})`, () => chTest(ch, c, 'roll', 'furtividade', 0, { chMore: lt })),
           btn('rt-btn ghost sm', 'pause', 'Pular o teste', () => logX(ch, c, 'skip', 'fica parado, escondido (não avança)', {}, lt), 'Fica parado: não corre risco nesta rodada, mas também não avança'),
           !g && btn('rt-btn ghost sm', 'bell-ring', 'Chamar atenção', () => logX(ch, c, 'att', 'chama a atenção para si'), 'Faz barulho de propósito: o Mestre rola um dado de atenção a menos nesta rodada, mas você é notado'),
@@ -556,7 +563,7 @@ export function installMec(T, hooks, ctx) {
       if (ch.ty === 'arromb') {
         return lane(c, p.st === 'done' ? stTag('Arrombou!', 'ok') : null,
           h('div', 'o2-lane-b', bar(p.p, ch.pa || 20, 'force'), hist),
-          can && acts(btn('rt-btn primary sm', 'brick-wall', `Forçar (Atletismo DT ${ch.dt || 10} · −1 PV)`, () => { hurt(c, 1); chTest(ch, c, 'try', 'atletismo', ch.dt || 10); }, 'Cada tentativa custa 1 PV. Passou: soma a rolagem alta (no crítico, as duas mais altas)')));
+          can && OA.escolha({ main: 1, k: 'RA', t: 'Forçar', dt: `Atletismo DT ${ch.dt || 10} · custa 1 PV`, ok: 'soma a RA (crítico: as duas maiores)', no: 'não soma nada', on: () => { hurt(c, 1); chTest(ch, c, 'try', 'atletismo', ch.dt || 10); } }), can && turn());
       }
       if (ch.ty === 'escalar') {
         const goal = ch.goal || 10;
@@ -565,25 +572,25 @@ export function installMec(T, hooks, ctx) {
         const fall = (d) => { if (d.r && climbFall(d.r) && p.p > 0) hurt(c, p.p, 'queda'); };
         return lane(c, p.st === 'done' ? (last?.fall ? stTag('Caiu até o chão', 'bad') : stTag(ch.down ? 'No chão!' : 'No topo!', 'ok')) : last?.fall ? stTag('Caiu', 'bad') : last && !last.ok ? stTag('Não avançou', '') : null,
           h('div', 'o2-lane-b row', wall, h('div', null, hist, note(p.p ? `Se cair agora: ${p.p} de dano.` : 'No chão.'))),
-          can && acts(
-            btn('rt-btn primary sm', 'activity', `Cautelosa (DT ${dt} · RB)`, () => fall(chTest(ch, c, 'cau', 'atletismo', dt)), 'Soma a rolagem baixa. Falhou por 3 ou mais: queda'),
-            btn('rt-btn ghost sm', 'activity', `Rápida (DT ${dt + 3} · RA)`, () => fall(chTest(ch, c, 'rap', 'atletismo', dt + 3)), 'Soma a rolagem alta. Falhou por 3 ou mais: queda')));
+          can && OA.escolha(
+            { main: 1, k: 'RB', t: ch.down ? 'Descer com cautela' : 'Escalada cautelosa', dt: `Atletismo DT ${dt}`, ok: `${ch.down ? 'desce' : 'sobe'} a RB, o menor dado`, no: 'fica parado; por 3 ou mais, cai', on: () => fall(chTest(ch, c, 'cau', 'atletismo', dt)) },
+            { k: 'RA', t: ch.down ? 'Descer rápido' : 'Escalada rápida', dt: `Atletismo DT ${dt + 3} (+3)`, ok: `${ch.down ? 'desce' : 'sobe'} a RA, o maior dado`, no: 'fica parado; por 3 ou mais, cai', on: () => fall(chTest(ch, c, 'rap', 'atletismo', dt + 3)) }), can && turn());
       }
       if (ch.ty === 'alcan') {
         const dt = ch.dt || 10;
         const after = (d, arr) => { if (d.r && !d.r.ok) hurt(c, arr ? d.r.ra : d.r.rb, arr ? 'forma arriscada' : 'forma segura'); };
         return lane(c, p.st === 'done' ? stTag('Alcançou!', 'ok') : null,
           h('div', 'o2-lane-b', h('div', 'o2-prog', pips(p.p, 2), h('small', 'muted', p.p === 1 ? 'preparado: falta o teste' : '')), hist),
-          can && acts(
-            p.p === 1 ? btn('rt-btn primary sm', 'target', `Alcançar (Acrobacia DT ${dt})`, () => after(chTest(ch, c, 'seg', 'acrobacia', dt)), 'Falhou: dano igual à rolagem baixa e começa de novo')
-              : btn('rt-btn primary sm', 'target', 'Forma segura: preparar', () => logX(ch, c, 'prep', 'se prepara com calma (forma segura)'), `Gasta esta ação. Na próxima, um teste de Acrobacia DT ${dt}`),
-            p.p === 0 && btn('rt-btn ghost sm', 'flame', `Forma arriscada (DT ${dt + 3})`, () => after(chTest(ch, c, 'arr', 'acrobacia', dt + 3), true), 'Um teste só. Falhou: dano igual à rolagem alta')));
+          can && OA.escolha(
+            p.p === 1 ? { main: 1, k: 'RB', t: 'Forma segura: alcançar', dt: `Acrobacia DT ${dt}`, ok: 'alcança', no: 'sofre a RB de dano e recomeça', on: () => after(chTest(ch, c, 'seg', 'acrobacia', dt)) }
+              : { main: 1, k: 'RB', t: 'Forma segura: preparar', dt: `2 ações · depois, Acrobacia DT ${dt}`, ok: 'alcança', no: 'sofre a RB de dano', tip: 'Gasta esta ação se preparando. O teste vem na próxima', on: () => logX(ch, c, 'prep', 'se prepara com calma (forma segura)') },
+            p.p === 0 && { k: 'RA', t: 'Forma arriscada', dt: `1 ação · Acrobacia DT ${dt + 3} (+3)`, ok: 'alcança já', no: 'sofre a RA de dano', on: () => after(chTest(ch, c, 'arr', 'acrobacia', dt + 3), true) }), can && turn());
       }
       // sustentar
       const goal = ch.goal || 3;
       return lane(c, p.st === 'done' ? stTag('Aguentou!', 'ok') : p.st === 'up' ? stTag('Segurando', 'ok') : p.st === 'drop' ? stTag('Soltou', 'bad') : null,
         h('div', 'o2-lane-b', h('div', 'o2-prog', pips(p.st === 'drop' ? 0 : p.held, goal), h('small', 'muted', `rodadas ${p.st === 'drop' ? 0 : p.held}/${goal}`)), hist),
-        can && acts(
+        can && turn(
           p.st !== 'up' && btn('rt-btn primary sm', 'shield', `Erguer (Atletismo DT ${ch.dt || 10} · −1 PV)`, () => { hurt(c, 1); chTest(ch, c, 'lift', 'atletismo', ch.dt || 10); }),
           p.st === 'up' && btn('rt-btn primary sm', 'shield', `Manter (−${p.held} passo${p.held > 1 ? 's' : ''})`, () => chTest(ch, c, 'hold', 'atletismo', ch.dt || 10, { steps: -p.held }), 'Cada rodada segurando tira um passo do teste')));
     });
@@ -695,15 +702,15 @@ export function installMec(T, hooks, ctx) {
           chk('ef', vei ? 'Esforço extra (risco de estragar)' : `Esforço extra (−${p.ef + 1}d4 PV)`, vei ? '+1 passo; se um dado for 1 ou 2, dois passos a menos a partir da próxima rodada até recuperar o veículo' : `+1 passo, mas perde ${p.ef + 1}d4 PV`),
           left > 0 && h('label', 'rt-f inline', h('span', null, 'Fôlego'), h('select', { class: 'rt-sel', onchange: (e) => (o.fo = +e.target.value) }, [0, 1, 2].filter((n) => n <= left).map((n) => h('option', { value: n, selected: o.fo === n }, n ? `+${n}d6` : 'nenhum')))),
           others.length ? pick('car', 'Carregar', 'ninguém', names(others)) : null),
-        can && acts(
-          btn('rt-btn primary sm', 'arrow-right', `Avançar (${O.skillName(sk)} DT ${dt})`, () => run('adv', sk, dt, 0), 'Passou: ganha a rolagem alta em PA. Falhou: a baixa'),
-          ch.corta !== false && btn('rt-btn ghost sm', 'activity', 'Cortar caminho', () => run('cut', sk, dt, -2), 'Dois passos a menos; se passar, soma as duas rolagens mais altas'),
+        can && OA.escolha(
+          { main: 1, k: 'RA', t: 'Avançar', dt: `${O.skillName(sk)} DT ${dt}`, ok: 'avança a RA', no: 'avança só a RB', on: () => run('adv', sk, dt, 0) },
+          ch.corta !== false && { k: '2×', t: 'Cortar caminho', dt: `${O.skillName(sk)} DT ${dt} · −2 passos`, ok: 'avança a RA + a segunda maior', no: 'avança só a RB', on: () => run('cut', sk, dt, -2) }),
+        can && turn(
           !vei && p.foUsed > 0 && btn('rt-btn ghost sm', 'heart', 'Recuperar fôlego', () => logX(ch, c, 'fol', 'recupera dois dados de fôlego'), 'Usa a rodada para recuperar 2d6 de fôlego'),
           p.bad && btn('rt-btn ghost sm', 'rotate-ccw', 'Recuperar o veículo', () => logX(ch, c, 'fix', 'conserta o veículo (ou deixa a montaria descansar)')),
-          btn('rt-btn ghost sm', 'sparkles', 'Outra ação', () => logX(ch, c, 'out', 'faz outra coisa nesta rodada (não avança)')),
           isVig(c) && !waits(c) && waitBtn(ch, c, 'Aguardar os outros')),
         can && (!R.atr || (!hunt && alive.length)) ? h('details', 'o2-more', h('summary', null, 'Atrapalhar', !hunt && alive.length ? ' ou sabotar' : ''),
-          !R.atr ? h('div', 'o2-acts', pick('ask', 'Com', '', [['atletismo', 'Atletismo'], ['pontaria', 'Pontaria'], ['enganacao', 'Enganação'], ['intimidar', 'Intimidar']]), btn('rt-btn ghost sm', 'brick-wall', 'Atrapalhar os adversários', atr, 'Oposto a Acrobacia ou Atletismo do adversário. Venceu: as metas desta rodada e das próximas baixam a sua rolagem baixa. Só dá certo uma vez na cena')) : null,
+          !R.atr ? h('div', 'o2-acts', pick('ask', 'Com', '', [['atletismo', 'Atletismo'], ['pontaria', 'Pontaria'], ['enganacao', 'Enganação'], ['intimidar', 'Intimidar']]), btn('rt-btn ghost sm', 'brick-wall', 'Atrapalhar os adversários (metas −RB)', atr, 'Oposto a Acrobacia ou Atletismo do adversário. Venceu: as metas desta rodada e das próximas baixam a sua RB (rolagem baixa). Só dá certo uma vez na cena')) : null,
           !hunt && alive.length ? h('div', 'o2-acts', pick('to', 'Vítima', 'escolha…', names(alive)), btn('rt-btn ghost sm danger', 'x', 'Sabotar outra presa', sab, 'Avança com um passo a menos e testa Luta contra a vítima. Venceu: ela tem dois passos a menos nesta rodada')) : null) : null), waits(c) ? 'wait' : '');
     });
     return [track, h('div', 'o2-lanes', lanes)];
@@ -825,6 +832,7 @@ export function installMec(T, hooks, ctx) {
         btn('rt-btn ghost sm danger', 'x', 'Apagar', async () => { if (!(await window.askConfirm(`Apagar o desafio "${ch.nm}"?`, { ok: 'Apagar', danger: true }))) return; putList(chList().filter((x) => x.id !== ch.id)); S.o2chCur = ''; setTimeout(() => T.renderTab(), 40); })));
     const parts = extra.BOARDS[ch.ty] ? extra.BOARDS[ch.ty](ch) : ch.ty === 'furt' ? boardFurt(ch) : ch.ty === 'tranca' ? boardLock(ch) : ch.ty === 'equil' ? boardBal(ch) : ch.ty === 'pers' ? boardPers(ch) : boardSteps(ch);
     const root = h('div', 'o2-desafio o2-ch-' + ch.ty, pills, head, h('p', 'o2-chrule', t.x, VIG_RULE[ch.ty] || '', ch.ty === 'furt' ? ' Pular o teste: fica parado, sem risco e sem avançar. Chamar atenção: o Mestre rola um dado a menos, mas quem chamou é notado. Adicionar um dado: gaste 1 PD.' : ''), ...parts);
+    OA.aplicar(root, ch, chars(ch));
     V.desafio(root, ch);
     fill(body, root);
   };
@@ -840,7 +848,7 @@ export function installMec(T, hooks, ctx) {
     const R = calcFound(pois(), others);
     const got = rowsFor(poi, d.i.sk, d.r.total).some((k) => !R.all.has(k) && !R.found[c.id]?.has(k) && !R.got[c.id]?.has(k));
     const d0 = cur(c).d;
-    const gain = P.hasPw(d0, 'descoberta') ? 1 + (P.hasPw(d0, 'curandeiro') ? 4 : 0) : 0;
+    const gain = P.hasPw(d0, 'descoberta') ? 1 + P.curaMais(d0) : 0;
     const eff = (x) => (x == null ? 0 : x ? gain : -1);
     d.i.novo = got;
     const diff = eff(got) - eff(was);

@@ -4,6 +4,7 @@
 // Mestre escrever no estado. O que é segredo (respostas, frase do rádio) fica só no aparelho do Mestre.
 // Os textos são resumos com palavras nossas.
 import * as O from './rules.js';
+import { OUT_ACTS } from './outra.js';
 
 export const TYPES2 = [
   { id: 'esc', n: 'Furtividade', ic: 'eye', x: 'Esconder-se de um algoz. Cada um faz um teste de esconderijo e guarda os dados, sem somar. Na fase do algoz, ele procura: todo dado de esconderijo igual ao que ele rolou é descartado. Ficou sem dados, foi encontrado.' },
@@ -84,6 +85,7 @@ export function calcEsc(ch, recs) {
       if (r.d.xd) p.dice.push({ s: O.int(r.d.xd.s, 6), v: O.int(r.d.xd.v, 1) });
       continue;
     }
+    if (OUT_ACTS.includes(c.act)) { if (c.pass && p.on) p.acted[rd] ||= 'out'; continue; } // outra ação: só passa o turno
     if (c.act === 'wait') { p.wait[rd] = true; continue; }
     // depois do algoz a rodada está fechada, menos para o Vigilante (late), que escolhe quando agir
     if (!p.on || p.acted[rd] || p.near || (alg[rd] && !c.late)) continue;
@@ -209,7 +211,7 @@ export const cutSets = (sec, total) => shuffle([...sec.sets, ...shuffle(sec.fake
 // ---------------------------------------------------------- tela
 export function installDesafios(T, kit) {
   const { h, api, S, ic, btn } = T;
-  const { gm, note, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn, isVig, waitBtn, markVig, nextRound } = kit;
+  const { gm, note, chars, canAct, chTest, logX, updCh, recsOf, hurt, cur, bigDie, dieBtn, pips, bar, stTag, lane, acts, roundBtn, isVig, waitBtn, markVig, nextRound, turn, escolha } = kit;
   const nm = (cid) => T.charById(cid)?.d.name || 'Sem nome';
   const sel = (title, val, opts, on) => h('select', { class: 'rt-sel', title, onchange: (e) => on(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(val) === String(v) }, l)));
 
@@ -296,7 +298,7 @@ export function installDesafios(T, kit) {
       const dtH = (ch.dt || 10) + 3 * p.uses;
       const allies = list.filter((x) => x.id !== c.id && R.P[x.id].on);
       if (!allies.some((x) => x.id === o.to)) o.to = '';
-      const names = { hide: 'procurou outro esconderijo', dist: 'distraiu o algoz', give: 'chamou atenção', loud: 'ação chamativa', soft: 'ação discreta', pass: 'preferiu não agir' };
+      const names = { hide: 'procurou outro esconderijo', dist: 'distraiu o algoz', give: 'chamou atenção', loud: 'ação chamativa', soft: 'ação discreta', pass: 'preferiu não agir', out: 'fez outra ação' };
       return markVig(lane(c, p.found ? stTag('Encontrado!', 'bad') : p.near ? stTag('O algoz está ao lado', 'bad') : waits ? stTag('Aguardando o Mestre', '') : p.on ? stTag('Escondido', 'ok') : null,
         h('div', 'o2-lane-b', h('div', 'o2-dicerow', p.dice.map((x) => bigDie(x.v, x.s)), a && !p.near ? p.lost.map((x) => bigDie(x.v, x.s, 'out', 'descartado')) : null, !p.dice.length && !(a && p.lost.length) ? h('span', 'muted', p.on ? 'sem dados de esconderijo' : 'ainda não se escondeu') : null),
           p.acted[rd] ? h('small', 'muted', `Nesta rodada: ${names[p.acted[rd]] || 'agiu'}.`) : null),
@@ -309,7 +311,7 @@ export function installDesafios(T, kit) {
         free && p.near ? acts(
           btn('rt-btn danger sm', 'pause', 'Ficar parado (−2d6 PD)', () => { const n = O.die(6) + O.die(6); hurt(c, n, 'aflição ao lado do algoz', 'pd'); logX(ch, c, 'stay', `fica parado e perde ${n} PD`); }, 'Se a Presença Perturbadora da criatura for maior, o Mestre ajusta'),
           btn('rt-btn ghost sm', 'arrow-right', p.dice.length > 1 ? 'Sair de perto (fica com um dado)' : 'Sair de perto (será encontrado)', () => logX(ch, c, 'leave', 'sai de perto do algoz'))) : null,
-        act && acts(
+        act && turn(
           btn('rt-btn primary sm', 'eye-off', `Esconder-se (DT ${dtH})`, () => chTest(ch, c, 'hide', 'furtividade', dtH, { chMore: lt }), 'Passou: ganha um dos dados rolados. Falhou: perde um dado. A DT sobe 3 a cada uso'),
           btn('rt-btn ghost sm', 'sparkles', `Distrair${R.dist ? ` (+${3 * R.dist} na DT)` : ''}`, () => {
             const op = O.rollTest({ at: ch.emo || 6, sk: ch.intu || 6, dt: 0 });
@@ -350,7 +352,8 @@ export function installDesafios(T, kit) {
       return lane(c, help ? stTag(`Ajuda: +${help} passo${help > 1 ? 's' : ''}`, 'ok') : null,
         canAct(c) && !X.st && !ch.done && o.key ? h('div', 'o2-lane-b',
           ch.open ? sel('Perícia', o.key, free.map((k) => [k.key, `${k.n} d${O.skDie(d0, k.key)}`]), (v) => { o.key = v; T.renderTab(); }) : null,
-          acts(btn('rt-btn primary sm', 'dices', `Testar ${O.skillName(o.key)}`, () => chTest(ch, c, 'try', o.key, dt, { steps: help, chMore: { key: o.key } }), 'Passou: soma a rolagem alta. Falhou: conta uma falha'),
+          escolha({ main: 1, k: 'RA', t: `Testar ${O.skillName(o.key)}`, dt: `DT ${dt}`, ok: 'soma a RA (crítico: as duas maiores)', no: ch.rep ? 'não soma nada' : 'conta uma falha', on: () => chTest(ch, c, 'try', o.key, dt, { steps: help, chMore: { key: o.key } }) }),
+          turn(
             others.length && n ? btn('rt-btn ghost sm', 'users', 'Ajudar', () => { if (!o.to) return api.toast('Escolha quem você ajuda'); logX(ch, c, 'help', `ajuda ${nm(o.to)} com ${O.skillName(o.key)}: +${n} passo${n > 1 ? 's' : ''}`, {}, { key: o.key, to: o.to, n }); }, `${O.skillName(o.key)} d${sk}: +${n} passo${n > 1 ? 's' : ''} no próximo teste de quem recebe`) : null,
             others.length && n ? sel('Quem você ajuda', o.to, [['', 'Quem…'], ...others.map((x) => [x.id, x.d.name || 'Sem nome'])], (v) => (o.to = v)) : null)) : null);
     });

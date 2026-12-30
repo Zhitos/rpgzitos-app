@@ -1,6 +1,10 @@
 // Ordem 2: a aba Livro. Resumo das regras com palavras nossas, com índice por capítulo e busca.
 import * as O from './rules.js';
 import * as P from './poderes.js';
+import * as C from './criacao.js';
+
+const skN = (k) => O.skillRows('mod').find((r) => r.key === k)?.n || k;
+const natN = (id) => C.natOf(id).n;
 
 // tabela de d20: [máximo, texto] vira [faixa, texto]
 const faixas = (rows) => {
@@ -42,14 +46,43 @@ export const BOOK = [
     'Laboratório portátil: 4 a 6 dados em sequência, de d4 até a sua Aptidão (Exatas), com novas rolagens iguais a metade da Mente. Fica na aba Desafios.',
     `Opressão entre elementos: ${O.OPPRESS.map(([a, b]) => `${a} oprime ${b}`).join(', ')}.`,
   ]],
-  ['Perfis, perícias e relações', [
+  ['Criar personagem', [
+    'Modo rápido, em três escolhas: perfil, vocação e ocupação. Dá para escolher ou sortear (vocação d10, ocupação d12). O app faz tudo em "Novo personagem".',
+    'Perfil: como você age. Dá a primeira habilidade: Ímpeto (executor), Análise (analista) ou Prontidão (vigilante).',
+    'Vocação: no que você é melhor. Combina com qualquer perfil e melhora nos níveis 3, 6 e 9.',
+    'Ocupação: define atributos, perícias, PV, PD e a natureza.',
+    'PV e PD no 1º nível: PV é o dado de Físico mais o PV da natureza; PD é o dado de Emoção mais o PD da natureza.',
+    { t: 'Natureza: quanto entra a cada nível.', tb: [['Natureza', 'PV', 'PD'], ...C.NATS.map((n) => [n.n, `+${n.pv}`, `+${n.pd}`])] },
+    { t: 'Ocupações: atributos, PV e PD no 1º nível.', tb: [['Ocupação', 'Físico', 'Mente', 'Emoção', 'PV', 'PD', 'Natureza'], ...C.OCUPS.map((c) => [c.n, 'd' + c.at.fis, 'd' + c.at.men, 'd' + c.at.emo, String(c.at.fis + C.natOf(c.nat).pv), String(c.at.emo + C.natOf(c.nat).pd), natN(c.nat)])] },
+    ...C.OCUPS.map((c) => `${c.n}: ${c.sk.map(skN).join(', ')}, todas em d6.`),
+  ]],
+  ['Subir de nível', [
+    'No fim de cada missão completada, você sobe um nível: ganha PV e PD da sua natureza e a habilidade do nível.',
+    { t: 'O que cada nível dá.', tb: [['Nível', 'Habilidade', 'Patamar'], ...C.NIVEIS.slice(1).map((x, i) => [String(i + 1), x[1], O.PATAMARES[O.tierOf(i + 1)][1]])] },
+    'Treinamento em perícia: 6 passos para distribuir, ou 7, 8 e 9 com Mente d8, d10 e d12. Se a Mente subir depois, os passos que faltavam entram também.',
+    { t: 'Limites: maior dado e bônus nas tabelas de lesão e trauma, por patamar.', tb: [['Patamar', 'Atributos', 'Perícias', 'Lesão e trauma'], ...O.PATAMARES.map((p, i) => [p[1], 'd' + C.AT_MAX[i], 'd' + C.SK_MAX[i], '+' + p[2]])] },
+    'Poderes gerais e especializações ainda não saíram no playtest: combine com o Mestre e anote na ficha.',
+  ]],
+  ['Perfis, vocações e relações', [
     'Perícias do cenário moderno: Carisma no lugar de Persuasão, Inspecionar no lugar de Pesquisa e Intimidar. Fichas antigas são convertidas sozinhas.',
-    'Relações de 0 a 3 pontos: neutro, respeito, amizade e grande afeição.',
+    'Relações de 0 a 3 pontos: neutro, afinidade, vínculo e devoção. Você tem para distribuir metade do seu dado de Emoção (Emoção d6 dá 3 pontos).',
     'O pecado: algo ruim que o seu personagem fez e que ainda pesa. Só quem tem 3 pontos na sua lista de relações sabe.',
-    ...P.POWERS.map((p) => `${p.n} (${O.PERFIS.find((x) => x.id === p.pf).n}${p.voc ? ', vocação' : ''}): ${p.x}`),
-    'A edição gratuita do playtest gamma não traz a criação de personagem, a progressão de nível nem os dados das relações. Nesses pontos o app segue os playtests anteriores.',
+    ...P.POWERS.map((p) => `${p.n} (${p.voc ? 'vocação' : O.PERFIS.find((x) => x.id === p.pf).n}): ${p.x}`),
+    { t: 'Vocações por patamar.', tb: [['Vocação', ...O.PATAMARES.map((p) => p[1])], ...P.VOCS.map((v) => [v.n, ...[1, 3, 6, 9].map((lv) => P.valeAgora({ lv, hab: [] }, v.id).replace(' em testes de Físico', ' no atributo escolhido'))])] },
+  ]],
+  ['Usos das perícias', [
+    'Treinado: alguns usos exigem a perícia em d6 ou mais.',
+    'Crime: furtar, ocultar um objeto e falsificar (documento complexo, dois passos a menos). Quem revista você tem dois passos a mais para achar o que está oculto.',
+    'Enganação: mentir, fintar e se disfarçar (sem material, dois passos a menos).',
+    'Medicina: primeiros socorros DT 7, +3 por uso na mesma pessoa (sem maleta, dois passos a menos); cuidados prolongados DT 10.',
+    'Ocultismo: identificar um item amaldiçoado DT 13; um ritual, DT 10 +5 por círculo.',
+    'Percepção: ler lábios DT 13; notar algo invisível DT 13; dormindo, dois passos a menos.',
+    'Sobrevivência: montar acampamento DT 10; acalmar um animal DT 13.',
+    'Tecnologia: desabilitar alarme, câmera ou fechadura eletrônica (sem decodificador, dois passos a menos) e falsificar documento eletrônico.',
+    'Vigor: manter o fôlego DT 7, +3 a cada novo teste.',
   ]],
   ['Desafios de acesso', [
+    'Outra ação: em qualquer desafio com teste, o jogador pode dizer outra coisa que quer fazer. O turno fica aberto e o Mestre decide: vantagem no teste, penalidade, ou a ação só gasta o turno.',
     'Destrancar: o Mestre rola uma senha em dados escondidos; você arruma dados com os números que quiser e ele diz "alto", "baixo" ou "exato" para cada um. Tentativas por ação pelo seu Crime (d4 = 1 … d12 = 5). Acabaram as tentativas da fechadura, só na força ou com a chave.',
     'Arrombar: gaste 1 PV, role Atletismo contra a DT do objeto e acumule a RA até a meta.',
     'Alcançar: seguro (duas ações, um teste de Acrobacia no fim; falhou, sofre a RB) ou arriscado (uma ação, DT +3; falhou, sofre a RA).',
@@ -108,7 +141,7 @@ export const BOOK = [
   ['Medo e relações', [
     'Dado de pavor (d6, sobe um passo a cada novo efeito): role junto em todo teste. Ele não soma: anula, na soma, os dados menores que ele. Se anular todos, falha crítica. Se rolar 1, o medo passa.',
     'Controlar o pavor: 1 PD para baixar um passo. Abraçar o pavor: 5 PD para virar um dado bônus.',
-    'Relações (dos playtests anteriores): invoque uma vez por missão descrevendo o sentimento. 1 ponto +d6, 2 pontos +d8, 3 pontos +d12 num teste ligado à pessoa (ou ao ajudá-la). Com 2 ou 3 pontos também dá para motivar (ação: a pessoa recupera 2d4 ou 2d6 PD); com 3, uma ação extra para salvar a pessoa em perigo.',
+    'Relações: invoque cada uma, uma vez por missão, descrevendo o sentimento. 1 ponto +d6, 2 pontos +d8, 3 pontos +d12 num teste ligado à pessoa (ou no teste dela, ao ajudá-la). Com 2 ou 3 pontos também dá para motivar (ação: a pessoa recupera 2d4 ou 2d8 PD); com 3, uma ação extra em favor da pessoa em perigo.',
   ]],
   ['Falha crítica (d8)', [{ t: 'Todos os dados em 1: o Mestre escolhe ou rola.', tb: O.FALHAS.map((x, i) => [String(i + 1), x]), semTopo: true }]],
   ['Lesões (d20)', [{ t: 'Quando falha no teste de lesão.', tb: faixas(O.LESOES), semTopo: true }]],
